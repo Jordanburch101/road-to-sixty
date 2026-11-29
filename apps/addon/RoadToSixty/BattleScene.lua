@@ -24,7 +24,7 @@ local OPEN = 0.6            -- when the report opens
 local FADE_IN = 0.25
 local START = 1.1           -- when the first kill or death plays
 local PLAY = 6              -- seconds the kills and deaths take at most, at the step's quickest
-local STEP_MIN, STEP_MAX = 0.25, 0.6
+local STEP_MAX = 0.6        -- a small fight's step; a big one's is shorter, so none counts for long past PLAY
 local SETTLE = 0.25         -- a new dot settling to its size
 local REVEAL = 0.45         -- the verdict and plates fading in, after the last step
 local HOLD = 3.5            -- held to be read
@@ -55,6 +55,15 @@ local function SoFar(b, k)
     return part
 end
 
+-- Whether battle b's middle is on the map's view (parent is the canvas's
+-- overlay, which the view fills; its offsets are from its top left, y down
+-- negative).
+local function InView(b)
+    local c, wx, wy = ns.Battles.Middle(b)
+    local x, y = ns.Map:WorldToCanvas(c, wx, wy)
+    return x ~= nil and x >= 0 and x <= parent:GetWidth() and y <= 0 and -y <= parent:GetHeight()
+end
+
 local function Release()
     ns.BattleReport:Hide()
     if scene then scene.marker:Hide() end
@@ -71,7 +80,7 @@ local function Launch(b)
         BattleScene.marker = marker
     end
     local n = #b.entries
-    local step = math.max(STEP_MIN, math.min(STEP_MAX, PLAY / n))
+    local step = math.min(STEP_MAX, PLAY / n)
     local reveal = START + n * step
     scene = {
         b = b, marker = marker, age = 0, step = step, shown = -1, faction = ns.Battles.Faction() or "Alliance",
@@ -79,8 +88,11 @@ local function Launch(b)
     }
     -- Its kills and deaths, for the zoomed-out map to leave out while it plays.
     local set = {}
-    for _, entry in ipairs(b.entries) do set[entry] = true end
+    -- (by event, as the live map's new events make the entries again mid-play)
+    for _, entry in ipairs(b.entries) do set[entry.e] = true end
     ns.Battles.playing = set
+    -- A war record left open would hand its battles' reports over this one's.
+    ns.WarRecord:Hide()
     ns.Map:RefreshMarkers()
 end
 
@@ -154,9 +166,15 @@ function BattleScene:Update(elapsed)
             return
         end
     end
-    if #waiting > 0 then
-        Launch(table.remove(waiting, 1))
-        Draw()
+    -- The next waiting battle in view; one off the map's view (panned away,
+    -- or not following) is passed over, not played where no one sees it.
+    while #waiting > 0 do
+        local b = table.remove(waiting, 1)
+        if InView(b) then
+            Launch(b)
+            Draw()
+            return
+        end
     end
 end
 

@@ -173,6 +173,10 @@ end
 
 function BattleReport.When(first, last)
     local a, b = Day(first), Day(last)
+    -- Across years both dates take theirs: "6 Nov 2026 to 9 Nov 2027".
+    if date("%Y", first) ~= date("%Y", last) then
+        return ("%s %s to %s %s"):format(a, date("%Y", first), b, date("%Y", last))
+    end
     if a ~= b then
         -- "6 to 9 Nov"; across months "30 Oct to 2 Nov".
         if date("%b", first) == date("%b", last) then a = (a:gsub("%s.*$", "")) end

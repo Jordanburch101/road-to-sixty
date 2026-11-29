@@ -143,13 +143,15 @@ local function Row(i)
     row.title:SetPoint("RIGHT", row.score, "LEFT", -6, 0)
     row.title:SetJustifyH("LEFT")
     row.title:SetWordWrap(false)
+    -- (not while the replay plays a battle through, whose report it is then)
     row:SetScript("OnEnter", function(r)
+        if ns.Battles.playing then return end
         r.highlight:Show()
         ns.BattleReport:Show(r, r.battle, nil, frame)
     end)
     row:SetScript("OnLeave", function(r)
         r.highlight:Hide()
-        ns.BattleReport:Hide()
+        if not ns.Battles.playing then ns.BattleReport:Hide() end
     end)
     row:SetScript("OnClick", function(r)
         local b = r.battle
@@ -332,7 +334,9 @@ function WarRecord:Show(f, p)
         row.score:SetText(("|c%s%d|r : |c%s%d|r"):format(Hex(mine[1], mine[2], mine[3]), b.kills,
             Hex(theirs[1], theirs[2], theirs[3]), b.deaths))
         -- (after the score, whose width sets the title's room)
-        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, name), ns.BattleReport.Number(b))
+        -- (its own place's name: zoomed out, nearby places' records show as one)
+        local own = b.place == p.battles[1].place and name or ns.BattleReport.PlaceName(b)
+        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, own), ns.BattleReport.Number(b))
         local plate = PLATES[Result(b)]
         row.plate:SetText(plate[1])
         row.plate:SetTextColor(plate[2], plate[3], plate[4])

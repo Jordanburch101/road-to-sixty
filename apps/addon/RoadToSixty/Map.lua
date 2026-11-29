@@ -4435,7 +4435,11 @@ function Map:JumpTo(t, continentID, x, y, zoom)
 
     local toContent = state.toContent[continentID]
     if toContent then
-        SetZoomNow(math.max(state.zoom, zoom or JUMP_ZOOM))
+        -- A kill or death inside a battle shows only fully zoomed in, under
+        -- the battle's marker short of that (Battles.covered): History and
+        -- the Stats screen jumping to one go all the way in.
+        zoom = zoom or (ns.Battles.InBattle(t, continentID, x, y) and ns.Battles.HIDE_ZOOM) or JUMP_ZOOM
+        SetZoomNow(math.max(state.zoom, zoom))
         CenterOn(toContent(x, y))
     end
     ApplyView()

@@ -73,20 +73,20 @@ Battles.CRESTS = {
     { atlas = "UI-HUD-UnitFrame-Player-PVP-%sIcon" },
     { file = "Interface\\TargetingFrame\\UI-PVP-%s", coords = { 0, 0.62, 0, 0.62 } },
 }
+-- (No spell or item icon as a fallback: a marker drawn from icon art goes
+-- in the item frame, apps/addon/AGENTS.md; the classic badge file instead.)
 Battles.SWORDS = {
     { atlas = "questlog-questtypeicon-pvp" },
-    { file = "Interface\\Icons\\Ability_DualWield", coords = { 0.08, 0.92, 0.08, 0.92 } },
+    { file = "Interface\\TargetingFrame\\UI-PVP-FFA", coords = { 0, 0.62, 0, 0.62 } },
 }
 -- The war banners a place with BANNER_AT battles or more shows in the
 -- crests' place (Jordan's pick of the mock-ups: the marker grows with the
 -- fighting there), gilded from GILDED_AT: the modern map's assault banners,
--- else the classic battleground flags, else the PvP banner icons (names:
--- the faction's part of the file name, where it is not the faction's own).
+-- else the classic battleground flags (an art's names, when given: the
+-- faction's part of the name, where it is not the faction's own).
 Battles.BANNERS = {
     { atlas = "%sAssaultsMapBanner" },
     { file = "Interface\\WorldStateFrame\\%sFlag" },
-    { file = "Interface\\Icons\\INV_BannerPVP_%s", names = { Alliance = "02", Horde = "01" },
-        coords = { 0.08, 0.92, 0.08, 0.92 } },
 }
 Battles.BANNER_AT, Battles.GILDED_AT = 3, 10
 local BANNER, BANNER_AHEAD = 22, 28
@@ -130,16 +130,29 @@ local RACE_FACTION = {
 -- The shown journey's faction: this character's own; another's from its
 -- roster entry (saved from 1.21) or its race (a friend's); else the opposite
 -- of the race of a player it killed; else this character's.
+-- Worked out once for each journey shown (the map places its markers every
+-- frame of a replay or zoom, and the last guess reads every event).
+local factionOf = setmetatable({}, { __mode = "k" })    -- journey -> faction
 function Battles.Faction()
     local own = UnitFactionGroup and UnitFactionGroup("player")
-    if ns.view == ns.char or not ns.view then return own end
-    local entry = ns.viewEntry
-    if entry and (entry.faction == "Alliance" or entry.faction == "Horde") then return entry.faction end
-    if entry and RACE_FACTION[entry.race] then return RACE_FACTION[entry.race] end
-    for _, e in ipairs(ns.view.events or {}) do
-        if e[2] == "hk" and RACE_FACTION[e[11]] then return Battles.Enemy(RACE_FACTION[e[11]]) end
+    local view = ns.view
+    if view == ns.char or not view then return own end
+    if factionOf[view] then return factionOf[view] end
+    local entry, faction = ns.viewEntry, nil
+    if entry and (entry.faction == "Alliance" or entry.faction == "Horde") then
+        faction = entry.faction
+    elseif entry and RACE_FACTION[entry.race] then
+        faction = RACE_FACTION[entry.race]
+    else
+        for _, e in ipairs(view.events or {}) do
+            if e[2] == "hk" and RACE_FACTION[e[11]] then
+                faction = Battles.Enemy(RACE_FACTION[e[11]])
+                break
+            end
+        end
     end
-    return own
+    factionOf[view] = faction or own
+    return factionOf[view]
 end
 
 -- Collecting and grouping ------------------------------------------------------
@@ -360,15 +373,33 @@ function Battles:Rebuild(toContent)
 end
 
 -- The journey's battles for the replay (Battles.Scenes), made when first asked.
+-- With its places (Battles.Places) at once, as they number the battles,
+-- which the replay's play-through titles with even fully zoomed in.
 function Battles.ReplayScenes()
-    scenes = scenes or Battles.Scenes(entries)
+    if not scenes then
+        scenes = Battles.Scenes(entries)
+        places = Battles.Places(scenes)
+    end
     return scenes
 end
 
 -- The journey's places (Battles.Places), made when first asked.
 function Battles.ReplayPlaces()
-    places = places or Battles.Places(Battles.ReplayScenes())
+    Battles.ReplayScenes()
     return places
+end
+
+-- Whether the kill or death at time t on continent c, at world x, y, is in
+-- a battle: its marker shows only fully zoomed in (Map:JumpTo goes there).
+function Battles.InBattle(t, c, x, y)
+    for _, s in ipairs(Battles.ReplayScenes()) do
+        if s.c == c and t >= s.first and t <= s.last then
+            for _, entry in ipairs(s.entries) do
+                if entry.t == t and entry.wx == x and entry.wy == y then return true end
+            end
+        end
+    end
+    return false
 end
 
 -- What the journey saw of each player it fought, by name, the latest: a
@@ -495,11 +526,13 @@ end
 
 -- Whether battle b holds a kill or death of the one the replay is playing
 -- (BattleScene.lua), whose marker plays it instead.
+-- (by event: the entries are made again when the live map takes in new
+-- events mid-play, the events are the same)
 local function Playing(b)
     local scene = Battles.playing
     if not scene then return false end
     for _, entry in ipairs(b.entries) do
-        if scene[entry] then return true end
+        if scene[entry.e] then return true end
     end
     return false
 end

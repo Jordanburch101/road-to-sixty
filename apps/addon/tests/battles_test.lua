@@ -191,6 +191,8 @@ local day = os.time({ year = 2026, month = 11, day = 6, hour = 20 })
 check(Report.When(day, day + 14 * 60) == "6 Nov, 14 minutes of fighting", "minutes: " .. Report.When(day, day + 14 * 60))
 check(Report.When(day, day + 20) == "6 Nov", "a moment")
 check(Report.When(day, day + 3 * 86400) == "6 to 9 Nov", "days: " .. Report.When(day, day + 3 * 86400))
+local later = os.time({ year = 2027, month = 11, day = 9, hour = 20 })
+check(Report.When(day, later) == "6 Nov 2026 to 9 Nov 2027", "across years: " .. Report.When(day, later))
 
 -- On the map: each battle is anchored where the map's ToCanvas puts its
 -- middle, an offset from the canvas's top left with y already negative
@@ -246,6 +248,17 @@ check(#made == 2, "four make one, the lone kill far off none: " .. (#made - 1) .
 local events = ns.view.events
 check(Battles.covered[events[1]] and Battles.covered[events[4]] and not Battles.covered[events[5]],
     "a shown battle covers its own kills and deaths only")
+check(Battles.InBattle(100, 0, 1000, 2000) and not Battles.InBattle(130, 0, 9000, 9000),
+    "a kill in a battle is known as one (History's jump goes fully in), the lone kill not")
+-- While the replay plays a battle through, the map's own marker of it stays
+-- hidden, known by its events: the entries are made again when new events
+-- come in mid-play.
+Battles.playing = { [events[2]] = true }
+Battles:Rebuild(toContent)
+Battles:Place(200, 2, ToCanvas)
+check(not made[2].shown, "the battle playing is not drawn twice, after a rebuild too")
+Battles.playing = nil
+Battles:Place(200, 2, ToCanvas)
 local shown = made[2]
 local cx, cy = ToCanvas(100, 200)
 check(shown and shown.shown and shown.point and shown.point[4] == cx and shown.point[5] == cy,
