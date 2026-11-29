@@ -2,14 +2,22 @@ local _, ns = ...
 
 -- Where the player fought other players in the open world, on the journey
 -- map zoomed out: players killed ("hk", WorldPvP.lua) and deaths by players
--- (Deaths.ByPlayer) close together on screen show as one battle, a framed
--- icon with how many there were, over a glow on the land that grows with
--- them: amber where the player killed at least as often as they died, red
--- where they died more (look C of the mock-ups, Jordan's pick). Grouped on
--- screen each time the map places its markers, so a battle splits as the
--- map zooms in, and from HIDE_ZOOM on the battles go and each kill and death
--- shows as its own marker (Map.lua shows those only from there). Nothing is
--- saved: they are worked out from the events.
+-- (Deaths.ByPlayer) close together in place and time make a battle, once
+-- there are MIN_FIGHTS of them (Battles.Scenes). What is in a battle is the
+-- same at every zoom: it never splits as the map zooms in (it did when
+-- grouped on screen, and Jordan didn't like the battle turning into other
+-- things). Zoomed out, whole battles that would sit on top of each other
+-- show as one (Battles.Combine). At HIDE_ZOOM (fully zoomed in) the battles
+-- go and each kill and death shows as its own marker. Nothing is saved:
+-- they are worked out from the events.
+--
+-- The marker is faction against faction (Jordan's pick of the mock-ups):
+-- the journey's crest and the enemy's, crossed swords between, the side
+-- that came out ahead a little larger, and the score under them, kills in
+-- the journey's colour, deaths in the enemy's. No glow under it: it began
+-- with one, amber or red by the result and growing with the fighting, but
+-- the crests and score say the same, and Jordan had it dropped. Hovering one
+-- opens its battle report (BattleReport.lua).
 --
 -- Events inside battlegrounds and arenas are left out: their place is where
 -- the player queued from (Collect says why dungeons are not). They follow the replay, the
@@ -20,24 +28,104 @@ local _, ns = ...
 -- The pure part, tested offline (tests/battles_test.lua):
 --   Battles.Collect(events, toContent, me) -> entries (me: the journey's own
 --     names as a set, Deaths.OwnNames, so a death by the player's own blow is left out), each { t, c, wx, wy, x, y,
---     kill, death, honor, name, class, zone }: wx, wy the world yards, x, y
---     the map's content units (toContent[c]), zone the uiMapID last entered.
---   Battles.Group(entries, place, radius) -> battles, each { x, y (screen),
---     kills, deaths, honor, first, last, entries }: entries place(entry)
---     puts on screen (nil leaves one out), each joining the battle whose
---     middle is nearest within radius pixels, in time order.
+--     kill, death, honor, name, class, level, race, zone }: wx, wy the world
+--     yards, x, y the map's content units (toContent[c]), name the player
+--     killed or the killer, class, level and race theirs when seen (deaths
+--     have them from 1.21), zone the uiMapID last entered.
+--   Battles.Combine(battles, place, radius) -> the battles as shown, each
+--     { x, y (screen), kills, deaths, honor, first, last, entries }: whole
+--     battles place(battle) puts on screen (nil leaves one out) join the
+--     one whose middle is nearest within radius pixels.
 --   Battles.Summary(battle) -> { zone, victim, killer } (most often, each
 --     { name, class, count }).
+--   Battles.Middle(battle) -> c, wx, wy: its continent and middle in yards.
+--   Battles.Scenes(entries) -> the battles, by place and time: the map's,
+--     the report's and the replay's.
 
 local Battles = {}
 ns.Battles = Battles
 
-Battles.HIDE_ZOOM = 6       -- from this zoom on, the kills and deaths show one by one (Map.lua's MARKER_ZOOM.hk)
-local RADIUS = 44           -- screen pixels: kills and deaths this near one battle's middle join it
-local ICON = "Interface\\Icons\\Ability_Warrior_BattleShout"    -- a placeholder until Jordan picks from /rts swatch icons
-local GLOW = "Interface\\AddOns\\RoadToSixty\\killmark"         -- the kill marks' soft round blob, white
-local AMBER, RED = { 1, 0.55, 0.15 }, { 1, 0.18, 0.12 }
-local FRAME_RED = { 1, 0.4, 0.35 }
+-- From this zoom on the battles go and their kills and deaths show one by
+-- one: the map's full zoom, which Attach takes from Map.lua (Jordan: the
+-- battle stays until fully zoomed in, as the single markers piled up worse).
+-- Short of it, a shown battle's kills and deaths stay under it
+-- (Battles.covered); ones in no battle show from their own zoom (Map.lua's
+-- MARKER_ZOOM).
+Battles.HIDE_ZOOM = 64
+Battles.covered = {}        -- the events of the kills and deaths a shown battle holds, as keys
+-- Kills and deaths together a battle needs to show: a smaller fight is no
+-- battle (Jordan: "more than 3 actions"), its kills and deaths show only
+-- one by one, zoomed in, as any death does.
+Battles.MIN_FIGHTS = 4
+local RADIUS = 44           -- screen pixels: whole battles this near each other show as one
+local CREST, CREST_AHEAD = 16, 20                               -- the crests' size, and the side ahead's
+local SWORDS = 14
+
+-- The art, each a list of candidates, the first the client has used: the
+-- faction crests (%s "Alliance" or "Horde") and the crossed swords. Forever
+-- has the modern atlases (its Inspect PvP tab's badge, its unit frames'
+-- PvP circle); Era and Anniversary the classic target frame's badge, which
+-- sits in the top left of its file. Battles.SetArt(texture, list, faction)
+-- sets one, Swatch.lua shows them all to choose from.
+Battles.CRESTS = {
+    { atlas = "UI-Character-Info-Honor-Icon-%s" },
+    { atlas = "UI-HUD-UnitFrame-SmallCircle-%s" },
+    { atlas = "UI-HUD-UnitFrame-Player-PVP-%sIcon" },
+    { file = "Interface\\TargetingFrame\\UI-PVP-%s", coords = { 0, 0.62, 0, 0.62 } },
+}
+Battles.SWORDS = {
+    { atlas = "questlog-questtypeicon-pvp" },
+    { file = "Interface\\Icons\\Ability_DualWield", coords = { 0.08, 0.92, 0.08, 0.92 } },
+}
+
+local function HasAtlas(name)
+    local ok, info = pcall(function() return C_Texture.GetAtlasInfo(name) end)
+    return ok and info ~= nil
+end
+
+function Battles.SetArt(texture, list, faction)
+    for _, art in ipairs(list) do
+        if art.atlas then
+            local name = art.atlas:format(faction or "")
+            if HasAtlas(name) then
+                texture:SetTexCoord(0, 1, 0, 1)
+                texture:SetAtlas(name)
+                return
+            end
+        else
+            texture:SetTexture(art.file:format(faction or ""))
+            texture:SetTexCoord(unpack(art.coords or { 0, 1, 0, 1 }))
+            return
+        end
+    end
+end
+
+-- The two sides' colours, for the score and the report: the faction's.
+Battles.COLORS = { Alliance = { 0.45, 0.68, 1 }, Horde = { 1, 0.45, 0.38 } }
+function Battles.Enemy(faction)
+    return faction == "Horde" and "Alliance" or "Horde"
+end
+
+-- Each race's faction, by its token (UnitRace's second value).
+local RACE_FACTION = {
+    Human = "Alliance", Dwarf = "Alliance", NightElf = "Alliance", Gnome = "Alliance", Draenei = "Alliance",
+    Orc = "Horde", Scourge = "Horde", Tauren = "Horde", Troll = "Horde", BloodElf = "Horde",
+}
+
+-- The shown journey's faction: this character's own; another's from its
+-- roster entry (saved from 1.21) or its race (a friend's); else the opposite
+-- of the race of a player it killed; else this character's.
+function Battles.Faction()
+    local own = UnitFactionGroup and UnitFactionGroup("player")
+    if ns.view == ns.char or not ns.view then return own end
+    local entry = ns.viewEntry
+    if entry and (entry.faction == "Alliance" or entry.faction == "Horde") then return entry.faction end
+    if entry and RACE_FACTION[entry.race] then return RACE_FACTION[entry.race] end
+    for _, e in ipairs(ns.view.events or {}) do
+        if e[2] == "hk" and RACE_FACTION[e[11]] then return Battles.Enemy(RACE_FACTION[e[11]]) end
+    end
+    return own
+end
 
 -- Collecting and grouping ------------------------------------------------------
 
@@ -71,8 +159,9 @@ function Battles.Collect(events, toContent, me)
                 local x, y = to(e[4], e[5])
                 local kill = kind == "hk"
                 entries[#entries + 1] = {
-                    t = e[1], c = e[3], wx = e[4], wy = e[5], x = x, y = y, kill = kill, death = not kill,
-                    honor = kill and tonumber(e[8]) or 0, name = e[6], class = kill and e[9] or nil, zone = zone,
+                    e = e, t = e[1], c = e[3], wx = e[4], wy = e[5], x = x, y = y, kill = kill, death = not kill,
+                    honor = kill and tonumber(e[8]) or 0, name = e[6], class = e[9], level = e[10], race = e[11],
+                    zone = zone,
                 }
             end
         end
@@ -80,33 +169,76 @@ function Battles.Collect(events, toContent, me)
     return entries
 end
 
--- Every battle is looked at for each entry: there are few, and a battle's
--- middle moves as it grows, so a grid by where it started would miss it.
-function Battles.Group(entries, place, radius)
-    local battles = {}
-    for _, entry in ipairs(entries) do
-        local x, y = place(entry)
+-- Whole battles whose markers would sit on top of each other on screen
+-- join, their middle weighted by their kills and deaths; a battle is never
+-- split, so zooming in only ever parts whole battles again. Every combined
+-- one is looked at for each battle: there are few, and a middle moves as
+-- battles join.
+function Battles.Combine(battles, place, radius)
+    local shown = {}
+    for _, b in ipairs(battles) do
+        local x, y = place(b)
         if x then
             local best, bestD = nil, radius * radius
-            for _, b in ipairs(battles) do
-                local d = (b.x - x) ^ 2 + (b.y - y) ^ 2
-                if d <= bestD then best, bestD = b, d end
+            for _, s in ipairs(shown) do
+                local d = (s.x - x) ^ 2 + (s.y - y) ^ 2
+                if d <= bestD then best, bestD = s, d end
             end
             if not best then
-                best = { x = x, y = y, sx = 0, sy = 0, kills = 0, deaths = 0, honor = 0, first = entry.t, entries = {} }
-                battles[#battles + 1] = best
+                best = { x = x, y = y, n = 0, sx = 0, sy = 0, kills = 0, deaths = 0, honor = 0,
+                    first = b.first, last = b.last, entries = {} }
+                shown[#shown + 1] = best
             end
-            local list = best.entries
-            list[#list + 1] = entry
-            best.sx, best.sy = best.sx + x, best.sy + y
-            best.x, best.y = best.sx / #list, best.sy / #list
-            best.kills = best.kills + (entry.kill and 1 or 0)
-            best.deaths = best.deaths + (entry.death and 1 or 0)
-            best.honor = best.honor + (entry.honor or 0)
-            best.last = entry.t
+            local n = #b.entries
+            for _, entry in ipairs(b.entries) do best.entries[#best.entries + 1] = entry end
+            best.n, best.sx, best.sy = best.n + n, best.sx + x * n, best.sy + y * n
+            best.x, best.y = best.sx / best.n, best.sy / best.n
+            best.kills, best.deaths, best.honor = best.kills + b.kills, best.deaths + b.deaths, best.honor + b.honor
+            best.first, best.last = math.min(best.first, b.first), math.max(best.last, b.last)
         end
     end
-    return battles
+    -- In time order, for the report's "how it went".
+    for _, s in ipairs(shown) do
+        if s.n > 0 then table.sort(s.entries, function(a, c) return a.t < c.t end) end
+    end
+    return shown
+end
+
+-- The battles the replay plays (BattleScene.lua), the same whatever the
+-- zoom: in time order, each kill or death joins the battle before it while
+-- on its continent, within SCENE_YARDS of its middle and SCENE_GAP seconds
+-- of its last; MIN_FIGHTS or more make one. Each as Group's, in world yards
+-- (wx, wy its middle).
+local SCENE_YARDS, SCENE_GAP = 400, 30 * 60
+
+function Battles.Scenes(list)
+    local scenes, open = {}, nil
+    for _, entry in ipairs(list) do
+        local s = open
+        if s and (entry.c ~= s.c or entry.t - s.last > SCENE_GAP
+            or (entry.wx - s.wx) ^ 2 + (entry.wy - s.wy) ^ 2 > SCENE_YARDS * SCENE_YARDS) then
+            s = nil
+        end
+        if not s then
+            s = { c = entry.c, wx = entry.wx, wy = entry.wy, sx = 0, sy = 0, kills = 0, deaths = 0, honor = 0,
+                first = entry.t, entries = {} }
+            open = s
+            scenes[#scenes + 1] = s
+        end
+        local n = #s.entries + 1
+        s.entries[n] = entry
+        s.sx, s.sy = s.sx + entry.wx, s.sy + entry.wy
+        s.wx, s.wy = s.sx / n, s.sy / n
+        s.kills = s.kills + (entry.kill and 1 or 0)
+        s.deaths = s.deaths + (entry.death and 1 or 0)
+        s.honor = s.honor + (entry.honor or 0)
+        s.last = entry.t
+    end
+    local kept = {}
+    for _, s in ipairs(scenes) do
+        if #s.entries >= Battles.MIN_FIGHTS then kept[#kept + 1] = s end
+    end
+    return kept
 end
 
 -- The one counted most; ties go to the one reached first.
@@ -116,6 +248,16 @@ local function Most(counts)
         if not best or c.count > best.count or (c.count == best.count and c.first < best.first) then best = c end
     end
     return best
+end
+
+-- Where a battle was fought: the continent of its first kill or death and
+-- the middle, in world yards, of those on that continent.
+function Battles.Middle(battle)
+    local c, sx, sy, n = battle.entries[1].c, 0, 0, 0
+    for _, entry in ipairs(battle.entries) do
+        if entry.c == c then sx, sy, n = sx + entry.wx, sy + entry.wy, n + 1 end
+    end
+    return c, sx / n, sy / n
 end
 
 function Battles.Summary(battle)
@@ -141,11 +283,13 @@ end
 
 local layer
 local entries = {}
+local known                 -- Battles.Known's, made when first asked after a Rebuild
+local scenes                -- Battles.ReplayScenes', likewise
 local frames = {}
 
--- parent: the map's marker overlay. The battles sit at its markers' level,
--- not above them, as their glow would wash over the markers.
-function Battles:Attach(parent)
+-- parent: the map's marker overlay. The battles sit at its markers' level.
+function Battles:Attach(parent, maxZoom)
+    Battles.HIDE_ZOOM = maxZoom or Battles.HIDE_ZOOM
     layer = CreateFrame("Frame", nil, parent)
     layer:SetAllPoints()
     layer:SetFrameLevel(parent:GetFrameLevel())
@@ -154,60 +298,41 @@ end
 -- Every kill and death by a player that can show, after the map has built
 -- its markers (toContent: the map's, by continent).
 function Battles:Rebuild(toContent)
-    entries = Battles.Collect(ns.view and ns.view.events, toContent or {}, ns.Deaths.OwnNames())
+    local events = ns.view and ns.view.events
+    --@debug@
+    events = Battles.WithTest(events)       -- /rts battletest's made-up fights (below)
+    --@end-debug@
+    entries = Battles.Collect(events, toContent or {}, ns.Deaths.OwnNames())
+    known, scenes = nil, nil
 end
 
-local GREY = { 0.6, 0.6, 0.6 }
-
-local function Day(t)
-    return tostring(date("%d %b", t)):gsub("^0", "")
+-- The journey's battles for the replay (Battles.Scenes), made when first asked.
+function Battles.ReplayScenes()
+    scenes = scenes or Battles.Scenes(entries)
+    return scenes
 end
 
-local function ZoneName(id)
-    local info = id and C_Map and C_Map.GetMapInfo(id)
-    return info and info.name
+-- What the journey saw of each player it fought, by name, the latest: a
+-- killer whose death saved no class may have been seen at a kill.
+function Battles.Known()
+    if known then return known end
+    known = {}
+    for _, entry in ipairs(entries) do
+        if type(entry.name) == "string" and entry.class then
+            known[entry.name] = { class = entry.class, level = entry.level, race = entry.race }
+        end
+    end
+    return known
 end
 
-local function Times(n)
-    return n == 1 and "once" or ("%d times"):format(n)
+-- Hovering a battle opens its report (BattleReport.lua); not while the
+-- replay plays one through, which has the report then.
+local function ShowReport(f)
+    if not Battles.playing then ns.BattleReport:Show(f, f.battle) end
 end
 
--- The battle's tooltip: where, how many kills and deaths, the honor, when,
--- and who the player killed most and was killed by most there.
-local function ShowTooltip(f)
-    local b = f.battle
-    local summary = Battles.Summary(b)
-    GameTooltip:SetOwner(f, "ANCHOR_RIGHT")
-    local zone = ZoneName(summary.zone)
-    GameTooltip:AddLine(zone and ("Battle in %s"):format(zone) or "Battle", 1, 1, 1)
-    GameTooltip:AddLine(" ")
-    if b.kills > 0 then
-        GameTooltip:AddDoubleLine("You killed", ("%d player%s"):format(b.kills, b.kills == 1 and "" or "s"),
-            GREY[1], GREY[2], GREY[3], 0.93, 0.74, 0.3)
-    end
-    if b.deaths > 0 then
-        GameTooltip:AddDoubleLine("They killed you", Times(b.deaths), GREY[1], GREY[2], GREY[3], 1, 0.42, 0.33)
-    end
-    if b.honor > 0 then
-        GameTooltip:AddDoubleLine("Honor", ns.Commas(b.honor), GREY[1], GREY[2], GREY[3], 1, 1, 1)
-    end
-    local first, last = Day(b.first), Day(b.last)
-    GameTooltip:AddDoubleLine("Fought here", first == last and first or (first .. " to " .. last),
-        GREY[1], GREY[2], GREY[3], 1, 1, 1)
-    local victim, killer = summary.victim, summary.killer
-    if victim and victim.count > 1 or killer and killer.count > 1 then GameTooltip:AddLine(" ") end
-    if victim and victim.count > 1 then
-        local r, g, bl = ns.ClassColor(victim.class)
-        GameTooltip:AddDoubleLine("Killed most", ("%s, %s"):format(victim.name, Times(victim.count)),
-            GREY[1], GREY[2], GREY[3], r, g, bl)
-    end
-    if killer and killer.count > 1 then
-        GameTooltip:AddDoubleLine("Killed you most", ("%s, %s"):format(killer.name, Times(killer.count)),
-            GREY[1], GREY[2], GREY[3], 1, 1, 1)
-    end
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("Click to zoom in", 0.25, 1, 0.25)
-    GameTooltip:Show()
+local function HideReport()
+    if not Battles.playing then ns.BattleReport:Hide() end
 end
 
 -- Zooms in on the battle, to its last kill or death, so all of it shows: on
@@ -225,73 +350,315 @@ local function ZoomIn(f, button)
     local scale = f:GetEffectiveScale()
     if ((x - at[1]) ^ 2 + (y - at[2]) ^ 2) / (scale * scale) > CLICK_MOVE * CLICK_MOVE then return end
     local b = f.battle
-    local c, sx, sy, n = b.entries[1].c, 0, 0, 0
-    for _, entry in ipairs(b.entries) do
-        if entry.c == c then sx, sy, n = sx + entry.wx, sy + entry.wy, n + 1 end
-    end
-    GameTooltip_Hide()
-    ns.Map:JumpTo(b.last, c, sx / n, sy / n)
+    HideReport()
+    local c, wx, wy = Battles.Middle(b)
+    ns.Map:JumpTo(b.last, c, wx, wy, Battles.HIDE_ZOOM)
+end
+
+-- A battle's marker on parent, without a place or a battle yet: the crests
+-- on either side of the swords, the frame's middle, and the score under
+-- them. BattleScene.lua makes its own for the replay.
+function Battles.MakeMarker(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f.swords = f:CreateTexture(nil, "ARTWORK", nil, 2)
+    f.swords:SetSize(SWORDS, SWORDS)
+    f.swords:SetPoint("CENTER")
+    f.mine = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    f.mine:SetPoint("RIGHT", f.swords, "CENTER", -2, 0)
+    f.theirs = f:CreateTexture(nil, "ARTWORK", nil, 1)
+    f.theirs:SetPoint("LEFT", f.swords, "CENTER", 2, 0)
+    f.scoreBack = f:CreateTexture(nil, "ARTWORK")
+    f.scoreBack:SetColorTexture(0, 0, 0, 0.7)
+    f.score = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.score:SetPoint("TOP", f.swords, "BOTTOM", 0, -4)
+    f.scoreBack:SetPoint("TOPLEFT", f.score, -3, 2)
+    f.scoreBack:SetPoint("BOTTOMRIGHT", f.score, 3, -2)
+    f:SetSize(CREST_AHEAD * 2, CREST_AHEAD)
+    return f
 end
 
 local function GetFrame(i)
     local f = frames[i]
     if f then return f end
-    f = CreateFrame("Frame", nil, layer)
+    f = Battles.MakeMarker(layer)
     f:EnableMouse(true)
-    f.glow = f:CreateTexture(nil, "BACKGROUND")
-    f.glow:SetTexture(GLOW)
-    f.glow:SetBlendMode("ADD")
-    f.glow:SetPoint("CENTER")
-    f.icon = f:CreateTexture(nil, "OVERLAY")
-    f.icon:SetAllPoints()
-    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f:SetScript("OnEnter", ShowTooltip)
-    f:SetScript("OnLeave", GameTooltip_Hide)
+    f:SetScript("OnEnter", ShowReport)
+    f:SetScript("OnLeave", HideReport)
     f:SetScript("OnMouseDown", Pressed)
     f:SetScript("OnMouseUp", ZoomIn)
     frames[i] = f
     return f
 end
 
--- Draws one battle: its glow's size and colour from how many kills and deaths
--- it holds; the icon at the size of every framed marker (#110), with the count.
-local function Draw(f, b)
-    local n = b.kills + b.deaths
-    local g = ns.Style.Frame(f, ICON, ns.Style.MARKER_ICON)
-    local lost = b.deaths > b.kills
-    g.frame:SetVertexColor(unpack(lost and FRAME_RED or { 1, 1, 1 }))
-    g.count:ClearAllPoints()
-    g.count:SetPoint("BOTTOMRIGHT", g.icon, "BOTTOMRIGHT", 3, -2)
-    g.count:SetText(n)
-    g.count:SetShown(n > 1)
-    local glow = math.min(150, 36 + 16 * math.sqrt(n))
-    f.glow:SetSize(glow, glow)
-    local color = lost and RED or AMBER
-    f.glow:SetVertexColor(color[1], color[2], color[3], math.min(0.85, 0.45 + 0.06 * n))
+local function Hex(color)
+    return ("ff%02x%02x%02x"):format(color[1] * 255, color[2] * 255, color[3] * 255)
+end
+
+-- Draws one battle (faction: the journey's, "Alliance" or "Horde"): the
+-- crests, the side ahead larger (neither when even); the score.
+function Battles.DrawMarker(f, b, faction)
+    local enemy = Battles.Enemy(faction)
+    Battles.SetArt(f.mine, Battles.CRESTS, faction)
+    Battles.SetArt(f.theirs, Battles.CRESTS, enemy)
+    Battles.SetArt(f.swords, Battles.SWORDS)
+    local mine = b.kills > b.deaths and CREST_AHEAD or CREST
+    local theirs = b.deaths > b.kills and CREST_AHEAD or CREST
+    f.mine:SetSize(mine, mine)
+    f.theirs:SetSize(theirs, theirs)
+    local colors = Battles.COLORS
+    f.score:SetText(("|c%s%d|r |cffbbbbbb:|r |c%s%d|r"):format(Hex(colors[faction] or colors.Alliance), b.kills,
+        Hex(colors[enemy]), b.deaths))
     f.battle = b
-    f:ClearAllPoints()
-    f:SetPoint("CENTER", layer, "TOPLEFT", b.x, -b.y)
-    f:Show()
+end
+
+-- Whether battle b holds a kill or death of the one the replay is playing
+-- (BattleScene.lua), whose marker plays it instead.
+local function Playing(b)
+    local scene = Battles.playing
+    if not scene then return false end
+    for _, entry in ipairs(b.entries) do
+        if scene[entry] then return true end
+    end
+    return false
 end
 
 -- Places the battles for the replay's time now and the zoom; toCanvas puts
--- content units on the map's canvas (Map.lua's UpdateMarkers calls this).
+-- content units on the map's canvas as offsets from its top left, y negative
+-- (Map.lua's ToCanvas; its UpdateMarkers calls this).
 function Battles:Place(now, zoom, toCanvas)
+    local covered = wipe(Battles.covered)
     if not layer then return end
     local count = 0
     if zoom < Battles.HIDE_ZOOM then
         local kills, deaths = ns.FilterShown("worldPvP"), ns.FilterShown("pvpDeaths")
-        local battles = Battles.Group(entries, function(entry)
-            if entry.t > now or not ns.Range:Has(entry.t) then return end
-            if entry.kill and not kills or entry.death and not deaths then return end
-            return toCanvas(entry.x, entry.y)
-        end, RADIUS)
-        for i, b in ipairs(battles) do
-            Draw(GetFrame(i), b)
+        local faction = Battles.Faction() or "Alliance"
+        -- Each battle (Battles.Scenes, the same at any zoom) as far as it
+        -- shows: what the replay has reached, in the date range and the
+        -- filters. Its kills and deaths stay under it all the same.
+        local showing = {}
+        for _, s in ipairs(Battles.ReplayScenes()) do
+            local part = { entries = {}, kills = 0, deaths = 0, honor = 0, cx = 0, cy = 0 }
+            for _, entry in ipairs(s.entries) do
+                covered[entry.e] = true
+                if entry.t <= now and ns.Range:Has(entry.t) and (entry.kill and kills or entry.death and deaths) then
+                    part.entries[#part.entries + 1] = entry
+                    part.kills = part.kills + (entry.kill and 1 or 0)
+                    part.deaths = part.deaths + (entry.death and 1 or 0)
+                    part.honor = part.honor + (entry.honor or 0)
+                    part.cx, part.cy = part.cx + entry.x, part.cy + entry.y
+                    part.first, part.last = part.first or entry.t, entry.t
+                end
+            end
+            local n = #part.entries
+            if n > 0 and not Playing(s) then
+                part.cx, part.cy = part.cx / n, part.cy / n
+                showing[#showing + 1] = part
+            end
         end
-        count = #battles
+        local battles = Battles.Combine(showing, function(b) return toCanvas(b.cx, b.cy) end, RADIUS)
+        for _, b in ipairs(battles) do
+            count = count + 1
+            local f = GetFrame(count)
+            Battles.DrawMarker(f, b, faction)
+            f:ClearAllPoints()
+            -- (toCanvas's y is already the offset down from the top, negative)
+            f:SetPoint("CENTER", layer, "TOPLEFT", b.x, b.y)
+            f:Show()
+        end
     end
     for i = count + 1, #frames do
         frames[i]:Hide()
     end
 end
+
+--@debug@
+-- /rts battletest: made-up battles at places this journey went, to see the
+-- zoomed-out look, and the kills and deaths one by one zoomed in, without
+-- fighting anyone. They are "hk" and "die" events kept in memory only:
+-- Battles.WithTest gives the map and the battles a copy of the journey's
+-- events with them in, the journey's own list is never touched, so nothing
+-- of them is saved or synced (History and Stats don't show them), and
+-- /rts battletest again or a /reload takes them away. Up to six
+-- zones the journey walked through get one each, at a point of its path
+-- there: a big fight won with a smaller one a few hundred yards along the
+-- path an hour later (two battles, one marker zoomed out, parting as the
+-- map zooms in), one lost, and smaller ones down to
+-- a single kill or death (below MIN_FIGHTS: no battle, only their markers
+-- zoomed in). The places come from the path, not from where a
+-- zone was entered: that position can be from before a hearthstone or boat.
+local TEST_PLANS = {
+    { kills = 18, deaths = 7, near = { kills = 5, deaths = 2 } },
+    { kills = 4, deaths = 9 },
+    { kills = 6, deaths = 1 },
+    { kills = 2, deaths = 3 },
+    { kills = 1, deaths = 0 },
+    { kills = 0, deaths = 1 },
+}
+local TEST_FOES = {
+    { "Gorehowl", "WARRIOR", "Orc" }, { "Zuljin", "HUNTER", "Troll" }, { "Shadra", "ROGUE", "Scourge" },
+    { "Drekthar", "SHAMAN", "Orc" }, { "Nazgrel", "WARLOCK", "Orc" }, { "Bloodhoof", "DRUID", "Tauren" },
+    { "Rexxar", "HUNTER", "Orc" }, { "Saurfang", "WARRIOR", "Orc" },
+}
+
+-- The zone entered last at time t (zones: the "zone" events in time order).
+local function ZoneAt(zones, t)
+    local lo, hi = 1, #zones
+    while lo <= hi do
+        local mid = math.floor((lo + hi) / 2)
+        if zones[mid][1] <= t then lo = mid + 1 else hi = mid - 1 end
+    end
+    return zones[hi]
+end
+
+-- Points the journey walked on the map's continents (onMap(c)), by zone, and
+-- up to six zones a few apart, each { t, c, x, y, zone, near }: a point in
+-- the middle of its walking there, near one 250 to 600 yards from it if any.
+local function TestPlaces(journey, onMap)
+    local zones = {}
+    for _, e in ipairs(journey and journey.events or {}) do
+        if e[2] == "zone" then zones[#zones + 1] = e end
+    end
+    local byZone, order = {}, {}
+    for i, seg in ipairs(journey and journey.segments or {}) do
+        local path = journey == ns.char and ns.Recorder:GetPath(i) or ns.Recorder:Decode(seg)
+        if path.m == "w" and onMap(path.c) then
+            for k = 1, #path.t do
+                local z = ZoneAt(zones, path.t[k])
+                if z and z[3] == path.c then
+                    local list = byZone[z[6]]
+                    if not list then
+                        list = {}
+                        byZone[z[6]] = list
+                        order[#order + 1] = z[6]
+                    end
+                    list[#list + 1] = { t = path.t[k], c = path.c, x = path.x[k], y = path.y[k], zone = z[6] }
+                end
+            end
+        end
+    end
+    -- Zones walked through for a while, or any when there are too few.
+    local long = {}
+    for _, zone in ipairs(order) do
+        if #byZone[zone] >= 20 then long[#long + 1] = zone end
+    end
+    if #long < #TEST_PLANS then long = order end
+    local picked, n = {}, math.min(#TEST_PLANS, #long)
+    for i = 1, n do
+        local list = byZone[long[math.floor((i - 1) * #long / n) + 1]]
+        local place = list[math.ceil(#list / 2)]
+        for _, p in ipairs(list) do
+            local d = (p.x - place.x) ^ 2 + (p.y - place.y) ^ 2
+            if d >= 250 * 250 and d <= 600 * 600 then
+                place.near = p
+                break
+            end
+        end
+        picked[i] = place
+    end
+    return picked
+end
+
+local TEST_SPELLS = { "Mortal Strike", "Aimed Shot", "Backstab", "Lightning Bolt", "Shadow Bolt" }
+
+-- One fight's kills and deaths, as events, a minute or so apart from t.
+local function TestFight(made, place, dx, dy, t, kills, deaths)
+    local function Add(kill, n)
+        -- The first foe comes up most, so "Killed most" and "Killed you most" show.
+        local foe = TEST_FOES[(n % 3 == 0) and 1 or (math.random(#TEST_FOES))]
+        local angle, r = math.random() * 2 * math.pi, math.random() * 40
+        local x, y = place.x + dx + math.cos(angle) * r, place.y + dy + math.sin(angle) * r
+        t = t + math.random(20, 90)
+        -- Both as they are saved: the player killed or the killer described
+        -- (a death's from 1.21), one in four not seen.
+        local seen = math.random(4) > 1
+        local class, level, race = seen and foe[2] or nil, seen and math.random(20, 40) or nil, seen and foe[3] or nil
+        if kill then
+            made[#made + 1] = { t, "hk", place.c, x, y, foe[1], nil, math.random(8, 50), class, level, race }
+        else
+            made[#made + 1] = { t, "die", place.c, x, y, foe[1], "p", TEST_SPELLS[math.random(#TEST_SPELLS)],
+                class, level, race }
+        end
+    end
+    for n = 1, kills do Add(true, n) end
+    for n = 1, deaths do Add(false, n) end
+end
+
+-- events with the made-up ones in, in time order (a new list), or events
+-- itself when the test is off.
+function Battles.WithTest(events)
+    local made = Battles.testEvents
+    if not made or not events then return events end
+    local merged, j = {}, 1
+    for _, e in ipairs(events) do
+        while made[j] and made[j][1] < e[1] do
+            merged[#merged + 1] = made[j]
+            j = j + 1
+        end
+        merged[#merged + 1] = e
+    end
+    for k = j, #made do merged[#merged + 1] = made[k] end
+    return merged
+end
+
+ns.Command("battletest", "show made-up world PvP battles on the zoomed-out map, nothing saved; again to clear; 'play' plays the biggest through (developer)", function(arg)
+    -- The biggest battle, played through now as the replay would (BattleScene.lua).
+    if arg == "play" then
+        local biggest
+        for _, b in ipairs(Battles.ReplayScenes()) do
+            if not biggest or #b.entries > #biggest.entries then biggest = b end
+        end
+        if not biggest then
+            ns.Print("Battle test: no battle to play; /rts battletest first, with the map open.")
+        else
+            ns.Print(("Playing a battle of %d kills and %d deaths."):format(biggest.kills, biggest.deaths))
+            ns.Map:JumpTo(biggest.last, Battles.Middle(biggest))
+            ns.BattleScene:Play(biggest)
+        end
+        return
+    end
+    if Battles.testEvents then
+        Battles.testEvents = nil
+        ns.Print("Battle test off: only real kills and deaths show.")
+    else
+        -- The continents the map draws, once it has been opened; Eastern
+        -- Kingdoms and Kalimdor before.
+        local inner = ns.Map and ns.Map.inner
+        local drawn = inner and inner.state and inner.state.toContent
+        local function onMap(c)
+            if drawn and next(drawn) then return drawn[c] ~= nil end
+            return c == 0 or c == 1
+        end
+        local places, made = TestPlaces(ns.view, onMap), {}
+        if #places == 0 then
+            ns.Print("Battle test: this journey has walked nowhere outdoors yet.")
+            return
+        end
+        local names = {}
+        for i, place in ipairs(places) do
+            local plan = TEST_PLANS[i]
+            TestFight(made, place, 0, 0, place.t, plan.kills, plan.deaths)
+            if plan.near then
+                local near = place.near
+                local dx, dy = near and near.x - place.x or 300, near and near.y - place.y or 0
+                TestFight(made, place, dx, dy, place.t + 3600, plan.near.kills, plan.near.deaths)
+            end
+            local info = C_Map and C_Map.GetMapInfo(place.zone)
+            names[#names + 1] = ("%s (%d-%d)"):format(info and info.name or tostring(place.zone),
+                plan.kills + (plan.near and plan.near.kills or 0), plan.deaths + (plan.near and plan.near.deaths or 0))
+        end
+        table.sort(made, function(a, b) return a[1] < b[1] end)
+        Battles.testEvents = made
+        ns.Print(("Battle test on, nothing saved: %d made-up kills and deaths in %s (kills-deaths). The battles show until fully zoomed in, then each kill and death; /rts battletest again clears them.")
+            :format(#made, table.concat(names, ", ")))
+    end
+    -- The open map builds its markers again now; a closed one when it opens
+    -- (its build is skipped while the journey hasn't changed, so that is
+    -- forgotten).
+    local inner = ns.Map and ns.Map.inner
+    if inner and inner.state then
+        inner.state.journey = nil
+        local frame = _G["RoadToSixtyJourneyFrame"]     -- Map.lua's window
+        if frame and frame:IsShown() then inner.MarkersChanged() end
+    end
+end)
+--@end-debug@

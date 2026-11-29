@@ -160,6 +160,28 @@ e = Die(120)
 check(e[7] == "self" and e[8] == "Dynamite Backfire", "a new one is saved as the player's own: " .. tostring(e[7]))
 UnitGUID = function() return "Player-4395-0OTHER" end
 
+-- A player's killing blow is described from what WorldPvP.lua saw of them
+-- lately; a creature's, or a player not seen, is not.
+local asked = {}
+ns.WorldPvP = { Enemy = function(name)
+    asked[#asked + 1] = name
+    if name == "Gorehowl" then return { class = "WARRIOR", level = 24, race = "Orc", guild = "Blood Moon" } end
+end }
+recap = { { timestamp = now + 60, event = "SPELL_DAMAGE", sourceName = "Gorehowl", sourceGUID = "Player-4395-01A2B3C4",
+    spellName = "Mortal Strike" } }
+e = Die(60)
+check(e[9] == "WARRIOR" and e[10] == 24 and e[11] == "Orc" and e[12] == "Blood Moon",
+    "a player killer described as a kill is: " .. tostring(e[9]))
+recap = { { timestamp = now + 60, event = "SPELL_DAMAGE", sourceName = "Zuljin", sourceGUID = "Player-4395-01A2B3C5" } }
+e = Die(60)
+check(e[6] == "Zuljin" and e[9] == nil and e[10] == nil, "a player killer not seen: the name alone")
+asked = {}
+recap = { { timestamp = now + 60, event = "SWING_DAMAGE", sourceName = "Defias Pillager",
+    sourceGUID = "Creature-0-4170-0-12-589-00005A" } }
+e = Die(60)
+check(e[9] == nil and #asked == 0, "a creature is not looked up")
+ns.WorldPvP = nil
+
 -- A seeded journey is left alone.
 ns.char.seeded = true
 recap = { { timestamp = now + 60, event = "SWING_DAMAGE", sourceName = "Hogger" } }

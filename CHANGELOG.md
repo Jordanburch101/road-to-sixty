@@ -19,13 +19,20 @@ broken and now works. Leave out internal changes. Sections are
 - Deaths at the hands of another player, or their pet, have their own
   marker on the journey map and in History, and their own "Killed by
   players" filter under Deaths, so you can show or hide them apart from
-  your other deaths.
+  your other deaths. When you saw your killer before they struck, their
+  class, level, race and guild are kept too.
 - Zoomed out, the journey map shows where your battles with other players
-  took place: the kills and deaths in one place gather into one marker with
-  their count, over a glow that grows with the fighting, amber where you
-  won more and red where you lost more. Hover over one to see how many you
-  killed, how often they killed you, the honor, when you fought there and
-  who you met most, and click it to zoom in on each kill and death.
+  took place: four or more kills and deaths in one place gather into one marker,
+  your faction's crest against theirs with the score beneath, the winning
+  side's crest a little larger. Hover over one for its battle report, named
+  after where it was fought, from a skirmish to a war: you against the player
+  who killed you most there, who won, the casualties on each side, how the
+  fight went kill by kill, and the honor. Click it to zoom in on each kill
+  and death.
+- When the replay reaches the end of a battle, it pauses while the battle
+  plays out: the marker springs up, its report opens, and the fight counts
+  up kill by kill before showing who won. It plays at the same steady pace
+  whatever the replay's speed, and can be turned off in the settings.
 - The journey map no longer draws a line from where you died to the
   graveyard, nor from a dungeon's door when you died inside: the skull
   marks the death, and your ghost's run back starts at the graveyard.

@@ -14,11 +14,12 @@ local WORLD_MAP = 947
 
 -- Icon candidates, one row of up to COLUMNS per section: { title, entries }.
 -- Entries: { kind, name, label, number = show "14", numberColor = { r, g, b },
--- tint = { r, g, b }, crop = cut a spell or item icon's border,
+-- tint = { r, g, b }, crop = cut a spell or item icon's border, coords =
+-- { left, right, top, bottom } a part of the file,
 -- overlay = { kind, name, tint, blend, scale } drawn on top }. kind is
 -- "atlas", "file" or "none" (just the number). Empty while no icon choice
--- is open; open now: world PvP's two markers, a death by a player and a
--- player killed.
+-- is open; open now: world PvP's markers, a death by a player and a player
+-- killed, and a battle's crests and swords.
 local RED = { 1, 0.3, 0.25 }
 local SECTIONS = {
     -- A death by a player (Style.lua's diePvP; the plain death is DungeonSkull).
@@ -44,16 +45,28 @@ local SECTIONS = {
         { "file", "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", label = "Skull icon", crop = true },
         { "atlas", "questlog-questtypeicon-pvp", label = "Quest PvP" },
     } },
-    -- A battle on the zoomed-out map (Battles.lua's ICON), in the item frame.
-    { "Battle, zoomed out", {
-        { "file", "Interface\\Icons\\Ability_Warrior_BattleShout", label = "Battle Shout (now)", crop = true },
+    -- The faction crests of a battle's marker and report (Battles.lua's
+    -- CRESTS, in its order: the first the client has is used).
+    { "Faction crest", {
+        { "atlas", "UI-Character-Info-Honor-Icon-Alliance", label = "Honor badge (now)" },
+        { "atlas", "UI-Character-Info-Honor-Icon-Horde", label = "Honor badge" },
+        { "atlas", "UI-HUD-UnitFrame-SmallCircle-Alliance", label = "Unit frame circle" },
+        { "atlas", "UI-HUD-UnitFrame-SmallCircle-Horde", label = "Unit frame circle" },
+        { "atlas", "UI-HUD-UnitFrame-Player-PVP-AllianceIcon", label = "Modern badge" },
+        { "atlas", "UI-HUD-UnitFrame-Player-PVP-HordeIcon", label = "Modern badge" },
+        { "file", "Interface\\TargetingFrame\\UI-PVP-Alliance", label = "Classic badge", coords = { 0, 0.62, 0, 0.62 } },
+        { "file", "Interface\\TargetingFrame\\UI-PVP-Horde", label = "Classic badge", coords = { 0, 0.62, 0, 0.62 } },
+    } },
+    -- The crossed swords between them (Battles.lua's SWORDS).
+    { "Crossed swords", {
+        { "atlas", "questlog-questtypeicon-pvp", label = "Quest PvP (now)" },
         { "file", "Interface\\Icons\\Ability_DualWield", label = "Dual Wield", crop = true },
-        { "file", "Interface\\Icons\\Ability_Warrior_WarCry", label = "War Cry", crop = true },
-        { "file", "Interface\\Icons\\Ability_Warrior_Rampage", label = "Rampage", crop = true },
+        { "atlas", "worldquest-icon-pvp-ffa", label = "WQ PvP" },
+        { "atlas", "pvptalents-warmode-swords", label = "War Mode swords" },
+        { "atlas", "pvptalents-warmode-swords-disabled", label = "War Mode, grey" },
+        { "file", "Interface\\WorldStateFrame\\CombatSwords", label = "Combat swords" },
+        { "file", "Interface\\TargetingFrame\\UI-PVP-FFA", label = "FFA badge", coords = { 0, 0.62, 0, 0.62 } },
         { "file", "Interface\\Icons\\INV_Sword_27", label = "Sword", crop = true },
-        { "file", "Interface\\Icons\\INV_BannerPVP_01", label = "Horde banner", crop = true },
-        { "file", "Interface\\Icons\\INV_BannerPVP_02", label = "Alliance banner", crop = true },
-        { "file", "Interface\\CharacterFrame\\UI-StateIcon", label = "Combat state" },
     } },
 }
 
@@ -267,6 +280,8 @@ local function AddIconCell(index, entry)
     end
     if entry.crop then
         tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    elseif entry.coords then
+        tex:SetTexCoord(unpack(entry.coords))
     end
     local over = entry.overlay
     if ok and over then

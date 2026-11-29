@@ -81,6 +81,7 @@ local defaults = {
     showGear = false,   -- gear card on the journey map, following the replay
     questPops = true,   -- quest turn-ins popping up on the map during the replay
     killPops = true,    -- kills popping up at the arrow during the replay
+    battlePops = true,  -- world PvP battles played through during the replay (BattleScene.lua)
     killMarks = true,   -- faint marks on the map where kills happened
     gearBars = "classic",   -- the gear screen's item bars: classic, glow, edges, both or comet (GearScreen.BAR_STYLES)
     friends = {},       -- friends and their synced journeys, see Friends.lua

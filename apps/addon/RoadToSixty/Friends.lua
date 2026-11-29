@@ -252,7 +252,7 @@ local FIELDS = {
 -- A capital marks a field the addon always saves and the map, History or
 -- Stats read without a check: the event is refused without it.
 local EVENT_FIELDS = {
-    on = "nn", off = "n", lvl = "N", die = "s", qa = "n", qd = "Nnns", zone = "N",
+    on = "nn", off = "n", lvl = "N", die = "ssssnss", qa = "n", qd = "Nnns", zone = "N",
     ["in"] = "Nss", out = "nt", loot = "Sn", eq = "Nns.t", prof = "Snn", skill = "Snn",
     rec = "Sns", craft = "sn", gj = "ssbt", gl = "ss", gr = "ssb", rep = "NNs.",
     ride = "ns", mount = "nsn.", rare = "ssn..", duel = "ssssnss", hk = "Ssnsnss", gath = "SN.s",
