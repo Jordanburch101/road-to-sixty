@@ -265,7 +265,8 @@ end
 -- within PLACE_YARDS on its continent, whenever it was fought, the place's
 -- middle weighted by its battles' kills and deaths. Each place { c, wx, wy,
 -- battles } shows as one marker whose look grows with its battles
--- (DrawMarker), its hover the war record (WarRecord.lua).
+-- (DrawMarker), its hover the war record (WarRecord.lua). Each battle
+-- takes its number there (number, place), titled "... III" (BattleReport).
 local PLACE_YARDS = 600
 
 function Battles.Places(list)
@@ -283,6 +284,8 @@ function Battles.Places(list)
             result[#result + 1] = best
         end
         best.battles[#best.battles + 1] = s
+        -- Its number there, in the order fought, for its title (BattleReport.Number).
+        s.number, s.place = #best.battles, best
         local n = #s.entries
         best.n, best.sx, best.sy = best.n + n, best.sx + s.wx * n, best.sy + s.wy * n
         best.wx, best.wy = best.sx / best.n, best.sy / best.n
@@ -519,7 +522,7 @@ function Battles:Place(now, zoom, toCanvas)
         for _, place in ipairs(Battles.ReplayPlaces()) do
             local here = { battles = {}, entries = {}, kills = 0, deaths = 0, honor = 0, cx = 0, cy = 0 }
             for _, s in ipairs(place.battles) do
-                local part = { entries = {}, kills = 0, deaths = 0, honor = 0 }
+                local part = { entries = {}, kills = 0, deaths = 0, honor = 0, number = s.number, place = s.place }
                 for _, entry in ipairs(s.entries) do
                     covered[entry.e] = true
                     if entry.t <= now and ns.Range:Has(entry.t) and (entry.kill and kills or entry.death and deaths) then

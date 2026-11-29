@@ -20,7 +20,7 @@ local _, ns = ...
 local WarRecord = {}
 ns.WarRecord = WarRecord
 
-local W, PAD = 330, 14
+local W, PAD = 370, 14      -- (wide enough for most "The Battle of <place> XII" rows)
 local ROW_H = 18
 local MAX_ROWS = 10         -- battles listed; older ones are counted under them
 local MAX_MARKS = 24        -- results marked, two rows
@@ -101,6 +101,24 @@ local function Text(parent, font, color)
     local s = parent:CreateFontString(nil, "OVERLAY", font)
     if color then s:SetTextColor(color[1], color[2], color[3]) end
     return s
+end
+
+-- Sets a row's title with its Roman numeral after it (number, or none),
+-- shortening the title rather than the numeral when the two don't fit.
+local function FitTitle(s, title, number)
+    local suffix = number and (" " .. ns.BattleReport.Roman(number)) or ""
+    local width = s:GetWidth()
+    local function Width()
+        return s.GetUnboundedStringWidth and s:GetUnboundedStringWidth() or s:GetStringWidth()
+    end
+    s:SetText(title .. suffix)
+    if width <= 0 or Width() <= width then return end
+    local cut = title
+    while #cut > 4 do
+        cut = cut:sub(1, -2):gsub("%s+$", "")
+        s:SetText(cut .. "..." .. suffix)
+        if Width() <= width then return end
+    end
 end
 
 -- A battle's row: its date, title, score and plate; hovering opens its
@@ -283,7 +301,8 @@ function WarRecord:Show(f, p)
     end
     local big = facts.biggest
     if big then
-        lines[#lines + 1] = { "Biggest", ("%s, %s, %d : %d"):format(ns.BattleReport.Title(big.kills, big.deaths, name),
+        lines[#lines + 1] = { "Biggest", ("%s, %s, %d : %d"):format(
+            ns.BattleReport.Title(big.kills, big.deaths, name, ns.BattleReport.Number(big)),
             Day(big.first), big.kills, big.deaths) }
     end
     if p.honor > 0 then lines[#lines + 1] = { "Honor", ns.Commas and ns.Commas(p.honor) or tostring(p.honor) } end
@@ -310,9 +329,10 @@ function WarRecord:Show(f, p)
         local row = Row(i)
         row.battle = b
         row.date:SetText(Day(b.first))
-        row.title:SetText(ns.BattleReport.Title(b.kills, b.deaths, name))
         row.score:SetText(("|c%s%d|r : |c%s%d|r"):format(Hex(mine[1], mine[2], mine[3]), b.kills,
             Hex(theirs[1], theirs[2], theirs[3]), b.deaths))
+        -- (after the score, whose width sets the title's room)
+        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, name), ns.BattleReport.Number(b))
         local plate = PLATES[Result(b)]
         row.plate:SetText(plate[1])
         row.plate:SetTextColor(plate[2], plate[3], plate[4])

@@ -19,8 +19,10 @@ local _, ns = ...
 --     seen), most first; killers { name, class, count }, most first; flow
 --     true for each kill, false for each death, in order.
 --   BattleReport.When(first, last) -> "6 Nov, 14 minutes of fighting"
---   BattleReport.Title(kills, deaths, place) -> "The Battle of Goldshire":
---     worded by how big the fight was and, at the ends, how one-sided.
+--   BattleReport.Title(kills, deaths, place, number) -> "The Battle of
+--     Goldshire", "The Battle of Goldshire III": worded by how big the
+--     fight was and, at the ends, how one-sided; numbered in Roman
+--     numerals where its place has seen several. Roman(n) -> "III".
 --
 -- The place is the area (subzone) at the battle's middle, as the world map
 -- names it under the cursor (Blizzard's MapUtil.FindBestAreaNameAtMouse:
@@ -111,31 +113,58 @@ end
 
 -- The title's wording, from the fewest fights up: the first whose size the
 -- battle reaches. A place named "The ..." reads "the ..." inside a title.
-local SIZES = {
-    { 1, "Skirmish at %s" },
-    { 3, "Clash at %s" },
-    { 6, "The Battle of %s" },
-    { 15, "The War for %s" },
+-- Each kind of fight: its short name (the war record's rows) and its title.
+local KINDS = {
+    skirmish = { "Skirmish", "Skirmish at %s" },
+    clash = { "Clash", "Clash at %s" },
+    battle = { "Battle", "The Battle of %s" },
+    war = { "War", "The War for %s" },
+    ambush = { "Ambush", "Ambush at %s" },
+    rout = { "Rout", "The Rout at %s" },
+    massacre = { "Massacre", "The Massacre at %s" },
 }
+local SIZES = { { 1, "skirmish" }, { 3, "clash" }, { 6, "battle" }, { 15, "war" } }
 local ONE_SIDED = 5         -- this many kills without a death, or deaths without a kill, is a rout or a massacre
 
-function BattleReport.Title(kills, deaths, place)
-    if type(place) ~= "string" or place == "" then return "A Battle" end
-    place = place:gsub("^The ", "the ")
-    local n = kills + deaths
-    local wording
-    if kills == 0 and deaths == 1 then
-        wording = "Ambush at %s"
-    elseif deaths == 0 and kills >= ONE_SIDED then
-        wording = "The Rout at %s"
-    elseif kills == 0 and deaths >= ONE_SIDED then
-        wording = "The Massacre at %s"
-    else
-        for _, size in ipairs(SIZES) do
-            if n >= size[1] then wording = size[2] end
+local function KindOf(kills, deaths)
+    if kills == 0 and deaths == 1 then return KINDS.ambush end
+    if deaths == 0 and kills >= ONE_SIDED then return KINDS.rout end
+    if kills == 0 and deaths >= ONE_SIDED then return KINDS.massacre end
+    local kind = KINDS.skirmish
+    for _, size in ipairs(SIZES) do
+        if kills + deaths >= size[1] then kind = KINDS[size[2]] end
+    end
+    return kind
+end
+
+-- n in Roman numerals (1 to 3999; plain digits past that).
+local NUMERALS = { { 1000, "M" }, { 900, "CM" }, { 500, "D" }, { 400, "CD" }, { 100, "C" }, { 90, "XC" },
+    { 50, "L" }, { 40, "XL" }, { 10, "X" }, { 9, "IX" }, { 5, "V" }, { 4, "IV" }, { 1, "I" } }
+function BattleReport.Roman(n)
+    if type(n) ~= "number" or n < 1 or n > 3999 then return tostring(n) end
+    local parts = {}
+    for _, step in ipairs(NUMERALS) do
+        while n >= step[1] do
+            parts[#parts + 1] = step[2]
+            n = n - step[1]
         end
     end
-    return wording:format(place)
+    return table.concat(parts)
+end
+
+-- number: the battle's place in order among those fought at its place
+-- (Battles.Places), when there was more than one: "The Battle of Tarren
+-- Mill III" (Jordan's call).
+function BattleReport.Title(kills, deaths, place, number)
+    if type(place) ~= "string" or place == "" then return "A Battle" end
+    place = place:gsub("^The ", "the ")
+    local title = KindOf(kills, deaths)[2]:format(place)
+    return number and (title .. " " .. BattleReport.Roman(number)) or title
+end
+
+-- A battle's number at its place, when its place has seen more than one.
+function BattleReport.Number(b)
+    return b.place and #b.place.battles > 1 and b.number or nil
 end
 
 local function Day(t)
@@ -490,7 +519,7 @@ function BattleReport:Show(f, b, upTo, beside)
 
     -- Named after the area it was fought in, the zone under it; or the zone.
     local place, zone, area = BattleReport.PlaceName(b)
-    ui.title:SetText(BattleReport.Title(b.kills, b.deaths, place))
+    ui.title:SetText(BattleReport.Title(b.kills, b.deaths, place, BattleReport.Number(b)))
     ui.title:SetPoint("TOP", 0, y)
     y = y - ui.title:GetStringHeight() - 1
     local when = BattleReport.When(b.first, b.last)

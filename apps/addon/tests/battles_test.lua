@@ -102,6 +102,9 @@ local function Scene(t, wx, c) return { t = t, first = t, c = c or 0, wx = wx, w
 local places = Battles.Places({ Scene(0, 0), Scene(86400, 300), Scene(9e5, 550), Scene(100, 5000), Scene(200, 0, 1) })
 check(#places == 3 and #places[1].battles == 3, "three battles weeks apart at one place, one far off, one elsewhere: "
     .. #places)
+local third = places[1].battles[3]
+check(third.number == 3 and third.place == places[1] and places[2].battles[1].number == 1,
+    "each battle numbered in the order fought at its place")
 check(math.abs(places[1].wx - (0 + 300 + 550) / 3) < 1e-9, "a place's middle is its battles'")
 
 -- The war record: results in order, the nemesis and mark, the biggest.
@@ -175,6 +178,13 @@ check(Report.Title(6, 0, "Goldshire") == "The Rout at Goldshire" and Report.Titl
     "one-sided")
 check(Report.Title(4, 9, "The Crossroads") == "The Battle of the Crossroads", "a place named The ...")
 check(Report.Title(3, 3, nil) == "A Battle", "no place")
+-- Several at one place are numbered in Roman numerals at the end (Jordan's call).
+check(Report.Title(4, 9, "Tarren Mill", 12) == "The Battle of Tarren Mill XII", "a numbered title")
+check(Report.Roman(1) == "I" and Report.Roman(4) == "IV" and Report.Roman(9) == "IX" and Report.Roman(14) == "XIV"
+    and Report.Roman(40) == "XL" and Report.Roman(1994) == "MCMXCIV", "Roman numerals")
+local alone, many = { battles = { 1 } }, { battles = { 1, 2, 3 } }
+check(Report.Number({ number = 1, place = alone }) == nil and Report.Number({ number = 3, place = many }) == 3,
+    "numbered only where its place has seen more than one")
 
 -- When: minutes of fighting on one day, dates across days.
 local day = os.time({ year = 2026, month = 11, day = 6, hour = 20 })
