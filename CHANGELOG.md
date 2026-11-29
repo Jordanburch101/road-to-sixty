@@ -29,6 +29,11 @@ broken and now works. Leave out internal changes. Sections are
   who killed you most there, who won, the casualties on each side, how the
   fight went kill by kill, and the honor. Click it to zoom in on each kill
   and death.
+- Places you fight over again and again, such as Tarren Mill, keep one
+  marker that grows with the fighting there: your crests at first, war
+  banners from three battles, gilded banners from ten. Hover over it for the
+  place's war record: who holds it, how each battle went, your nemesis
+  there, and every battle, each opening its own report when you hover it.
 - When the replay reaches the end of a battle, it pauses while the battle
   plays out: the marker springs up, its report opens, and the fight counts
   up kill by kill before showing who won. It plays at the same steady pace

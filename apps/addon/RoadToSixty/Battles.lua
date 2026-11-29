@@ -77,6 +77,20 @@ Battles.SWORDS = {
     { atlas = "questlog-questtypeicon-pvp" },
     { file = "Interface\\Icons\\Ability_DualWield", coords = { 0.08, 0.92, 0.08, 0.92 } },
 }
+-- The war banners a place with BANNER_AT battles or more shows in the
+-- crests' place (Jordan's pick of the mock-ups: the marker grows with the
+-- fighting there), gilded from GILDED_AT: the modern map's assault banners,
+-- else the classic battleground flags, else the PvP banner icons (names:
+-- the faction's part of the file name, where it is not the faction's own).
+Battles.BANNERS = {
+    { atlas = "%sAssaultsMapBanner" },
+    { file = "Interface\\WorldStateFrame\\%sFlag" },
+    { file = "Interface\\Icons\\INV_BannerPVP_%s", names = { Alliance = "02", Horde = "01" },
+        coords = { 0.08, 0.92, 0.08, 0.92 } },
+}
+Battles.BANNER_AT, Battles.GILDED_AT = 3, 10
+local BANNER, BANNER_AHEAD = 22, 28
+local GILT = "Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight"     -- the guild pop's glow
 
 local function HasAtlas(name)
     local ok, info = pcall(function() return C_Texture.GetAtlasInfo(name) end)
@@ -85,15 +99,16 @@ end
 
 function Battles.SetArt(texture, list, faction)
     for _, art in ipairs(list) do
+        local part = art.names and art.names[faction] or faction or ""
         if art.atlas then
-            local name = art.atlas:format(faction or "")
+            local name = art.atlas:format(part)
             if HasAtlas(name) then
                 texture:SetTexCoord(0, 1, 0, 1)
                 texture:SetAtlas(name)
                 return
             end
         else
-            texture:SetTexture(art.file:format(faction or ""))
+            texture:SetTexture(art.file:format(part))
             texture:SetTexCoord(unpack(art.coords or { 0, 1, 0, 1 }))
             return
         end
@@ -191,15 +206,19 @@ function Battles.Combine(battles, place, radius)
             end
             local n = #b.entries
             for _, entry in ipairs(b.entries) do best.entries[#best.entries + 1] = entry end
+            -- The battles inside, for a place's war record.
+            best.battles = best.battles or {}
+            for _, battle in ipairs(b.battles or { b }) do best.battles[#best.battles + 1] = battle end
             best.n, best.sx, best.sy = best.n + n, best.sx + x * n, best.sy + y * n
             best.x, best.y = best.sx / best.n, best.sy / best.n
             best.kills, best.deaths, best.honor = best.kills + b.kills, best.deaths + b.deaths, best.honor + b.honor
             best.first, best.last = math.min(best.first, b.first), math.max(best.last, b.last)
         end
     end
-    -- In time order, for the report's "how it went".
+    -- In time order, for the report's "how it went" and the war record's rows.
     for _, s in ipairs(shown) do
         if s.n > 0 then table.sort(s.entries, function(a, c) return a.t < c.t end) end
+        table.sort(s.battles, function(a, c) return a.first < c.first end)
     end
     return shown
 end
@@ -239,6 +258,36 @@ function Battles.Scenes(list)
         if #s.entries >= Battles.MIN_FIGHTS then kept[#kept + 1] = s end
     end
     return kept
+end
+
+-- Where battles keep happening (Jordan: repeated wars at Tarren Mill would
+-- bury it in markers): each battle joins the place whose middle is nearest
+-- within PLACE_YARDS on its continent, whenever it was fought, the place's
+-- middle weighted by its battles' kills and deaths. Each place { c, wx, wy,
+-- battles } shows as one marker whose look grows with its battles
+-- (DrawMarker), its hover the war record (WarRecord.lua).
+local PLACE_YARDS = 600
+
+function Battles.Places(list)
+    local result = {}
+    for _, s in ipairs(list) do
+        local best, bestD = nil, PLACE_YARDS * PLACE_YARDS
+        for _, p in ipairs(result) do
+            if p.c == s.c then
+                local d = (p.wx - s.wx) ^ 2 + (p.wy - s.wy) ^ 2
+                if d <= bestD then best, bestD = p, d end
+            end
+        end
+        if not best then
+            best = { c = s.c, wx = s.wx, wy = s.wy, n = 0, sx = 0, sy = 0, battles = {} }
+            result[#result + 1] = best
+        end
+        best.battles[#best.battles + 1] = s
+        local n = #s.entries
+        best.n, best.sx, best.sy = best.n + n, best.sx + s.wx * n, best.sy + s.wy * n
+        best.wx, best.wy = best.sx / best.n, best.sy / best.n
+    end
+    return result
 end
 
 -- The one counted most; ties go to the one reached first.
@@ -285,6 +334,7 @@ local layer
 local entries = {}
 local known                 -- Battles.Known's, made when first asked after a Rebuild
 local scenes                -- Battles.ReplayScenes', likewise
+local places                -- Battles.ReplayPlaces', likewise
 local frames = {}
 
 -- parent: the map's marker overlay. The battles sit at its markers' level.
@@ -303,13 +353,19 @@ function Battles:Rebuild(toContent)
     events = Battles.WithTest(events)       -- /rts battletest's made-up fights (below)
     --@end-debug@
     entries = Battles.Collect(events, toContent or {}, ns.Deaths.OwnNames())
-    known, scenes = nil, nil
+    known, scenes, places = nil, nil, nil
 end
 
 -- The journey's battles for the replay (Battles.Scenes), made when first asked.
 function Battles.ReplayScenes()
     scenes = scenes or Battles.Scenes(entries)
     return scenes
+end
+
+-- The journey's places (Battles.Places), made when first asked.
+function Battles.ReplayPlaces()
+    places = places or Battles.Places(Battles.ReplayScenes())
+    return places
 end
 
 -- What the journey saw of each player it fought, by name, the latest: a
@@ -327,8 +383,16 @@ end
 
 -- Hovering a battle opens its report (BattleReport.lua); not while the
 -- replay plays one through, which has the report then.
+-- A place with several battles opens its war record instead (WarRecord.lua),
+-- which stays while the mouse is over it, to hover its battles.
 local function ShowReport(f)
-    if not Battles.playing then ns.BattleReport:Show(f, f.battle) end
+    if Battles.playing then return end
+    local b = f.battle
+    if b.battles and #b.battles > 1 then
+        ns.WarRecord:Show(f, b)
+    else
+        ns.BattleReport:Show(f, b.battles and b.battles[1] or b)
+    end
 end
 
 local function HideReport()
@@ -360,6 +424,13 @@ end
 -- them. BattleScene.lua makes its own for the replay.
 function Battles.MakeMarker(parent)
     local f = CreateFrame("Frame", nil, parent)
+    -- A gilded place's warm light behind its banners.
+    f.gilt = f:CreateTexture(nil, "BACKGROUND")
+    f.gilt:SetTexture(GILT)
+    f.gilt:SetBlendMode("ADD")
+    f.gilt:SetVertexColor(1, 0.8, 0.3, 0.9)
+    f.gilt:SetSize(64, 64)
+    f.gilt:SetPoint("CENTER")
     f.swords = f:CreateTexture(nil, "ARTWORK", nil, 2)
     f.swords:SetSize(SWORDS, SWORDS)
     f.swords:SetPoint("CENTER")
@@ -396,13 +467,21 @@ end
 
 -- Draws one battle (faction: the journey's, "Alliance" or "Horde"): the
 -- crests, the side ahead larger (neither when even); the score.
+-- A place's battles (b.battles; one when it has none) set its look: the
+-- crests, then the war banners from BANNER_AT, gilded from GILDED_AT.
 function Battles.DrawMarker(f, b, faction)
     local enemy = Battles.Enemy(faction)
-    Battles.SetArt(f.mine, Battles.CRESTS, faction)
-    Battles.SetArt(f.theirs, Battles.CRESTS, enemy)
+    local count = b.battles and #b.battles or 1
+    local banners = count >= Battles.BANNER_AT
+    local art = banners and Battles.BANNERS or Battles.CRESTS
+    Battles.SetArt(f.mine, art, faction)
+    Battles.SetArt(f.theirs, art, enemy)
     Battles.SetArt(f.swords, Battles.SWORDS)
-    local mine = b.kills > b.deaths and CREST_AHEAD or CREST
-    local theirs = b.deaths > b.kills and CREST_AHEAD or CREST
+    f.gilt:SetShown(count >= Battles.GILDED_AT)
+    local small, ahead = CREST, CREST_AHEAD
+    if banners then small, ahead = BANNER, BANNER_AHEAD end
+    local mine = b.kills > b.deaths and ahead or small
+    local theirs = b.deaths > b.kills and ahead or small
     f.mine:SetSize(mine, mine)
     f.theirs:SetSize(theirs, theirs)
     local colors = Battles.COLORS
@@ -432,27 +511,40 @@ function Battles:Place(now, zoom, toCanvas)
     if zoom < Battles.HIDE_ZOOM then
         local kills, deaths = ns.FilterShown("worldPvP"), ns.FilterShown("pvpDeaths")
         local faction = Battles.Faction() or "Alliance"
-        -- Each battle (Battles.Scenes, the same at any zoom) as far as it
-        -- shows: what the replay has reached, in the date range and the
-        -- filters. Its kills and deaths stay under it all the same.
+        -- Each place (Battles.Places), with each of its battles (the same
+        -- at any zoom) as far as it shows: what the replay has reached, in
+        -- the date range and the filters. Their kills and deaths stay under
+        -- it all the same.
         local showing = {}
-        for _, s in ipairs(Battles.ReplayScenes()) do
-            local part = { entries = {}, kills = 0, deaths = 0, honor = 0, cx = 0, cy = 0 }
-            for _, entry in ipairs(s.entries) do
-                covered[entry.e] = true
-                if entry.t <= now and ns.Range:Has(entry.t) and (entry.kill and kills or entry.death and deaths) then
-                    part.entries[#part.entries + 1] = entry
-                    part.kills = part.kills + (entry.kill and 1 or 0)
-                    part.deaths = part.deaths + (entry.death and 1 or 0)
-                    part.honor = part.honor + (entry.honor or 0)
-                    part.cx, part.cy = part.cx + entry.x, part.cy + entry.y
-                    part.first, part.last = part.first or entry.t, entry.t
+        for _, place in ipairs(Battles.ReplayPlaces()) do
+            local here = { battles = {}, entries = {}, kills = 0, deaths = 0, honor = 0, cx = 0, cy = 0 }
+            for _, s in ipairs(place.battles) do
+                local part = { entries = {}, kills = 0, deaths = 0, honor = 0 }
+                for _, entry in ipairs(s.entries) do
+                    covered[entry.e] = true
+                    if entry.t <= now and ns.Range:Has(entry.t) and (entry.kill and kills or entry.death and deaths) then
+                        part.entries[#part.entries + 1] = entry
+                        part.kills = part.kills + (entry.kill and 1 or 0)
+                        part.deaths = part.deaths + (entry.death and 1 or 0)
+                        part.honor = part.honor + (entry.honor or 0)
+                        part.first, part.last = part.first or entry.t, entry.t
+                    end
+                end
+                if #part.entries > 0 and not Playing(s) then
+                    for _, entry in ipairs(part.entries) do
+                        here.entries[#here.entries + 1] = entry
+                        here.cx, here.cy = here.cx + entry.x, here.cy + entry.y
+                    end
+                    here.battles[#here.battles + 1] = part
+                    here.kills, here.deaths = here.kills + part.kills, here.deaths + part.deaths
+                    here.honor = here.honor + part.honor
+                    here.first, here.last = math.min(here.first or part.first, part.first), part.last
                 end
             end
-            local n = #part.entries
-            if n > 0 and not Playing(s) then
-                part.cx, part.cy = part.cx / n, part.cy / n
-                showing[#showing + 1] = part
+            local n = #here.entries
+            if #here.battles > 0 then
+                here.cx, here.cy = here.cx / n, here.cy / n
+                showing[#showing + 1] = here
             end
         end
         local battles = Battles.Combine(showing, function(b) return toCanvas(b.cx, b.cy) end, RADIUS)
@@ -486,9 +578,11 @@ end
 -- a single kill or death (below MIN_FIGHTS: no battle, only their markers
 -- zoomed in). The places come from the path, not from where a
 -- zone was entered: that position can be from before a hearthstone or boat.
+-- (repeats: more battles at the place, a day apart: the first place's twelve
+-- in all are gilded, the second's four show banners)
 local TEST_PLANS = {
-    { kills = 18, deaths = 7, near = { kills = 5, deaths = 2 } },
-    { kills = 4, deaths = 9 },
+    { kills = 18, deaths = 7, near = { kills = 5, deaths = 2 }, repeats = 10 },
+    { kills = 4, deaths = 9, repeats = 3 },
     { kills = 6, deaths = 1 },
     { kills = 2, deaths = 3 },
     { kills = 1, deaths = 0 },
@@ -641,6 +735,12 @@ ns.Command("battletest", "show made-up world PvP battles on the zoomed-out map, 
                 local near = place.near
                 local dx, dy = near and near.x - place.x or 300, near and near.y - place.y or 0
                 TestFight(made, place, dx, dy, place.t + 3600, plan.near.kills, plan.near.deaths)
+            end
+            -- The place fought over again on later days (its war record, the
+            -- banners and the gilding).
+            for day = 1, plan.repeats or 0 do
+                TestFight(made, place, math.random(-150, 150), math.random(-150, 150), place.t + day * 86400,
+                    math.random(1, 9), math.random(0, 7))
             end
             local info = C_Map and C_Map.GetMapInfo(place.zone)
             names[#names + 1] = ("%s (%d-%d)"):format(info and info.name or tostring(place.zone),

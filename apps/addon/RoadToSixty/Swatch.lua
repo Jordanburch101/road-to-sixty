@@ -57,6 +57,18 @@ local SECTIONS = {
         { "file", "Interface\\TargetingFrame\\UI-PVP-Alliance", label = "Classic badge", coords = { 0, 0.62, 0, 0.62 } },
         { "file", "Interface\\TargetingFrame\\UI-PVP-Horde", label = "Classic badge", coords = { 0, 0.62, 0, 0.62 } },
     } },
+    -- The war banners of a place fought over again and again (Battles.lua's
+    -- BANNERS, in its order), in the crests' place.
+    { "War banner", {
+        { "atlas", "AllianceAssaultsMapBanner", label = "Assault banner (now)" },
+        { "atlas", "HordeAssaultsMapBanner", label = "Assault banner" },
+        { "file", "Interface\\WorldStateFrame\\AllianceFlag", label = "BG flag" },
+        { "file", "Interface\\WorldStateFrame\\HordeFlag", label = "BG flag" },
+        { "file", "Interface\\Icons\\INV_BannerPVP_02", label = "Banner icon", crop = true },
+        { "file", "Interface\\Icons\\INV_BannerPVP_01", label = "Banner icon", crop = true },
+        { "atlas", "poi-alliance", label = "Map POI" },
+        { "atlas", "poi-horde", label = "Map POI" },
+    } },
     -- The crossed swords between them (Battles.lua's SWORDS).
     { "Crossed swords", {
         { "atlas", "questlog-questtypeicon-pvp", label = "Quest PvP (now)" },

@@ -17,7 +17,8 @@ wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 -- (the drawing part calls the game only when the map uses it)
 assert(loadfile("RoadToSixty/Battles.lua"))("RoadToSixty", ns)
 assert(loadfile("RoadToSixty/BattleReport.lua"))("RoadToSixty", ns)
-local Battles, Report = ns.Battles, ns.BattleReport
+assert(loadfile("RoadToSixty/WarRecord.lua"))("RoadToSixty", ns)
+local Battles, Report, War = ns.Battles, ns.BattleReport, ns.WarRecord
 
 -- Content units are world yards / 10 on continent 0; continent 1 is not on the map.
 local toContent = { [0] = function(x, y) return x / 10, y / 10 end }
@@ -93,6 +94,33 @@ local scenes = Battles.Scenes({
 })
 check(#scenes == 1 and scenes[1].kills == 3 and scenes[1].deaths == 1 and scenes[1].first == 0 and scenes[1].last == 180
     and scenes[1].honor == 30, "the replay's battles: by place and time, four or more: " .. #scenes)
+
+-- Places: battles fought within 600 yards of each other, whenever, are one
+-- place (Jordan: repeated wars at Tarren Mill); another continent or far off
+-- is another.
+local function Scene(t, wx, c) return { t = t, first = t, c = c or 0, wx = wx, wy = 0, entries = { {}, {}, {}, {} } } end
+local places = Battles.Places({ Scene(0, 0), Scene(86400, 300), Scene(9e5, 550), Scene(100, 5000), Scene(200, 0, 1) })
+check(#places == 3 and #places[1].battles == 3, "three battles weeks apart at one place, one far off, one elsewhere: "
+    .. #places)
+check(math.abs(places[1].wx - (0 + 300 + 550) / 3) < 1e-9, "a place's middle is its battles'")
+
+-- The war record: results in order, the nemesis and mark, the biggest.
+local function Fought(kills, deaths, killer, victim)
+    local list = {}
+    for i = 1, kills do list[#list + 1] = { t = i, kill = true, name = victim } end
+    for i = 1, deaths do list[#list + 1] = { t = 50 + i, death = true, name = killer } end
+    return { kills = kills, deaths = deaths, first = 0, entries = list }
+end
+local war = { battles = { Fought(3, 2, "Gorehowl", "Zuljin"), Fought(2, 3, "Gorehowl", "Ann"), Fought(9, 5, "Rexxar", "Zuljin"),
+    Fought(3, 3, "Gorehowl", "Bob"), Fought(4, 1, "Cy", "Zuljin") } }
+local wf = War.Facts(war)
+check(wf.won == 3 and wf.lost == 1 and wf.even == 1 and table.concat(wf.results, ",") == "won,lost,won,even,won",
+    "each battle's result, in order")
+check(wf.killer.name == "Gorehowl" and wf.killer.count == 8 and wf.victim.name == "Zuljin" and wf.victim.count == 16,
+    "the nemesis and the mark across the place's battles")
+check(wf.biggest == war.battles[3], "the biggest battle")
+check(War.Title(war, "Tarren Mill") == "The War for Tarren Mill" and War.Title({ battles = { 1, 2 } }, "The Crossroads")
+    == "Battles at the Crossroads", "a war from five battles, fewer are battles at the place")
 
 -- The summary: the zone most of it was in, who was killed most, who killed most.
 local battles = Battles.Scenes(entries)

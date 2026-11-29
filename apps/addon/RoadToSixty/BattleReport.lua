@@ -418,6 +418,15 @@ local function DressAt(b, t)
     end
 end
 
+-- Where battle b was fought: the area's name (or the zone's), and the
+-- zone's map info (or nil). The war record names its place by it too.
+function BattleReport.PlaceName(b)
+    local summary = ns.Battles.Summary(b)
+    local zone = summary.zone and C_Map and C_Map.GetMapInfo(summary.zone)
+    local area = zone and AreaName(b, zone)
+    return area or zone and zone.name, zone, area
+end
+
 local function Describe(who, faction)
     if not who.class then return FactionName(faction) end
     local race = who.race and (RACE_NAMES[who.race] or who.race)
@@ -466,7 +475,9 @@ end
 -- laid out for the whole battle, so nothing moves as it plays, with only
 -- its first upTo kills and deaths counted, the verdict and plates left for
 -- BattleReport:Reveal, and no click to zoom.
-function BattleReport:Show(f, b, upTo)
+-- beside: the war record (WarRecord.lua), when f is one of its rows: the
+-- report opens to its right, above it, rather than above f.
+function BattleReport:Show(f, b, upTo, beside)
     if not frame then Build() end
     owner = f
     local Battles = ns.Battles
@@ -475,13 +486,11 @@ function BattleReport:Show(f, b, upTo)
     local facts = BattleReport.Facts(b, Battles.Known(), enemy)
     local part = upTo and Prefix(b, upTo) or b
     local now = upTo and BattleReport.Facts(part, Battles.Known(), enemy) or facts
-    local summary = Battles.Summary(b)
-    local zone = summary.zone and C_Map and C_Map.GetMapInfo(summary.zone)
     local y = -PAD - 2
 
     -- Named after the area it was fought in, the zone under it; or the zone.
-    local area = zone and AreaName(b, zone)
-    ui.title:SetText(BattleReport.Title(b.kills, b.deaths, area or zone and zone.name))
+    local place, zone, area = BattleReport.PlaceName(b)
+    ui.title:SetText(BattleReport.Title(b.kills, b.deaths, place))
     ui.title:SetPoint("TOP", 0, y)
     y = y - ui.title:GetStringHeight() - 1
     local when = BattleReport.When(b.first, b.last)
@@ -627,7 +636,12 @@ function BattleReport:Show(f, b, upTo)
     frame:SetAlpha(1)
     frame:SetHeight(-y)
     frame:ClearAllPoints()
-    frame:SetPoint("BOTTOMLEFT", f, "TOPRIGHT", 6, 0)
+    if beside then
+        frame:SetPoint("TOPLEFT", beside, "TOPRIGHT", 4, 0)
+        frame:SetFrameLevel(beside:GetFrameLevel() + 20)
+    else
+        frame:SetPoint("BOTTOMLEFT", f, "TOPRIGHT", 6, 0)
+    end
     frame:Show()
 end
 
