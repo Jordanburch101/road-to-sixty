@@ -222,6 +222,26 @@ Range:Set("session", clock)
 check(not Range:LevelsChanged({ [9] = { t = 1 } }), "other modes don't follow levels")
 Range:SetJourney("me", joined, levels)
 
+-- 14. A level's snapshot can be taken late (at the next login on a PC
+-- that missed the level up), so a level starts at its "lvl" event when
+-- there is one, as the replay bar's level bands do.
+local lateLevels = { [1] = { t = 100 }, [2] = { t = 5000 }, [3] = { t = 9000 } }
+local lvlEvents = { { 100, "on" }, { 1000, "lvl", 0, 0, 0, 2 }, { 3000, "lvl", 0, 0, 0, 3 }, { 4000, "lvl", 0, 0, 0, 3 } }
+Range:SetJourney("late", joined, lateLevels, false, lvlEvents)
+Range:Set("all", 9999)
+Range:Set("level", 9999)
+check(Range.from == 3000, "level 3 starts at its first level up, not its late snapshot, got " .. tostring(Range.from))
+Range:SetEnd("from", 1, 9999)
+Range:SetEnd("to", 1, 9999)
+check(Range.from == 100 and Range.to == 999, "level 1 ends a second before the level up to 2, got " .. tostring(Range.to))
+Range:SetEnd("to", 2, 9999)
+check(Range.to == 2999, "level 2 ends a second before the level up to 3")
+Range:SetJourney("late2", joined, lateLevels, false, { { 50, "lvl", 0, 0, 0, "x" }, { "soon", "lvl", 0, 0, 0, 2 } })
+Range:Set("all", 9999)
+Range:Set("level", 9999)
+check(#Range:Entries() == 3 and Range:Entries()[2][1] == 5000, "a junk level up is left out, the snapshot used")
+Range:SetJourney("me", joined, levels)
+
 -- Phases: levelling up to the cap, the endgame after it, and with a range both.
 Range:SetCap(midnight - DAY)
 Range:SetPhase("end", clock)

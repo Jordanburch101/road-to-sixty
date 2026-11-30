@@ -19,10 +19,11 @@ local _, ns = ...
 --                           as GearTimeline.Sessions gives them) with those
 --                           that start within gap seconds of the last one's
 --                           end joined into it: a /reload logs off and on
---   Range:SetJourney(id, sessions, levels, live)  the lists of the journey
---                           shown: sessions joined, levels = view.levels,
---                           live = the player's own, whose last session is
---                           still going on. Another journey than the last
+--   Range:SetJourney(id, sessions, levels, live, events)  the lists of the
+--                           journey shown: sessions joined, levels =
+--                           view.levels, live = the player's own, whose last
+--                           session is still going on, events = view.events
+--                           (its "lvl" events say when each level began). Another journey than the last
 --                           puts both ends back on its latest entry
 --   Range:Set(key, now)     one of the MODES keys; another mode than the
 --                           last puts both ends on its latest entry. The
@@ -116,11 +117,22 @@ local function SessionList(sessions)
     return list
 end
 
-local function LevelList(levels)
+-- A level starts at its first "lvl" event: its snapshot is taken late when
+-- a PC that missed the level up takes one at its next login (Journal.lua).
+-- The snapshot's time is the fallback, for level 1 and levels from before
+-- the journal had level ups.
+local function LevelList(levels, events)
+    local first = {}
+    for _, e in ipairs(events or {}) do
+        local t, level = e[1], e[6]
+        if e[2] == "lvl" and type(t) == "number" and type(level) == "number" and not first[level] then
+            first[level] = t
+        end
+    end
     local reached = {}
     for level, snap in pairs(levels or {}) do
         if type(level) == "number" and type(snap) == "table" and type(snap.t) == "number" then
-            reached[#reached + 1] = { level, snap.t }
+            reached[#reached + 1] = { level, first[level] or snap.t }
         end
     end
     table.sort(reached, function(a, b) return a[1] < b[1] end)
@@ -149,12 +161,12 @@ local function DayList(sessions)
     return list
 end
 
-function Range:SetJourney(id, sessions, levels, live)
+function Range:SetJourney(id, sessions, levels, live, events)
     if id ~= self.journey then
         self.journey = id
         self.ends = {}
     end
-    self.lists = { session = SessionList(sessions), level = LevelList(levels), date = DayList(sessions) }
+    self.lists = { session = SessionList(sessions), level = LevelList(levels, events), date = DayList(sessions) }
     -- The player's session in progress runs on to now, as the current level
     -- and today do, so a refresh keeps it live without new lists. Set after
     -- its label and the days are made from where it had got to.
