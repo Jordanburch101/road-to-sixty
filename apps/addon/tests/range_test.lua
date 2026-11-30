@@ -197,6 +197,31 @@ Range:Set("level", clock)
 check(#Range:Entries() == 1, "only numeric levels with numeric times, got " .. #Range:Entries())
 Range:SetJourney("me", joined, levels)
 
+-- 12. The player's own session in progress runs on to now, with no new
+-- lists: LiveMap only refreshes the range, every quarter second.
+Range:SetJourney("live", joined, levels, true)
+Range:Set("all", clock)
+Range:Set("session", clock)
+local liveKey = Range:CacheKey()
+Range:Refresh(clock + 1)
+check(Range.toNow and Range:Has(clock + 1) and Range:CacheKey() == liveKey, "this session runs on to now")
+check(not Range:Entries()[2][3]:find("inf"), "its label keeps the length it had, got " .. Range:Entries()[2][3])
+check(#Range.lists.date == 3, "the days played are counted as before")
+Range:SetJourney("me", joined, levels)
+
+-- 13. A level up while the map is open: the levels shown need new lists,
+-- which LiveMap asks for by building the map again, once.
+Range:SetJourney("me", joined, levels)
+Range:Set("level", clock)
+check(not Range:LevelsChanged(levels), "no level up, nothing to build")
+local up = { [1] = levels[1], [2] = levels[2], [3] = levels[3], [4] = { t = clock + 60 } }
+check(Range:LevelsChanged(up), "a level up while showing levels")
+Range:SetJourney("me", joined, up)
+check(not Range:LevelsChanged(up), "built again once, then settled")
+Range:Set("session", clock)
+check(not Range:LevelsChanged({ [9] = { t = 1 } }), "other modes don't follow levels")
+Range:SetJourney("me", joined, levels)
+
 -- Phases: levelling up to the cap, the endgame after it, and with a range both.
 Range:SetCap(midnight - DAY)
 Range:SetPhase("end", clock)

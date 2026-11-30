@@ -19,16 +19,19 @@ local _, ns = ...
 --                           as GearTimeline.Sessions gives them) with those
 --                           that start within gap seconds of the last one's
 --                           end joined into it: a /reload logs off and on
---   Range:SetJourney(id, sessions, levels)  the lists of the journey shown:
---                           sessions joined, levels = view.levels. Another
---                           journey than the last puts both ends back on
---                           its latest entry
+--   Range:SetJourney(id, sessions, levels, live)  the lists of the journey
+--                           shown: sessions joined, levels = view.levels,
+--                           live = the player's own, whose last session is
+--                           still going on. Another journey than the last
+--                           puts both ends back on its latest entry
 --   Range:Set(key, now)     one of the MODES keys; another mode than the
 --                           last puts both ends on its latest entry. The
 --                           bounds are worked out from now (ns.Now() if
 --                           not given), cut to the phase
 --   Range:SetEnd(which, i, now)  "from" or "to" to entry i (nil = latest);
 --                           the other end moves along when they would cross
+--   Range:LevelsChanged(levels)  true while showing levels when levels holds
+--                           a level the lists don't: build them again
 --   Range:Entries()         the mode's list: { from, to, label, short }
 --   Range:EndIndex(which)   the index an end is on, latest worked out
 --   Range:RawBounds(now)    from and to before the phase cut; nil for all time
@@ -146,12 +149,23 @@ local function DayList(sessions)
     return list
 end
 
-function Range:SetJourney(id, sessions, levels)
+function Range:SetJourney(id, sessions, levels, live)
     if id ~= self.journey then
         self.journey = id
         self.ends = {}
     end
     self.lists = { session = SessionList(sessions), level = LevelList(levels), date = DayList(sessions) }
+    -- The player's session in progress runs on to now, as the current level
+    -- and today do, so a refresh keeps it live without new lists. Set after
+    -- its label and the days are made from where it had got to.
+    local list = self.lists.session
+    if live and #list > 0 then list[#list][2] = math.huge end
+end
+
+-- Whether levels shows a different set of levels than levels holds now (a
+-- level up while the map is open), so the lists must be made again.
+function Range:LevelsChanged(levels)
+    return self.key == "level" and #LevelList(levels) ~= #(self.lists.level or {})
 end
 
 function Range:Entries()

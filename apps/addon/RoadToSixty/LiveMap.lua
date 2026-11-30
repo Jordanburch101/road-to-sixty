@@ -295,6 +295,8 @@ function LiveMap:Update(elapsed)
         local key = ns.Range:CacheKey()
         ns.Range:Refresh()
         if ns.Range:CacheKey() ~= key then rebuildWanted = true end
+        -- A level up while levels are shown: their lists are made again.
+        if ns.Range:LevelsChanged(ns.view.levels) then rebuildWanted = true end
         if not rebuildWanted then
             local box = Catch(state)
             if box then inner.PointsAdded(box) end

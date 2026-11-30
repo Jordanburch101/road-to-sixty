@@ -4233,7 +4233,8 @@ function Map:OpenNow(keep)
     local events = ns.view.events or {}
     local finish = ns.view == ns.char and ns.Now() or (events[#events] and events[#events][1] or 0)
     ns.Range:SetJourney(ns.view.journeyId or ns.view,
-        ns.Range.JoinSessions(ns.GearTimeline.Sessions(events, finish), ns.db.sessionGap * 60), ns.view.levels)
+        ns.Range.JoinSessions(ns.GearTimeline.Sessions(events, finish), ns.db.sessionGap * 60), ns.view.levels,
+        ns.view == ns.char)
     ns.Range:Refresh()
     ns.RangeBar:Update()
     frame.phaseButton:SetShown(ns.Range.capAt ~= nil)
