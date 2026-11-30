@@ -4143,38 +4143,15 @@ local function CreateWindow()
     gearButton:SetPoint("LEFT", terrainButton, "RIGHT", 4, 0)
     gearButton:SetText(ns.db.showGear and "Gear card: On" or "Gear card: Off")
 
-    -- The date range shown (Range.lua, #66): a menu of the presets, or on a
-    -- client without the menu, each click the next one. Choosing one opens
-    -- the map again on it.
-    local rangeButton = CreateButton(104, ns.Range:Label(), function(self)
-        local function Choose(key)
-            ns.Range:Set(key)
-            self:SetText(ns.Range:Label())
-            Map:Open()
-        end
-        if MenuUtil and MenuUtil.CreateContextMenu then
-            MenuUtil.CreateContextMenu(self, function(_, root)
-                for _, preset in ipairs(ns.Range.PRESETS) do
-                    root:CreateRadio(preset[2], function() return ns.Range.key == preset[1] end,
-                        function() Choose(preset[1]) end)
-                end
-            end)
-        else
-            local presets = ns.Range.PRESETS
-            for k, preset in ipairs(presets) do
-                if preset[1] == ns.Range.key then
-                    Choose(presets[k % #presets + 1][1])
-                    break
-                end
-            end
-        end
-    end)
-    rangeButton:SetPoint("LEFT", speedButton, "RIGHT", 4, 0)
+    -- The range shown (Range.lua, RangeBar.lua): the mode, and From and To
+    -- for a stretch. Any change opens the map again on it.
+    local rangeBar = ns.RangeBar:Create(frame, CreateButton, function() Map:Open() end)
+    rangeBar:SetPoint("LEFT", speedButton, "RIGHT", 4, 0)
 
     CreateScrub()
 
     infoText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    infoText:SetPoint("LEFT", rangeButton, "RIGHT", 14, 0)
+    infoText:SetPoint("LEFT", rangeBar, "RIGHT", 14, 0)
     infoText:SetJustifyH("LEFT")
 
     -- The phase shown in every mode (Range.lua): the whole journey, levelling
@@ -4252,12 +4229,18 @@ function Map:OpenNow(keep)
     local ok, cap = pcall(GetMaxPlayerLevel)
     local capSnapshot = ns.view.levels and ns.view.levels[ok and type(cap) == "number" and cap >= 60 and cap or 60]
     ns.Range:SetCap(capSnapshot and capSnapshot.t)
+    -- Sessions run to now on this character; another's end at its last event.
+    local events = ns.view.events or {}
+    local finish = ns.view == ns.char and ns.Now() or (events[#events] and events[#events][1] or 0)
+    ns.Range:SetJourney(ns.view.journeyId or ns.view,
+        ns.Range.JoinSessions(ns.GearTimeline.Sessions(events, finish), ns.db.sessionGap * 60), ns.view.levels)
     ns.Range:Refresh()
+    ns.RangeBar:Update()
     frame.phaseButton:SetShown(ns.Range.capAt ~= nil)
     frame.phaseButton:SetText(ns.Range:PhaseLabel())
     local view = ns.view
-    -- The range's start moves only at midnight (Range.lua), and an end at
-    -- now is left out, so the cache holds through the day.
+    -- The range's start moves only as the journey grows (Range.lua), and an
+    -- end at now is left out, so the cache holds meanwhile.
     local journey = table.concat({ tostring(view), ns.Range:CacheKey(), #view.segments,
         ns.Recorder.stored,
         #view.events, view.kills and #view.kills.d or 0, view.totals and view.totals.kills or 0,
@@ -4575,6 +4558,11 @@ function Map:ApplySettings()
     if frame:IsShown() then
         ApplyView()
     end
+end
+
+-- Opens the map again if it is showing, for a setting that changes the range.
+function Map:Reopen()
+    if frame and frame:IsShown() then self:Open() end
 end
 
 function Map:Toggle()
