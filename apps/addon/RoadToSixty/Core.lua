@@ -86,6 +86,7 @@ local defaults = {
     gearBars = "classic",   -- the gear screen's item bars: classic, glow, edges, both or comet (GearScreen.BAR_STYLES)
     friends = {},       -- friends and their synced journeys, see Friends.lua
     autoSync = 0,       -- minutes between automatic syncs with friends; 0 is off
+    sessionGap = 5,     -- minutes from a logout to the next login that still make one session (Range.lua, #70)
 }
 
 -- Layout of RoadToSixtyCharDB; bump it at every change to what is saved

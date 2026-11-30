@@ -51,6 +51,9 @@ check(current == 4, "a new character is on layout 4, got " .. tostring(current))
 check(ns.char.clockFrom == nil, "a new journey has no PC clock part")
 check(ns.char.addon == "9.9.9", "the addon version is saved")
 check(ns.Now() == 2000, "ns.Now reads the realm's clock")
+check(ns.db.sessionGap == 5, "sessions join within 5 minutes by default")
+ns = Load(nil, { greet = false })
+check(ns.db.sessionGap == 5 and ns.db.greet == false, "an older account file gains the default and keeps its own")
 
 -- 2. A file from layout 1 is upgraded, keeping its data, and marks when it
 -- moved to the realm's clock.
