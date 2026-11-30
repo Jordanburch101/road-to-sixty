@@ -48,64 +48,156 @@ local function Same(a, b)
 end
 local before = Snapshot(paths)
 
--- 2. Today: from the player's midnight to now.
-Range:Set("today")
-check(Range.from == midnight and Range.to == clock, "today starts at midnight")
-check(not Range:Has(midnight - 1) and Range:Has(midnight) and Range:Has(clock) and not Range:Has(clock + 1), "today's bounds")
-check(Range:Label() == "Today", "label")
+-- A made-up journey: three play sessions, the last two a /reload apart,
+-- and the levels reached.
+local H = 3600
+local events = {
+    { midnight - 2 * DAY + 10 * H, "on" }, { midnight - 2 * DAY + 12 * H, "off" },  -- two days ago
+    { midnight - 3600, "on" }, { midnight + 60, "off" },                            -- over last midnight
+    { midnight + 120, "on" }, { clock, "lvl" },                                     -- a /reload, still on
+}
+local raw = {   -- as GearTimeline.Sessions gives them for these events, finish = clock
+    { midnight - 2 * DAY + 10 * H, midnight - 2 * DAY + 12 * H, 0 },
+    { midnight - 3600, midnight + 60, 0 },
+    { midnight + 120, clock, 0 },
+}
+local levels = {
+    [1] = { t = midnight - 2 * DAY + 10 * H },
+    [2] = { t = midnight - 2 * DAY + 11 * H },
+    [3] = { t = midnight + 600 },
+    bad = { t = 5 },             -- not a level: left out
+}
+
+-- 2. Sessions a /reload apart join into one; a longer gap does not.
+local joined = Range.JoinSessions(raw, 5 * 60)
+check(#joined == 2 and joined[2][1] == midnight - 3600 and joined[2][2] == clock, "a /reload joins two sessions")
+check(#Range.JoinSessions(raw, 59) == 3, "a gap longer than the setting keeps them apart")
+check(#Range.JoinSessions({}, 300) == 0, "no sessions")
+check(raw[2][2] == midnight + 60, "joining changes none of the sessions given")
+Range:SetJourney("me", joined, levels)
+
+-- 3. Sessions: both ends start on the latest, which runs to now.
+Range:Set("session", clock)
+check(Range.from == midnight - 3600 and Range.to == clock and Range.toNow, "this session, to now")
+check(Range:Label() == "Session #2" and Range:ModeLabel() == "Sessions", "the session's label")
 local trimmed = Range:TrimPaths(paths)
-check(#trimmed == 2, "two paths reach into today, got " .. #trimmed)
-check(trimmed[1] ~= paths[1] and #trimmed[1].x == 1 and trimmed[1].x[1] == 3, "a path cut to its points in today")
+check(#trimmed == 2 and #trimmed[1].x == 2 and trimmed[1].x[1] == 2, "a path cut to its points in the session")
 check(Same(paths, before), "trimming changes none of the paths")
 check(trimmed[2].j == "h" and #trimmed[2].x == 2, "a path wholly inside keeps its jump")
+Range:SetEnd("from", 1, clock)
+check(Range.from == midnight - 2 * DAY + 10 * H and Range.to == clock, "from the first session")
+check(Range:Label() == "Sessions #1 to #2" and Range:Key() == "session:1-2|all", "the label and the key")
+Range:SetEnd("to", 1, clock)
+check(Range.to == midnight - 2 * DAY + 12 * H and not Range.toNow, "to the first session's end")
+check(not Range:Has(midnight), "nothing after the end")
+-- A From after To brings To along, and To before From brings From.
+Range:SetEnd("from", 2, clock)
+check(Range:EndIndex("to") == 2, "To moves up to From")
+Range:SetEnd("to", 1, clock)
+check(Range:EndIndex("from") == 1, "From moves down to To")
 
--- 3. Yesterday: the whole day before, not today.
-Range:Set("yesterday")
-check(Range.from == midnight - DAY and Range.to == midnight - 1, "yesterday is the day before midnight")
-trimmed = Range:TrimPaths(paths)
-check(#trimmed == 1 and #trimmed[1].x == 1 and trimmed[1].x[1] == 2 and trimmed[1].j == nil, "only yesterday's point, no jump into it")
+-- 4. Latest moves on: a new session after this one.
+Range:Set("all", clock)
+Range:Set("session", clock)
+local grown = Range.JoinSessions({ raw[1], raw[2], raw[3], { clock + 2 * H, clock + 3 * H, 0 } }, 300)
+Range:SetJourney("me", grown, levels)
+Range:Refresh(clock + 3 * H)
+check(Range.from == clock + 2 * H and Range:Label() == "Session #3", "this session follows a new login")
 
--- 4. Last 7 and 30 days: today and the days before it, from a midnight, so
--- the start moves only once a day; and Refresh after the clock moves on.
-Range:Set("week")
--- Midnights by the calendar: a clock change in between makes a day 23 or 25 hours.
-local function MidnightOf(day) return os.time({ year = 2026, month = 10, day = day, hour = 0 }) end
-check(Range.from == MidnightOf(22 - 6) and Range.to == clock, "last 7 days from midnight six days back")
-Range:Set("week", clock + 3600)
-check(Range.from == MidnightOf(22 - 6), "the start stays put through the day")
-Range:Set("month")
-check(Range.from == MidnightOf(22 - 29) and not Range:Has(MidnightOf(22 - 29) - 1), "last 30 days")
-Range:Set("today")
-clock = clock + DAY
-Range:Refresh()
-check(Range.from == midnight + DAY, "today moves on after midnight")
+-- 5. Levels: from reaching one to just before reaching the next; the
+-- current one runs to now.
+Range:SetJourney("me", joined, levels)
+Range:Set("level", clock)
+check(Range.from == midnight + 600 and Range.to == clock and Range:Label() == "Level 3", "the current level")
+Range:SetEnd("from", 1, clock)
+Range:SetEnd("to", 2, clock)
+check(Range.from == midnight - 2 * DAY + 10 * H and Range.to == midnight + 599, "levels 1 to 2 end as 3 is reached")
+check(Range:Label() == "Level 1 to 2", "the levels' label, got " .. Range:Label())
 
--- 5. A range with nothing in it trims to no paths; a missing time is
--- outside any range but all time.
-Range:Set("yesterday", clock - 100 * DAY)
-check(#Range:TrimPaths(paths) == 0 and not Range:Has(nil), "nothing in the range")
+-- 6. Dates: the days played, a session over midnight counting for both.
+Range:Set("date", clock)
+check(#Range:Entries() == 3, "three days played, got " .. #Range:Entries())
+check(Range.from == midnight and Range.to == clock, "today, to now")
+Range:SetEnd("from", 1, clock)
+Range:SetEnd("to", 2, clock)
+check(Range.from == midnight - 2 * DAY and Range.to == midnight - 1, "from two days ago to yesterday's end")
+check(Range:Label():find("^Dates ") ~= nil, "the dates' label")
+-- The start stays put through the day, and today moves on after midnight.
+Range:Set("all", clock)
+Range:Set("date", clock)
+local first = Range:CacheKey()
+Range:Refresh(clock + 600)
+check(Range:CacheKey() == first, "today keeps its cache key ten minutes on")
+
+-- 7. Another journey puts both ends back on its latest.
+Range:Set("session", clock)
+Range:SetEnd("from", 1, clock)
+Range:SetJourney("friend", joined, levels)
+Range:Refresh(clock)
+check(Range:EndIndex("from") == 2, "another journey starts on its latest session")
+
+-- 8. A mode with nothing in it holds nothing; a missing time is outside
+-- any range but all time.
+Range:SetJourney("empty", {}, {})
+Range:Set("session", clock)
+check(#Range:TrimPaths(paths) == 0 and not Range:Has(nil) and not Range:Has(clock), "nothing in the range")
+check(Range:Label() == "Sessions", "an empty mode's label")
 check(Same(paths, before), "still unchanged")
+Range:SetJourney("me", joined, levels)
 
--- 6. Back to all time.
-Range:Set("all")
+-- 9. Back to all time.
+Range:Set("all", clock)
 check(Range:IsAll() and Range:TrimPaths(paths) == paths and Range:Has(nil), "all time again")
 
--- 7. A day the clocks go forward an hour at 02:00 (a 23 hour day): the
--- midnight is still that day's, and yesterday is still a whole day.
+-- 10. A day the clocks go forward an hour at 02:00 (a 23 hour day): the
+-- day played still starts at that day's midnight and is a whole day.
 local dayStart = math.floor(1790000000 / DAY) * DAY     -- a midnight, in the made-up zone's time
 local switch = dayStart + 2 * 3600
+local realDate = date
 date = function(format, t)
-    assert(format == "*t")
+    if format ~= "*t" then return realDate(format, t) end
     return os.date("!*t", t + (t >= switch and 3600 or 0))
 end
 local afternoon = dayStart + 15 * 3600                   -- 16:00 there
-Range:Set("today", afternoon)
+Range:SetJourney("dst", { { dayStart - DAY + 15 * 3600, afternoon } }, {})
+Range:Set("date", afternoon)
 check(Range.from == dayStart, "today from that day's midnight, got " .. (Range.from - dayStart))
-Range:Set("yesterday", afternoon)
-check(Range.from == dayStart - DAY and Range.to == dayStart - 1, "yesterday is the whole day before")
-date = os.date
+Range:SetEnd("to", 1, afternoon)
+check(Range.from == dayStart - DAY and Range.to == dayStart - 1, "the day before is a whole day")
+date = realDate
+Range:SetJourney("me", joined, levels)
 
--- Phases: levelling up to the cap, the endgame after it, and with a date range both.
+-- 11. Edges.
+check(#Range.JoinSessions(raw, 60) == 2, "a gap exactly the setting joins")           -- raw[2] to raw[3] is 60 s
+check(#Range.JoinSessions({ { 0, 100, 0 }, { 400, 500, 0 } }, 300) == 1, "300 s apart joins at 300")
+check(#Range.JoinSessions({ { 0, 100, 0 }, { 401, 500, 0 } }, 300) == 2, "301 s apart stays apart")
+-- A level up while on the latest level moves both ends on.
+Range:SetJourney("me", joined, levels)
+Range:Set("level", clock)
+local more = { [1] = levels[1], [2] = levels[2], [3] = levels[3], [4] = { t = clock + 60 } }
+Range:SetJourney("me", joined, more)
+Range:Refresh(clock + 120)
+check(Range.from == clock + 60 and Range:Label() == "Level 4", "the latest level follows a level up")
+Range:SetEnd("from", 3, clock + 120)
+check(Range.from == midnight + 600 and Range.to == clock + 120, "level 3 to the current level")
+Range:SetEnd("to", 3, clock + 120)
+check(Range.to == clock + 59, "level 3 ends a second before 4")
+-- Midnight while on today moves to the new day.
+local later = Range.JoinSessions({ raw[1], raw[2], { midnight + 120, midnight + DAY + 600, 0 } }, 300)
+Range:SetJourney("me", later, levels)
+Range:Set("date", midnight + DAY + 600)
+check(Range.from == midnight + DAY and Range.to == midnight + DAY + 600, "today after midnight is the new day")
+Range:SetEnd("from", #Range:Entries() - 1, midnight + DAY + 600)
+Range:SetEnd("to", #Range:Entries() - 1, midnight + DAY + 600)
+check(Range.from == midnight and Range.to == midnight + DAY - 1, "yesterday is one whole fixed day")
+-- A friend's junk level keys and times are left out.
+Range:SetJourney("friend2", joined, { [1] = { t = 10 }, x = {}, [5] = { t = "soon" }, [6] = 7 })
+Range:Set("all", clock)
+Range:Set("level", clock)
+check(#Range:Entries() == 1, "only numeric levels with numeric times, got " .. #Range:Entries())
+Range:SetJourney("me", joined, levels)
+
+-- Phases: levelling up to the cap, the endgame after it, and with a range both.
 Range:SetCap(midnight - DAY)
 Range:SetPhase("end", clock)
 Range:Set("all", clock)
@@ -114,29 +206,24 @@ check(Range:Has(clock) and not Range:Has(midnight - DAY), "the endgame holds onl
 Range:SetPhase("lvl", clock)
 check(Range.from == 0 and Range.to == midnight - DAY and Range:Has(0) and Range:Has(midnight - DAY) and not Range:Has(clock),
     "levelling runs to the cap, its second included")
-local today = Range.Bounds("today", clock)
-Range:Set("today", clock)
-check(Range.from == today and Range.to == midnight - DAY and not Range:Has(clock), "levelling today, after the cap, holds nothing")
+Range:Set("date", clock)
+check(Range.from == midnight and Range.to == midnight - DAY and not Range:Has(clock), "levelling today, after the cap, holds nothing")
 Range:SetPhase("end", clock)
-check(Range.from == today and Range.to == clock, "the endgame today is today")
-check(Range:Key() == "today|end" and Range:PhaseLabel() == "Endgame", "the key and the label")
+check(Range.from == midnight and Range.to == clock, "the endgame today is today")
+check(Range:Key() == "date:3-3|end" and Range:PhaseLabel() == "Endgame", "the key and the label")
 -- The map's open cache: a range ending now keeps its key as the clock
--- runs; one with a fixed end, or a start moved by midnight, does not.
+-- runs; one with a fixed end does not share it.
 Range:SetPhase("all", clock)
-local tonight = Range.Bounds("today", clock) + DAY     -- the clock's next midnight
-for _, key in ipairs({ "today", "week", "month" }) do
-    Range:Set(key, clock)
-    local first = Range:CacheKey()
-    Range:Refresh(clock + 600)
-    check(Range:CacheKey() == first, key .. " keeps its cache key ten minutes on")
-    Range:Refresh(tonight + 60)
-    check(Range:CacheKey() ~= first, key .. " has a new cache key after midnight")
-end
-Range:Set("yesterday", clock)
-local yesterdayKey = Range:CacheKey()
-check(yesterdayKey:find("|" .. (tonight - DAY - 1), 1, true) ~= nil, "yesterday's end is in its key")
-Range:Set("week", clock)
-check(Range:CacheKey() ~= yesterdayKey, "another range, another key")
+Range:Set("session", clock)
+local nowKey = Range:CacheKey()
+-- The map works the sessions out again at each open, the open one to now.
+Range:SetJourney("me", Range.JoinSessions({ raw[1], raw[2], { midnight + 120, clock + 600, 0 } }, 300), levels)
+Range:Refresh(clock + 600)
+check(Range:CacheKey() == nowKey, "this session keeps its cache key ten minutes on")
+Range:SetEnd("to", 1, clock)
+check(Range:CacheKey() ~= nowKey and Range:CacheKey():find("|" .. (midnight - 2 * DAY + 12 * H), 1, true) ~= nil,
+    "a fixed end is in its key")
+Range:Set("all", clock)
 Range:SetCap(midnight - DAY)
 Range:SetPhase("lvl", clock)
 check(Range:CacheKey():find("|" .. (midnight - DAY), 1, true) ~= nil, "levelling ends at the cap, not now")

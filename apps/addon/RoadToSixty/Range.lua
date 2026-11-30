@@ -1,7 +1,7 @@
 local _, ns = ...
 
--- The part of the journey every mode of the map window shows (issue #66):
--- a date range (all time, or a part such as today or the last seven days)
+-- The part of the journey every mode of the map window shows (issues #66
+-- and #70): a range (all time, or a stretch of sessions, levels or days)
 -- and a phase (the whole journey, levelling up to the level cap, or the
 -- endgame after it), the two together. Map.lua builds its path, replay
 -- and replay bar from the paths inside it and shows only the markers in
@@ -10,37 +10,54 @@ local _, ns = ...
 -- nothing saved changes, and paths are copied when cut, never changed in
 -- place.
 --
---   Range.Bounds(key, now)  from and to of a preset at time now; nil for all time
---   Range:Set(key, now)     one of the PRESETS keys; the bounds are worked
---                           out from now (ns.Now() if not given), cut to
---                           the phase
+-- A stretch runs from one entry of its list to another, both included:
+-- sessions as JoinSessions gives them, the levels reached, or the days
+-- played. Each end is an index in the list, or nil for the latest, which
+-- moves on as the journey grows (a new session, a level up, midnight).
+--
+--   Range.JoinSessions(sessions, gap)  sessions ({ from, to, ... } in order,
+--                           as GearTimeline.Sessions gives them) with those
+--                           that start within gap seconds of the last one's
+--                           end joined into it: a /reload logs off and on
+--   Range:SetJourney(id, sessions, levels)  the lists of the journey shown:
+--                           sessions joined, levels = view.levels. Another
+--                           journey than the last puts both ends back on
+--                           its latest entry
+--   Range:Set(key, now)     one of the MODES keys; another mode than the
+--                           last puts both ends on its latest entry. The
+--                           bounds are worked out from now (ns.Now() if
+--                           not given), cut to the phase
+--   Range:SetEnd(which, i, now)  "from" or "to" to entry i (nil = latest);
+--                           the other end moves along when they would cross
+--   Range:Entries()         the mode's list: { from, to, label, short }
+--   Range:EndIndex(which)   the index an end is on, latest worked out
+--   Range:RawBounds(now)    from and to before the phase cut; nil for all time
 --   Range:SetCap(t)         when the journey shown reached the level cap, or
 --                           nil: where levelling ends and the endgame starts.
 --                           Without it every phase is the whole journey
 --   Range:SetPhase(key, now)  one of the PHASES keys
---   Range:Refresh(now)      the bounds again, for "today" after midnight
+--   Range:Refresh(now)      the bounds again, as the latest entry moves on
 --   Range:Has(t)            whether time t is inside
 --   Range:IsAll()           true for all time and the whole journey; from and
 --                           to are both nil then, else both numbers
---   Range:Label()           the preset's name, for the map's button
+--   Range:Label()           the range in words, for the Stats screen
+--   Range:ModeLabel()       the mode's name, for the map's button
 --   Range:PhaseLabel()      the phase's name, for its button
---   Range:Key()             the preset and the phase in force, for caches
+--   Range:Key()             the mode, its ends and the phase, for caches
 --   Range:CacheKey()        those and the bounds, an end at now named so
 --                           rather than the second, for a cache of what was
 --                           built from the range
 --   Range:TrimPaths(paths)  the paths cut to the range (Recorder.lua's format)
 --
 -- Days start at the player's own midnight (times are Unix seconds, ns.Now),
--- found again on days the clocks change. The last 7 and 30 days are today
--- and the days before it, from a midnight, so their start only moves once
--- a day. No game calls but date, so it is tested offline (tests/range_test.lua).
+-- found again on days the clocks change. No game calls but date, so it is
+-- tested offline (tests/range_test.lua).
 
-local Range = { key = "all", phase = "all" }
+local Range = { key = "all", phase = "all", ends = {}, lists = {} }
 ns.Range = Range
 
-Range.PRESETS = {
-    { "all", "All time" }, { "today", "Today" }, { "yesterday", "Yesterday" },
-    { "week", "Last 7 days" }, { "month", "Last 30 days" },
+Range.MODES = {
+    { "all", "All time" }, { "session", "Sessions" }, { "level", "Levels" }, { "date", "Dates" },
 }
 Range.PHASES = { { "all", "Whole journey" }, { "lvl", "Levelling" }, { "end", "Endgame" } }
 
@@ -57,23 +74,104 @@ local function Midnight(now)
     return midnight
 end
 
--- The midnight days whole days before the last one, a day at a time, so a
--- 23 or 25 hour day in between counts as one.
-local function DaysBack(now, days)
-    local midnight = Midnight(now)
-    for _ = 1, days do midnight = Midnight(midnight - 1) end
-    return midnight
+-- The midnight after the one given. A day is 23 to 25 hours, so 26 hours
+-- on is always inside the next one.
+local function NextMidnight(midnight)
+    return Midnight(midnight + 26 * 3600)
 end
 
-function Range.Bounds(key, now)
-    if key == "today" then return Midnight(now), now end
-    if key == "yesterday" then
-        local midnight = Midnight(now)
-        return DaysBack(now, 1), midnight - 1
+function Range.JoinSessions(sessions, gap)
+    local out = {}
+    for _, s in ipairs(sessions) do
+        local last = out[#out]
+        if last and s[1] - last[2] <= gap then
+            last[2] = math.max(last[2], s[2])
+        else
+            out[#out + 1] = { s[1], s[2] }
+        end
     end
-    if key == "week" then return DaysBack(now, 6), now end
-    if key == "month" then return DaysBack(now, 29), now end
-    return nil, nil
+    return out
+end
+
+local function Clock(t) return date("%H:%M", t) end
+local function Day(t) return date("%a %d %b", t) end
+
+local function Duration(seconds)
+    local minutes = math.floor(seconds / 60)
+    if minutes < 60 then return minutes .. "m" end
+    return ("%dh%02d"):format(math.floor(minutes / 60), minutes % 60)
+end
+
+-- Each list as { from, to, label, short }, both ends inclusive; an end at
+-- math.huge is still going on, cut to now when the bounds are worked out.
+local function SessionList(sessions)
+    local list = {}
+    for i, s in ipairs(sessions) do
+        list[i] = { s[1], s[2], ("#%d  %s %s  %s"):format(i, Day(s[1]), Clock(s[1]), Duration(s[2] - s[1])),
+            ("#%d %s"):format(i, date("%d %b", s[1])) }
+    end
+    return list
+end
+
+local function LevelList(levels)
+    local reached = {}
+    for level, snap in pairs(levels or {}) do
+        if type(level) == "number" and type(snap) == "table" and type(snap.t) == "number" then
+            reached[#reached + 1] = { level, snap.t }
+        end
+    end
+    table.sort(reached, function(a, b) return a[1] < b[1] end)
+    local list = {}
+    for i, r in ipairs(reached) do
+        local nextOne = reached[i + 1]
+        list[i] = { r[2], nextOne and nextOne[2] - 1 or math.huge,
+            ("Level %d  %s"):format(r[1], Day(r[2])), "Level " .. r[1] }
+    end
+    return list
+end
+
+-- Every day a session touched, a session over midnight counting for both.
+local function DayList(sessions)
+    local list, last = {}, nil
+    for _, s in ipairs(sessions) do
+        local day = Midnight(s[1])
+        while day <= s[2] do
+            if day ~= last then
+                list[#list + 1] = { day, NextMidnight(day) - 1, Day(day), date("%d %b", day) }
+                last = day
+            end
+            day = NextMidnight(day)
+        end
+    end
+    return list
+end
+
+function Range:SetJourney(id, sessions, levels)
+    if id ~= self.journey then
+        self.journey = id
+        self.ends = {}
+    end
+    self.lists = { session = SessionList(sessions), level = LevelList(levels), date = DayList(sessions) }
+end
+
+function Range:Entries()
+    return self.lists[self.key] or {}
+end
+
+-- The index an end is on: its own, kept inside the list, or the latest.
+function Range:EndIndex(which)
+    local n = #self:Entries()
+    local i = self.ends[which]
+    return i and math.min(i, n) or n
+end
+
+function Range:RawBounds(now)
+    if self.key == "all" then return nil, nil end
+    local list = self:Entries()
+    if #list == 0 then return 1, 0 end   -- holds nothing
+    local from = list[self:EndIndex("from")][1]
+    local to = math.min(list[self:EndIndex("to")][2], now)
+    return from, to
 end
 
 -- The phase in force: the one chosen, or the whole journey for a journey
@@ -83,9 +181,10 @@ local function Phase(self)
 end
 
 function Range:Set(key, now)
+    if key ~= self.key then self.ends = {} end
     self.key = key
     now = now or ns.Now()
-    local from, to = Range.Bounds(key, now)
+    local from, to = self:RawBounds(now)
     local phase = Phase(self)
     -- The second the cap was reached (the kill that gave it, the level up)
     -- is the levelling's; the endgame starts the second after.
@@ -98,6 +197,18 @@ function Range:Set(key, now)
     if from or to then from, to = from or 0, to or math.huge end
     self.from, self.to = from, to
     self.toNow = to == now
+end
+
+-- The latest entry is kept as nil, so it moves on with the journey.
+function Range:SetEnd(which, i, now)
+    local n = #self:Entries()
+    if i == n then i = nil end
+    self.ends[which] = i
+    local from, to = self:EndIndex("from"), self:EndIndex("to")
+    if from > to then
+        if which == "from" then self.ends.to = self.ends.from else self.ends.from = self.ends.to end
+    end
+    self:Set(self.key, now)
 end
 
 function Range:SetCap(t)
@@ -117,11 +228,15 @@ function Range:PhaseLabel()
     return "Whole journey"
 end
 
+-- The mode, its ends and the phase; the phase stays last, as the Stats
+-- screen reads it off the end.
 function Range:Key()
-    return self.key .. "|" .. Phase(self)
+    local key = self.key
+    if key ~= "all" then key = ("%s:%d-%d"):format(key, self:EndIndex("from"), self:EndIndex("to")) end
+    return key .. "|" .. Phase(self)
 end
 
--- A range ending now (today, the last 7 or 30 days) ends a second later
+-- A range ending now (one whose last entry is still going on) ends a second later
 -- each time it is worked out, though nothing in it changed: its end is
 -- left out, so a cache holds until something is recorded or midnight
 -- moves its start (#103).
@@ -129,7 +244,7 @@ function Range:CacheKey()
     return table.concat({ self:Key(), self.from or 0, self.toNow and "now" or self.to or 0 }, "|")
 end
 
--- Works the bounds out again from now, for "today" after midnight.
+-- Works the bounds out again from now, as the latest entry moves on.
 function Range:Refresh(now)
     self:Set(self.key, now)
 end
@@ -142,11 +257,26 @@ function Range:Has(t)
     return self.from == nil or (t ~= nil and t >= self.from and t <= self.to)
 end
 
-function Range:Label()
-    for _, preset in ipairs(Range.PRESETS) do
-        if preset[1] == self.key then return preset[2] end
+function Range:ModeLabel()
+    for _, mode in ipairs(Range.MODES) do
+        if mode[1] == self.key then return mode[2] end
     end
     return "All time"
+end
+
+-- "Sessions #3 to #7", "Level 20 to 30", "Dates 23 Nov to 29 Nov", or
+-- one entry's name when both ends are on it.
+function Range:Label()
+    local list = self:Entries()
+    if self.key == "all" or #list == 0 then return self:ModeLabel() end
+    local from, to = list[self:EndIndex("from")][4], list[self:EndIndex("to")][4]
+    if self.key == "session" then
+        from, to = from:match("^#%d+"), to:match("^#%d+")
+        return from == to and "Session " .. from or ("Sessions %s to %s"):format(from, to)
+    end
+    if from == to then return from end
+    if self.key == "level" then return ("%s to %s"):format(from, to:match("%d+")) end
+    return ("Dates %s to %s"):format(from, to)
 end
 
 -- The paths with only their points inside the range: copies, never the
