@@ -117,3 +117,5 @@ from the installed client.
 
 CI (`.github/workflows/ci.yml`) runs every check on pushes to `main` and
 `dev` and on pull requests.
+
+<!-- Preview deployment test (Dokploy). Safe to close without merging. -->
