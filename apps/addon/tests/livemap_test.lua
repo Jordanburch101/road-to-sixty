@@ -292,6 +292,49 @@ end
 check(differ == 0, ("grown live, levels made in any order match a fresh build (%d of 400 differ, first trial %s)")
     :format(differ, tostring(firstDiffer)))
 
+-- Watch and live: the map looks for a level up whenever it shows this
+-- character's journey at its end on the map screen, even when the range
+-- ends in the past; it adds points and moves the arrow only when the range
+-- also runs to now.
+local atEnd = { cur = 5, n = 5 }
+local past = { IsAll = function() return false end, toNow = false, to = 100 }
+local now = { IsAll = function() return false end, toNow = true, to = 200 }
+local w, l = LiveMap.Watch(atEnd, true, true, past)
+check(w and not l, "an earlier stretch of levels: watched, not live")
+w, l = LiveMap.Watch(atEnd, true, true, now)
+check(w and l, "a range to now: watched and live")
+w = LiveMap.Watch(atEnd, false, true, now)
+check(not w, "another journey isn't watched")
+w = LiveMap.Watch({ cur = 2, n = 5 }, true, true, now)
+check(not w, "a replay partway isn't watched")
+w = LiveMap.Watch(atEnd, true, false, now)
+check(not w, "the gear and stats screens aren't watched")
+
+-- Update: a level up while an earlier stretch of levels is shown builds the
+-- map once, so the From and To menus list it, though the range doesn't run
+-- to now and the arrow stays put.
+do
+    local char = { segments = {}, events = {}, levels = {} }
+    local rebuilt, moved, levelUp = 0, 0, false
+    ns.char, ns.view = char, char
+    ns.Map = { inner = { state = { cur = 1, n = 1 },
+        Rebuild = function() rebuilt = rebuilt + 1 end,
+        HeadMoved = function() moved = moved + 1 end } }
+    ns.Recorder, ns.Gathering = { stored = 0 }, { changes = 0 }
+    ns.Screens = { Mode = function() return "map" end }
+    ns.Range = { IsAll = function() return false end, toNow = false, to = 100,
+        LevelsChanged = function() return levelUp end }
+    GetTime = function() return 0 end
+    UnitAffectingCombat = function() return false end
+    LiveMap:Built(ns.Map.inner.state)
+    LiveMap:Update(1)
+    check(rebuilt == 0, "no level up, nothing built")
+    levelUp = true
+    LiveMap:Update(1)
+    check(rebuilt == 1, "a level up while an earlier stretch is shown builds the map")
+    check(moved == 0, "the arrow stays put while the range ends in the past")
+end
+
 if failures == 0 then
     print("LiveMap tests passed.")
 else

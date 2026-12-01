@@ -146,13 +146,19 @@ local function Counts()
     return #view.events, view.kills and #view.kills.d or 0, ns.Gathering.changes
 end
 
--- Whether the map shows this character's journey up to now, at the replay's
--- end: a range ending now, or none (All time, and the endgame with it).
+-- Whether the map is watched: this character's journey (own), at the
+-- replay's end, on the map screen (onMap). Watched, it looks for a level up
+-- even when the range ends in the past. And whether it is live: watched,
+-- with a range ending now, or none (All time, and the endgame with it), so
+-- points are added and the arrow moves.
+function LiveMap.Watch(state, own, onMap, range)
+    local watch = own and not state.playing and not state.clock and state.cur >= state.n and onMap
+    return watch, watch and (range:IsAll() or range.toNow or range.to == math.huge) or false
+end
+
 local function Live(state)
-    local range = ns.Range
-    return ns.view == ns.char and not state.playing and not state.clock
-        and state.cur >= state.n and (range:IsAll() or range.toNow or range.to == math.huge)
-        and ns.Screens:Mode() == "map"
+    local _, isLive = LiveMap.Watch(state, ns.view == ns.char, ns.Screens:Mode() == "map", ns.Range)
+    return isLive
 end
 
 -- Called once the map's points are built: what of this character's path is
@@ -286,17 +292,23 @@ end
 function LiveMap:Update(elapsed)
     if not (live and inner) then return end
     local state = inner.state
-    if not Live(state) then return end
+    local watch, isLive = LiveMap.Watch(state, ns.view == ns.char, ns.Screens:Mode() == "map", ns.Range)
+    if not watch then return end
     checkElapsed = checkElapsed + elapsed
     if checkElapsed >= CHECK_SECONDS then
         checkElapsed = 0
         local busy = UnitAffectingCombat("player")
+        -- A level up while levels are shown: their lists are made again,
+        -- even for a stretch ending in the past.
+        if ns.Range:LevelsChanged(ns.view.levels) then rebuildWanted = true end
+        if not isLive then
+            if rebuildWanted and not busy then inner.Rebuild() end
+            return
+        end
         -- Midnight moved the range's start: built again.
         local key = ns.Range:CacheKey()
         ns.Range:Refresh()
         if ns.Range:CacheKey() ~= key then rebuildWanted = true end
-        -- A level up while levels are shown: their lists are made again.
-        if ns.Range:LevelsChanged(ns.view.levels) then rebuildWanted = true end
         if not rebuildWanted then
             local box = Catch(state)
             if box then inner.PointsAdded(box) end
@@ -313,5 +325,5 @@ function LiveMap:Update(elapsed)
             inner.MarkersChanged()
         end
     end
-    inner.HeadMoved()
+    if isLive then inner.HeadMoved() end
 end

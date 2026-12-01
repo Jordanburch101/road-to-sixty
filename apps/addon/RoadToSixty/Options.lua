@@ -124,6 +124,9 @@ local SECTIONS = {
             get = function() return ns.db.sessionGap end,
             set = function(minutes)
                 ns.db.sessionGap = minutes
+                -- Sessions are joined differently, so their numbers move:
+                -- From and To go back to the latest.
+                ns.Range.ends = {}
                 ns.Map:Reopen()
             end,
         },
