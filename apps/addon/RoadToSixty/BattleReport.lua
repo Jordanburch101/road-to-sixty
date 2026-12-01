@@ -15,8 +15,8 @@ local _, ns = ...
 --     the whole journey (Battles.Known), for a player this battle saw only
 --     by name; outcome "won", "lost" or "even" for the journey's side; foe
 --     { name, class, level, race, count, killer } the right-hand side;
---     fallen the enemy's dead by class { class, count } (class nil when not
---     seen), most first; killers { name, class, count }, most first; flow
+--     fallen the enemy's dead by class { class, count } (class nil when the
+--     player was never seen, in the battle or the journey), most first; killers { name, class, count }, most first; flow
 --     true for each kill, false for each death, in order.
 --   BattleReport.When(first, last) -> "6 Nov, 14 minutes of fighting"
 --   BattleReport.Title(kills, deaths, place, number) -> "The Battle of
@@ -55,6 +55,13 @@ end
 function BattleReport.Facts(b, known, enemy)
     known = known or {}
     local byClass, killers, victims, flow = {}, {}, {}, {}
+    -- A player killed unseen (not targeted or hovered first) whose class
+    -- this battle or the journey saw at another kill or death counts as it:
+    -- "?" is left for players never seen at all.
+    local classOf = {}
+    for _, e in ipairs(b.entries) do
+        if type(e.name) == "string" and type(e.class) == "string" then classOf[e.name] = e.class end
+    end
     for _, e in ipairs(b.entries) do
         flow[#flow + 1] = e.kill == true
         if type(e.name) == "string" then
@@ -69,7 +76,9 @@ function BattleReport.Facts(b, known, enemy)
             who.class, who.level, who.race = e.class or who.class, e.level or who.level, e.race or who.race
         end
         if e.kill then
-            local class = type(e.class) == "string" and e.class or nil
+            local seen = type(e.name) == "string" and known[e.name]
+            local class = type(e.class) == "string" and e.class or classOf[e.name]
+                or (seen and type(seen.class) == "string" and seen.class) or nil
             local key = class or "?"
             local c = byClass[key] or { class = class, count = 0, first = e.t }
             c.count = c.count + 1

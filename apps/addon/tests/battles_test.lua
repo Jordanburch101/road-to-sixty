@@ -154,6 +154,14 @@ check(facts.foe.name == "Gorehowl" and facts.foe.killer and facts.foe.count == 3
     and facts.foe.level == 24, "the foe: who killed the player most, described from the journey's other fights")
 check(#facts.fallen == 2 and facts.fallen[1].class == "WARRIOR" and facts.fallen[1].count == 2
     and facts.fallen[2].class == nil and facts.fallen[2].count == 1, "the enemy's dead by class, unseen ones apart")
+-- A kill unseen counts as the class seen of that player at another fight in
+-- the battle, else in the journey; "?" only for one never seen.
+local unseen = Report.Facts(Battle({ Kill(1, "Ann"), Kill(2, "Ann", "MAGE"), Kill(3, "Dee"), Kill(4, "Cy") }),
+    { Dee = { class = "ROGUE" } }, "Horde")
+local byClass = {}
+for _, c in ipairs(unseen.fallen) do byClass[c.class or "?"] = c.count end
+check(byClass.MAGE == 2 and byClass.ROGUE == 1 and byClass["?"] == 1 and #unseen.fallen == 3,
+    "unseen kills take the class seen elsewhere")
 check(#facts.killers == 2 and facts.killers[1].name == "Gorehowl" and facts.killers[2].class == "HUNTER", "the killers, most first")
 check(table.concat((function() local s = {} for i, k in ipairs(facts.flow) do s[i] = k and "k" or "d" end return s end)(), "")
     == "kddkddk", "how it went, in order")
