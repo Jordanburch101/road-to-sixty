@@ -290,10 +290,6 @@ check(#own == 2 and #with == 5 and with[1][1] == 5 and with[3][1] == 20 and with
 Battles.testEvents = nil
 check(Battles.WithTest(own) == own, "off, the journey's own list")
 
-if failures > 0 then
-    print(failures .. " battle test(s) failed.")
-    os.exit(1)
-end
 -- A marker's look counts the battles of its busiest place, not every battle
 -- it combined: two places with one battle each show crests, not banners.
 local placeA, placeB = {}, {}
@@ -303,4 +299,8 @@ check(Battles.Count({ battles = { { place = placeA }, { place = placeA }, { plac
     "the busiest place's battles count")
 check(Battles.Count({ count = 7 }) == 7 and Battles.Count({}) == 1, "a set count, and a lone battle")
 
+if failures > 0 then
+    print(failures .. " battle test(s) failed.")
+    os.exit(1)
+end
 print("Battles tests passed.")

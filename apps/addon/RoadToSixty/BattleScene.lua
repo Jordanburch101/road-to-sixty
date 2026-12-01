@@ -183,8 +183,10 @@ function BattleScene:Update(elapsed)
     if not parent then return end
     if scene then
         scene.age = scene.age + elapsed
-        -- Over, or the Gear or Stats screen came over the map: the replay goes on.
-        if scene.age >= scene.length or not parent:IsVisible() then
+        -- Over, the Gear or Stats screen came over the map, or the map was
+        -- panned away from it: the replay goes on, never held for a battle
+        -- no one sees.
+        if scene.age >= scene.length or not InView(scene.b) then
             Release()
         else
             Draw()

@@ -604,12 +604,13 @@ function BattleReport:Show(f, b, upTo, beside)
             local c = facts.fallen[i]
             local count = sofar[c.class or "?"] or 0
             local f2 = Fallen(i)
+            local icon = f2.button.icon or f2.button.Icon
             if c.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[c.class] then
                 ns.Screens.SetIcon(f2.button, "Interface\\TargetingFrame\\UI-Classes-Circles")
-                f2.button.icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[c.class]))
+                icon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[c.class]))
             else
                 ns.Screens.SetIcon(f2.button, QUESTION)
-                f2.button.icon:SetTexCoord(0, 1, 0, 1)
+                icon:SetTexCoord(0, 1, 0, 1)
             end
             f2.count:SetText(count > 0 and tostring(count) or "")
             f2:SetAlpha(count > 0 and 1 or 0.3)
