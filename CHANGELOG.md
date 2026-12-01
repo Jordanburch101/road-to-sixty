@@ -9,43 +9,23 @@ broken and now works. Leave out internal changes. Sections are
 ## 1.21.0
 
 ### New
-- Players of the other faction you kill in the open world are now part of
-  your journey. Each honorable kill shows on the journey map and in History
-  with the player's name, their rank and the honor it gave, and their
-  level, race, class and guild when you saw them before the kill. Hover
-  over one to see how often you killed them and they killed you. The Stats
-  screen counts your kills and names the player you killed most. Kills in
-  battlegrounds are still counted in the battleground's own entry.
-- Deaths at the hands of another player, or their pet, have their own
-  marker on the journey map and in History, and their own "Killed by
-  players" filter under Deaths, so you can show or hide them apart from
-  your other deaths. When you saw your killer before they struck, their
-  class, level, race and guild are kept too.
-- Zoomed out, the journey map shows where your battles with other players
-  took place: four or more kills and deaths in one place gather into one marker,
-  your faction's crest against theirs with the score beneath, the winning
-  side's crest a little larger. Hover over one for its battle report, named
-  after where it was fought, from a skirmish to a war: you against the player
-  who killed you most there, who won, the casualties on each side, how the
-  fight went kill by kill, and the honor. Click it to zoom in on each kill
-  and death.
-- Places you fight over again and again, such as Tarren Mill, keep one
-  marker that grows with the fighting there: your crests at first, war
-  banners from three battles, gilded banners from ten. Hover over it for the
-  place's war record: who holds it, how each battle went, your nemesis
-  there, and every battle, each opening its own report when you hover it.
-- When the replay reaches the end of a battle, it pauses while the battle
-  plays out: the marker springs up, its report opens, and the fight counts
-  up kill by kill before showing who won. It plays at the same steady pace
-  whatever the replay's speed, and can be turned off in the settings.
-- The journey map no longer draws a line from where you died to the
-  graveyard, nor from a dungeon's door when you died inside: the skull
-  marks the death, and your ghost's run back starts at the graveyard.
+- Players of the other faction you kill in the open world are now recorded,
+  with their name, rank, honor, and their level, race, class and guild if
+  you saw them. They show on the map, in History and on the Stats screen.
+- Deaths to other players have their own marker and a "Killed by players"
+  filter, and keep your killer's class, level and race if you saw them.
+- Battles: four or more kills and deaths in one place become one marker on
+  the map, showing the score. Hover over it for a battle report: who won,
+  who killed you most, and how the fight went.
+- Places you fight over again, such as Tarren Mill, keep one marker that
+  grows with each battle there, and a war record listing every battle.
+- The replay pauses at each battle to play it out kill by kill. You can
+  turn this off in the settings.
+- The map no longer draws a line from where you died to the graveyard.
 
 ### Fixed
-- A death from your own explosive backfiring, such as Ez-Thro Dynamite,
-  no longer reads as being killed by yourself. It now shows as "Died:"
-  with what blew up.
+- Dying to your own backfiring explosive, such as Ez-Thro Dynamite, no
+  longer says you killed yourself.
 
 ## 1.20.13
 
