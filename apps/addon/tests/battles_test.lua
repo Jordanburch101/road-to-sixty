@@ -264,10 +264,17 @@ local cx, cy = ToCanvas(100, 200)
 check(shown and shown.shown and shown.point and shown.point[4] == cx and shown.point[5] == cy,
     ("a battle anchored where ToCanvas puts it: %s, %s for %s, %s"):format(
         tostring(shown and shown.point and shown.point[4]), tostring(shown and shown.point and shown.point[5]), cx, cy))
-local scoreKills, scoreDeaths = tostring(shown.score.text):match("^|c%x+(%d+)|r .-|c%x+(%d+)|r$")
+-- (the colour is |c and eight hex digits, which digits are too)
+local SCORE = "^|c%x%x%x%x%x%x%x%x(%d+)|r .-|c%x%x%x%x%x%x%x%x(%d+)|r$"
+local function Score(f) return tostring(f.score.text):match(SCORE) end
+local scoreKills, scoreDeaths = Score(shown)
 check(scoreKills == tostring(shown.battle.kills) and scoreDeaths == tostring(shown.battle.deaths)
     and shown.battle.kills > 0 and shown.battle.deaths > 0,
     "the score under the crests, kills then deaths: " .. tostring(shown.score.text))
+local big = Battles.MakeMarker(Region())
+Battles.DrawMarker(big, { kills = 12, deaths = 3, entries = {} }, "Horde")
+scoreKills, scoreDeaths = Score(big)
+check(scoreKills == "12" and scoreDeaths == "3", "a score of two digits in full: " .. tostring(big.score.text))
 Battles:Place(200, Battles.HIDE_ZOOM, ToCanvas)
 check(not shown.shown and next(Battles.covered) == nil, "fully zoomed in, the battles go, their markers with nothing covered")
 Battles:Place(50, 2, ToCanvas)
