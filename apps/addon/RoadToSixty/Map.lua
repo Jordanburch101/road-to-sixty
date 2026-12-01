@@ -3078,6 +3078,12 @@ local function ApplyCursor()
 
     -- At the end, show every marker, even ones after the last movement.
     state.markerNow = (seq >= state.n) and math.huge or (state.pt[seq] or 0)
+    local jump = state.jump
+    if jump and jump.cur == state.cur then
+        state.markerNow = math.max(state.markerNow, jump.t)
+    else
+        state.jump = nil
+    end
     UpdateMarkers()
     ns.KillMarks:SetTime(state.markerNow)
     ns.Panel:SetTime(state.markerNow)
@@ -4284,7 +4290,7 @@ function Map:OpenNow(keep)
 
     SetPlaying(false)
     drag, state.following = nil, nil
-    state.built, state.jumpKey = nil, nil
+    state.built, state.jumpKey, state.jump = nil, nil, nil
     state.cur = state.n
     if state.clock then
         Together.End()
@@ -4434,6 +4440,10 @@ function Map:JumpTo(t, continentID, x, y, zoom)
     -- for a zone entered before the date range) goes to that first point,
     -- not to "Start of journey" (#103).
     state.cur = math.max(SeqAt(t), math.min(1, state.n))
+    -- The markers show up to t itself while the cursor stays here: the last
+    -- point can be well before it (fighting in one spot stores none), and a
+    -- battle zoomed in on would hide the kills it was opened to show.
+    state.jump = { cur = state.cur, t = t }
 
     local toContent = state.toContent[continentID]
     if toContent then

@@ -225,6 +225,7 @@ function Battles.Combine(battles, place, radius)
                 shown[#shown + 1] = best
             end
             local n = #b.entries
+            best.joined = (best.joined or 0) + 1
             for _, entry in ipairs(b.entries) do best.entries[#best.entries + 1] = entry end
             -- The battles inside, for a place's war record.
             best.battles = best.battles or {}
@@ -235,10 +236,13 @@ function Battles.Combine(battles, place, radius)
             best.first, best.last = math.min(best.first, b.first), math.max(best.last, b.last)
         end
     end
-    -- In time order, for the report's "how it went" and the war record's rows.
+    -- In time order, for the report's "how it went" and the war record's
+    -- rows; one joined alone already is (Place runs this every frame).
     for _, s in ipairs(shown) do
-        if s.n > 0 then table.sort(s.entries, function(a, c) return a.t < c.t end) end
-        table.sort(s.battles, function(a, c) return a.first < c.first end)
+        if s.joined > 1 then
+            table.sort(s.entries, function(a, c) return a.t < c.t end)
+            table.sort(s.battles, function(a, c) return a.first < c.first end)
+        end
     end
     return shown
 end
@@ -456,6 +460,15 @@ local function ZoomIn(f, button)
     if ((x - at[1]) ^ 2 + (y - at[2]) ^ 2) / (scale * scale) > CLICK_MOVE * CLICK_MOVE then return end
     local b = f.battle
     HideReport()
+    -- A marker of several places (Combine, zoomed out) goes to its latest
+    -- battle's: their middle can be empty ground between them.
+    local list = b.battles or {}
+    for _, battle in ipairs(list) do
+        if battle.place ~= list[1].place then
+            b = list[#list]
+            break
+        end
+    end
     local c, wx, wy = Battles.Middle(b)
     ns.Map:JumpTo(b.last, c, wx, wy, Battles.HIDE_ZOOM)
 end

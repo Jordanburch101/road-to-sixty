@@ -106,7 +106,8 @@ function BattleReport.Facts(b, known, enemy)
     else
         facts.verdict = k == 0 and "Routed" or "A bloody defeat"
         facts.line = killer and killer.count > 1 and ("%s struck you down %s."):format(killer.name, Times(killer.count))
-            or ("%d of the %s took you down."):format(#ranked, side)
+            -- (a friend's deaths may name no killer: then counted as deaths)
+            or ("%d of the %s took you down."):format(#ranked > 0 and #ranked or d, side)
     end
     return facts
 end

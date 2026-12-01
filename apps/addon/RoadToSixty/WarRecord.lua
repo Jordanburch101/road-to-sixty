@@ -222,8 +222,16 @@ local function Build()
         -- The map draws its markers anew as the replay runs: one now holding
         -- other battles than the record shows takes the record with it.
         local now = owner.battle
+        -- (only while the mouse is still on it: the frame may now draw a
+        -- place the mouse never went to; a report opened from a row goes, as
+        -- the row may now hold another battle)
         if Key(now) ~= shown then
-            if now and now.battles and #now.battles > 1 then WarRecord:Show(owner, now) else WarRecord:Hide() end
+            ns.BattleReport:Hide()
+            if now and now.battles and #now.battles > 1 and (owner:IsMouseOver() or frame:IsMouseOver()) then
+                WarRecord:Show(owner, now)
+            else
+                WarRecord:Hide()
+            end
             return
         end
         if owner:IsMouseOver() or frame:IsMouseOver() then
@@ -284,7 +292,8 @@ function WarRecord:Show(f, p)
     y = y - 34
 
     -- Who holds it, and each battle's result in order.
-    local place = name or "this ground"
+    -- (a name "The ..." reads "the ..." mid-sentence, as in the titles)
+    local place = name and (name:gsub("^The ", "the ")) or "this ground"
     local holds = facts.won > facts.lost and ("The %s holds %s"):format(FactionName(faction), place)
         or facts.lost > facts.won and ("The %s holds %s"):format(FactionName(enemy), place)
         or ("%s is contested"):format(place:gsub("^%l", string.upper))
@@ -359,7 +368,8 @@ function WarRecord:Show(f, p)
         -- (its own place's name: zoomed out, nearby places' records show as one)
         local own = b.place == p.battles[1].place and name or ns.BattleReport.PlaceName(b)
         local room = W - 2 * PAD - TITLE_LEFT - SCORE_RIGHT - row.score:GetStringWidth() - 6
-        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, own), ns.BattleReport.Number(b), room)
+        -- (no numeral without a place, as its report's "A Battle" has none)
+        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, own), own and ns.BattleReport.Number(b), room)
         local plate = PLATES[Result(b)]
         row.plate:SetText(plate[1])
         row.plate:SetTextColor(plate[2], plate[3], plate[4])
