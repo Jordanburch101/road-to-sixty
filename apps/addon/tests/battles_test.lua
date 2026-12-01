@@ -232,7 +232,8 @@ local function Region()
     return r
 end
 CreateFrame = function() local f = Region() made[#made + 1] = f return f end
-ns.FilterShown = function() return true end
+local filteredOut = {}      -- History filter keys turned off
+ns.FilterShown = function(key) return not filteredOut[key] end
 ns.Range = { Has = function() return true end }
 ns.Deaths = { OwnNames = function() return {} end }
 ns.view = { events = {
@@ -283,6 +284,16 @@ local big = Battles.MakeMarker(Region())
 Battles.DrawMarker(big, { kills = 12, deaths = 3, entries = {} }, "Horde")
 scoreKills, scoreDeaths = Score(big)
 check(scoreKills == "12" and scoreDeaths == "3", "a score of two digits in full: " .. tostring(big.score.text))
+-- A battle is one fight: with deaths filtered out it still shows whole,
+-- and goes only when kills are filtered out too.
+filteredOut.pvpDeaths = true
+Battles:Place(200, 2, ToCanvas)
+check(shown.shown and shown.battle.kills == 2 and shown.battle.deaths == 2,
+    "deaths filtered out, the battle whole: " .. tostring(shown.battle.kills) .. " : " .. tostring(shown.battle.deaths))
+filteredOut.worldPvP = true
+Battles:Place(200, 2, ToCanvas)
+check(not shown.shown, "kills and deaths filtered out, no battle")
+filteredOut.pvpDeaths, filteredOut.worldPvP = nil, nil
 Battles:Place(200, Battles.HIDE_ZOOM, ToCanvas)
 check(not shown.shown and next(Battles.covered) == nil, "fully zoomed in, the battles go, their markers with nothing covered")
 Battles:Place(50, 2, ToCanvas)

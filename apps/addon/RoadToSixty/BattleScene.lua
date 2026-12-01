@@ -69,15 +69,14 @@ local function InView(b)
     return x ~= nil and x >= 0 and x <= parent:GetWidth() and y <= 0 and -y <= parent:GetHeight()
 end
 
--- Battle b as the History filters show it, as the map's marker of it is
--- (Battles:Place): only its kills, or its deaths, when the other is
--- filtered out, and only those in the date range (Range.lua); nil when
--- none shows.
+-- Battle b as the map's marker of it shows it (Battles:Place): whole while
+-- the History filters show its kills or its deaths, nil when neither; only
+-- what is in the date range (Range.lua), nil when none is.
 local function Filtered(b)
-    local kills, deaths = ns.FilterShown("worldPvP"), ns.FilterShown("pvpDeaths")
+    if not (ns.FilterShown("worldPvP") or ns.FilterShown("pvpDeaths")) then return nil end
     local part = { entries = {}, kills = 0, deaths = 0, honor = 0, number = b.number, place = b.place }
     for _, entry in ipairs(b.entries) do
-        if (entry.kill and kills or entry.death and deaths) and ns.Range:Has(entry.t) then
+        if ns.Range:Has(entry.t) then
             part.entries[#part.entries + 1] = entry
             part.kills = part.kills + (entry.kill and 1 or 0)
             part.deaths = part.deaths + (entry.death and 1 or 0)

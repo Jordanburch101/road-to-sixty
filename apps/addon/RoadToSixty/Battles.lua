@@ -21,8 +21,9 @@ local _, ns = ...
 --
 -- Events inside battlegrounds and arenas are left out: their place is where
 -- the player queued from (Collect says why dungeons are not). They follow the replay, the
--- date range and the History filters ("worldPvP" for kills, "pvpDeaths"
--- for deaths). Hovering one lists what happened there; a click zooms in on
+-- date range and the History filters: shown whole, score and all, while
+-- "worldPvP" (kills) or "pvpDeaths" (deaths) shows, gone when neither does
+-- (a battle is one fight; half of it would read as a rout). Hovering one lists what happened there; a click zooms in on
 -- it.
 --
 -- The pure part, tested offline (tests/battles_test.lua):
@@ -587,12 +588,16 @@ function Battles:Place(now, zoom, toCanvas)
     if not layer then return end
     local count = 0
     if zoom < Battles.HIDE_ZOOM then
-        local kills, deaths = ns.FilterShown("worldPvP"), ns.FilterShown("pvpDeaths")
+        -- A battle is one fight: the History filters show it whole while
+        -- either its kills or its deaths show, and hide it when neither
+        -- does (Jordan: with deaths off, kills alone made every battle a
+        -- rout and the place "held").
+        local shown = ns.FilterShown("worldPvP") or ns.FilterShown("pvpDeaths")
         local faction = Battles.Faction() or "Alliance"
         -- Each place (Battles.Places), with each of its battles (the same
         -- at any zoom) as far as it shows: what the replay has reached, in
-        -- the date range and the filters. Their kills and deaths stay under
-        -- it all the same.
+        -- the date range, with the filters. Their kills and deaths stay
+        -- under it all the same.
         local showing = {}
         for _, place in ipairs(Battles.ReplayPlaces()) do
             local here = { battles = {}, entries = {}, kills = 0, deaths = 0, honor = 0, cx = 0, cy = 0 }
@@ -600,7 +605,7 @@ function Battles:Place(now, zoom, toCanvas)
                 local part = { entries = {}, kills = 0, deaths = 0, honor = 0, number = s.number, place = s.place }
                 for _, entry in ipairs(s.entries) do
                     covered[entry.e] = true
-                    if entry.t <= now and ns.Range:Has(entry.t) and (entry.kill and kills or entry.death and deaths) then
+                    if shown and entry.t <= now and ns.Range:Has(entry.t) then
                         part.entries[#part.entries + 1] = entry
                         part.kills = part.kills + (entry.kill and 1 or 0)
                         part.deaths = part.deaths + (entry.death and 1 or 0)
