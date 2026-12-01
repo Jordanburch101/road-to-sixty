@@ -249,24 +249,30 @@ function Battles.Combine(battles, place, radius)
 end
 
 -- The battles the replay plays (BattleScene.lua), the same whatever the
--- zoom: in time order, each kill or death joins the battle before it while
--- on its continent, within SCENE_YARDS of its middle and SCENE_GAP seconds
--- of its last; MIN_FIGHTS or more make one. Each is { c, wx, wy, kills,
+-- zoom: in time order, each kill or death joins the nearest battle still
+-- going (its last within SCENE_GAP seconds) on its continent within
+-- SCENE_YARDS of its middle, so a chase down the road mid-fight doesn't
+-- split the fight; MIN_FIGHTS or more make one. Each is { c, wx, wy, kills,
 -- deaths, honor, first, last, entries }, in world yards (wx, wy its middle).
 local SCENE_YARDS, SCENE_GAP = 400, 30 * 60
 
 function Battles.Scenes(list)
-    local scenes, open = {}, nil
+    local scenes, open = {}, {}
     for _, entry in ipairs(list) do
-        local s = open
-        if s and (entry.c ~= s.c or entry.t - s.last > SCENE_GAP
-            or (entry.wx - s.wx) ^ 2 + (entry.wy - s.wy) ^ 2 > SCENE_YARDS * SCENE_YARDS) then
-            s = nil
+        -- (those past SCENE_GAP are over: the entries come in time order)
+        local s, bestD, still = nil, SCENE_YARDS * SCENE_YARDS, {}
+        for _, o in ipairs(open) do
+            if entry.t - o.last <= SCENE_GAP then
+                still[#still + 1] = o
+                local d = (entry.wx - o.wx) ^ 2 + (entry.wy - o.wy) ^ 2
+                if o.c == entry.c and d <= bestD then s, bestD = o, d end
+            end
         end
+        open = still
         if not s then
             s = { c = entry.c, wx = entry.wx, wy = entry.wy, sx = 0, sy = 0, kills = 0, deaths = 0, honor = 0,
                 first = entry.t, entries = {} }
-            open = s
+            open[#open + 1] = s
             scenes[#scenes + 1] = s
         end
         local n = #s.entries + 1

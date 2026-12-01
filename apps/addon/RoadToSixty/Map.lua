@@ -3078,9 +3078,11 @@ local function ApplyCursor()
 
     -- At the end, show every marker, even ones after the last movement.
     state.markerNow = (seq >= state.n) and math.huge or (state.pt[seq] or 0)
+    -- (and on from there, until the replay passes t: played on from the
+    -- jump, what it showed stays, and doesn't pop up again)
     local jump = state.jump
-    if jump and jump.cur == state.cur then
-        state.markerNow = math.max(state.markerNow, jump.t)
+    if jump and state.cur >= jump.cur and state.markerNow < jump.t then
+        state.markerNow = jump.t
     else
         state.jump = nil
     end

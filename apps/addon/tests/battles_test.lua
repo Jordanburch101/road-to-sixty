@@ -94,6 +94,13 @@ local scenes = Battles.Scenes({
 })
 check(#scenes == 1 and scenes[1].kills == 3 and scenes[1].deaths == 1 and scenes[1].first == 0 and scenes[1].last == 180
     and scenes[1].honor == 30, "the replay's battles: by place and time, four or more: " .. #scenes)
+-- A kill down the road mid-fight doesn't split the fight it left.
+local chased = Battles.Scenes({
+    At(0, 0, 0, true), At(60, 0, 0, true), At(120, 0, 0, true), At(150, 600, 0, true),
+    At(200, 0, 0, true), At(260, 0, 0, false),
+})
+check(#chased == 1 and #chased[1].entries == 5 and chased[1].last == 260,
+    "a chase away mid-fight leaves the fight whole: " .. #chased)
 
 -- Places: battles fought within 600 yards of each other, whenever, are one
 -- place (Jordan: repeated wars at Tarren Mill); another continent or far off
