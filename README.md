@@ -90,7 +90,7 @@ The repo is a Bun and Turborepo workspace. Each app and package has an
 | `apps/web/` | The website (Astro, on Vercel): [roadtosixty.online](https://roadtosixty.online) |
 | `packages/api/` | Request and response types shared by the server, app and website |
 | `packages/ui/` | The look the app and website share: theme, fog of war, class icons |
-| `branding/` | The animated CurseForge headers (`curseforge-header.ts` draws them), the world PvP GIFs, the settings cog, and the CurseForge screenshots |
+| `branding/` | The animated CurseForge headers (`curseforge-header.ts` draws them), the world PvP GIFs, the settings cog, the CurseForge screenshots, and the CurseForge description (`curseforge.md`, pasted there by hand) |
 
 ```sh
 bun install          # once
