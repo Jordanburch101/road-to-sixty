@@ -22,6 +22,7 @@ ns.WarRecord = WarRecord
 
 local W, PAD = 370, 14      -- (wide enough for most "The Battle of <place> XII" rows)
 local ROW_H = 18
+local TITLE_LEFT, SCORE_RIGHT = 46, 82     -- a row's title after its date; its score before its plate
 local MAX_ROWS = 10         -- battles listed; older ones are counted under them
 local MAX_MARKS = 24        -- results marked, two rows
 local MARK = 12
@@ -80,6 +81,7 @@ end
 -- The window -------------------------------------------------------------------
 
 local frame, ui, owner, lastOver
+local shown                 -- Key of the battles the record shows
 
 local function FactionName(faction)
     return _G["FACTION_" .. tostring(faction):upper()] or faction
@@ -105,20 +107,29 @@ end
 
 -- Sets a row's title with its Roman numeral after it (number, or none),
 -- shortening the title rather than the numeral when the two don't fit.
-local function FitTitle(s, title, number)
+-- width: the room it has, worked out from the layout (a row made for this
+-- record has no place yet to measure). Shortened a whole letter at a time,
+-- so a name in another language is never cut inside one.
+local function FitTitle(s, title, number, width)
     local suffix = number and (" " .. ns.BattleReport.Roman(number)) or ""
-    local width = s:GetWidth()
     local function Width()
         return s.GetUnboundedStringWidth and s:GetUnboundedStringWidth() or s:GetStringWidth()
     end
     s:SetText(title .. suffix)
-    if width <= 0 or Width() <= width then return end
+    if Width() <= width then return end
     local cut = title
     while #cut > 4 do
-        cut = cut:sub(1, -2):gsub("%s+$", "")
+        cut = cut:gsub("[%z\1-\127\194-\244][\128-\191]*$", ""):gsub("%s+$", "")
         s:SetText(cut .. "..." .. suffix)
         if Width() <= width then return end
     end
+end
+
+-- The key of the battles a record or marker holds: its first kill or death
+-- and how many, the same for a place however often the map draws it anew.
+local function Key(p)
+    local first = p and p.entries and p.entries[1]
+    return first and (tostring(first.e) .. ":" .. #p.entries) or nil
 end
 
 -- A battle's row: its date, title, score and plate; hovering opens its
@@ -137,9 +148,9 @@ local function Row(i)
     row.plate = Text(row, "GameFontNormalSmall")
     row.plate:SetPoint("RIGHT", -2, 0)
     row.score = Text(row, "GameFontHighlightSmall")
-    row.score:SetPoint("RIGHT", row, "RIGHT", -82, 0)
+    row.score:SetPoint("RIGHT", row, "RIGHT", -SCORE_RIGHT, 0)
     row.title = Text(row, "GameFontHighlightSmall")
-    row.title:SetPoint("LEFT", 46, 0)
+    row.title:SetPoint("LEFT", TITLE_LEFT, 0)
     row.title:SetPoint("RIGHT", row.score, "LEFT", -6, 0)
     row.title:SetJustifyH("LEFT")
     row.title:SetWordWrap(false)
@@ -206,7 +217,16 @@ local function Build()
     frame:SetScript("OnUpdate", function()
         if not (owner and owner:IsVisible()) then
             WarRecord:Hide()
-        elseif owner:IsMouseOver() or frame:IsMouseOver() then
+            return
+        end
+        -- The map draws its markers anew as the replay runs: one now holding
+        -- other battles than the record shows takes the record with it.
+        local now = owner.battle
+        if Key(now) ~= shown then
+            if now and now.battles and #now.battles > 1 then WarRecord:Show(owner, now) else WarRecord:Hide() end
+            return
+        end
+        if owner:IsMouseOver() or frame:IsMouseOver() then
             lastOver = GetTime()
         elseif GetTime() - (lastOver or 0) > LINGER then
             WarRecord:Hide()
@@ -234,7 +254,7 @@ end
 -- to its marker f.
 function WarRecord:Show(f, p)
     if not frame then Build() end
-    owner, lastOver = f, GetTime()
+    owner, lastOver, shown = f, GetTime(), Key(p)
     local Battles = ns.Battles
     local faction = Battles.Faction() or "Alliance"
     local enemy = Battles.Enemy(faction)
@@ -303,8 +323,10 @@ function WarRecord:Show(f, p)
     end
     local big = facts.biggest
     if big then
+        -- (its own place's name, as the rows below have theirs)
+        local own = big.place == p.battles[1].place and name or ns.BattleReport.PlaceName(big)
         lines[#lines + 1] = { "Biggest", ("%s, %s, %d : %d"):format(
-            ns.BattleReport.Title(big.kills, big.deaths, name, ns.BattleReport.Number(big)),
+            ns.BattleReport.Title(big.kills, big.deaths, own, ns.BattleReport.Number(big)),
             Day(big.first), big.kills, big.deaths) }
     end
     if p.honor > 0 then lines[#lines + 1] = { "Honor", ns.Commas and ns.Commas(p.honor) or tostring(p.honor) } end
@@ -336,7 +358,8 @@ function WarRecord:Show(f, p)
         -- (after the score, whose width sets the title's room)
         -- (its own place's name: zoomed out, nearby places' records show as one)
         local own = b.place == p.battles[1].place and name or ns.BattleReport.PlaceName(b)
-        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, own), ns.BattleReport.Number(b))
+        local room = W - 2 * PAD - TITLE_LEFT - SCORE_RIGHT - row.score:GetStringWidth() - 6
+        FitTitle(row.title, ns.BattleReport.Title(b.kills, b.deaths, own), ns.BattleReport.Number(b), room)
         local plate = PLATES[Result(b)]
         row.plate:SetText(plate[1])
         row.plate:SetTextColor(plate[2], plate[3], plate[4])
@@ -361,6 +384,6 @@ function WarRecord:Show(f, p)
 end
 
 function WarRecord:Hide()
-    owner = nil
+    owner, shown = nil, nil
     if frame then frame:Hide() end
 end

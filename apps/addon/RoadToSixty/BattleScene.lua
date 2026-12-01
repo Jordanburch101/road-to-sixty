@@ -58,10 +58,32 @@ end
 -- Whether battle b's middle is on the map's view (parent is the canvas's
 -- overlay, which the view fills; its offsets are from its top left, y down
 -- negative).
+-- (not while the Gear or Stats screen covers the map: the replay runs on
+-- under them, and a battle held there would freeze it unseen)
 local function InView(b)
+    if not parent:IsVisible() then return false end
     local c, wx, wy = ns.Battles.Middle(b)
     local x, y = ns.Map:WorldToCanvas(c, wx, wy)
     return x ~= nil and x >= 0 and x <= parent:GetWidth() and y <= 0 and -y <= parent:GetHeight()
+end
+
+-- Battle b as the History filters show it, as the map's marker of it is
+-- (Battles:Place): only its kills, or its deaths, when the other is
+-- filtered out; nil when neither shows.
+local function Filtered(b)
+    local kills, deaths = ns.FilterShown("worldPvP"), ns.FilterShown("pvpDeaths")
+    if kills and deaths then return b end
+    local part = { entries = {}, kills = 0, deaths = 0, honor = 0, number = b.number, place = b.place }
+    for _, entry in ipairs(b.entries) do
+        if entry.kill and kills or entry.death and deaths then
+            part.entries[#part.entries + 1] = entry
+            part.kills = part.kills + (entry.kill and 1 or 0)
+            part.deaths = part.deaths + (entry.death and 1 or 0)
+            part.honor = part.honor + (entry.honor or 0)
+            part.first, part.last = part.first or entry.t, entry.t
+        end
+    end
+    return #part.entries > 0 and part or nil
 end
 
 local function Release()
@@ -138,10 +160,9 @@ end
 -- whose last kill or death it passed.
 function BattleScene:Passed(from, to)
     if not parent or to <= from or not ns.db.battlePops then return end
-    if not (ns.FilterShown("worldPvP") or ns.FilterShown("pvpDeaths")) then return end
     for _, b in ipairs(ns.Battles.ReplayScenes()) do
         if b.last > from and b.last <= to then
-            waiting[#waiting + 1] = b
+            waiting[#waiting + 1] = Filtered(b)
         end
     end
     while #waiting > MAX_WAITING do
@@ -159,7 +180,8 @@ function BattleScene:Update(elapsed)
     if not parent then return end
     if scene then
         scene.age = scene.age + elapsed
-        if scene.age >= scene.length then
+        -- Over, or the Gear or Stats screen came over the map: the replay goes on.
+        if scene.age >= scene.length or not parent:IsVisible() then
             Release()
         else
             Draw()

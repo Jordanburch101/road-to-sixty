@@ -128,8 +128,9 @@ local RACE_FACTION = {
 }
 
 -- The shown journey's faction: this character's own; another's from its
--- roster entry (saved from 1.21) or its race (a friend's); else the opposite
--- of the race of a player it killed; else this character's.
+-- roster entry's faction or race (saved from 1.21 at each login); else the
+-- opposite of the race of a player it killed or that killed it (all a
+-- friend's journey can go by); else this character's.
 -- Worked out once for each journey shown (the map places its markers every
 -- frame of a replay or zoom, and the last guess reads every event).
 local factionOf = setmetatable({}, { __mode = "k" })    -- journey -> faction
@@ -144,8 +145,11 @@ function Battles.Faction()
     elseif entry and RACE_FACTION[entry.race] then
         faction = RACE_FACTION[entry.race]
     else
+        -- The enemy's race, from a player killed or a player killer (a
+        -- death keeps its killer's from 1.21): a friend's record carries no
+        -- faction or race of its own.
         for _, e in ipairs(view.events or {}) do
-            if e[2] == "hk" and RACE_FACTION[e[11]] then
+            if (e[2] == "hk" or e[2] == "die" and e[7] == "p") and RACE_FACTION[e[11]] then
                 faction = Battles.Enemy(RACE_FACTION[e[11]])
                 break
             end
