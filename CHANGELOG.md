@@ -26,6 +26,8 @@ broken and now works. Leave out internal changes. Sections are
 ### Fixed
 - Dying to your own backfiring explosive, such as Ez-Thro Dynamite, no
   longer says you killed yourself.
+- Gear made several times in a row, such as cloth pieces from Create All,
+  is now recorded one piece at a time, not as one craft of five.
 
 ## 1.20.13
 
