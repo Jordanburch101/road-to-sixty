@@ -264,8 +264,10 @@ local cx, cy = ToCanvas(100, 200)
 check(shown and shown.shown and shown.point and shown.point[4] == cx and shown.point[5] == cy,
     ("a battle anchored where ToCanvas puts it: %s, %s for %s, %s"):format(
         tostring(shown and shown.point and shown.point[4]), tostring(shown and shown.point and shown.point[5]), cx, cy))
-check(shown.score.text and shown.score.text:find("2|r", 1, true) and shown.score.text:find("2|r", 1, true),
-    "the score under the crests: " .. tostring(shown.score.text))
+local scoreKills, scoreDeaths = tostring(shown.score.text):match("^|c%x+(%d+)|r .-|c%x+(%d+)|r$")
+check(scoreKills == tostring(shown.battle.kills) and scoreDeaths == tostring(shown.battle.deaths)
+    and shown.battle.kills > 0 and shown.battle.deaths > 0,
+    "the score under the crests, kills then deaths: " .. tostring(shown.score.text))
 Battles:Place(200, Battles.HIDE_ZOOM, ToCanvas)
 check(not shown.shown and next(Battles.covered) == nil, "fully zoomed in, the battles go, their markers with nothing covered")
 Battles:Place(50, 2, ToCanvas)
@@ -285,4 +287,13 @@ if failures > 0 then
     print(failures .. " battle test(s) failed.")
     os.exit(1)
 end
+-- A marker's look counts the battles of its busiest place, not every battle
+-- it combined: two places with one battle each show crests, not banners.
+local placeA, placeB = {}, {}
+check(Battles.Count({ battles = { { place = placeA }, { place = placeB } } }) == 1,
+    "two places' single battles count one")
+check(Battles.Count({ battles = { { place = placeA }, { place = placeA }, { place = placeB } } }) == 2,
+    "the busiest place's battles count")
+check(Battles.Count({ count = 7 }) == 7 and Battles.Count({}) == 1, "a set count, and a lone battle")
+
 print("Battles tests passed.")

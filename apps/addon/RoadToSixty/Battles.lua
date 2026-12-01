@@ -132,13 +132,16 @@ local RACE_FACTION = {
 -- opposite of the race of a player it killed or that killed it (all a
 -- friend's journey can go by); else this character's.
 -- Worked out once for each journey shown (the map places its markers every
--- frame of a replay or zoom, and the last guess reads every event).
-local factionOf = setmetatable({}, { __mode = "k" })    -- journey -> faction
+-- frame of a replay or zoom, and the last guess reads every event), again
+-- when its events grow: a journey that had no fight yet to go by may have one.
+local factionOf = setmetatable({}, { __mode = "k" })    -- journey -> { faction, events counted }
 function Battles.Faction()
     local own = UnitFactionGroup and UnitFactionGroup("player")
     local view = ns.view
     if view == ns.char or not view then return own end
-    if factionOf[view] then return factionOf[view] end
+    local count = #(view.events or {})
+    local cached = factionOf[view]
+    if cached and cached[2] == count then return cached[1] end
     local entry, faction = ns.viewEntry, nil
     if entry and (entry.faction == "Alliance" or entry.faction == "Horde") then
         faction = entry.faction
@@ -155,8 +158,8 @@ function Battles.Faction()
             end
         end
     end
-    factionOf[view] = faction or own
-    return factionOf[view]
+    factionOf[view] = { faction or own, count }
+    return faction or own
 end
 
 -- Collecting and grouping ------------------------------------------------------
@@ -243,8 +246,8 @@ end
 -- The battles the replay plays (BattleScene.lua), the same whatever the
 -- zoom: in time order, each kill or death joins the battle before it while
 -- on its continent, within SCENE_YARDS of its middle and SCENE_GAP seconds
--- of its last; MIN_FIGHTS or more make one. Each as Group's, in world yards
--- (wx, wy its middle).
+-- of its last; MIN_FIGHTS or more make one. Each is { c, wx, wy, kills,
+-- deaths, honor, first, last, entries }, in world yards (wx, wy its middle).
 local SCENE_YARDS, SCENE_GAP = 400, 30 * 60
 
 function Battles.Scenes(list)
@@ -503,13 +506,35 @@ local function Hex(color)
     return ("ff%02x%02x%02x"):format(color[1] * 255, color[2] * 255, color[3] * 255)
 end
 
+-- The most battles of one place among b's (a marker combined from several
+-- places would otherwise grow banners none of them earned); b.count when
+-- set (the replay's play-through: the battle's number at its place).
+function Battles.Count(b)
+    if b.count then return b.count end
+    if not b.battles then return 1 end
+    local per, most = {}, 1
+    for _, battle in ipairs(b.battles) do
+        local key = battle.place or battle
+        per[key] = (per[key] or 0) + 1
+        if per[key] > most then most = per[key] end
+    end
+    return most
+end
+
+-- What marker f's battles are, to tell when the map has redrawn it for
+-- others: its first kill or death's event and how many it has.
+function Battles.Key(b)
+    if not (b and b.entries and b.entries[1]) then return nil end
+    return tostring(b.entries[1].e) .. ":" .. #b.entries
+end
+
 -- Draws one battle (faction: the journey's, "Alliance" or "Horde"): the
 -- crests, the side ahead larger (neither when even); the score.
 -- A place's battles (b.battles; one when it has none) set its look: the
 -- crests, then the war banners from BANNER_AT, gilded from GILDED_AT.
 function Battles.DrawMarker(f, b, faction)
     local enemy = Battles.Enemy(faction)
-    local count = b.battles and #b.battles or 1
+    local count = Battles.Count(b)
     local banners = count >= Battles.BANNER_AT
     local art = banners and Battles.BANNERS or Battles.CRESTS
     Battles.SetArt(f.mine, art, faction)

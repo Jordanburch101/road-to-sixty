@@ -46,7 +46,9 @@ end
 -- The marker's battle so far: the first k kills and deaths, for the score
 -- and the crests (the side ahead larger).
 local function SoFar(b, k)
-    local part = { kills = 0, deaths = 0 }
+    -- (count: its number at its place, so the marker keeps the place's
+    -- banners while it plays)
+    local part = { kills = 0, deaths = 0, count = b.number or 1 }
     for i = 1, k do
         local entry = b.entries[i]
         part.kills = part.kills + (entry.kill and 1 or 0)
@@ -69,13 +71,13 @@ end
 
 -- Battle b as the History filters show it, as the map's marker of it is
 -- (Battles:Place): only its kills, or its deaths, when the other is
--- filtered out; nil when neither shows.
+-- filtered out, and only those in the date range (Range.lua); nil when
+-- none shows.
 local function Filtered(b)
     local kills, deaths = ns.FilterShown("worldPvP"), ns.FilterShown("pvpDeaths")
-    if kills and deaths then return b end
     local part = { entries = {}, kills = 0, deaths = 0, honor = 0, number = b.number, place = b.place }
     for _, entry in ipairs(b.entries) do
-        if entry.kill and kills or entry.death and deaths then
+        if (entry.kill and kills or entry.death and deaths) and ns.Range:Has(entry.t) then
             part.entries[#part.entries + 1] = entry
             part.kills = part.kills + (entry.kill and 1 or 0)
             part.deaths = part.deaths + (entry.death and 1 or 0)
@@ -83,6 +85,7 @@ local function Filtered(b)
             part.first, part.last = part.first or entry.t, entry.t
         end
     end
+    if #part.entries == #b.entries then return b end
     return #part.entries > 0 and part or nil
 end
 

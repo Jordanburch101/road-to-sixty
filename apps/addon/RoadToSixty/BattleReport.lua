@@ -206,6 +206,7 @@ local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local frame, ui
 local owner
+local hoverKey  -- the hovered marker's battles when shown (Battles.Key)
 
 local function Hex(r, g, b)
     return ("ff%02x%02x%02x"):format(r * 255, g * 255, b * 255)
@@ -290,7 +291,11 @@ local function Build()
     frame:Hide()
     -- Gone with the marker under it: the map zoomed in, closed, or redrawn.
     frame:SetScript("OnUpdate", function()
-        if not (owner and owner:IsVisible()) then BattleReport:Hide() end
+        if not (owner and owner:IsVisible()) then
+            BattleReport:Hide()
+        elseif hoverKey and ns.Battles.Key(owner.battle) ~= hoverKey then
+            BattleReport:Hide()
+        end
     end)
     ui = {}
     ui.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -513,6 +518,12 @@ end
 function BattleReport:Show(f, b, upTo, beside)
     if not frame then Build() end
     owner = f
+    -- Shown before its model is dressed: showing a hidden model resets it
+    -- (its OnShow), which left a hovered report's portrait undressed.
+    frame:Show()
+    -- A marker's hover (not a play-through, nor a war record's row) closes
+    -- when the map redraws that marker for other battles.
+    hoverKey = not upTo and not beside and ns.Battles.Key(f.battle) or nil
     local Battles = ns.Battles
     local faction = Battles.Faction() or "Alliance"
     local enemy = Battles.Enemy(faction)

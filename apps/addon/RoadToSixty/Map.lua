@@ -4426,6 +4426,8 @@ end
 function Map:JumpTo(t, continentID, x, y, zoom)
     if not (frame and frame:IsShown()) then return end
     SetPlaying(false)
+    -- A battle playing through, or waiting to, belongs to the moment left.
+    ns.BattleScene:Clear()
     drag, state.following = nil, nil
 
     -- A moment before the first point shown (a zone row on the Stats screen
