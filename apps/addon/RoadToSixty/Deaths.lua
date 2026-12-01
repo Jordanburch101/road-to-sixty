@@ -1,13 +1,16 @@
 local _, ns = ...
 
 -- Who killed the player (issue #81), added to its "die" event (Journal.lua):
---   die  killer, kind, spell
+--   die  killer, kind, spell, class, level, race, guild
 -- killer the name of what dealt the killing blow; kind "p" when that was a
 -- player, "self" the player themself (from 1.21: an explosive backfiring;
 -- before, "p" with their own name), "pet" a player's pet (a hunter's, a warlock's: its own name, as
 -- the recap gives no owner), "e" the world (falling, drowning, lava: killer
 -- is then what it was), nil a creature or not known; spell the killing
--- blow's spell, nil for melee. All nil when the client told nothing. Seen
+-- blow's spell, nil for melee. All nil when the client told nothing. class
+-- to guild (from 1.21) describe a player killer as an "hk" describes the
+-- player killed, where kills and duels keep them: from what WorldPvP.lua saw
+-- of them in the last few minutes, nil when nothing was. Seen
 -- on Anniversary: the recap's events carry sourceGUID ("Player-...",
 -- "Pet-...", "Creature-..."), sourceName with a realm for other realms'
 -- players ("Name-Realm"), spellName and timestamp in Unix seconds.
@@ -82,6 +85,11 @@ local function Fill(e, tries)
     if fresh then
         lastBlow = when
         e[6], e[7], e[8] = killer, kind, spell
+        -- A player's blow: what was seen of them, as a kill keeps (WorldPvP.lua).
+        local info = kind == "p" and ns.WorldPvP and ns.WorldPvP.Enemy(killer)
+        if info then
+            e[9], e[10], e[11], e[12] = info.class, info.level, info.race, info.guild
+        end
         return
     end
     if tries > 1 then

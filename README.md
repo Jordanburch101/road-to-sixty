@@ -28,6 +28,31 @@ the addon before then so the road starts at level 1.
 
 Open the map with `/rts` (or `/roadtosixty`) or the minimap button.
 
+## World PvP: battles and wars
+
+Every player of the other faction you kill in the open world, and every
+time one kills you, goes on your road: their name, class, level, race and
+guild when you saw them, and the honor it gave.
+
+- **Battles:** four or more kills and deaths close together become a battle
+  on the map, your crest against theirs with the score beneath. Hover over
+  one for its battle report: you against the player who killed you most,
+  who won, the casualties on each side, and how it went kill by kill.
+- **Played out in the replay:** when the replay reaches a battle it pauses
+  while the fight plays out, the score counting up kill by kill before the
+  verdict, at the same pace whatever the replay's speed.
+
+![A journey's road through Hillsbrad Foothills: at each fight a battle marker springs up and its report plays the fight out kill by kill](branding/world-pvp-battles.gif)
+
+- **Wars:** places you fight over again and again, such as Tarren Mill,
+  keep one marker that grows with the fighting: your crests, then war
+  banners from the third battle, gilded banners from the tenth. Hover over
+  it for the war record: who holds the place, how each battle went, your
+  nemesis there, and every battle in order (The Battle of Tarren Mill XII),
+  each opening its own report.
+
+![Tarren Mill fought over for two weeks: its marker grows from crests to war banners to gilded banners, then the war record opens and its battles' reports show beside it](branding/world-pvp-wars.gif)
+
 ## The app: one road on every PC
 
 The addon works on its own and keeps everything in your WoW folder. If you
@@ -65,7 +90,7 @@ The repo is a Bun and Turborepo workspace. Each app and package has an
 | `apps/web/` | The website (Astro, on Vercel): [roadtosixty.online](https://roadtosixty.online) |
 | `packages/api/` | Request and response types shared by the server, app and website |
 | `packages/ui/` | The look the app and website share: theme, fog of war, class icons |
-| `branding/` | The animated CurseForge headers (`curseforge-header.ts` draws them), the settings cog, and the CurseForge screenshots |
+| `branding/` | The animated CurseForge headers (`curseforge-header.ts` draws them), the world PvP GIFs, the settings cog, and the CurseForge screenshots |
 
 ```sh
 bun install          # once

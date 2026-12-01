@@ -91,6 +91,12 @@ local SECTIONS = {
             set = function(on) ns.db.killPops = on end,
         },
         {
+            label = "Play battles during the replay",
+            tip = "When the replay reaches the end of a fight with other players, it pauses while the battle plays out: the score counting up kill by kill, then who won.",
+            get = function() return ns.db.battlePops end,
+            set = function(on) ns.db.battlePops = on end,
+        },
+        {
             label = "Show where you killed",
             tip = "A faint mark on the map for every kill. One kill barely shows, but the places you ground for a while stand out.",
             get = function() return ns.db.killMarks end,

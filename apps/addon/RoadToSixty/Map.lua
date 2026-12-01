@@ -159,7 +159,7 @@ local MARKER_ZOOM = {
     mount = 1,                  -- riding is a milestone, like a dungeon
     rare = 2.5,
     duel = 2.5,
-    hk = 6,                     -- players killed in the open world, WorldPvP.lua: below, Battles.lua groups them (its HIDE_ZOOM)
+    hk = 6,                     -- players killed in the open world, WorldPvP.lua; under a battle's marker, short of the full zoom, they stay hidden (Battles.covered)
     group = 2.5,
     gather = 5,                 -- gathering nodes, Gathering.lua
 }
@@ -630,7 +630,7 @@ local function GetMarker(i)
         m.badge:Hide()
         m.icon:Show()
     end
-    if m then m.rare, m.node, m.tip, m.group = nil, nil, nil, nil end
+    if m then m.rare, m.node, m.tip, m.group, m.event = nil, nil, nil, nil, nil end
     if m then
         Style.Unframe(m)
         ns.MarkerPiles:Reset(m)
@@ -702,7 +702,11 @@ local function BuildMarkers()
     -- entering it (History lists them under its run).
     local inBattleground = ns.Battlegrounds.Tracker()
     ns.Parties:Reset()
-    for _, e in ipairs(ns.view.events) do
+    local events = ns.view.events
+    --@debug@
+    events = ns.Battles.WithTest(events)    -- /rts battletest's made-up fights (Battles.lua), never saved
+    --@end-debug@
+    for _, e in ipairs(events) do
         local t, kind, c, x, y = e[1], e[2], e[3], e[4], e[5]
         if kind == "in" and state.toContent[c] then
             door = e
@@ -781,6 +785,7 @@ local function BuildMarkers()
                 -- Rares show a card with their portrait when hovered.
                 m.rare = kind == "rare" and { e, Where(inside, zone) } or nil
                 m.tip = (kind == "duel" or kind == "hk") and { source, e, Where(inside, zone) } or nil
+                m.event = e     -- (a kill a battle covers stays under it, Battles.covered)
                 m.title = title
                 m.detail = ("%s\n%s\n%s"):format(detail, Where(inside, zone), FormatTime(t))
             end
@@ -816,6 +821,7 @@ local function BuildMarkers()
                 m.detail = ns.LevelShot:Detail(l, ("%s\n%s"):format(Where(inside, zone), FormatTime(t)))
             elseif kind == "die" then
                 m.minZoom = MARKER_ZOOM.death
+                m.event = e     -- (a death a battle covers stays under it, Battles.covered)
                 m.title = ns.Deaths:Title(e)
                 m.detail = ("Level %d, %s\n%s"):format(
                     level or ns.Roster:ViewLevel(), Where(inside, zone), FormatTime(t))
@@ -2556,10 +2562,14 @@ local function UpdateMarkers()
     local now, z = state.markerNow, state.zoom
     local shown = state.markersShown or {}
     state.markersShown = wipe(shown)
+    -- The battles first: the kills and deaths one shows stay under it.
+    ns.Battles:Place(now, z, ToCanvas)
+    local covered = ns.Battles.covered
     for i = 1, state.markerCount do
         local m = markers[i]
         -- A quest marker with a pop playing on it waits for the pop to end.
-        if m.t <= now and ns.Range:Has(m.t) and z >= m.minZoom and ns.FilterShown(m.category) and not m.popping then
+        if m.t <= now and ns.Range:Has(m.t) and z >= m.minZoom and ns.FilterShown(m.category) and not m.popping
+            and not (m.event and covered[m.event]) then
             m.cx, m.cy = ToCanvas(m.x, m.y)
             shown[#shown + 1] = m
         else
@@ -2567,7 +2577,6 @@ local function UpdateMarkers()
         end
     end
     ns.MarkerPiles:Place(shown, overlay, state.W, state.H)
-    ns.Battles:Place(now, z, ToCanvas)
 end
 
 -- Other characters ---------------------------------------------------------------
@@ -3069,6 +3078,14 @@ local function ApplyCursor()
 
     -- At the end, show every marker, even ones after the last movement.
     state.markerNow = (seq >= state.n) and math.huge or (state.pt[seq] or 0)
+    -- (and on from there, until the replay passes t: played on from the
+    -- jump, what it showed stays, and doesn't pop up again)
+    local jump = state.jump
+    if jump and state.cur >= jump.cur and state.markerNow < jump.t then
+        state.markerNow = jump.t
+    else
+        state.jump = nil
+    end
     UpdateMarkers()
     ns.KillMarks:SetTime(state.markerNow)
     ns.Panel:SetTime(state.markerNow)
@@ -3588,7 +3605,8 @@ local function OnUpdate(_, elapsed)
 
     if state.playing and state.clock then
         Together.Step(elapsed)
-    elseif state.playing then
+    -- (held while a battle plays through, BattleScene.lua, at its own pace)
+    elseif state.playing and not ns.BattleScene:Holding() then
         local before = state.markerNow
         -- Along a jump, at its style's pace rather than a point at a time;
         -- a break without moving, or an instant jump, passes as any other point.
@@ -3639,6 +3657,7 @@ local function OnUpdate(_, elapsed)
         end
         ns.QuestPop:Passed(before, now)
         ns.GuildPop:Passed(before, now)
+        ns.BattleScene:Passed(before, now)
         ns.LevelPop:Passed(before, now)
         ns.KillPop:Passed(before, now)
     end
@@ -3653,6 +3672,7 @@ local function OnUpdate(_, elapsed)
     end
     ns.QuestPop:Update(elapsed)
     ns.GuildPop:Update(elapsed)
+    ns.BattleScene:Update(elapsed)
     ns.LevelPop:Update(elapsed)
     ns.KillPop:Update(elapsed)
     ns.LiveMap:Update(elapsed)
@@ -3825,6 +3845,7 @@ local function CreateWindow()
         ns.GuildPop:Clear()
         ns.LevelPop:Clear()
         ns.KillPop:Clear()
+        ns.BattleScene:Clear()
         drag, state.following = nil, nil
         state.targetZoom = state.zoom
     end)
@@ -3903,7 +3924,7 @@ local function CreateWindow()
     overlay:SetAllPoints()
     -- (over the path layer's jump arcs and portals, JumpSet)
     overlay:SetFrameLevel(content:GetFrameLevel() + 12)
-    ns.Battles:Attach(overlay)
+    ns.Battles:Attach(overlay, MAX_ZOOM)
 
     canvas:SetScript("OnMouseWheel", function(_, delta)
         local factor = delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP
@@ -3966,6 +3987,7 @@ local function CreateWindow()
     headFrame:SetFrameLevel(overlay:GetFrameLevel() + 5)
     ns.QuestPop:Attach(overlay)
     ns.GuildPop:Attach(overlay)
+    ns.BattleScene:Attach(overlay)
     ns.LevelPop:Attach(overlay)
     ns.KillPop:Attach(overlay)
     head = headFrame:CreateTexture(nil, "OVERLAY")
@@ -4246,6 +4268,7 @@ function Map:OpenNow(keep)
         ns.GuildPop:Clear()
         ns.LevelPop:Clear()
         ns.KillPop:Clear()
+        ns.BattleScene:Clear()
     else
         local started = debugprofilestop()
         local paths = ns.Range:TrimPaths(ns.Roster:ViewPaths())
@@ -4260,6 +4283,7 @@ function Map:OpenNow(keep)
         ns.GuildPop:Rebuild()
         ns.LevelPop:Rebuild()
         ns.KillPop:Rebuild()
+        ns.BattleScene:Clear()
         ns.KillMarks:Rebuild()
         StartWarmUp()
         state.perf.setup = debugprofilestop() - started
@@ -4268,7 +4292,7 @@ function Map:OpenNow(keep)
 
     SetPlaying(false)
     drag, state.following = nil, nil
-    state.built, state.jumpKey = nil, nil
+    state.built, state.jumpKey, state.jump = nil, nil, nil
     state.cur = state.n
     if state.clock then
         Together.End()
@@ -4405,20 +4429,31 @@ function Map:RefreshFilters()
 end
 
 -- Moves the replay to time t and centres the map on an event's position,
--- zooming in if the map is further out than JUMP_ZOOM.
-function Map:JumpTo(t, continentID, x, y)
+-- zooming in if the map is further out than zoom (JUMP_ZOOM if not given;
+-- a battle asks for the full zoom, where its kills and deaths show).
+function Map:JumpTo(t, continentID, x, y, zoom)
     if not (frame and frame:IsShown()) then return end
     SetPlaying(false)
+    -- A battle playing through, or waiting to, belongs to the moment left.
+    ns.BattleScene:Clear()
     drag, state.following = nil, nil
 
     -- A moment before the first point shown (a zone row on the Stats screen
     -- for a zone entered before the date range) goes to that first point,
     -- not to "Start of journey" (#103).
     state.cur = math.max(SeqAt(t), math.min(1, state.n))
+    -- The markers show up to t itself while the cursor stays here: the last
+    -- point can be well before it (fighting in one spot stores none), and a
+    -- battle zoomed in on would hide the kills it was opened to show.
+    state.jump = { cur = state.cur, t = t }
 
     local toContent = state.toContent[continentID]
     if toContent then
-        SetZoomNow(math.max(state.zoom, JUMP_ZOOM))
+        -- A kill or death inside a battle shows only fully zoomed in, under
+        -- the battle's marker short of that (Battles.covered): History and
+        -- the Stats screen jumping to one go all the way in.
+        zoom = zoom or (ns.Battles.InBattle(t, continentID, x, y) and ns.Battles.HIDE_ZOOM) or JUMP_ZOOM
+        SetZoomNow(math.max(state.zoom, zoom))
         CenterOn(toContent(x, y))
     end
     ApplyView()
@@ -4533,6 +4568,9 @@ function Map:ApplySettings()
     end
     if not ns.db.killPops then
         ns.KillPop:Clear()
+    end
+    if not ns.db.battlePops then
+        ns.BattleScene:Clear()
     end
     if frame:IsShown() then
         ApplyView()

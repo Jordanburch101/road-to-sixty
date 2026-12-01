@@ -115,6 +115,14 @@ local function Seen(name)
     if kept and not kept.ambiguous and GetTime() - kept.at <= KEEP then return kept.info end
 end
 
+-- What was seen lately of the enemy player name, the target read first
+-- (it is often the one just fought): { class, level, race, guild, full } or
+-- nil. Deaths.lua describes a player's killing blow with it.
+function WorldPvP.Enemy(name)
+    Saw("target")
+    return Seen(name)
+end
+
 -- The honor message: an honorable kill in the open world is logged, with
 -- what was seen of the player killed. Returns the event.
 function WorldPvP:Honor(msg)

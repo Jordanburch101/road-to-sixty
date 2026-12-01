@@ -8,6 +8,8 @@ local _, ns = ...
 --   RoadToSixtyDB.roster[GUID] = {
 --     name ("First Last" on Forever, Roster:FullName), realm, guid,
 --     class (class file, e.g. "MAGE"), level, zone (uiMapID),
+--     faction ("Alliance" or "Horde", from 1.21, for the battles' crests),
+--     race (race file, e.g. "Dwarf", from 1.21, for the battle report),
 --     c, x, y (last outdoor position, world yards), seen (time), played,
 --     journey = copy of RoadToSixtyCharDB as of the last logout,
 --   }
@@ -240,6 +242,9 @@ ns.On("PLAYER_LOGIN", function()
     entry.realm = realm or entry.realm
     entry.class = select(2, UnitClass("player"))
     ns.char.class = entry.class
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    entry.faction = (faction == "Alliance" or faction == "Horde") and faction or entry.faction
+    entry.race = UnitRace and select(2, UnitRace("player")) or entry.race
     entry.level = UnitLevel("player")
     entry.seen = ns.Now()
     entry.played = ns.char.played or entry.played

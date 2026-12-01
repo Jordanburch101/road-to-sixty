@@ -16,8 +16,11 @@ local addonName, ns = ...
 --                                  login (its money can come late)
 --   off  money                     session end, with the gold held (from #86)
 --   lvl  level                     level reached
---   die  killer, kind, spell       death; who killed the player, filled in
---                                  a moment later when known, see Deaths.lua
+--   die  killer, kind, spell, class, level, race, guild
+--                                  death; who killed the player, filled in
+--                                  a moment later when known (a player
+--                                  killer's class to guild from 1.21, when
+--                                  seen), see Deaths.lua
 --   qa   questID                   quest accepted
 --   qd   questID, xp, money, title quest turned in; title from 1.1 on, when
 --                                  the client knows it

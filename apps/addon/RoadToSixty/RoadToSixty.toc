@@ -71,6 +71,9 @@ LevelPop.lua
 KillPop.lua
 KillMarks.lua
 Battles.lua
+BattleReport.lua
+WarRecord.lua
+BattleScene.lua
 MarkerPiles.lua
 MinimapButton.lua
 Options.lua
