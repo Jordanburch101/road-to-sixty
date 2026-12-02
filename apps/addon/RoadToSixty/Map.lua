@@ -4232,8 +4232,15 @@ function Map:OpenNow(keep)
     -- Sessions run to now on this character; another's end at its last event.
     local events = ns.view.events or {}
     local finish = ns.view == ns.char and ns.Now() or (events[#events] and events[#events][1] or 0)
+    local sessions = ns.GearTimeline.Sessions(events, finish)
+    -- A session must last a second to be listed, so a map opened in the
+    -- login's own second has none for it yet, and the one before would run
+    -- on to now over the time logged out. It starts here instead.
+    if ns.view == ns.char and (#sessions == 0 or sessions[#sessions][2] < finish) then
+        sessions[#sessions + 1] = { finish, finish, 0 }
+    end
     ns.Range:SetJourney(ns.view.journeyId or ns.view,
-        ns.Range.JoinSessions(ns.GearTimeline.Sessions(events, finish), ns.db.sessionGap * 60), ns.view.levels,
+        ns.Range.JoinSessions(sessions, ns.db.sessionGap * 60), ns.view.levels,
         ns.view == ns.char, events)
     ns.Range:Refresh()
     ns.RangeBar:Update()

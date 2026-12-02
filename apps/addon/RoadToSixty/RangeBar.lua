@@ -18,7 +18,8 @@ ns.RangeBar = RangeBar
 local GAP = 4
 local MODE_WIDTH, END_WIDTH = 104, 130
 local MENU_HEIGHT = 400     -- a longer menu scrolls, on clients that can
--- shortcut: without scroll mode the older entries can't be reached; page the menu if a client lacks it.
+-- Without scroll mode a menu lists only the newest entries, so older ones
+-- can't be picked there; a client like that would need the menu paged.
 RangeBar.MENU_CAP = 30
 
 local bar, modeButton
@@ -78,7 +79,9 @@ local function EndClick(self, which)
         end)
         return
     end
-    -- shortcut: without the menu each click steps one entry back, wrapping to the newest; fine while every client has MenuUtil.
+    -- Without the menu, each click steps one entry back, wrapping round to
+    -- the newest. Every client the toc lists has the menu, so this is only
+    -- a fallback.
     local i = ns.Range:EndIndex(which) - 1
     Change(function() ns.Range:SetEnd(which, i >= first and i or last) end)
 end
