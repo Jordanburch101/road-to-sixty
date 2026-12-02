@@ -110,6 +110,28 @@ local SECTIONS = {
         },
     },
     {
+        title = "Sessions",
+        {
+            label = "Count as one session when you log back in within",
+            -- { minutes, name, tip }: every /reload logs out and in, so it
+            -- would end a session without this.
+            choices = {
+                { 2, "2 minutes", "Only a /reload or a quick relog continues the session." },
+                { 5, "5 minutes", "A /reload, a crash or a short break continues the session." },
+                { 15, "15 minutes", "A longer break still continues the session." },
+                { 30, "30 minutes", "Even a meal break continues the session." },
+            },
+            get = function() return ns.db.sessionGap end,
+            set = function(minutes)
+                ns.db.sessionGap = minutes
+                -- Sessions are joined differently, so their numbers move:
+                -- From and To go back to the latest.
+                ns.Range.ends = {}
+                ns.Map:Reopen()
+            end,
+        },
+    },
+    {
         title = "Gear screen",
         {
             label = "Item bars",

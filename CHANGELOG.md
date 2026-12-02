@@ -6,6 +6,16 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.22.0
+
+### New
+- Show any stretch of your journey: the range button under the map now
+  picks Sessions, Levels or Dates, with From and To buttons to choose where
+  it starts and ends. Today, Yesterday and the last 7 and 30 days are gone:
+  pick any days you played from Dates instead.
+- A /reload, or logging back in within 5 minutes, keeps the same session.
+  Change the minutes in the settings, under Sessions.
+
 ## 1.21.0
 
 ### New

@@ -1783,7 +1783,7 @@ function StatsScreen:Redraw()
     if followT < index.finish then covers = covers .. ", up to the replay's moment" end
     local label = ns.Range:Label()
     if ns.Range:Key():find("|lvl", 1, true) or ns.Range:Key():find("|end", 1, true) then
-        label = ns.Range:PhaseLabel() .. ", " .. label:lower()
+        label = ns.Range:PhaseLabel() .. ", " .. label:sub(1, 1):lower() .. label:sub(2)
     end
     ui.range:SetText(("|cffffd100%s|r  %s"):format(label, covers))
     -- The bar shown in the card: the one hovered, else the week or level
@@ -1807,7 +1807,7 @@ function StatsScreen:Redraw()
     -- the date range alone, up to the replay's moment, cut at the cap only
     -- for the levelling. The comparison is the levels' in every phase.
     DrawCompare(w)
-    local from, to = ns.Range.Bounds(ns.Range.key, ns.Now())
+    local from, to = ns.Range:RawBounds(ns.Now())
     if followT ~= math.huge then to = math.min(to or followT, followT) end
     local capAt = ns.Range.capAt
     if capAt and ns.Range.phase == "lvl" then to = math.min(to or capAt, capAt) end

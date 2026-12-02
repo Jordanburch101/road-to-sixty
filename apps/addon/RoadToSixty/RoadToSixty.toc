@@ -48,6 +48,7 @@ Parties.lua
 Roster.lua
 Friends.lua
 Range.lua
+RangeBar.lua
 Health.lua
 Routes.lua
 Islands.lua
