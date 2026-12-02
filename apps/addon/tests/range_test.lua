@@ -79,14 +79,17 @@ Range:SetJourney("me", joined, levels)
 -- 3. Sessions: both ends start on the latest, which runs to now.
 Range:Set("session", clock)
 check(Range.from == midnight - 3600 and Range.to == clock and Range.toNow, "this session, to now")
-check(Range:Label() == "Session #2" and Range:ModeLabel() == "Sessions", "the session's label")
+local function DayOf(t) return os.date("%d %b", t) end
+check(Range:Label() == "Session #2, " .. DayOf(midnight - 3600) and Range:ModeLabel() == "Sessions",
+    "the session's label, with its day, got " .. Range:Label())
 local trimmed = Range:TrimPaths(paths)
 check(#trimmed == 2 and #trimmed[1].x == 2 and trimmed[1].x[1] == 2, "a path cut to its points in the session")
 check(Same(paths, before), "trimming changes none of the paths")
 check(trimmed[2].j == "h" and #trimmed[2].x == 2, "a path wholly inside keeps its jump")
 Range:SetEnd("from", 1, clock)
 check(Range.from == midnight - 2 * DAY + 10 * H and Range.to == clock, "from the first session")
-check(Range:Label() == "Sessions #1 to #2" and Range:Key() == "session:1-2|all", "the label and the key")
+check(Range:Label() == ("Sessions #1 to #2, %s to %s"):format(DayOf(midnight - 2 * DAY), DayOf(midnight - 3600))
+    and Range:Key() == "session:1-latest|all", "the label and the key, got " .. Range:Label() .. " " .. Range:Key())
 Range:SetEnd("to", 1, clock)
 check(Range.to == midnight - 2 * DAY + 12 * H and not Range.toNow, "to the first session's end")
 check(not Range:Has(midnight), "nothing after the end")
@@ -102,7 +105,7 @@ Range:Set("session", clock)
 local grown = Range.JoinSessions({ raw[1], raw[2], raw[3], { clock + 2 * H, clock + 3 * H, 0 } }, 300)
 Range:SetJourney("me", grown, levels)
 Range:Refresh(clock + 3 * H)
-check(Range.from == clock + 2 * H and Range:Label() == "Session #3", "this session follows a new login")
+check(Range.from == clock + 2 * H and Range:Label():find("^Session #3, ") ~= nil, "this session follows a new login")
 
 -- 5. Levels: from reaching one to just before reaching the next; the
 -- current one runs to now.
@@ -242,6 +245,49 @@ Range:Set("level", 9999)
 check(#Range:Entries() == 3 and Range:Entries()[2][1] == 5000, "a junk level up is left out, the snapshot used")
 Range:SetJourney("me", joined, levels)
 
+-- 15. Nothing past the journey's end: a friend's session in the future is
+-- left out, one running past the end is cut there.
+local future = Range.JoinSessions({ { 100, 200, 0 }, { 500, 900, 0 }, { 5000, 6000, 0 } }, 60, 600)
+check(#future == 2 and future[2][2] == 600, "sessions cut at the journey's end")
+-- The player's own journey always has a session to now: one opened this
+-- very second (too short for GearTimeline.Sessions) starts at now, or
+-- joins the last within the gap; nothing is added for another journey.
+local fresh = Range.JoinSessions({ { 100, 200, 0 } }, 60, 1000, true)
+check(#fresh == 2 and fresh[2][1] == 1000 and fresh[2][2] == 1000, "a login this second starts a session at now")
+local reloaded = Range.JoinSessions({ { 100, 200, 0 } }, 60, 230, true)
+check(#reloaded == 1 and reloaded[1][2] == 230, "a /reload this second joins the session before")
+check(#Range.JoinSessions({}, 60, 1000, true) == 1, "a journey with no sessions has this one")
+check(#Range.JoinSessions({ { 100, 200, 0 } }, 60, 1000) == 1, "another journey gains none")
+check(#Range.JoinSessions({ { 100, 1000, 0 } }, 60, 1000, true) == 1, "a session already to now is left alone")
+
+-- 16. Lists keep the newest MAX_ENTRIES, sessions with their own numbers,
+-- so a friend's journey with endless sessions stays cheap.
+local saved = Range.MAX_ENTRIES
+Range.MAX_ENTRIES = 3
+local many = {}
+for i = 1, 5 do many[i] = { midnight + i * DAY, midnight + i * DAY + 600 } end
+Range:SetJourney("many", many, levels)
+Range:Set("all", clock)
+Range:Set("session", clock)
+local list = Range:Entries()
+check(#list == 3 and list[1][4]:find("^#3 ") ~= nil and list[3][4]:find("^#5 ") ~= nil,
+    "the newest three sessions, numbered #3 to #5")
+Range:Set("date", clock)
+check(#Range:Entries() == 3 and Range:Entries()[1][1] == midnight + 3 * DAY, "the newest three days")
+Range.MAX_ENTRIES = saved
+
+-- 17. Ends on the latest are named so in the key, so a new session leaves
+-- the key (and the map's view kept under it) as it was.
+Range:SetJourney("me", joined, levels)
+Range:Set("all", clock)
+Range:Set("session", clock)
+local keyBefore = Range:Key()
+Range:SetJourney("me", grown, levels)
+Range:Refresh(clock + 3 * H)
+check(Range:Key() == keyBefore and Range:Key() == "session:latest-latest|all", "a new session keeps the key")
+Range:Set("all", clock)
+Range:SetJourney("me", joined, levels)
+
 -- Phases: levelling up to the cap, the endgame after it, and with a range both.
 Range:SetCap(midnight - DAY)
 Range:SetPhase("end", clock)
@@ -255,7 +301,7 @@ Range:Set("date", clock)
 check(Range.from == midnight and Range.to == midnight - DAY and not Range:Has(clock), "levelling today, after the cap, holds nothing")
 Range:SetPhase("end", clock)
 check(Range.from == midnight and Range.to == clock, "the endgame today is today")
-check(Range:Key() == "date:3-3|end" and Range:PhaseLabel() == "Endgame", "the key and the label")
+check(Range:Key() == "date:latest-latest|end" and Range:PhaseLabel() == "Endgame", "the key and the label")
 -- The map's open cache: a range ending now keeps its key as the clock
 -- runs; one with a fixed end does not share it.
 Range:SetPhase("all", clock)

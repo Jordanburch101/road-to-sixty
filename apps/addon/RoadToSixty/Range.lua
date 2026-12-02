@@ -15,10 +15,14 @@ local _, ns = ...
 -- played. Each end is an index in the list, or nil for the latest, which
 -- moves on as the journey grows (a new session, a level up, midnight).
 --
---   Range.JoinSessions(sessions, gap)  sessions ({ from, to, ... } in order,
---                           as GearTimeline.Sessions gives them) with those
---                           that start within gap seconds of the last one's
---                           end joined into it: a /reload logs off and on
+--   Range.JoinSessions(sessions, gap, finish, live)  sessions ({ from, to,
+--                           ... } in order, as GearTimeline.Sessions gives
+--                           them) with those that start within gap seconds
+--                           of the last one's end joined into it: a /reload
+--                           logs off and on. Nothing goes past finish, the
+--                           journey's end, if given; live (the player's own)
+--                           has a session running to finish
+--   Range.MAX_ENTRIES       the most entries a list keeps, the newest
 --   Range:SetJourney(id, sessions, levels, live, events)  the lists of the
 --                           journey shown: sessions joined, levels =
 --                           view.levels, live = the player's own, whose last
@@ -84,14 +88,36 @@ local function NextMidnight(midnight)
     return Midnight(midnight + 26 * 3600)
 end
 
-function Range.JoinSessions(sessions, gap)
+-- The most entries a list keeps, the newest: a friend's journey comes from
+-- another player and could hold any number of sessions, and every entry
+-- costs a label at each open. Years of heavy play stay well under it.
+Range.MAX_ENTRIES = 3000
+
+function Range.JoinSessions(sessions, gap, finish, live)
     local out = {}
     for _, s in ipairs(sessions) do
-        local last = out[#out]
-        if last and s[1] - last[2] <= gap then
-            last[2] = math.max(last[2], s[2])
+        -- Nothing after the journey's end: a friend's clock or data can
+        -- put a time in the future.
+        if not (finish and s[1] > finish) then
+            local to = finish and math.min(s[2], finish) or s[2]
+            local last = out[#out]
+            if last and s[1] - last[2] <= gap then
+                last[2] = math.max(last[2], to)
+            else
+                out[#out + 1] = { s[1], to }
+            end
+        end
+    end
+    -- A session must last a second for GearTimeline.Sessions to list it, so
+    -- a map opened in the login's own second has none for the player's own
+    -- session yet, and the one before would run on to now over the time
+    -- logged out. It starts at finish instead, joined as any other.
+    local last = out[#out]
+    if live and finish and not (last and last[2] >= finish) then
+        if last and finish - last[2] <= gap then
+            last[2] = finish
         else
-            out[#out + 1] = { s[1], s[2] }
+            out[#out + 1] = { finish, finish }
         end
     end
     return out
@@ -108,10 +134,13 @@ end
 
 -- Each list as { from, to, label, short }, both ends inclusive; an end at
 -- math.huge is still going on, cut to now when the bounds are worked out.
+-- Sessions past MAX_ENTRIES drop the oldest but keep their numbers, so #812
+-- is #812 whatever the list holds.
 local function SessionList(sessions)
     local list = {}
-    for i, s in ipairs(sessions) do
-        list[i] = { s[1], s[2], ("#%d  %s %s  %s"):format(i, Day(s[1]), Clock(s[1]), Duration(s[2] - s[1])),
+    for i = math.max(1, #sessions - Range.MAX_ENTRIES + 1), #sessions do
+        local s = sessions[i]
+        list[#list + 1] = { s[1], s[2], ("#%d  %s %s  %s"):format(i, Day(s[1]), Clock(s[1]), Duration(s[2] - s[1])),
             ("#%d %s"):format(i, date("%d %b", s[1])) }
     end
     return list
@@ -145,18 +174,24 @@ local function LevelList(levels, events)
     return list
 end
 
--- Every day a session touched, a session over midnight counting for both.
+-- Every day a session touched, a session over midnight counting for both;
+-- the newest MAX_ENTRIES of them. The labels are made last, for those kept.
 local function DayList(sessions)
-    local list, last = {}, nil
+    local days, last = {}, nil
     for _, s in ipairs(sessions) do
         local day = Midnight(s[1])
         while day <= s[2] do
             if day ~= last then
-                list[#list + 1] = { day, NextMidnight(day) - 1, Day(day), date("%d %b", day) }
+                days[#days + 1] = day
                 last = day
             end
             day = NextMidnight(day)
         end
+    end
+    local list = {}
+    for i = math.max(1, #days - Range.MAX_ENTRIES + 1), #days do
+        local day = days[i]
+        list[#list + 1] = { day, NextMidnight(day) - 1, Day(day), date("%d %b", day) }
     end
     return list
 end
@@ -255,10 +290,14 @@ function Range:PhaseLabel()
 end
 
 -- The mode, its ends and the phase; the phase stays last, as the Stats
--- screen reads it off the end.
+-- screen reads it off the end. An end on the latest is named so, not by its
+-- index, so a new session or level leaves the key, and the map's view kept
+-- under it, as they were.
 function Range:Key()
     local key = self.key
-    if key ~= "all" then key = ("%s:%d-%d"):format(key, self:EndIndex("from"), self:EndIndex("to")) end
+    if key ~= "all" then
+        key = ("%s:%s-%s"):format(key, self.ends.from or "latest", self.ends.to or "latest")
+    end
     return key .. "|" .. Phase(self)
 end
 
@@ -297,8 +336,11 @@ function Range:Label()
     if self.key == "all" or #list == 0 then return self:ModeLabel() end
     local from, to = list[self:EndIndex("from")][4], list[self:EndIndex("to")][4]
     if self.key == "session" then
-        from, to = from:match("^#%d+"), to:match("^#%d+")
-        return from == to and "Session " .. from or ("Sessions %s to %s"):format(from, to)
+        -- With its day, as the numbers alone shift with the session setting.
+        local fromNumber, fromDay = from:match("^(#%d+) (.*)$")
+        local toNumber, toDay = to:match("^(#%d+) (.*)$")
+        if fromNumber == toNumber then return ("Session %s, %s"):format(fromNumber, fromDay) end
+        return ("Sessions %s to %s, %s to %s"):format(fromNumber, toNumber, fromDay, toDay)
     end
     if from == to then return from end
     if self.key == "level" then return ("%s to %s"):format(from, to:match("%d+")) end

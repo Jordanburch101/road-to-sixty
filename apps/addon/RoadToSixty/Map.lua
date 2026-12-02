@@ -4231,17 +4231,16 @@ function Map:OpenNow(keep)
     ns.Range:SetCap(capSnapshot and capSnapshot.t)
     -- Sessions run to now on this character; another's end at its last event.
     local events = ns.view.events or {}
-    local finish = ns.view == ns.char and ns.Now() or (events[#events] and events[#events][1] or 0)
-    local sessions = ns.GearTimeline.Sessions(events, finish)
-    -- A session must last a second to be listed, so a map opened in the
-    -- login's own second has none for it yet, and the one before would run
-    -- on to now over the time logged out. It starts here instead.
-    if ns.view == ns.char and (#sessions == 0 or sessions[#sessions][2] < finish) then
-        sessions[#sessions + 1] = { finish, finish, 0 }
-    end
-    ns.Range:SetJourney(ns.view.journeyId or ns.view,
-        ns.Range.JoinSessions(sessions, ns.db.sessionGap * 60), ns.view.levels,
-        ns.view == ns.char, events)
+    -- Never past now: a friend's journey can hold times in the future.
+    local live = ns.view == ns.char
+    local lastT = events[#events] and tonumber(events[#events][1]) or 0
+    local finish = live and ns.Now() or math.min(lastT, ns.Now())
+    -- Keyed by the roster entry too, as journey stamps come from friends
+    -- and two of them could send the same one.
+    local entry = ns.Roster:ViewEntry()
+    ns.Range:SetJourney(tostring(entry and entry.key) .. "|" .. tostring(ns.view.journeyId or ns.view),
+        ns.Range.JoinSessions(ns.GearTimeline.Sessions(events, finish), ns.db.sessionGap * 60, finish, live),
+        ns.view.levels, live, events)
     ns.Range:Refresh()
     ns.RangeBar:Update()
     frame.phaseButton:SetShown(ns.Range.capAt ~= nil)

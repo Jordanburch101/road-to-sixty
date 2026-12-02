@@ -10,7 +10,8 @@ local _, ns = ...
 --                       wide as the buttons shown, for what follows to anchor to
 --   RangeBar:Update()   the buttons' text, and From and To shown or not
 --   RangeBar.Window(first, last, canScroll)  the indices a From or To menu
---                       lists: all of them where it scrolls, else the newest
+--                       lists: the newest SCROLL_CAP where it scrolls, else
+--                       the newest MENU_CAP
 
 local RangeBar = {}
 ns.RangeBar = RangeBar
@@ -21,6 +22,10 @@ local MENU_HEIGHT = 400     -- a longer menu scrolls, on clients that can
 -- Without scroll mode a menu lists only the newest entries, so older ones
 -- can't be picked there; a client like that would need the menu paged.
 RangeBar.MENU_CAP = 30
+-- A scrolling menu still makes every entry it lists, so it stops at the
+-- newest 1000: years of daily play, and no hitch from a friend's journey
+-- with thousands of sessions.
+RangeBar.SCROLL_CAP = 1000
 
 local bar, modeButton
 local ends = {}             -- "from" / "to" -> its button
@@ -57,8 +62,8 @@ local function ModeClick(self)
 end
 
 function RangeBar.Window(first, last, canScroll)
-    if canScroll then return first, last end
-    return math.max(first, last - RangeBar.MENU_CAP + 1), last
+    local cap = canScroll and RangeBar.SCROLL_CAP or RangeBar.MENU_CAP
+    return math.max(first, last - cap + 1), last
 end
 
 -- From lists only entries up to To, and To only those from From, so the
@@ -106,6 +111,8 @@ function RangeBar:Update()
     local list, stretch = ns.Range:Entries(), ns.Range.key ~= "all"
     for which, button in pairs(ends) do
         button:SetShown(stretch)
+        -- Greyed out with nothing to pick, rather than a click that does nothing.
+        button:SetEnabled(#list > 0)
         local entry = list[ns.Range:EndIndex(which)]
         button:SetText((which == "from" and "From: " or "To: ") .. (entry and entry[4] or "none"))
     end

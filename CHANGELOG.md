@@ -11,9 +11,10 @@ broken and now works. Leave out internal changes. Sections are
 ### New
 - Show any stretch of your journey: the range button under the map now
   picks Sessions, Levels or Dates, with From and To buttons to choose where
-  it starts and ends. A /reload or logging back in within 5 minutes keeps
-  the same session (change the minutes in the settings). Today, Yesterday
-  and the last 7 and 30 days are now covered by Dates.
+  it starts and ends. Today, Yesterday and the last 7 and 30 days are gone:
+  pick any days you played from Dates instead.
+- A /reload, or logging back in within 5 minutes, keeps the same session.
+  Change the minutes in the settings, under Sessions.
 
 ## 1.21.0
 
