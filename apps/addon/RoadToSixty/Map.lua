@@ -2072,7 +2072,10 @@ local function BuildOtherTracks()
             local timed = true      -- paths from before the journey copy have no times
             -- This character's own journey is live, its roster copy as of logout.
             local me = ns.Roster:IsMe(e)
-            local paths = ns.Range:TrimPaths(me and ns.Recorder:GetPaths() or ns.Roster:Paths(e))
+            -- In Levels mode, cut at its own levels (Range:OtherBounds).
+            local journey = me and ns.char or e.journey or {}
+            local paths = ns.Range:TrimPaths(me and ns.Recorder:GetPaths() or ns.Roster:Paths(e),
+                ns.Range:OtherBounds(journey.levels, journey.events))
             local previous
             for _, path in ipairs(paths) do
                 local toContent = state.toContent[path.c]

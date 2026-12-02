@@ -55,7 +55,11 @@ local _, ns = ...
 --   Range:CacheKey()        those and the bounds, an end at now named so
 --                           rather than the second, for a cache of what was
 --                           built from the range
---   Range:TrimPaths(paths)  the paths cut to the range (Recorder.lua's format)
+--   Range:TrimPaths(paths, from, to)  the paths cut to the range, or to
+--                           from and to if given (Recorder.lua's format)
+--   Range:OtherBounds(levels, events)  bounds for another character's path
+--                           beside this one: its own levels in Levels mode,
+--                           else nil, nil for the range's own
 --
 -- Days start at the player's own midnight (times are Unix seconds, ns.Now),
 -- found again on days the clocks change. No game calls but date, so it is
@@ -169,7 +173,7 @@ local function LevelList(levels, events)
     for i, r in ipairs(reached) do
         local nextOne = reached[i + 1]
         list[i] = { r[2], nextOne and nextOne[2] - 1 or math.huge,
-            ("Level %d  %s"):format(r[1], Day(r[2])), "Level " .. r[1] }
+            ("Level %d  %s"):format(r[1], Day(r[2])), "Level " .. r[1], r[1] }
     end
     return list
 end
@@ -347,18 +351,43 @@ function Range:Label()
     return ("Dates %s to %s"):format(from, to)
 end
 
--- The paths with only their points inside the range: copies, never the
--- paths themselves. A path cut at its start loses its jump, as what came
--- before it is not shown. Pieces without times (from before the journey
--- copy) are left out of any range but all time.
-function Range:TrimPaths(paths)
+-- The bounds for another character's path shown beside this journey, from
+-- its own levels and events: in Levels mode the same level numbers, reached
+-- at its own times, so two characters' levels 20 to 30 lie side by side
+-- (the phase, this journey's cap, is left out there, as the levels already
+-- say where they are). Sessions and Dates are hours on the clock, the same
+-- for everyone: nil, nil then, for the range's own bounds.
+function Range:OtherBounds(levels, events)
+    if self.key ~= "level" or self:IsAll() then return nil, nil end
+    local list = self:Entries()
+    if #list == 0 then return 1, 0 end
+    local low, high = list[self:EndIndex("from")][5], list[self:EndIndex("to")][5]
+    local from, to
+    for _, entry in ipairs(LevelList(levels, events)) do
+        if entry[5] >= low and entry[5] <= high then
+            from = from or entry[1]
+            to = entry[2]
+        end
+    end
+    if not from then return 1, 0 end
+    return from, to
+end
+
+-- The paths with only their points inside the range, or from and to if
+-- given (OtherBounds): copies, never the paths themselves. A path cut at
+-- its start loses its jump, as what came before it is not shown. Pieces
+-- without times (from before the journey copy) are left out of any range
+-- but all time.
+function Range:TrimPaths(paths, from, to)
     if self:IsAll() then return paths end
+    from, to = from or self.from, to or self.to
     local out = {}
     for _, path in ipairs(paths) do
         local x, y, t = {}, {}, {}
         local first
         for i = 1, #path.x do
-            if path.t[i] and self:Has(path.t[i]) then
+            local at = path.t[i]
+            if at and at >= from and at <= to then
                 first = first or i
                 x[#x + 1], y[#y + 1], t[#t + 1] = path.x[i], path.y[i], path.t[i]
             end

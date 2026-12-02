@@ -288,6 +288,26 @@ check(Range:Key() == keyBefore and Range:Key() == "session:latest-latest|all", "
 Range:Set("all", clock)
 Range:SetJourney("me", joined, levels)
 
+-- 18. Another character's path beside this one: in Levels mode its own
+-- levels with the same numbers; Sessions and Dates by the clock (nil).
+local altLevels = { [1] = { t = 50000 }, [2] = { t = 60000 }, [3] = { t = 70000 }, [4] = { t = 80000 } }
+Range:SetJourney("me", joined, levels)
+Range:Set("all", clock)
+Range:Set("level", clock)
+Range:SetEnd("from", 2, clock)
+Range:SetEnd("to", 3, clock)
+local f, t = Range:OtherBounds(altLevels)
+check(f == 60000 and t == 79999, "an alt's own levels 2 to 3, got " .. tostring(f) .. " " .. tostring(t))
+local altPaths = { { c = 0, m = "w", x = { 1, 2, 3 }, y = { 1, 2, 3 }, t = { 55000, 65000, 85000 } } }
+local altTrimmed = Range:TrimPaths(altPaths, f, t)
+check(#altTrimmed == 1 and #altTrimmed[1].x == 1 and altTrimmed[1].t[1] == 65000, "its path cut at its own levels")
+f, t = Range:OtherBounds({ [1] = { t = 50000 } })
+check(f == 1 and t == 0, "an alt that never reached those levels shows nothing")
+Range:Set("session", clock)
+check(Range:OtherBounds(altLevels) == nil, "sessions go by the clock")
+Range:Set("all", clock)
+check(Range:OtherBounds(altLevels) == nil, "all time cuts nothing")
+
 -- Phases: levelling up to the cap, the endgame after it, and with a range both.
 Range:SetCap(midnight - DAY)
 Range:SetPhase("end", clock)
