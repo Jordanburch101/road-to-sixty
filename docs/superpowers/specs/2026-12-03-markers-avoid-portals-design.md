@@ -40,7 +40,10 @@ bullet) and the issue's other bullets.
   (`half` = `Portals.RADIUS`, 11 px), with no new top-level local.
 - `MarkerPiles`' `Spread` treats each as a fixed box: a marker overlapping
   one moves the whole overlap away from it; the portal never moves; the
-  40 px limit (`MAX_PUSH`) and the 2 px gap still apply. `Place`'s
+  40 px limit (`MAX_PUSH`) and the 2 px gap still apply. Markers whose
+  place a portal covers start on a ring round it first, evenly spaced and
+  just clear of it: pushed straight off, three at one door stacked in a
+  column and the third landed on the second (found in review). `Place`'s
   shortcut for an unchanged list of markers also checks the number of
   portals, so a portal opening in a replay pushes markers aside.
 
