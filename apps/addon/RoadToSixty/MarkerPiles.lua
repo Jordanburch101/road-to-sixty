@@ -326,6 +326,10 @@ end
 -- leave in one column, and taken round in time order they would cross over;
 -- either way they end up on it or each other (#22). Spread settles the rest.
 local under = {}
+local function ByAngle(p, q)
+    if p.angle ~= q.angle then return p.angle < q.angle end
+    return p.i < q.i
+end
 local function Ring(count, total)
     for k = count + 1, total do
         local f = items[k]
@@ -339,10 +343,9 @@ local function Ring(count, total)
                 a.angle = (ox ~= 0 or oy ~= 0) and math.atan2(oy, ox) or math.pi / 2
             end
         end
-        table.sort(under, function(p, q)
-            if p.angle ~= q.angle then return p.angle < q.angle end
-            return p.i < q.i
-        end)
+        if #under > 1 then
+            table.sort(under, ByAngle)
+        end
         local cs, sn = 0, 0
         for j, a in ipairs(under) do
             local r = a.angle - 2 * math.pi * (j - 1) / #under
@@ -440,7 +443,10 @@ function MarkerPiles:Place(list, parent, w, h, spots)
             count = count + 1
             local a = items[count] or {}
             items[count] = a
-            a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = face, count, x, y, x, y, mw / 2, mh / 2
+            -- A pile's badge hangs BADGE / 2 - 2 off its corner: counted, so
+            -- it keeps clear too.
+            local grow = face.pile and BADGE / 2 - 2 or 0
+            a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = face, count, x, y, x, y, mw / 2 + grow, mh / 2 + grow
             a.fixed, a.ringed = nil, nil
         else
             face:ClearAllPoints()

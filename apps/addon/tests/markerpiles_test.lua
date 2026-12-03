@@ -13,9 +13,10 @@ end
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 unpack = unpack or table.unpack
 GetCursorPosition = function() return 0, 0 end
--- Frames MarkerPiles makes for itself (fan lines, its watcher): calls do nothing.
+-- Frames MarkerPiles makes (fan lines, its watcher, a pile's badge): calls
+-- do nothing, and give the frame back, so a texture or text made on one works too.
 CreateFrame = function()
-    return setmetatable({}, { __index = function() return function() end end })
+    return setmetatable({}, { __index = function() return function(self) return self end end })
 end
 
 -- A fresh MarkerPiles each time: Place remembers the last markers it placed.
@@ -122,6 +123,17 @@ do
     check(Clear(a, spot) and Clear(b, spot), "opposite corners: both clear of the portal: " .. where)
     check(math.abs(a.px - b.px) >= 16 - EPS or math.abs(a.py - b.py) >= 16 - EPS,
         "opposite corners: not on each other: " .. where)
+end
+
+-- A pile's count badge hangs 5 px off its corner: its face keeps the
+-- badge clear of the portal too, 26 px (8 + 5 + 11 + 2) from its middle.
+do
+    local spot = { 100, -100, 11 }
+    local older, face = Marker("q", 100, -100), Marker("q", 100, -100)
+    Load():Place({ older, face }, {}, W, H, { spot })
+    check(face.pile ~= nil, "two quests at one spot pile up")
+    check(math.abs(face.px - 100) >= 26 - EPS or math.abs(face.py + 100) >= 26 - EPS,
+        ("a pile's badge clear of the portal: at %.1f,%.1f"):format(face.px, face.py))
 end
 
 do
