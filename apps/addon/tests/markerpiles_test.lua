@@ -1,0 +1,111 @@
+-- Offline test of MarkerPiles.lua's spreading: markers that would cover a
+-- portal step aside from it, and the portal stays on its spot (#22).
+-- Run with LuaJIT from apps/addon: luajit tests/markerpiles_test.lua
+
+local failures = 0
+local function check(ok, message)
+    if not ok then
+        failures = failures + 1
+        print("FAIL: " .. message)
+    end
+end
+
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+unpack = unpack or table.unpack
+GetCursorPosition = function() return 0, 0 end
+-- Frames MarkerPiles makes for itself (fan lines, its watcher): calls do nothing.
+CreateFrame = function()
+    return setmetatable({}, { __index = function() return function() end end })
+end
+
+-- A fresh MarkerPiles each time: Place remembers the last markers it placed.
+local function Load()
+    local ns = { Gathering = { ShowCount = function() end }, Map = { RefreshMarkers = function() end } }
+    assert(loadfile("RoadToSixty/MarkerPiles.lua"))("RoadToSixty", ns)
+    return ns.MarkerPiles
+end
+
+-- A 16 px marker of category at x, y on the canvas; where Place puts it is
+-- kept in px, py.
+local function Marker(category, x, y)
+    local m = { category = category, cx = x, cy = y, level = 1 }
+    function m:GetSize() return 16, 16 end
+    function m:GetWidth() return 16 end
+    function m:GetHeight() return 16 end
+    function m:SetPoint(_, _, _, px, py) self.px, self.py = px, py end
+    function m:GetFrameLevel() return self.level end
+    function m:SetFrameLevel(level) self.level = level end
+    function m:ClearAllPoints() end
+    function m:Show() end
+    function m:Hide() end
+    function m:SetAlpha() end
+    return m
+end
+
+local W, H = 1000, 1000
+local EPS = 1e-6
+
+-- Whether marker m (half size 8) is clear of the spot's box, with the 2 px gap.
+local function Clear(m, spot)
+    local need = 8 + spot[3] + 2 - EPS
+    return math.abs(m.px - spot[1]) >= need or math.abs(m.py - spot[2]) >= need
+end
+
+local function Moved(m)
+    return math.sqrt((m.px - m.cx) ^ 2 + (m.py - m.cy) ^ 2)
+end
+
+do
+    local spot = { 100, -100, 11 }
+    local m = Marker("grp", 100, -100)
+    Load():Place({ m }, {}, W, H, { spot })
+    check(Clear(m, spot), ("a marker on a portal ends clear of it: at %s, %s"):format(m.px, m.py))
+    check(Moved(m) <= 40 + EPS, "and no more than 40 px from its spot: " .. Moved(m))
+end
+
+do
+    local m = Marker("grp", 300, -100)
+    Load():Place({ m }, {}, W, H, { { 100, -100, 11 } })
+    check(m.px == 300 and m.py == -100, "a marker far from a portal stays")
+end
+
+do
+    local m = Marker("grp", 100, -100)
+    Load():Place({ m }, {}, W, H, nil)
+    check(m.px == 100 and m.py == -100, "no portals: unchanged")
+end
+
+do
+    local spot = { 100, -100, 11 }
+    local m = Marker("grp", 110, -100)
+    Load():Place({ m }, {}, W, H, { spot })
+    check(m.px > 110 and Clear(m, spot), "partly over: moves away, clear of it: " .. m.px)
+end
+
+do
+    local spot = { 100, -100, 11 }
+    local a, b = Marker("a", 100, -100), Marker("b", 100, -100)
+    Load():Place({ a, b }, {}, W, H, { spot })
+    check(Clear(a, spot) and Clear(b, spot), ("two markers on one portal both clear: %s,%s and %s,%s")
+        :format(a.px, a.py, b.px, b.py))
+    -- Not overlapping each other; their 2 px gap may come up a little short,
+    -- as the push between markers stops after PUSH_STEPS rounds.
+    check(math.abs(a.px - b.px) >= 16 - EPS or math.abs(a.py - b.py) >= 16 - EPS,
+        ("and not on each other: %s,%s and %s,%s"):format(a.px, a.py, b.px, b.py))
+end
+
+do
+    local spot = { 100, -100, 11 }
+    local m = Marker("grp", 100, -100)
+    local piles = Load()
+    piles:Place({ m }, {}, W, H, {})
+    check(m.px == 100 and m.py == -100, "no portal yet: on its spot")
+    piles:Place({ m }, {}, W, H, { spot })
+    check(Clear(m, spot), "a portal appearing moves unchanged markers")
+end
+
+if failures > 0 then
+    print(failures .. " marker pile test(s) failed.")
+    os.exit(1)
+end
+print("MarkerPiles tests passed.")

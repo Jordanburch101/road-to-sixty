@@ -8,7 +8,9 @@ local _, ns = ...
 --    formed at a dungeon's door. Hovering a pile fans it out, so each can
 --    be hovered (Fan).
 -- 2. Markers of different categories that still overlap are pushed apart,
---    a little way from where they belong.
+--    a little way from where they belong. They are pushed off portals too
+--    (the spots Place is given), which stay put: a portal marks exactly
+--    where a jump began or ended (#22).
 -- Markers come in time order, so a pile's newest is its last.
 
 local MarkerPiles = {}
@@ -263,7 +265,8 @@ local function Cell(gx, gy)
 end
 
 -- Pushes overlapping items[1..count] apart, each at most MAX_PUSH from
--- home. Items in a grid cell are chained through next.
+-- home. A fixed item never moves: one overlapping it moves the whole way.
+-- Items in a grid cell are chained through next.
 local function Spread(count)
     for _ = 1, PUSH_STEPS do
         wipe(grid)
@@ -284,14 +287,17 @@ local function Spread(count)
                             local dx, dy = b.x - a.x, b.y - a.y
                             local ox = a.hw + b.hw + GAP - math.abs(dx)
                             local oy = a.hh + b.hh + GAP - math.abs(dy)
-                            if ox > 0 and oy > 0 then
+                            if ox > 0 and oy > 0 and not (a.fixed and b.fixed) then
+                                -- Each one's share of the way.
+                                local ka = a.fixed and 0 or b.fixed and 1 or 0.5
+                                local kb = b.fixed and 0 or a.fixed and 1 or 0.5
                                 -- Apart along the way that needs less.
                                 if ox < oy then
-                                    local s = dx < 0 and -0.5 or 0.5
-                                    a.x, b.x = a.x - s * ox, b.x + s * ox
+                                    local s = dx < 0 and -ox or ox
+                                    a.x, b.x = a.x - ka * s, b.x + kb * s
                                 else
-                                    local s = dy < 0 and -0.5 or 0.5
-                                    a.y, b.y = a.y - s * oy, b.y + s * oy
+                                    local s = dy < 0 and -oy or oy
+                                    a.y, b.y = a.y - ka * s, b.y + kb * s
                                 end
                                 moved = true
                             end
@@ -316,16 +322,18 @@ end
 -- Places the shown markers (list, in time order, each with its place on
 -- the canvas in cx, cy) on parent, piling and spreading them, and hides
 -- the ones a pile covers. w and h: the canvas size; markers off it are
--- placed but not spread. The map calls this every frame of a replay, so
--- it does nothing when the same markers are shown at the same places, and
--- reuses its tables.
-function MarkerPiles:Place(list, parent, w, h)
+-- placed but not spread. spots: boxes markers keep off, { x, y, half } on
+-- the canvas (the portals shown), or nil. The map calls this every frame
+-- of a replay, so it does nothing when the same markers are shown at the
+-- same places with as many spots, and reuses its tables.
+function MarkerPiles:Place(list, parent, w, h, spots)
     local first, last = list[1], list[#list]
+    local spotCount = spots and #spots or 0
     if not dirty and #list == seen.count and first == seen.first and last == seen.last
-        and (not first or (first.cx == seen.x and first.cy == seen.y)) then
+        and spotCount == seen.spots and (not first or (first.cx == seen.x and first.cy == seen.y)) then
         return
     end
-    seen.count, seen.first, seen.last = #list, first, last
+    seen.count, seen.first, seen.last, seen.spots = #list, first, last, spotCount
     seen.x, seen.y = first and first.cx, first and first.cy
     dirty = false
 
@@ -392,6 +400,7 @@ function MarkerPiles:Place(list, parent, w, h)
             local a = items[count] or {}
             items[count] = a
             a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = face, count, x, y, x, y, mw / 2, mh / 2
+            a.fixed = nil
         else
             face:ClearAllPoints()
             face:SetPoint("CENTER", parent, "TOPLEFT", x, y)
@@ -400,7 +409,14 @@ function MarkerPiles:Place(list, parent, w, h)
             end
         end
     end
-    Spread(count)
+    -- The spots go after the markers, spread with them but never placed.
+    for k = 1, spotCount do
+        local spot, a = spots[k], items[count + k] or {}
+        items[count + k] = a
+        a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = nil, count + k, spot[1], spot[2], spot[1], spot[2], spot[3], spot[3]
+        a.fixed = true
+    end
+    Spread(count + spotCount)
     for i = 1, count do
         local a = items[i]
         a.m:ClearAllPoints()
