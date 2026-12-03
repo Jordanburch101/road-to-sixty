@@ -53,6 +53,8 @@ bullet) and the issue's other bullets.
   clear of it within 40 px; a marker far away, or with no portals, stays
   put; a marker partly over moves away; two markers on one portal both
   clear it; a portal appearing under unchanged markers moves them.
-- In game: `/rts seed` on a throwaway character, zoom to 2.5 or more on a
-  dungeon entrance: its marker sits beside the hearthstone's departure
+- In game: `/rts seed` on a throwaway character of either faction, zoom to
+  2.5 or more on a dungeon entrance (Alliance: the Deadmines, the Stockade,
+  Blackfathom Deeps; Horde: Ragefire Chasm, Wailing Caverns, Blackfathom
+  Deeps): its marker sits beside the hearthstone's departure
   portal, and both can be hovered.

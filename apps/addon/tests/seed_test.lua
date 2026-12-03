@@ -36,6 +36,13 @@ local ZONES = {
     [1431] = { 0, -10600, -800 },   -- Duskwood
     [1440] = { 1, 2500, -800 },     -- Ashenvale
     [1453] = { 0, -8800, 600 },     -- Stormwind City
+    -- The Orc route's, and Orgrimmar for Ragefire Chasm.
+    [1411] = { 1, -600, -4400 },    -- Durotar
+    [1413] = { 1, -1500, -2500 },   -- The Barrens
+    [1442] = { 1, 1000, 1000 },     -- Stonetalon Mountains
+    [1424] = { 0, -400, -1000 },    -- Hillsbrad Foothills
+    [1441] = { 1, -5000, -2000 },   -- Thousand Needles
+    [1454] = { 1, 1700, -4400 },    -- Orgrimmar
 }
 function CreateVector2D(x, y) return { x = x, y = y } end
 C_Map = {
@@ -284,6 +291,40 @@ do
     commands.seedfriends("remove")
     check(ns.db.friends.seedfriend == nil and ns.db.friends.bromm ~= nil and changed == 2,
         "seedfriends remove takes out only the made-up ones")
+end
+
+-- The Orc route: Ragefire Chasm, Wailing Caverns and Blackfathom Deeps are
+-- entered at their entrances and left by hearthstone from the door, so a
+-- Horde seed has a portal under a dungeon's marker too (#22).
+do
+    UnitRace = function() return "Orc", "Orc" end
+    UnitFactionGroup = function() return "Horde" end
+    commands.seed("confirm")
+    local horde = ns.char
+    local HORDE_ENTRANCES = {
+        { "Ragefire Chasm", 1454, 0.532, 0.487 }, { "Wailing Caverns", 1413, 0.477, 0.350 },
+        { "Blackfathom Deeps", 1440, 0.143, 0.139 },
+    }
+    local at = {}
+    for _, e in ipairs(horde.events) do
+        if e[2] == "in" then at[e[7]] = e end
+    end
+    for _, expected in ipairs(HORDE_ENTRANCES) do
+        local name, e = expected[1], at[expected[1]]
+        local c, pos = C_Map.GetWorldPosFromMapPos(expected[2], CreateVector2D(expected[3], expected[4]))
+        check(e and pos and e[3] == c and math.abs(e[4] - pos.x) < 30 and math.abs(e[5] - pos.y) < 30,
+            name .. " entered at its entrance on the Orc route")
+        -- Left from the door: an instance exit there, then a hearthstone.
+        local hearthed = false
+        for i = 2, #horde.segments do
+            local seg, before = horde.segments[i], horde.segments[i - 1]
+            if e and seg.j == "h" and before.j == "i" and before.t > e[1] and before.c == e[3]
+                and math.abs(before.x - e[4]) < 30 and math.abs(before.y - e[5]) < 30 then
+                hearthed = true
+            end
+        end
+        check(hearthed, name .. " left by hearthstone from its door")
+    end
 end
 
 if failures == 0 then
