@@ -4443,18 +4443,21 @@ function Map:JumpTo(t, continentID, x, y, zoom)
     state.jump = { cur = state.cur, t = t }
 
     local toContent = state.toContent[continentID]
+    local cx, cy
     if toContent then
         -- A kill or death inside a battle shows only fully zoomed in, under
         -- the battle's marker short of that (Battles.covered): History and
         -- the Stats screen jumping to one go all the way in.
-        zoom = zoom or (ns.Battles.InBattle(t, continentID, x, y) and ns.Battles.HIDE_ZOOM) or JUMP_ZOOM
-        SetZoomNow(math.max(state.zoom, zoom))
-        CenterOn(toContent(x, y))
+        zoom = zoom or (ns.Battles.InBattle(t, continentID, x, y) and ns.Battles.HIDE_ZOOM)
+        cx, cy = toContent(x, y)
     elseif continentID and state.cur > 0 then
         -- An event saved with no place (inside an instance, c is -1) goes
         -- to where the replay now is: the path stops at the door (#22).
+        cx, cy = state.px[state.cur], state.py[state.cur]
+    end
+    if cx then
         SetZoomNow(math.max(state.zoom, zoom or JUMP_ZOOM))
-        CenterOn(state.px[state.cur], state.py[state.cur])
+        CenterOn(cx, cy)
     end
     ApplyView()
     ApplyCursor()
