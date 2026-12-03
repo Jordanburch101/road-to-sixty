@@ -48,6 +48,7 @@ local ui = {}
 local model, builtAt, builtFor
 local dirty = true
 local followT = math.huge
+local FaceAt
 local seen                  -- when the screen was opened before this time, for new marks
 
 local Commas = function(n) return ns.Commas(n) end
@@ -185,6 +186,9 @@ local function CreateLately()
     ui.latelyCount:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 10, 1)
     ui.latelyNew = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     ui.latelyNew:SetPoint("TOPRIGHT", -14, -16)
+    ui.latelyHint = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    ui.latelyHint:SetPoint("BOTTOMLEFT", ui.latelyCount, "BOTTOMRIGHT", 14, 0)
+    ui.latelyHint:SetText("Click a face to see that player")
     local line = box:CreateTexture(nil, "ARTWORK")
     line:SetColorTexture(1, 0.82, 0, 0.35)
     line:SetHeight(1)
@@ -221,6 +225,16 @@ local function Short(n)
     s.text:SetPoint("LEFT", 44, 0)
     ui.shorts[n] = s
     return s
+end
+
+-- The member whose portrait in stack is under the cursor, the one on top
+-- where two overlap (Parties.lua draws the first on top).
+FaceAt = function(stack)
+    if not stack:IsShown() then return nil end
+    for k = 1, stack.count or 0 do
+        local f = stack.portraits[k]
+        if f:IsShown() and f:IsMouseOver() then return f.member end
+    end
 end
 
 -- A row of the list: an icon or a portrait on the left, two lines of text,
@@ -278,9 +292,13 @@ local function Row(n)
         ns.Parties:HideCard()
         GameTooltip_Hide()
     end)
+    -- A click on a face opens that player's card; anywhere else on the
+    -- row, the map at its moment.
     row:SetScript("OnClick", function(self)
-        if not self.at then return end
         ns.Parties:HideCard()
+        local member = FaceAt(self.face) or FaceAt(self.party)
+        if member then return SocialScreen:ShowPerson(member[1]) end
+        if not self.at then return end
         ns.Screens:SetMode("map")
         ns.Map:JumpTo(self.at.t, self.at.c, self.at.x, self.at.y)
     end)
@@ -578,6 +596,245 @@ local function FillRecords(w)
     for k = #w.records + 1, #ui.recordRows do ui.recordRows[k]:Hide() end
     ui.recordsChild:SetHeight(math.max(1, y))
     ui.recordsEmpty:SetShown(#w.records == 0)
+end
+
+-- One player's card ------------------------------------------------------------------
+
+-- Over the screen, a shade that closes it when clicked, and the card: the
+-- player as last seen, where they were first met, what was done together
+-- in numbers, their gifts and kills, and every group with them, each
+-- opening the map at its moment.
+
+local CARD_W, CARD_H = 620, 540
+local TOGETHER_H = 22
+local PERSON_TILES = {
+    { "groups", "Groups" }, { "seconds", "Together" }, { "runs", "Dungeon runs" },
+    { "kills", "Kills" }, { "deaths", "Deaths" }, { "dings", "Level ups" },
+}
+
+local function ClosePerson()
+    if ui.shade then ui.shade:Hide() end
+end
+
+local function CreatePerson()
+    local shade = CreateFrame("Button", nil, view)
+    shade:SetAllPoints()
+    shade:SetFrameLevel(view:GetFrameLevel() + 80)
+    local dim = shade:CreateTexture(nil, "BACKGROUND")
+    dim:SetAllPoints()
+    dim:SetColorTexture(0, 0, 0, 0.6)
+    shade:SetScript("OnClick", ClosePerson)
+    shade:Hide()
+    ui.shade = shade
+
+    local card = Pane(shade)
+    card:SetSize(CARD_W, CARD_H)
+    card:SetPoint("CENTER")
+    card:SetBackdropColor(0.05, 0.04, 0.03, 0.97)
+    card:EnableMouse(true)          -- a click on the card is not one on the shade
+    -- Escape closes the card only, not the map window under it (in
+    -- UISpecialFrames). Every other key goes on to the game; the keyboard
+    -- is let go in combat, where the card cannot keep a key from it.
+    card:EnableKeyboard(true)
+    card:SetPropagateKeyboardInput(true)
+    card:SetScript("OnKeyDown", function(self, key)
+        if key ~= "ESCAPE" or InCombatLockdown() then return end
+        self:SetPropagateKeyboardInput(false)
+        ClosePerson()
+        C_Timer.After(0, function()
+            if not InCombatLockdown() then self:SetPropagateKeyboardInput(true) end
+        end)
+    end)
+    ui.card = card
+    local close = CreateFrame("Button", nil, card, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", -2, -2)
+    close:SetScript("OnClick", ClosePerson)
+
+    ui.pFace = ns.Parties:CreateStack(card, 58)
+    ui.pFace:SetPoint("TOPLEFT", 18, -18)
+    ui.pName = card:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    ui.pName:SetPoint("TOPLEFT", 90, -20)
+    ui.pWho = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ui.pWho:SetPoint("TOPLEFT", ui.pName, "BOTTOMLEFT", 0, -4)
+    ui.pMet = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ui.pMet:SetPoint("TOPLEFT", ui.pWho, "BOTTOMLEFT", 0, -6)
+    ui.pMet:SetPoint("RIGHT", -24, 0)
+    ui.pMet:SetJustifyH("LEFT")
+    ui.pMet:SetTextColor(0.75, 0.72, 0.66)
+
+    ui.pTiles = {}
+    local tileW = (CARD_W - 36) / #PERSON_TILES
+    for k, spec in ipairs(PERSON_TILES) do
+        local tile = CreateFrame("Frame", nil, card)
+        tile:SetSize(tileW - 6, 52)
+        tile:SetPoint("TOPLEFT", 18 + (k - 1) * tileW, -110)
+        tile.label = tile:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        tile.label:SetPoint("TOPLEFT", 0, 0)
+        tile.label:SetText(spec[2])
+        tile.value = tile:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        tile.value:SetPoint("TOPLEFT", tile.label, "BOTTOMLEFT", 0, -4)
+        tile.sub = tile:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        tile.sub:SetPoint("TOPLEFT", tile.value, "BOTTOMLEFT", 0, -2)
+        ui.pTiles[k] = tile
+    end
+
+    ui.pNotes = card:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    ui.pNotes:SetPoint("TOPLEFT", 18, -172)
+    ui.pNotes:SetPoint("RIGHT", -18, 0)
+    ui.pNotes:SetJustifyH("LEFT")
+    ui.pNotes:SetSpacing(4)
+
+    ui.pListTitle = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    ui.pListTitle:SetText("Together")
+    ui.pLine = card:CreateTexture(nil, "ARTWORK")
+    ui.pLine:SetColorTexture(1, 0.82, 0, 0.35)
+    ui.pLine:SetHeight(1)
+    local scroll = CreateFrame("ScrollFrame", nil, card, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("BOTTOMRIGHT", -32, 14)
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(1, 1)
+    scroll:SetScrollChild(child)
+    scroll:SetScript("OnSizeChanged", function(_, w) child:SetWidth(w) end)
+    ui.pScroll, ui.pChild, ui.pRows = scroll, child, {}
+end
+
+local function TogetherRow(n)
+    local row = ui.pRows[n]
+    if row then return row end
+    row = CreateFrame("Button", nil, ui.pChild)
+    row:SetHeight(TOGETHER_H)
+    row.hl = row:CreateTexture(nil, "BACKGROUND")
+    row.hl:SetAllPoints()
+    row.hl:SetColorTexture(1, 0.82, 0, 0.08)
+    row.hl:Hide()
+    row.when = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.when:SetPoint("LEFT", 4, 0)
+    row.when:SetWidth(120)
+    row.when:SetJustifyH("LEFT")
+    row.place = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.place:SetPoint("LEFT", 128, 0)
+    row.place:SetWidth(200)
+    row.place:SetJustifyH("LEFT")
+    row.place:SetWordWrap(false)
+    row.did = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.did:SetPoint("LEFT", 334, 0)
+    row.did:SetTextColor(0.75, 0.72, 0.66)
+    row.level = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.level:SetPoint("RIGHT", -6, 0)
+    row:SetScript("OnEnter", function(self)
+        self.hl:Show()
+        if self.run then
+            ns.Parties:ShowRunCard(self, self.run.e, self.run.t)
+        elseif self.group then
+            ns.Parties:ShowCard(self, self.group.e)
+        end
+    end)
+    row:SetScript("OnLeave", function(self)
+        self.hl:Hide()
+        ns.Parties:HideCard()
+    end)
+    row:SetScript("OnClick", function(self)
+        ns.Parties:HideCard()
+        ClosePerson()
+        local at = self.run or self.group
+        ns.Screens:SetMode("map")
+        ns.Map:JumpTo(at.t, at.c, at.x, at.y)
+    end)
+    ui.pRows[n] = row
+    return row
+end
+
+function SocialScreen:ShowPerson(guid)
+    local p = model and Social.Person(model, guid)
+    if not p then return end
+    if not ui.shade then CreatePerson() end
+    local m = p.member
+    ns.Parties:SetStack(ui.pFace, { members = { { m = m } } })
+    ui.pName:SetText(ClassText(m[5], Name(m[2])))
+    local who = ("Level %s %s %s"):format(m[6] or "?", ns.Parties.RaceName(m[3]), ns.ClassName(m[5]))
+    if m[7] then who = who .. ("   |cff40ff40<%s>|r"):format(m[7]) end
+    ui.pWho:SetText(who)
+    local first = p.first
+    local met = ("First met %s, in %s."):format(Day(first.t), first.run and first.run.name or ZoneName(first.zone))
+    if p.firstLevel and p.myFirstLevel then
+        met = met .. (" They were level %d, you were %d."):format(p.firstLevel, p.myFirstLevel)
+    end
+    local last = p.together[#p.together].group
+    if #p.together > 1 then met = met .. (" Last seen %s."):format(Day(last.t)) end
+    ui.pMet:SetText(met)
+
+    local values = {
+        groups = { Commas(p.groups), p.groups == 1 and "met once" or nil },
+        seconds = { Duration(p.seconds) },
+        runs = { Commas(p.runs) },
+        kills = { Commas(p.kills) },
+        deaths = { Commas(p.deaths), "in your groups" },
+        dings = { Commas(p.dings + p.myDings), ("theirs %d, yours %d"):format(p.dings, p.myDings) },
+    }
+    for k, spec in ipairs(PERSON_TILES) do
+        local v = values[spec[1]]
+        ui.pTiles[k].value:SetText(v[1])
+        ui.pTiles[k].sub:SetText(v[2] or "")
+    end
+
+    -- Notes: what made them stand out, only what the journey shows.
+    local notes = {}
+    local itemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+    for _, gift in ipairs(p.gifts) do
+        local name, link = itemInfo(gift.item or gift.itemID)
+        notes[#notes + 1] = ("%s you %s, %s."):format(gift.how == "mail" and "Sent" or "Traded",
+            link or ("[" .. (name or "an item") .. "]"), Day(gift.t))
+    end
+    if #p.killedMe > 0 then
+        local spells = {}
+        for _, k in ipairs(p.killedMe) do
+            if k.spell and not spells[k.spell] then
+                spells[k.spell] = true
+                spells[#spells + 1] = k.spell
+            end
+        end
+        notes[#notes + 1] = ("%sKilled you %s|r%s."):format(RED, Plural(#p.killedMe, "time"),
+            #spells > 0 and (", with " .. table.concat(spells, ", ")) or "")
+    end
+    local higher = p.firstLevel and p.myFirstLevel and p.firstLevel - p.myFirstLevel
+    if higher and higher >= Social.HIGHER then
+        notes[#notes + 1] = ("%d levels above you when you met."):format(higher)
+    end
+    ui.pNotes:SetText(table.concat(notes, "\n"))
+
+    local top = 176 + (#notes > 0 and ui.pNotes:GetStringHeight() + 12 or 0)
+    ui.pListTitle:ClearAllPoints()
+    ui.pListTitle:SetPoint("TOPLEFT", 18, -top)
+    ui.pLine:ClearAllPoints()
+    ui.pLine:SetPoint("TOPLEFT", 16, -top - 18)
+    ui.pLine:SetPoint("TOPRIGHT", -16, -top - 18)
+    ui.pScroll:SetPoint("TOPLEFT", 14, -top - 22)
+
+    -- Newest first, as Lately.
+    local y = 0
+    for n = 1, #p.together do
+        local x = p.together[#p.together - n + 1]
+        local g, run = x.group, x.run
+        local row = TogetherRow(n)
+        row.group, row.run = g, run
+        row.when:SetText(("%s, %s"):format(ShortDay(g.t), date("%H:%M", g.t)))
+        row.place:SetText(run and (GOLD .. run.name .. "|r") or ZoneName(g.zone))
+        local did = ("%s, %s"):format(Duration(g.duration), Plural(g.kills, "kill"))
+        if run and #run.blues > 0 then did = did .. ", " .. Plural(#run.blues, "blue") end
+        row.did:SetText(did)
+        local level = x.from and tostring(x.from) or "?"
+        if x.to and x.from and x.to > x.from then level = ("%d |cffffd100>|r %d"):format(x.from, x.to) end
+        row.level:SetText("level " .. level)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -y)
+        row:SetPoint("RIGHT", ui.pChild, "RIGHT")
+        row:Show()
+        y = y + TOGETHER_H
+    end
+    for n = #p.together + 1, #ui.pRows do ui.pRows[n]:Hide() end
+    ui.pChild:SetHeight(math.max(1, y))
+    ui.pScroll:SetVerticalScroll(0)
+    ui.shade:Show()
 end
 
 -- The screen ---------------------------------------------------------------------

@@ -48,6 +48,19 @@ local _, ns = ...
 --                shows something
 --       records  Social.Records(model), each with set = true when it was
 --                set inside the window (never for a window open at both ends)
+--   Social.Person(model, guid) -> person, or nil for someone never grouped with
+--     Everything the journey holds about one player, all time:
+--       member   as last seen in a group (name, race, sex, class, level, guild)
+--       first    the first group with them; firstLevel and myFirstLevel, their
+--                level and the player's then
+--       together { { group, run, from, to (their level joining it and at its
+--                end, to nil when not known) }, ... } in time order
+--       groups, seconds, runs, kills, deaths (in groups with them), dings
+--                (their level ups while grouped), myDings (the player's own
+--                level ups while grouped with them)
+--       gifts    the gifts they gave; killedMe, the deaths to them
+--     Names are matched without case, spaces or hyphens, as gifts and
+--     deaths name players "First Last" or "First-Last".
 --   Social.Records(model) -> records
 --     The all-time best of each kind, in RECORDS order, each { key, value,
 --     t, c, x, y, what (a run, a group, a day or a killer), prev = the
@@ -208,6 +221,7 @@ function Social.Build(journey, myName)
         end
     end
     model.firstGroup = firstGroup
+    model.dings = dings
     return model
 end
 
@@ -337,6 +351,51 @@ function Social.Records(model)
     end
     model.records = records
     return records
+end
+
+-- One player ---------------------------------------------------------------------
+
+local function Plain(name)
+    return (tostring(name or ""):lower():gsub("[%s%-]", ""))
+end
+
+function Social.Person(model, guid)
+    local person = { together = {}, groups = 0, seconds = 0, runs = 0, kills = 0, deaths = 0, dings = 0, myDings = 0,
+        gifts = {}, killedMe = {} }
+    local runsSeen = {}
+    for _, g in ipairs(model.groups) do
+        local entry = g.byGuid[guid]
+        if entry then
+            local from = entry.m[6]
+            local to = entry.endLevel
+            person.member = entry.m
+            if not person.first then
+                person.first, person.firstLevel, person.myFirstLevel = g, from, g.level
+            end
+            person.together[#person.together + 1] = { group = g, run = g.run, from = from, to = to }
+            person.groups = person.groups + 1
+            person.seconds = person.seconds + g.duration
+            person.kills = person.kills + g.kills
+            person.deaths = person.deaths + g.deaths
+            if from and to and to > from then person.dings = person.dings + (to - from) end
+            if g.run and not runsSeen[g.run] then
+                runsSeen[g.run] = true
+                person.runs = person.runs + 1
+            end
+            for _, d in ipairs(model.dings) do
+                if d.t >= g.t and d.t <= g.finish then person.myDings = person.myDings + 1 end
+            end
+        end
+    end
+    if not person.member then return nil end
+    local name = Plain(person.member[2])
+    for _, gift in ipairs(model.gifts) do
+        if Plain(gift.from) == name then person.gifts[#person.gifts + 1] = gift end
+    end
+    for _, k in ipairs(model.kills) do
+        if Plain(k.killer) == name then person.killedMe[#person.killedMe + 1] = k end
+    end
+    return person
 end
 
 -- The window ---------------------------------------------------------------------

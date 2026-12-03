@@ -120,7 +120,27 @@ check(#quiet.rows == 0, "nothing in the quiet stretch")
 check(quiet.earlier and #quiet.earlier == 3, "the three groups before it, got " .. (quiet.earlier and #quiet.earlier or 0))
 check(quiet.earlier[1].kind == "higher" and quiet.earlier[3].kind == "run", "newest first, the run as a run")
 
--- 6. Changed.
+-- 6. One player.
+local anna = Social.Person(model, "P-1")
+check(anna and anna.member[2] == "Anna", "Anna's card")
+check(anna.groups == 2 and anna.runs == 1, "two groups with Anna, one of them the run")
+check(anna.seconds == 3800 + 600 and anna.kills == 150 + 12, "time and kills with Anna")
+check(anna.first == model.groups[1] and anna.firstLevel == 20 and anna.myFirstLevel == 20, "where Anna was first met")
+check(anna.together[1].run == run and anna.together[1].to == 20, "the run with Anna, her level at its end")
+check(anna.myDings == 1, "the player's level up while with Anna")
+check(#anna.gifts == 1 and #anna.killedMe == 0, "Anna's gift")
+local ben = Social.Person(model, "P-2")
+check(ben.dings == 1 and ben.groups == 1, "Ben levelled once with the player")
+check(Social.Person(model, "P-9") == nil, "nobody for a player never grouped with")
+-- A killer matched by name, though written another way.
+local grim = Social.Build({ events = {
+    { D, "grp", 0, 0, 0, "party", { M("P-7", "Grim-Reaper", "HUNTER", 30) } },
+    { D + 100, "grpx", 0, 0, 0, { duration = 100 } },
+    { D + 200, "die", 0, 0, 0, "Grim Reaper", "p", "Arcane Shot" },
+} }, "Me")
+check(#Social.Person(grim, "P-7").killedMe == 1, "Grim Reaper killed the player after grouping with them")
+
+-- 7. Changed.
 check(not Social.Changed(model, journey), "unchanged")
 journey.events[#journey.events + 1] = { D + 90000, "on", 0, 0, 0, 21 }
 check(Social.Changed(model, journey), "a new event changes it")

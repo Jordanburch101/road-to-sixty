@@ -225,6 +225,7 @@ function Parties:SetStack(stack, info)
         f.pic:SetSize(size * 0.86, size * 0.86)
         f:SetFrameLevel(stack:GetFrameLevel() + MAX_SHOWN - k + 1)
         SetPortrait(f, members[k].m)
+        f.member = members[k].m     -- for a click on it (SocialScreen.lua)
         f:Show()
     end
     for k = shown + 1, #stack.portraits do
