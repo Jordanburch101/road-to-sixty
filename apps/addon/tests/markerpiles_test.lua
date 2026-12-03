@@ -112,6 +112,18 @@ for _, y in ipairs({ -100, -97 }) do
     end
 end
 
+-- Two markers on opposite corners of a portal: each steps off on its own
+-- side, rather than crossing over and ending on it.
+do
+    local spot = { 100, -100, 11 }
+    local a, b = Marker("a", 110, -110), Marker("b", 80, -81)
+    Load():Place({ a, b }, {}, W, H, { spot })
+    local where = ("%.1f,%.1f and %.1f,%.1f"):format(a.px, a.py, b.px, b.py)
+    check(Clear(a, spot) and Clear(b, spot), "opposite corners: both clear of the portal: " .. where)
+    check(math.abs(a.px - b.px) >= 16 - EPS or math.abs(a.py - b.py) >= 16 - EPS,
+        "opposite corners: not on each other: " .. where)
+end
+
 do
     local spot = { 100, -100, 11 }
     local m = Marker("grp", 100, -100)

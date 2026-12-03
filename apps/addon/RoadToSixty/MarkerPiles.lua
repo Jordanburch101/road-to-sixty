@@ -320,26 +320,37 @@ local function Spread(count)
 end
 
 -- Markers whose place a fixed spot covers (items count + 1 on) start on a
--- ring round it, evenly spaced from the side they lean to (the top when
--- centred), each just clear of it. Pushed straight off, several there would
--- leave in one column and end up on each other (#22); Spread settles the rest.
+-- ring round it, evenly spaced, each just clear of it and on its own side:
+-- in order round the spot, the ring turned to move them least (those right
+-- on it count as at its top). Pushed straight off, several there would
+-- leave in one column, and taken round in time order they would cross over;
+-- either way they end up on it or each other (#22). Spread settles the rest.
 local under = {}
 local function Ring(count, total)
     for k = count + 1, total do
         local f = items[k]
         wipe(under)
-        local sx, sy = 0, 0
         for i = 1, count do
             local a = items[i]
             if not a.ringed and math.abs(a.hx - f.x) < a.hw + f.hw + GAP
                 and math.abs(a.hy - f.y) < a.hh + f.hh + GAP then
                 under[#under + 1] = a
-                sx, sy = sx + a.hx - f.x, sy + a.hy - f.y
+                local ox, oy = a.hx - f.x, a.hy - f.y
+                a.angle = (ox ~= 0 or oy ~= 0) and math.atan2(oy, ox) or math.pi / 2
             end
         end
-        local base = (sx ~= 0 or sy ~= 0) and math.atan2(sy, sx) or math.pi / 2
+        table.sort(under, function(p, q)
+            if p.angle ~= q.angle then return p.angle < q.angle end
+            return p.i < q.i
+        end)
+        local cs, sn = 0, 0
         for j, a in ipairs(under) do
-            local angle = base - 2 * math.pi * (j - 1) / #under
+            local r = a.angle - 2 * math.pi * (j - 1) / #under
+            cs, sn = cs + math.cos(r), sn + math.sin(r)
+        end
+        local base = (cs ~= 0 or sn ~= 0) and math.atan2(sn, cs) or math.pi / 2
+        for j, a in ipairs(under) do
+            local angle = base + 2 * math.pi * (j - 1) / #under
             local ux, uy = math.cos(angle), math.sin(angle)
             -- Out along that way until its box clears the spot's.
             local d = math.min((a.hw + f.hw + GAP) / math.max(math.abs(ux), 1e-6),
