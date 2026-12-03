@@ -11,8 +11,10 @@ local _, ns = ...
 --       groups  { t, c, x, y, kind, level (the player's when it formed), zone
 --                 (the uiMapID it formed in),
 --                 members = { { m = member as Groups.lua saves it, endLevel }
---                 }, finish, duration, kills, xp, deaths, e = its "grp"
---                 event, run = the run it was there for, if any }
+--                 }, finish, duration, kills, xp, deaths, quests = { { t, id,
+--                 title }, ... } turned in while in it, rares = { { t, name,
+--                 classification }, ... } first killed while in it, e = its
+--                 "grp" event, run = the run it was there for, if any }
 --       runs    dungeon and raid runs with others in them: { t (entered),
 --                 finish, c, x, y, name, type, duration, kills, xp, deaths,
 --                 blues = { { t, link, quality }, ... } (rare and better
@@ -37,8 +39,8 @@ local _, ns = ...
 --                  run     run = the run, records = the record keys it holds
 --                  higher  group, member = the highest, HIGHER or more
 --                          levels above the player
---                  group   group (SHORT_SECONDS or longer, or SHORT_KILLS
---                          kills or more)
+--                  group   group (SHORT_SECONDS or longer, SHORT_KILLS
+--                          kills or more, or a quest or rare in it)
 --                  short   count = the groups shorter than that on one day
 --                  again   member, first = the group they were first met in
 --                  killed  kill = the death to a player
@@ -58,6 +60,7 @@ local _, ns = ...
 --       groups, seconds, runs, kills, deaths (in groups with them), dings
 --                (their level ups while grouped), myDings (the player's own
 --                level ups while grouped with them)
+--       quests, rares  turned in and first killed while grouped with them
 --       gifts    the gifts they gave; killedMe, the deaths to them
 --     Names are matched without case, spaces or hyphens, as gifts and
 --     deaths name players "First Last" or "First-Last".
@@ -129,7 +132,7 @@ function Social.Build(journey, myName)
             dings[#dings + 1] = { t = t, level = e[6] }
         elseif kind == "grp" then
             if group and not group.finish then group.finish = t end
-            group = { t = t, c = e[3], x = e[4], y = e[5], kind = e[6], level = level, zone = zone, members = {}, byGuid = {}, e = e }
+            group = { t = t, c = e[3], x = e[4], y = e[5], kind = e[6], level = level, zone = zone, quests = {}, rares = {}, members = {}, byGuid = {}, e = e }
             for _, m in ipairs(type(e[7]) == "table" and e[7] or {}) do AddMember(group, m) end
             groups[#groups + 1] = group
         elseif kind == "grpa" and group and not group.finish then
@@ -144,6 +147,10 @@ function Social.Build(journey, myName)
             for guid, l in pairs(type(s.levels) == "table" and s.levels or {}) do
                 if group.byGuid[guid] then group.byGuid[guid].endLevel = l end
             end
+        elseif kind == "qd" and group and not group.finish then
+            group.quests[#group.quests + 1] = { t = t, id = e[6], title = e[9] }
+        elseif kind == "rare" and group and not group.finish then
+            group.rares[#group.rares + 1] = { t = t, name = e[6], classification = e[7] }
         elseif kind == "in" then
             entered[e[6]] = e
         elseif kind == "out" then
@@ -361,7 +368,7 @@ end
 
 function Social.Person(model, guid)
     local person = { together = {}, groups = 0, seconds = 0, runs = 0, kills = 0, deaths = 0, dings = 0, myDings = 0,
-        gifts = {}, killedMe = {} }
+        quests = {}, rares = {}, gifts = {}, killedMe = {} }
     local runsSeen = {}
     for _, g in ipairs(model.groups) do
         local entry = g.byGuid[guid]
@@ -378,6 +385,8 @@ function Social.Person(model, guid)
             person.kills = person.kills + g.kills
             person.deaths = person.deaths + g.deaths
             if from and to and to > from then person.dings = person.dings + (to - from) end
+            for _, q in ipairs(g.quests) do person.quests[#person.quests + 1] = q end
+            for _, r in ipairs(g.rares) do person.rares[#person.rares + 1] = r end
             if g.run and not runsSeen[g.run] then
                 runsSeen[g.run] = true
                 person.runs = person.runs + 1
@@ -411,7 +420,7 @@ end
 local function GroupRow(g, seen)
     local higher = Higher(g)
     if higher then return { kind = "higher", t = g.t, group = g, member = higher, new = seen ~= nil and g.t > seen } end
-    if g.duration >= Social.SHORT_SECONDS or g.kills >= Social.SHORT_KILLS then
+    if g.duration >= Social.SHORT_SECONDS or g.kills >= Social.SHORT_KILLS or #g.quests > 0 or #g.rares > 0 then
         return { kind = "group", t = g.t, group = g, new = seen ~= nil and g.t > seen }
     end
     return nil

@@ -40,9 +40,14 @@ local journey = {
         { D + 3800, "out", 0, 0, 0, 36, { name = "Deadmines", duration = 3600, kills = 150, xp = 9000, deaths = 1, type = "party",
             party = { "P-1", "P-2", "P-3" } } },
         { D + 3900, "grpx", 0, 0, 0, { duration = 3800, kills = 150, xp = 9000, deaths = 1, levels = { ["P-2"] = 20, ["P-1"] = 20 } } },
-        -- A short group: two minutes, two kills.
+        -- A short group with a quest and a rare in it: two minutes, two kills.
         { D + 5000, "grp", 0, 0, 0, "party", { EVE } },
+        { D + 5060, "qd", 0, 0, 0, 33, 450, 0, "Wolves Across the Border" },
+        { D + 5090, "rare", 0, 0, 0, "Mother Fang", "rare", 10 },
         { D + 5120, "grpx", 0, 0, 0, { duration = 120, kills = 2, xp = 100 } },
+        -- A short group with nothing in it.
+        { D + 5500, "grp", 0, 0, 0, "party", { EVE } },
+        { D + 5560, "grpx", 0, 0, 0, { duration = 60, kills = 1, xp = 50 } },
         -- A higher player, ten levels up.
         { D + 6000, "grp", 0, 0, 0, "party", { DAN } },
         { D + 6200, "grpx", 0, 0, 0, { duration = 200, kills = 1, xp = 50 } },
@@ -62,7 +67,9 @@ local journey = {
 local model = Social.Build(journey, "Me")
 
 -- 1. The model.
-check(#model.groups == 4, "four groups, got " .. #model.groups)
+check(#model.groups == 5, "five groups, got " .. #model.groups)
+check(#model.groups[2].quests == 1 and model.groups[2].quests[1].title == "Wolves Across the Border", "the quest done in a group")
+check(#model.groups[2].rares == 1 and model.groups[2].rares[1].name == "Mother Fang", "the rare killed in a group")
 check(#model.runs == 1 and model.runs[1].name == "Deadmines", "one run, the Deadmines")
 local run = model.runs[1]
 check(run.t == D + 200 and run.finish == D + 3800, "the run runs from its in to its out")
@@ -73,7 +80,7 @@ check(run.group == model.groups[1] and model.groups[1].run == run, "the run is j
 check(#model.kills == 2, "two deaths to Grim, not the player's own, got " .. #model.kills)
 check(#model.gifts == 1 and model.gifts[1].from == "Anna", "Anna's gift")
 check(#model.again == 1 and model.again[1].member[2] == "Anna", "Anna seen again")
-check(Social.Higher(model.groups[3])[2] == "Dan", "Dan is a higher player")
+check(Social.Higher(model.groups[4])[2] == "Dan", "Dan is a higher player")
 check(Social.Higher(model.groups[1]) == nil, "nobody in the run is higher")
 
 -- 2. All time.
@@ -85,7 +92,7 @@ check(all.before == nil, "no stretch before all time")
 local kinds = {}
 for _, row in ipairs(all.rows) do kinds[#kinds + 1] = row.kind end
 local seq = table.concat(kinds, ",")
-check(seq == "killed,gift,group,again,killed,higher,short,run", "the rows newest first, got " .. seq)
+check(seq == "killed,gift,group,again,killed,higher,short,group,run", "the rows newest first, got " .. seq)
 check(all.rows[1].new and not all.rows[#all.rows].new, "rows after seen are new, older ones are not")
 for _, row in ipairs(all.rows) do
     if row.kind == "short" then check(row.count == 1, "one short group on day one") end
@@ -117,8 +124,8 @@ check(table.concat(set, ",") == "killer", "Grim's second kill set the killer rec
 -- 5. A stretch with no groups shows the ones before it.
 local quiet = Social.Window(model, D + 7050, D + 7090, nil)
 check(#quiet.rows == 0, "nothing in the quiet stretch")
-check(quiet.earlier and #quiet.earlier == 3, "the three groups before it, got " .. (quiet.earlier and #quiet.earlier or 0))
-check(quiet.earlier[1].kind == "higher" and quiet.earlier[3].kind == "run", "newest first, the run as a run")
+check(quiet.earlier and #quiet.earlier == 4, "the four groups before it, got " .. (quiet.earlier and #quiet.earlier or 0))
+check(quiet.earlier[1].kind == "higher" and quiet.earlier[4].kind == "run", "newest first, the run as a run")
 
 -- 6. One player.
 local anna = Social.Person(model, "P-1")
@@ -128,6 +135,8 @@ check(anna.seconds == 3800 + 600 and anna.kills == 150 + 12, "time and kills wit
 check(anna.first == model.groups[1] and anna.firstLevel == 20 and anna.myFirstLevel == 20, "where Anna was first met")
 check(anna.together[1].run == run and anna.together[1].to == 20, "the run with Anna, her level at its end")
 check(anna.myDings == 1, "the player's level up while with Anna")
+local eve = Social.Person(model, "P-5")
+check(#eve.quests == 1 and #eve.rares == 1, "the quest and the rare done with Eve")
 check(#anna.gifts == 1 and #anna.killedMe == 0, "Anna's gift")
 local ben = Social.Person(model, "P-2")
 check(ben.dings == 1 and ben.groups == 1, "Ben levelled once with the player")

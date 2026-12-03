@@ -317,6 +317,26 @@ local HOLDS = {
     longest = "longest run", kills = "most kills", xp = "most xp", blues = "most blues", dings = "most level ups",
 }
 
+-- Names in a sentence: "A", "A and B", "A, B and 2 more".
+local function List(names)
+    if #names <= 2 then return table.concat(names, " and ") end
+    return ("%s, %s and %d more"):format(names[1], names[2], #names - 2)
+end
+
+-- The quests turned in during a group, as "with you for ...", and the
+-- rares first killed in it. Titles from before 1.1 are not saved.
+local function QuestsDone(g)
+    local titles = {}
+    for _, q in ipairs(g.quests) do titles[#titles + 1] = GOLD .. (q.title or "a quest") .. "|r" end
+    return #titles > 0 and ("with you for %s"):format(List(titles)) or nil
+end
+
+local function RaresKilled(g)
+    local names = {}
+    for _, r in ipairs(g.rares) do names[#names + 1] = "|cffc0c0c0" .. (r.name or "a rare") .. "|r" end
+    return #names > 0 and ("killed %s together"):format(List(names)) or nil
+end
+
 local function Members(g)
     return { kind = g.kind, members = g.members }
 end
@@ -340,6 +360,9 @@ local function FillRow(row, r)
         local sub = ("%s, %s, %s xp"):format(Duration(run.duration), Plural(run.kills, "kill"), Commas(run.xp))
         if #run.dings > 0 then sub = sub .. (", you reached %d"):format(run.dings[#run.dings].level) end
         if run.deaths > 0 then sub = sub .. ", " .. Plural(run.deaths, "death") end
+        if #run.group.quests > 0 then sub = sub .. ", " .. Plural(#run.group.quests, "quest") end
+        local rares = RaresKilled(run.group)
+        if rares then sub = sub .. ", " .. rares end
         row.sub:SetText(sub)
         ns.Parties:SetStack(row.party, Members(run.group))
         row.party:Show()
@@ -360,8 +383,12 @@ local function FillRow(row, r)
         ns.Parties:SetStack(row.face, { members = { { m = m } } })
         row.face:Show()
         row.title:SetText(("%s, level %d, grouped with you"):format(ClassText(m[5], Name(m[2])), m[6]))
-        row.sub:SetText(("%s: %s in %s, when you were %d"):format(ZoneName(g.zone),
-            Plural(g.kills, "kill"), Duration(g.duration), g.level))
+        local sub = ("%s: %s in %s, when you were %d"):format(ZoneName(g.zone),
+            Plural(g.kills, "kill"), Duration(g.duration), g.level)
+        local quests, rares = QuestsDone(g), RaresKilled(g)
+        if quests then sub = sub .. ", " .. quests end
+        if rares then sub = sub .. ", " .. rares end
+        row.sub:SetText(sub)
         if #g.members > 1 then
             ns.Parties:SetStack(row.party, Members(g))
             row.party:Show()
@@ -373,17 +400,25 @@ local function FillRow(row, r)
         if only then
             ns.Parties:SetStack(row.face, { members = { { m = only } } })
             row.face:Show()
-            row.title:SetText(("%s in %s"):format(ClassText(only[5], Name(only[2])), ZoneName(g.zone)))
+            local quests = QuestsDone(g)
+            row.title:SetText(quests and ("%s, %s"):format(ClassText(only[5], Name(only[2])), quests)
+                or ("%s in %s"):format(ClassText(only[5], Name(only[2])), ZoneName(g.zone)))
         else
             row.icon:SetAtlas("socialqueuing-icon-group")
             row.icon:SetSize(24, 24)
             row.icon:Show()
-            row.title:SetText(("%s of %d in %s"):format(g.kind == "raid" and "Raid" or "Party", #g.members + 1, ZoneName(g.zone)))
+            local quests = QuestsDone(g)
+            local party = ("%s of %d"):format(g.kind == "raid" and "Raid" or "Party", #g.members + 1)
+            row.title:SetText(quests and ("%s, %s"):format(party, quests) or ("%s in %s"):format(party, ZoneName(g.zone)))
             ns.Parties:SetStack(row.party, Members(g))
             row.party:Show()
         end
         local sub = ("%s, %s"):format(Duration(g.duration), Plural(g.kills, "kill"))
         if g.deaths > 0 then sub = sub .. ", " .. Plural(g.deaths, "death") end
+        -- The zone moves to the second line when a quest took the first.
+        if QuestsDone(g) then sub = ZoneName(g.zone) .. ": " .. sub end
+        local rares = RaresKilled(g)
+        if rares then sub = sub .. ", " .. rares end
         row.sub:SetText(sub)
     elseif r.kind == "again" then
         local m, first = r.member, r.first
@@ -796,6 +831,16 @@ function SocialScreen:ShowPerson(guid)
         notes[#notes + 1] = ("%sKilled you %s|r%s."):format(RED, Plural(#p.killedMe, "time"),
             #spells > 0 and (", with " .. table.concat(spells, ", ")) or "")
     end
+    if #p.quests > 0 then
+        local titles = {}
+        for _, q in ipairs(p.quests) do titles[#titles + 1] = GOLD .. (q.title or "a quest") .. "|r" end
+        notes[#notes + 1] = ("With you for %s: %s."):format(Plural(#p.quests, "quest"), List(titles))
+    end
+    if #p.rares > 0 then
+        local names = {}
+        for _, r in ipairs(p.rares) do names[#names + 1] = "|cffc0c0c0" .. (r.name or "a rare") .. "|r" end
+        notes[#notes + 1] = ("Killed %s together."):format(List(names))
+    end
     local higher = p.firstLevel and p.myFirstLevel and p.firstLevel - p.myFirstLevel
     if higher and higher >= Social.HIGHER then
         notes[#notes + 1] = ("%d levels above you when you met."):format(higher)
@@ -821,6 +866,8 @@ function SocialScreen:ShowPerson(guid)
         row.place:SetText(run and (GOLD .. run.name .. "|r") or ZoneName(g.zone))
         local did = ("%s, %s"):format(Duration(g.duration), Plural(g.kills, "kill"))
         if run and #run.blues > 0 then did = did .. ", " .. Plural(#run.blues, "blue") end
+        local quests = QuestsDone(g)
+        if quests then did = did .. ", " .. (quests:gsub("^with you for ", "")) end
         row.did:SetText(did)
         local level = x.from and tostring(x.from) or "?"
         if x.to and x.from and x.to > x.from then level = ("%d |cffffd100>|r %d"):format(x.from, x.to) end
