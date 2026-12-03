@@ -15,8 +15,7 @@ broken and now works. Leave out internal changes. Sections are
   pick any days you played from Dates instead.
 - A /reload, or logging back in within 5 minutes, keeps the same session.
   Change the minutes in the settings, under Sessions.
-- Sessions, Levels and Dates were built by Charles Ragg (chazragg on
-  GitHub). Thank you, Charles!
+- Sessions, Levels and Dates were built by chazragg on GitHub. Thank you!
 
 ## 1.21.0
 
