@@ -2579,7 +2579,14 @@ local function UpdateMarkers()
             m:Hide()
         end
     end
-    ns.MarkerPiles:Place(shown, overlay, state.W, state.H)
+    -- Markers step aside from the portals shown, which stay on their spots.
+    local spots = ns.Portals:Spots(state.portalSpots or {})
+    state.portalSpots = spots
+    for _, spot in ipairs(spots) do
+        spot[1], spot[2] = ToCanvas(spot[1], spot[2])
+        spot[3] = ns.Portals.RADIUS
+    end
+    ns.MarkerPiles:Place(shown, overlay, state.W, state.H, spots)
 end
 
 -- Other characters ---------------------------------------------------------------

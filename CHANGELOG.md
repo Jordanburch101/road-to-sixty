@@ -6,6 +6,12 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.22.1
+
+### Fixed
+- Markers on the map no longer cover a hearthstone or teleport portal: they
+  step aside so both can be seen and hovered.
+
 ## 1.22.0
 
 ### New
