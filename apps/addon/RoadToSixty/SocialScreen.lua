@@ -1,0 +1,707 @@
+local _, ns = ...
+
+-- The Social screen (issue #214): a mode of the journey map window, beside
+-- Map, Gear and Stats (Screens.lua), about the people of the journey. It
+-- follows the map's range (Range.lua) and the replay, so it changes with
+-- play; the numbers and rows come from Social.lua.
+--
+--   The summary: the range, then players grouped with, players met for the
+--   first time, time in a group and dungeon runs inside it, each against
+--   the stretch as long just before it.
+--   Lately: what happened with other people inside the range, newest
+--   first under day headings: dungeon runs with their party and blues,
+--   higher players grouped with, groups, players seen again, deaths to
+--   players and gifts. Groups of a few minutes are counted, not listed.
+--   Rows after the screen was last opened are marked new (the time is kept
+--   in RoadToSixtyDB.socialSeen by journey, for the player's own only).
+--   Hovering a run or a group shows its card (Parties.lua); clicking a row
+--   opens the map at that moment. A stretch without any shows the last
+--   groups before it.
+--   Records: all-time bests, each with the record it beat, marked when the
+--   range set it; clicking one opens the map where it was set.
+
+local SocialScreen = {}
+ns.SocialScreen = SocialScreen
+
+local Social = ns.Social
+local Pane = ns.Screens.Pane
+
+local PAD = 12
+local TOP = 40              -- below the mode switch
+local SUMMARY_H = 66
+local GAP = 8
+local ROW_H = 40
+local HEADER_H = 24
+local SHORT_H = 18
+local RECORD_H = 50
+local LATELY_SHARE = 0.6
+local MAX_BLUES = 4
+local REBUILD_SECONDS = 10  -- while the journey grows, the model is built again at most this often
+
+local GOLD = "|cffffd100"
+local GREY = "|cff9d9d9d"
+local GREEN = "|cff40e060"
+local RED = "|cffff7a6b"
+
+local view, viewEdges
+local ui = {}
+local model, builtAt, builtFor
+local dirty = true
+local followT = math.huge
+local seen                  -- when the screen was opened before this time, for new marks
+
+local Commas = function(n) return ns.Commas(n) end
+local Duration = function(s) return ns.FormatDuration(s) end
+
+local function Hex(r, g, b) return ("|cff%02x%02x%02x"):format(r * 255, g * 255, b * 255) end
+local function ClassText(class, text) return Hex(ns.ClassColor(class)) .. text .. "|r" end
+local function Plural(n, one, many) return ("%s %s"):format(Commas(n), n == 1 and one or (many or one .. "s")) end
+
+local function Day(t) return (tostring(date("%A %d %B", t)):gsub(" 0", " ")) end
+local function ShortDay(t) return (tostring(date("%d %b", t)):gsub("^0", "")) end
+
+local function ZoneName(uiMapID)
+    local info = uiMapID and C_Map.GetMapInfo(uiMapID)
+    return info and info.name or "the wilds"
+end
+
+-- The player's name with its realm as players from other realms are saved.
+local function Name(name) return (tostring(name or "?"):gsub("%-", " ")) end
+
+-- The model for the journey shown: built when the journey changed, and
+-- again while the character plays, at most every REBUILD_SECONDS.
+local function Model()
+    local journey = ns.view
+    if model and builtFor == journey and not dirty then
+        if not Social.Changed(model, journey) or GetTime() - builtAt < REBUILD_SECONDS then return model end
+    end
+    local myName = journey == ns.char and UnitName("player") or nil
+    model = Social.Build(journey, myName)
+    builtAt, builtFor, dirty = GetTime(), journey, false
+    return model
+end
+
+-- Where the last visit is kept: the player's own journey only.
+local function SeenKey()
+    return ns.view == ns.char and ns.char.journeyId or nil
+end
+
+-- Summary -------------------------------------------------------------------------
+
+local CELLS = {
+    { "players", "players grouped with" },
+    { "fresh", "met for the first time" },
+    { "seconds", "in a group", true },
+    { "runs", "dungeon runs" },
+}
+
+local function CreateSummary()
+    local box = Pane(view)
+    ui.summary = box
+    ui.rangeName = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    ui.rangeName:SetPoint("TOPLEFT", 16, -14)
+    ui.rangeDates = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ui.rangeDates:SetPoint("TOPLEFT", ui.rangeName, "BOTTOMLEFT", 0, -4)
+    ui.cells = {}
+    for k, spec in ipairs(CELLS) do
+        local cell = CreateFrame("Frame", nil, box)
+        cell.value = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlightHuge")
+        cell.value:SetPoint("TOPLEFT", 0, 0)
+        cell.label = cell:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        cell.label:SetPoint("TOPLEFT", cell.value, "BOTTOMLEFT", 0, -2)
+        cell.label:SetText(spec[2])
+        cell.vs = cell:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        cell.vs:SetPoint("TOPLEFT", cell.label, "BOTTOMLEFT", 0, -2)
+        cell.line = box:CreateTexture(nil, "ARTWORK")
+        cell.line:SetColorTexture(0.4, 0.35, 0.25, 0.6)
+        cell.line:SetWidth(1)
+        ui.cells[k] = cell
+    end
+end
+
+local function LayoutSummary()
+    local width = ui.summary:GetWidth()
+    local first = width * 0.24
+    local each = (width - first) / #CELLS
+    for k, cell in ipairs(ui.cells) do
+        local x = first + (k - 1) * each
+        cell:ClearAllPoints()
+        cell:SetPoint("TOPLEFT", x + 16, -10)
+        cell:SetSize(each - 24, SUMMARY_H - 16)
+        cell.line:ClearAllPoints()
+        cell.line:SetPoint("TOPLEFT", ui.summary, "TOPLEFT", x, -10)
+        cell.line:SetPoint("BOTTOMLEFT", ui.summary, "BOTTOMLEFT", x, 10)
+    end
+end
+
+local function FillSummary(w, from, to)
+    local label = ns.Range:Label()
+    if ns.Range:Key():find("|lvl", 1, true) or ns.Range:Key():find("|end", 1, true) then
+        label = ns.Range:PhaseLabel() .. ", " .. label:sub(1, 1):lower() .. label:sub(2)
+    end
+    ui.rangeName:SetText(label)
+    local first = model.groups[1]
+    local a = from or (first and first.t) or ns.Now()
+    local b = to and math.min(to, ns.Now()) or ns.Now()
+    local dates = ShortDay(a) == ShortDay(b) and Day(a) or ("%s to %s"):format(ShortDay(a), ShortDay(b))
+    if followT ~= math.huge then dates = dates .. ", up to the replay's moment" end
+    ui.rangeDates:SetText(dates)
+    for k, spec in ipairs(CELLS) do
+        local cell, key, isTime = ui.cells[k], spec[1], spec[3]
+        local v = w.summary[key]
+        local function Show(n) return isTime and (n > 0 and Duration(n) or "none") or Commas(n) end
+        cell.value:SetText(isTime and (v > 0 and Duration(v) or "0m") or Commas(v))
+        local before = w.before and w.before[key]
+        if not before then
+            cell.vs:SetText("")
+        elseif before == v then
+            cell.vs:SetText(v == 0 and "none before it either" or "the same as before it")
+        else
+            cell.vs:SetText(("%s from %s before it"):format(v > before and GREEN .. "up|r" or RED .. "down|r", Show(before)))
+        end
+    end
+end
+
+-- Lately --------------------------------------------------------------------------
+
+local function CreateList(parent, top)
+    local scroll = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 10, -top)
+    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(1, 1)
+    scroll:SetScrollChild(child)
+    scroll:SetScript("OnSizeChanged", function(self, w) child:SetWidth(w) end)
+    return scroll, child
+end
+
+local function CreateLately()
+    local box = Pane(view)
+    ui.lately = box
+    local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText("Lately")
+    ui.latelyCount = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    ui.latelyCount:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 10, 1)
+    ui.latelyNew = box:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    ui.latelyNew:SetPoint("TOPRIGHT", -14, -16)
+    local line = box:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(1, 0.82, 0, 0.35)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 12, -36)
+    line:SetPoint("TOPRIGHT", -12, -36)
+    ui.latelyScroll, ui.latelyChild = CreateList(box, 40)
+    ui.headers, ui.rows, ui.shorts = {}, {}, {}
+end
+
+local function Header(n)
+    local h = ui.headers[n]
+    if h then return h end
+    h = CreateFrame("Frame", nil, ui.latelyChild)
+    h:SetHeight(HEADER_H)
+    h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h.text:SetPoint("BOTTOMLEFT", 4, 5)
+    h.right = h:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    h.right:SetPoint("BOTTOMRIGHT", -4, 6)
+    h.line = h:CreateTexture(nil, "ARTWORK")
+    h.line:SetColorTexture(0.4, 0.35, 0.25, 0.6)
+    h.line:SetHeight(1)
+    h.line:SetPoint("BOTTOMLEFT", 0, 1)
+    h.line:SetPoint("BOTTOMRIGHT", 0, 1)
+    ui.headers[n] = h
+    return h
+end
+
+local function Short(n)
+    local s = ui.shorts[n]
+    if s then return s end
+    s = CreateFrame("Frame", nil, ui.latelyChild)
+    s:SetHeight(SHORT_H)
+    s.text = s:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    s.text:SetPoint("LEFT", 44, 0)
+    ui.shorts[n] = s
+    return s
+end
+
+-- A row of the list: an icon or a portrait on the left, two lines of text,
+-- and on the right tags, the blues looted and the party.
+local function Row(n)
+    local row = ui.rows[n]
+    if row then return row end
+    row = CreateFrame("Button", nil, ui.latelyChild)
+    row:SetHeight(ROW_H)
+    row:RegisterForClicks("LeftButtonUp")
+    row.hl = row:CreateTexture(nil, "BACKGROUND")
+    row.hl:SetAllPoints()
+    row.hl:SetColorTexture(1, 0.82, 0, 0.08)
+    row.hl:Hide()
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("LEFT", 8, 0)
+    row.item = ns.Screens.IconButton(row, 26)
+    row.item:SetPoint("LEFT", 6, 0)
+    row.face = ns.Parties:CreateStack(row, 28)
+    row.face:SetPoint("LEFT", 5, 0)
+    row.title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.title:SetPoint("TOPLEFT", 44, -5)
+    row.title:SetJustifyH("LEFT")
+    row.title:SetWordWrap(false)
+    row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
+    row.sub:SetJustifyH("LEFT")
+    row.sub:SetWordWrap(false)
+    row.sub:SetTextColor(0.7, 0.68, 0.64)
+    row.party = ns.Parties:CreateStack(row, 22)
+    row.party:SetPoint("RIGHT", -6, 0)
+    row.blues = {}
+    for k = 1, MAX_BLUES do
+        local b = ns.Screens.IconButton(row, 20)
+        row.blues[k] = b
+    end
+    row.tags = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row:SetScript("OnEnter", function(self)
+        self.hl:Show()
+        ns.Parties:Spread(self.party, true)
+        local item = self.item
+        if self.run then
+            ns.Parties:ShowRunCard(self, self.run.e, self.run.t, "left")
+        elseif self.group then
+            ns.Parties:ShowCard(self, self.group.e, "left")
+        elseif self.gift and item:IsShown() then
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetHyperlink(self.gift.item or ("item:" .. self.gift.itemID))
+            GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnLeave", function(self)
+        self.hl:Hide()
+        ns.Parties:Spread(self.party, false)
+        ns.Parties:HideCard()
+        GameTooltip_Hide()
+    end)
+    row:SetScript("OnClick", function(self)
+        if not self.at then return end
+        ns.Parties:HideCard()
+        ns.Screens:SetMode("map")
+        ns.Map:JumpTo(self.at.t, self.at.c, self.at.x, self.at.y)
+    end)
+    ui.rows[n] = row
+    return row
+end
+
+local function ItemIcon(link)
+    local info = C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    local ok, _, _, _, _, icon = pcall(info, link)
+    return ok and icon or 134400
+end
+
+-- The record names as a run's row says it holds them.
+local HOLDS = {
+    longest = "longest run", kills = "most kills", xp = "most xp", blues = "most blues", dings = "most level ups",
+}
+
+local function Members(g)
+    return { kind = g.kind, members = g.members }
+end
+
+local function FillRow(row, r)
+    row.run, row.group, row.gift, row.at = nil, nil, nil, nil
+    row.icon:Hide()
+    row.item:Hide()
+    row.face:Hide()
+    row.party:Hide()
+    for _, b in ipairs(row.blues) do b:Hide() end
+    local tags = {}
+    local right = row.party     -- what the tags and blues line up to the left of
+    if r.kind == "run" then
+        local run = r.run
+        row.run, row.at = run, run
+        row.icon:SetAtlas("Dungeon")
+        row.icon:SetSize(24, 24)
+        row.icon:Show()
+        row.title:SetText(GOLD .. run.name .. "|r")
+        local sub = ("%s, %s, %s xp"):format(Duration(run.duration), Plural(run.kills, "kill"), Commas(run.xp))
+        if #run.dings > 0 then sub = sub .. (", you reached %d"):format(run.dings[#run.dings].level) end
+        if run.deaths > 0 then sub = sub .. ", " .. Plural(run.deaths, "death") end
+        row.sub:SetText(sub)
+        ns.Parties:SetStack(row.party, Members(run.group))
+        row.party:Show()
+        local prev = row.party
+        for k = 1, math.min(MAX_BLUES, #run.blues) do
+            local b, blue = row.blues[k], run.blues[k]
+            ns.Screens.SetIcon(b, ItemIcon(blue.link), blue.quality)
+            b:ClearAllPoints()
+            b:SetPoint("RIGHT", prev, "LEFT", k == 1 and -10 or -4, 0)
+            b:Show()
+            prev = b
+        end
+        right = prev
+        for _, key in ipairs(r.records) do tags[#tags + 1] = GOLD .. "Record: " .. HOLDS[key] .. "|r" end
+    elseif r.kind == "higher" then
+        local g, m = r.group, r.member
+        row.group, row.at = g, g
+        ns.Parties:SetStack(row.face, { members = { { m = m } } })
+        row.face:Show()
+        row.title:SetText(("%s, level %d, grouped with you"):format(ClassText(m[5], Name(m[2])), m[6]))
+        row.sub:SetText(("%s: %s in %s, when you were %d"):format(ZoneName(g.zone),
+            Plural(g.kills, "kill"), Duration(g.duration), g.level))
+        if #g.members > 1 then
+            ns.Parties:SetStack(row.party, Members(g))
+            row.party:Show()
+        end
+    elseif r.kind == "group" then
+        local g = r.group
+        row.group, row.at = g, g
+        local only = #g.members == 1 and g.members[1].m
+        if only then
+            ns.Parties:SetStack(row.face, { members = { { m = only } } })
+            row.face:Show()
+            row.title:SetText(("%s in %s"):format(ClassText(only[5], Name(only[2])), ZoneName(g.zone)))
+        else
+            row.icon:SetAtlas("socialqueuing-icon-group")
+            row.icon:SetSize(24, 24)
+            row.icon:Show()
+            row.title:SetText(("%s of %d in %s"):format(g.kind == "raid" and "Raid" or "Party", #g.members + 1, ZoneName(g.zone)))
+            ns.Parties:SetStack(row.party, Members(g))
+            row.party:Show()
+        end
+        local sub = ("%s, %s"):format(Duration(g.duration), Plural(g.kills, "kill"))
+        if g.deaths > 0 then sub = sub .. ", " .. Plural(g.deaths, "death") end
+        row.sub:SetText(sub)
+    elseif r.kind == "again" then
+        local m, first = r.member, r.first
+        row.group, row.at = r.group, r.group
+        ns.Parties:SetStack(row.face, { members = { { m = m } } })
+        row.face:Show()
+        row.title:SetText("Seen again: " .. ClassText(m[5], Name(m[2])))
+        row.sub:SetText(("first met %s, in %s"):format(Day(first.t),
+            first.run and first.run.name or ZoneName(first.zone)))
+    elseif r.kind == "killed" then
+        local k = r.kill
+        row.at = k
+        row.icon:SetAtlas("DungeonSkull")
+        row.icon:SetVertexColor(1, 0.3, 0.25)
+        row.icon:SetSize(20, 20)
+        row.icon:Show()
+        row.title:SetText("Killed by " .. (k.class and ClassText(k.class, Name(k.killer)) or Name(k.killer)))
+        local sub = k.spell or "a melee blow"
+        if k.level then sub = sub .. (", level %d"):format(k.level) end
+        row.sub:SetText(sub)
+    elseif r.kind == "gift" then
+        local gift = r.gift
+        row.gift, row.at = gift, gift
+        local itemInfo = C_Item and C_Item.GetItemInfo or GetItemInfo
+        local name, _, quality = itemInfo(gift.item or gift.itemID)
+        if not name then ui.waiting = true end
+        ns.Screens.SetIcon(row.item, ItemIcon(gift.item or gift.itemID), quality)
+        row.item:Show()
+        local r2, g2, b2 = 1, 1, 1
+        local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+        if color then r2, g2, b2 = color.r, color.g, color.b end
+        row.title:SetText(Hex(r2, g2, b2) .. "[" .. (name or "an item") .. "]|r")
+        row.sub:SetText(("%s to you by %s"):format(gift.how == "mail" and "sent" or "traded", Name(gift.from)))
+    end
+    if row.icon:IsShown() and r.kind ~= "killed" then row.icon:SetVertexColor(1, 1, 1) end
+    if r.new then tags[#tags + 1] = GREEN .. "new|r" end
+    row.tags:ClearAllPoints()
+    if right:IsShown() then
+        row.tags:SetPoint("RIGHT", right, "LEFT", -10, 0)
+    else
+        row.tags:SetPoint("RIGHT", -10, 0)
+    end
+    row.tags:SetText(table.concat(tags, "   "))
+    row.title:SetPoint("RIGHT", row.tags, "LEFT", -10, 0)
+    row.sub:SetPoint("RIGHT", row.tags, "LEFT", -10, 0)
+end
+
+local function FillLately(w)
+    local rows = w.rows
+    local earlier = #rows == 0 and w.earlier
+    local child = ui.latelyChild
+    local width = ui.latelyScroll:GetWidth()
+    local y, nh, nr, nshort = 0, 0, 0, 0
+    local count, fresh = 0, 0
+    local function Place(f, h)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", 0, -y)
+        f:SetWidth(width)
+        f:Show()
+        y = y + h
+    end
+    if earlier then
+        nh = nh + 1
+        local h = Header(nh)
+        h.text:SetText(#earlier > 0 and "Nothing with other people in this stretch. Before it:" or "Nothing with other people yet.")
+        h.text:SetFontObject("GameFontHighlight")
+        h.right:SetText("")
+        Place(h, HEADER_H + 4)
+        rows = earlier
+    end
+    local day
+    for _, r in ipairs(rows) do
+        local d = Day(r.t)
+        if d ~= day then
+            day = d
+            nh = nh + 1
+            local h = Header(nh)
+            h.text:SetFontObject("GameFontNormal")
+            h.text:SetText(d)
+            h.right:SetText("")
+            Place(h, HEADER_H)
+        end
+        if r.kind == "short" then
+            nshort = nshort + 1
+            local s = Short(nshort)
+            s.text:SetText(("and %s of a few minutes"):format(Plural(r.count, "short group")))
+            Place(s, SHORT_H)
+        else
+            nr = nr + 1
+            local row = Row(nr)
+            FillRow(row, r)
+            Place(row, ROW_H)
+            count = count + 1
+            if r.new then fresh = fresh + 1 end
+        end
+    end
+    for k = nh + 1, #ui.headers do ui.headers[k]:Hide() end
+    for k = nr + 1, #ui.rows do ui.rows[k]:Hide() end
+    for k = nshort + 1, #ui.shorts do ui.shorts[k]:Hide() end
+    child:SetHeight(math.max(1, y))
+    ui.latelyCount:SetText(not earlier and count > 0 and Plural(count, "moment") or "")
+    ui.latelyNew:SetText(fresh > 0 and ("%s since you last looked, %s"):format(GREEN .. fresh .. " new|r", Day(seen)) or "")
+end
+
+-- Records -------------------------------------------------------------------------
+
+local RECORDS = {
+    longest = { "Longest dungeon run", function(v) return Duration(v) end },
+    kills = { "Most kills in a run" },
+    xp = { "Most xp in a run" },
+    blues = { "Most blues from one run" },
+    dings = { "Level ups in one run" },
+    players = { "Players grouped with in a day" },
+    repeats = { "Runs of one dungeon in a day" },
+    killer = { "Deaths to one player" },
+}
+
+-- What a record was set by, in words.
+local function What(key, what, t)
+    if key == "players" then return Day(t) end
+    if key == "repeats" then return ("%s, %s"):format(what.name, ShortDay(t)) end
+    if key == "killer" then return ("%s, %s"):format(Name(what.killer), ShortDay(t)) end
+    return ("%s, %s"):format(what.name, ShortDay(t))
+end
+
+local function CreateRecords()
+    local box = Pane(view)
+    ui.records = box
+    local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 14, -12)
+    title:SetText("Records")
+    local all = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    all:SetPoint("TOPRIGHT", -14, -16)
+    all:SetText("all time")
+    local line = box:CreateTexture(nil, "ARTWORK")
+    line:SetColorTexture(1, 0.82, 0, 0.35)
+    line:SetHeight(1)
+    line:SetPoint("TOPLEFT", 12, -36)
+    line:SetPoint("TOPRIGHT", -12, -36)
+    ui.recordsScroll, ui.recordsChild = CreateList(box, 40)
+    ui.recordRows = {}
+    ui.recordsEmpty = box:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    ui.recordsEmpty:SetPoint("TOPLEFT", 16, -50)
+    ui.recordsEmpty:SetText("No records yet: group up for a dungeon.")
+end
+
+local function RecordRow(n)
+    local row = ui.recordRows[n]
+    if row then return row end
+    row = CreateFrame("Button", nil, ui.recordsChild)
+    row:SetHeight(RECORD_H)
+    row.hl = row:CreateTexture(nil, "BACKGROUND")
+    row.hl:SetAllPoints()
+    row.hl:SetColorTexture(1, 0.82, 0, 0.08)
+    row.hl:Hide()
+    row.set = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+    row.set:SetAllPoints()
+    row.set:SetColorTexture(1, 0.82, 0, 0.1)
+    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    row.label:SetPoint("TOPLEFT", 6, -5)
+    row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+    row.value:SetPoint("RIGHT", -8, 0)
+    row.what = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.what:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -2)
+    row.what:SetPoint("RIGHT", row.value, "LEFT", -10, 0)
+    row.what:SetJustifyH("LEFT")
+    row.what:SetWordWrap(false)
+    row.prev = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.prev:SetPoint("TOPLEFT", row.what, "BOTTOMLEFT", 0, -2)
+    row.prev:SetPoint("RIGHT", row.value, "LEFT", -10, 0)
+    row.prev:SetJustifyH("LEFT")
+    row.prev:SetWordWrap(false)
+    row.line = row:CreateTexture(nil, "ARTWORK")
+    row.line:SetColorTexture(0.3, 0.26, 0.2, 0.6)
+    row.line:SetHeight(1)
+    row.line:SetPoint("BOTTOMLEFT", 0, 0)
+    row.line:SetPoint("BOTTOMRIGHT", 0, 0)
+    row:SetScript("OnEnter", function(self) self.hl:Show() end)
+    row:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    row:SetScript("OnClick", function(self)
+        if not self.record then return end
+        ns.Screens:SetMode("map")
+        ns.Map:JumpTo(self.record.t, self.record.c, self.record.x, self.record.y)
+    end)
+    ui.recordRows[n] = row
+    return row
+end
+
+local function FillRecords(w)
+    local width = ui.recordsScroll:GetWidth()
+    local y = 0
+    for n, entry in ipairs(w.records) do
+        local r = entry.record
+        local spec = RECORDS[r.key]
+        local Format = spec[2] or Commas
+        local row = RecordRow(n)
+        row.record = r
+        row.label:SetText(spec[1])
+        row.value:SetText(Format(r.value))
+        row.what:SetText(What(r.key, r.what, r.t))
+        local prev = r.prev and ("beat %s, %s"):format(What(r.key, r.prev.what, r.prev.t), Format(r.prev.value)) or "the first of its kind"
+        row.prev:SetText((entry.set and GOLD .. "New record|r  " or "") .. prev)
+        row.set:SetShown(entry.set)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -y)
+        row:SetWidth(width)
+        row:Show()
+        y = y + RECORD_H
+    end
+    for k = #w.records + 1, #ui.recordRows do ui.recordRows[k]:Hide() end
+    ui.recordsChild:SetHeight(math.max(1, y))
+    ui.recordsEmpty:SetShown(#w.records == 0)
+end
+
+-- The screen ---------------------------------------------------------------------
+
+local function Layout()
+    local width = view:GetWidth() - 2 * PAD
+    ui.summary:ClearAllPoints()
+    ui.summary:SetPoint("TOPLEFT", PAD, -TOP)
+    ui.summary:SetSize(width, SUMMARY_H)
+    LayoutSummary()
+    local below = TOP + SUMMARY_H + GAP
+    local left = (width - GAP) * LATELY_SHARE
+    ui.lately:ClearAllPoints()
+    ui.lately:SetPoint("TOPLEFT", PAD, -below)
+    ui.lately:SetPoint("BOTTOMLEFT", PAD, PAD)
+    ui.lately:SetWidth(left)
+    ui.records:ClearAllPoints()
+    ui.records:SetPoint("TOPLEFT", PAD + left + GAP, -below)
+    ui.records:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+end
+
+function SocialScreen:Redraw()
+    if not (view and view:IsVisible()) then return end
+    Model()
+    local from, to = ns.Range.from, ns.Range.to
+    if followT ~= math.huge then to = math.min(to or followT, followT) end
+    local w = Social.Window(model, from, to, seen)
+    ui.waiting = false
+    FillSummary(w, from, to)
+    FillLately(w)
+    FillRecords(w)
+end
+
+local function CreateView(frames)
+    view = CreateFrame("Frame", nil, frames.window)
+    view:SetPoint("TOPLEFT", frames.canvas)
+    view:SetPoint("BOTTOMLEFT", frames.canvas)
+    view:SetPoint("TOPRIGHT", frames.panel)
+    view:SetFrameLevel(frames.canvas:GetFrameLevel() + 60)
+    view:EnableMouse(true)
+    view:Hide()
+    viewEdges = CreateFrame("Frame", nil, frames.window, "BackdropTemplate")
+    viewEdges:SetPoint("TOPLEFT", view, -4, 4)
+    viewEdges:SetPoint("BOTTOMRIGHT", view, 4, -4)
+    viewEdges:SetFrameLevel(view:GetFrameLevel() + 30)
+    viewEdges:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12 })
+    viewEdges:SetBackdropBorderColor(0.6, 0.6, 0.6)
+    viewEdges:Hide()
+    local bg = view:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bg:SetAllPoints()
+    bg:SetAtlas("UI-Character-Info-General-BG")
+
+    CreateSummary()
+    CreateLately()
+    CreateRecords()
+
+    -- Showing reads when the screen was last looked at, for the new marks;
+    -- hiding it (another mode, or the window closed) counts as having
+    -- looked, so the next visit marks only what came after.
+    view:SetScript("OnShow", function()
+        local key = SeenKey()
+        ns.db.socialSeen = ns.db.socialSeen or {}
+        seen = key and ns.db.socialSeen[key] or nil
+        ns.SafeShow(SocialScreen.Redraw, SocialScreen)
+    end)
+    view:SetScript("OnHide", function()
+        local key = SeenKey()
+        if key then
+            ns.db.socialSeen = ns.db.socialSeen or {}
+            ns.db.socialSeen[key] = ns.Now()
+        end
+        ns.Parties:HideCard()
+    end)
+    view:SetScript("OnSizeChanged", function()
+        ns.SafeShow(function()
+            Layout()
+            SocialScreen:Redraw()
+        end)
+    end)
+    -- A gift's item name can come a moment after it was asked for.
+    view:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+    view:SetScript("OnEvent", function()
+        if ui.waiting then ns.SafeShow(SocialScreen.Redraw, SocialScreen) end
+    end)
+end
+
+function SocialScreen:Show(frames)
+    if not view then CreateView(frames) end
+    viewEdges:Show()
+    Layout()
+    if view:IsShown() then self:Redraw() else view:Show() end
+end
+
+function SocialScreen:Hide()
+    if not view then return end
+    view:Hide()
+    viewEdges:Hide()
+    ns.Parties:HideCard()
+    GameTooltip_Hide()
+end
+
+-- The replay moves its moment every frame; drawing a few times a second is
+-- enough, and the last moment is always drawn.
+local FOLLOW_SECONDS = 0.25
+local followAt, followPending = 0, false
+function SocialScreen:Follow(t)
+    followT = t or math.huge
+    if followPending then return end
+    local wait = followAt + FOLLOW_SECONDS - GetTime()
+    if wait <= 0 then
+        followAt = GetTime()
+        return self:Redraw()
+    end
+    followPending = true
+    C_Timer.After(wait, function()
+        followPending = false
+        followAt = GetTime()
+        ns.SafeShow(SocialScreen.Redraw, SocialScreen)
+    end)
+end
+
+function SocialScreen:Rebuild()
+    dirty = true
+    self:Redraw()
+end
+
+ns.Screens:Add("social", "Social", SocialScreen)
