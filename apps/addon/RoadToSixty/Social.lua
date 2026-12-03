@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- What the Social screen shows (issue #214): the people of a journey, as
--- what happened lately and records that can be broken. No game calls, so it
+-- what happened lately and the history of instances. No game calls, so it
 -- is tested offline (tests/social_test.lua).
 --
 --   Social.Build(journey, myName) -> model
@@ -21,6 +21,10 @@ local _, ns = ...
 --                 looted inside), dings = the player's level ups inside,
 --                 group, e = its "out" event }; battlegrounds and arenas
 --                 are left out
+--       instances  every dungeon, raid, battleground and arena run, alone
+--                 or not, in time order: the same fields (group nil for a
+--                 run alone, and for every battleground), and pvp = the
+--                 battleground's result and score (Battlegrounds.lua)
 --       kills   deaths to other players: { t, c, x, y, killer, spell, class,
 --                 level }
 --       gifts   gear worn that came from a trade or the mail: { t, c, x, y,
@@ -36,7 +40,7 @@ local _, ns = ...
 --       before   the same for the stretch as long just before from, or nil
 --                for a stretch open at either end
 --       rows     newest first, each { kind, t, new, ... }:
---                  run     run = the run, records = the record keys it holds
+--                  run     run = the run
 --                  higher  group, member = the highest, HIGHER or more
 --                          levels above the player
 --                  group   group (SHORT_SECONDS or longer, SHORT_KILLS
@@ -48,8 +52,6 @@ local _, ns = ...
 --       earlier  when rows is empty and from is set, the last EARLIER groups
 --                and runs before from, as rows, so a solo stretch still
 --                shows something
---       records  Social.Records(model), each with set = true when it was
---                set inside the window (never for a window open at both ends)
 --   Social.Person(model, guid) -> person, or nil for someone never grouped with
 --     Everything the journey holds about one player, all time:
 --       member   as last seen in a group (name, race, sex, class, level, guild)
@@ -64,11 +66,11 @@ local _, ns = ...
 --       gifts    the gifts they gave; killedMe, the deaths to them
 --     Names are matched without case, spaces or hyphens, as gifts and
 --     deaths name players "First Last" or "First-Last".
---   Social.Records(model) -> records
---     The all-time best of each kind, in RECORDS order, each { key, value,
---     t, c, x, y, what (a run, a group, a day or a killer), prev = the
---     record it beat ({ value, what, t }), nil for the first }. Kinds with
---     nothing behind them yet are left out.
+--   Social.Instances(model, upTo) -> sections
+--     The instance history, newest first, up to upTo (nil for the
+--     journey's end), as { { kind = "dungeon" | "raid" | "pvp", runs }, ... }
+--     in that order, leaving out a kind with no runs. Arenas are with the
+--     battlegrounds; a run of an unknown type is a dungeon.
 
 local Social = {}
 ns.Social = Social
@@ -78,9 +80,6 @@ Social.SHORT_KILLS = 5          -- as has one with this many kills
 Social.HIGHER = 4               -- levels above the player that make "a higher player"
 Social.AGAIN_GAP = 3600         -- seconds between two groups with someone for "seen again"
 Social.EARLIER = 4              -- rows shown from before a stretch without any
-
--- The records, in the order the screen lists them.
-Social.RECORDS = { "longest", "kills", "xp", "blues", "dings", "players", "repeats", "killer" }
 
 local function Num(v)
     if type(v) == "number" then return v end
@@ -156,16 +155,15 @@ function Social.Build(journey, myName)
         elseif kind == "out" then
             local s = type(e[7]) == "table" and e[7] or {}
             local into = entered[e[6]]
-            if s.type ~= "pvp" and s.type ~= "arena" then
-                local duration = Num(s.duration)
-                local start = into and into[1] <= t and into[1] or t - duration
-                runs[#runs + 1] = {
-                    t = start, finish = t, id = e[6], name = s.name or (into and into[7]) or "?", type = s.type,
-                    c = into and into[3] or e[3], x = into and into[4] or e[4], y = into and into[5] or e[5],
-                    duration = duration > 0 and duration or t - start, kills = Num(s.kills), xp = Num(s.xp),
-                    deaths = Num(s.deaths), party = s.party, blues = {}, dings = {}, e = e,
-                }
-            end
+            local duration = Num(s.duration)
+            local start = into and into[1] <= t and into[1] or t - duration
+            runs[#runs + 1] = {
+                t = start, finish = t, id = e[6], name = s.name or (into and into[7]) or "?", type = s.type or (into and into[8]),
+                c = into and into[3] or e[3], x = into and into[4] or e[4], y = into and into[5] or e[5],
+                duration = duration > 0 and duration or t - start, kills = Num(s.kills), xp = Num(s.xp),
+                deaths = Num(s.deaths), party = s.party, blues = {}, dings = {}, e = e,
+                pvp = type(s.pvp) == "table" and s.pvp or nil,
+            }
         elseif kind == "loot" then
             if type(e[7]) == "number" and e[7] >= 3 then
                 blues[#blues + 1] = { t = t, link = e[6], quality = e[7], id = e[8] }
@@ -192,9 +190,12 @@ function Social.Build(journey, myName)
     end
 
     -- Each run's loot and level ups, and the group it was run with: the one
-    -- it overlaps most. A run alone is not a social one and is left out.
+    -- it overlaps most. Every run is in the instance history; only those
+    -- with a group are social ones (runs). A battleground's group is the
+    -- match's raid, not a party, so it has none.
     local kept = {}
     for _, run in ipairs(runs) do
+        local pvp = run.type == "pvp" or run.type == "arena"
         for _, b in ipairs(blues) do
             if b.t >= run.t and b.t <= run.finish and (b.id == nil or b.id == run.id) then run.blues[#run.blues + 1] = b end
         end
@@ -202,7 +203,7 @@ function Social.Build(journey, myName)
             if d.t >= run.t and d.t <= run.finish then run.dings[#run.dings + 1] = d end
         end
         local best, most = nil, 0
-        for _, g in ipairs(groups) do
+        for _, g in ipairs(pvp and {} or groups) do
             local overlap = math.min(g.finish, run.finish) - math.max(g.t, run.t)
             if overlap > most and #g.members > 0 then best, most = g, overlap end
         end
@@ -211,6 +212,7 @@ function Social.Build(journey, myName)
             kept[#kept + 1] = run
         end
     end
+    model.instances = runs
     model.runs = kept
 
     -- Second groups with someone met before.
@@ -282,82 +284,26 @@ local function Summary(model, from, to)
     return { players = nPlayers, fresh = fresh, seconds = seconds, runs = runs }
 end
 
--- Records ------------------------------------------------------------------------
+-- Instances ----------------------------------------------------------------------
 
--- Goes through items in time order and keeps the best by value, and the
--- one it beat. A tie keeps the first.
-local function Best(key, items, value)
-    table.sort(items, function(a, b) return a.t < b.t end)
-    local best, prev
-    for _, item in ipairs(items) do
-        local v = value(item)
-        if v and v > 0 and (not best or v > best.value) then
-            prev = best
-            best = { key = key, value = v, t = item.t, c = item.c, x = item.x, y = item.y, what = item }
-        end
-    end
-    if best and prev then best.prev = { value = prev.value, what = prev.what, t = prev.t } end
-    return best
-end
+local SECTION = { party = "dungeon", raid = "raid", pvp = "pvp", arena = "pvp" }
+local SECTIONS = { "dungeon", "raid", "pvp" }
 
-function Social.Records(model)
-    if model.records then return model.records end
-    local runs = {}
-    for _, run in ipairs(model.runs) do runs[#runs + 1] = run end
-    -- Players grouped with on each day, and runs of one dungeon on each day.
-    local days, repeats = {}, {}
-    for _, g in ipairs(model.groups) do
-        local day = Midnight(g.t)
-        local d = days[day]
-        if not d then
-            d = { t = g.t, c = g.c, x = g.x, y = g.y, day = day, seen = {}, n = 0 }
-            days[day] = d
-        end
-        for _, entry in ipairs(g.members) do
-            if not d.seen[entry.m[1]] then d.seen[entry.m[1]], d.n = true, d.n + 1 end
+function Social.Instances(model, upTo)
+    local byKind = {}
+    for i = #model.instances, 1, -1 do
+        local run = model.instances[i]
+        if not upTo or run.t <= upTo then
+            local kind = SECTION[run.type] or "dungeon"
+            byKind[kind] = byKind[kind] or {}
+            byKind[kind][#byKind[kind] + 1] = run
         end
     end
-    for _, run in ipairs(model.runs) do
-        local key = run.name .. "|" .. Midnight(run.t)
-        local r = repeats[key]
-        if not r then
-            r = { t = run.t, c = run.c, x = run.x, y = run.y, name = run.name, day = Midnight(run.t), n = 0 }
-            repeats[key] = r
-        end
-        r.n = r.n + 1
+    local sections = {}
+    for _, kind in ipairs(SECTIONS) do
+        if byKind[kind] then sections[#sections + 1] = { kind = kind, runs = byKind[kind] } end
     end
-    -- Deaths to each player, the record dated by the last of them.
-    local killers = {}
-    for _, k in ipairs(model.kills) do
-        local r = killers[k.killer]
-        if not r then
-            r = { killer = k.killer, class = k.class, n = 0 }
-            killers[k.killer] = r
-        end
-        r.n, r.t, r.c, r.x, r.y = r.n + 1, k.t, k.c, k.x, k.y
-    end
-    local function List(map)
-        local list = {}
-        for _, v in pairs(map) do list[#list + 1] = v end
-        return list
-    end
-    local byKey = {
-        longest = Best("longest", { unpack(runs) }, function(r) return r.duration end),
-        kills = Best("kills", { unpack(runs) }, function(r) return r.kills end),
-        xp = Best("xp", { unpack(runs) }, function(r) return r.xp end),
-        blues = Best("blues", { unpack(runs) }, function(r) return #r.blues end),
-        dings = Best("dings", { unpack(runs) }, RunDings),
-        players = Best("players", List(days), function(d) return d.n end),
-        -- One run a day is not a repeat.
-        repeats = Best("repeats", List(repeats), function(r) return r.n > 1 and r.n or nil end),
-        killer = Best("killer", List(killers), function(r) return r.n end),
-    }
-    local records = {}
-    for _, key in ipairs(Social.RECORDS) do
-        if byKey[key] then records[#records + 1] = byKey[key] end
-    end
-    model.records = records
-    return records
+    return sections
 end
 
 -- One player ---------------------------------------------------------------------
@@ -409,12 +355,8 @@ end
 
 -- The window ---------------------------------------------------------------------
 
-local function RunRow(run, records, seen)
-    local holds = {}
-    for _, r in ipairs(records) do
-        if r.what == run then holds[#holds + 1] = r.key end
-    end
-    return { kind = "run", t = run.t, run = run, records = holds, new = seen ~= nil and run.t > seen }
+local function RunRow(run, seen)
+    return { kind = "run", t = run.t, run = run, new = seen ~= nil and run.t > seen }
 end
 
 local function GroupRow(g, seen)
@@ -428,14 +370,13 @@ end
 
 function Social.Window(model, from, to, seen)
     local a, b = from or -math.huge, to or math.huge
-    local records = Social.Records(model)
-    local view = { summary = Summary(model, a, b), rows = {}, records = {} }
+    local view = { summary = Summary(model, a, b), rows = {} }
     if from and to and to > from then view.before = Summary(model, from - (to - from), from - 1) end
 
     local rows = view.rows
     local function Add(row) if row then rows[#rows + 1] = row end end
     for _, run in ipairs(model.runs) do
-        if run.t >= a and run.t <= b then Add(RunRow(run, records, seen)) end
+        if run.t >= a and run.t <= b then Add(RunRow(run, seen)) end
     end
     -- Short groups are counted by day, so a quiet day reads "and 3 short groups".
     local shorts = {}
@@ -484,7 +425,7 @@ function Social.Window(model, from, to, seen)
                 if g.run then
                     if not earlier[g.run] then
                         earlier[g.run] = true
-                        earlier[#earlier + 1] = RunRow(g.run, records, nil)
+                        earlier[#earlier + 1] = RunRow(g.run, nil)
                     end
                 else
                     earlier[#earlier + 1] = GroupRow(g, nil) or { kind = "group", t = g.t, group = g }
@@ -495,8 +436,5 @@ function Social.Window(model, from, to, seen)
         view.earlier = earlier
     end
 
-    for _, r in ipairs(records) do
-        view.records[#view.records + 1] = { record = r, set = from ~= nil and r.t >= a and r.t <= b }
-    end
     return view
 end

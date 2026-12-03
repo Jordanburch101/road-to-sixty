@@ -17,8 +17,9 @@ local _, ns = ...
 --   Hovering a run or a group shows its card (Parties.lua); clicking a row
 --   opens the map at that moment. A stretch without any shows the last
 --   groups before it.
---   Records: all-time bests, each with the record it beat, marked when the
---   range set it; clicking one opens the map where it was set.
+--   Instances: every dungeon, raid and battleground run, all time (up to
+--   the replay's moment while it plays), newest first under Dungeons, Raids
+--   and Battlegrounds; clicking one opens the map at that moment.
 
 local SocialScreen = {}
 ns.SocialScreen = SocialScreen
@@ -33,7 +34,8 @@ local GAP = 8
 local ROW_H = 40
 local HEADER_H = 24
 local SHORT_H = 18
-local RECORD_H = 50
+local INSTANCE_H = 38
+local SECTION_H = 28
 local LATELY_SHARE = 0.6
 local MAX_BLUES = 4
 local REBUILD_SECONDS = 10  -- while the journey grows, the model is built again at most this often
@@ -312,11 +314,6 @@ local function ItemIcon(link)
     return ok and icon or 134400
 end
 
--- The record names as a run's row says it holds them.
-local HOLDS = {
-    longest = "longest run", kills = "most kills", xp = "most xp", blues = "most blues", dings = "most level ups",
-}
-
 -- Names in a sentence: "A", "A and B", "A, B and 2 more".
 local function List(names)
     if #names <= 2 then return table.concat(names, " and ") end
@@ -376,7 +373,6 @@ local function FillRow(row, r)
             prev = b
         end
         right = prev
-        for _, key in ipairs(r.records) do tags[#tags + 1] = GOLD .. "Record: " .. HOLDS[key] .. "|r" end
     elseif r.kind == "higher" then
         local g, m = r.group, r.member
         row.group, row.at = g, g
@@ -523,33 +519,20 @@ local function FillLately(w)
     ui.latelyNew:SetText(fresh > 0 and ("%s since you last looked, %s"):format(GREEN .. fresh .. " new|r", Day(seen)) or "")
 end
 
--- Records -------------------------------------------------------------------------
+-- Instances -----------------------------------------------------------------------
 
-local RECORDS = {
-    longest = { "Longest dungeon run", function(v) return Duration(v) end },
-    kills = { "Most kills in a run" },
-    xp = { "Most xp in a run" },
-    blues = { "Most blues from one run" },
-    dings = { "Level ups in one run" },
-    players = { "Players grouped with in a day" },
-    repeats = { "Runs of one dungeon in a day" },
-    killer = { "Deaths to one player" },
+local SECTIONS = {
+    dungeon = { "Dungeons", "run" },
+    raid = { "Raids", "run" },
+    pvp = { "Battlegrounds", "match", "matches" },
 }
 
--- What a record was set by, in words.
-local function What(key, what, t)
-    if key == "players" then return Day(t) end
-    if key == "repeats" then return ("%s, %s"):format(what.name, ShortDay(t)) end
-    if key == "killer" then return ("%s, %s"):format(Name(what.killer), ShortDay(t)) end
-    return ("%s, %s"):format(what.name, ShortDay(t))
-end
-
-local function CreateRecords()
+local function CreateInstances()
     local box = Pane(view)
-    ui.records = box
+    ui.instances = box
     local title = box:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 14, -12)
-    title:SetText("Records")
+    title:SetText("Instances")
     local all = box:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     all:SetPoint("TOPRIGHT", -14, -16)
     all:SetText("all time")
@@ -558,79 +541,137 @@ local function CreateRecords()
     line:SetHeight(1)
     line:SetPoint("TOPLEFT", 12, -36)
     line:SetPoint("TOPRIGHT", -12, -36)
-    ui.recordsScroll, ui.recordsChild = CreateList(box, 40)
-    ui.recordRows = {}
-    ui.recordsEmpty = box:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    ui.recordsEmpty:SetPoint("TOPLEFT", 16, -50)
-    ui.recordsEmpty:SetText("No records yet: group up for a dungeon.")
+    ui.instancesScroll, ui.instancesChild = CreateList(box, 40)
+    ui.instanceRows, ui.sectionHeaders = {}, {}
+    ui.instancesEmpty = box:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    ui.instancesEmpty:SetPoint("TOPLEFT", 16, -50)
+    ui.instancesEmpty:SetText("No dungeons, raids or battlegrounds yet.")
 end
 
-local function RecordRow(n)
-    local row = ui.recordRows[n]
+local function SectionHeader(n)
+    local h = ui.sectionHeaders[n]
+    if h then return h end
+    h = CreateFrame("Frame", nil, ui.instancesChild)
+    h:SetHeight(SECTION_H)
+    h.text = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h.text:SetPoint("BOTTOMLEFT", 4, 5)
+    h.right = h:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    h.right:SetPoint("BOTTOMRIGHT", -4, 6)
+    h.line = h:CreateTexture(nil, "ARTWORK")
+    h.line:SetColorTexture(0.4, 0.35, 0.25, 0.6)
+    h.line:SetHeight(1)
+    h.line:SetPoint("BOTTOMLEFT", 0, 1)
+    h.line:SetPoint("BOTTOMRIGHT", 0, 1)
+    ui.sectionHeaders[n] = h
+    return h
+end
+
+local function InstanceRow(n)
+    local row = ui.instanceRows[n]
     if row then return row end
-    row = CreateFrame("Button", nil, ui.recordsChild)
-    row:SetHeight(RECORD_H)
+    row = CreateFrame("Button", nil, ui.instancesChild)
+    row:SetHeight(INSTANCE_H)
     row.hl = row:CreateTexture(nil, "BACKGROUND")
     row.hl:SetAllPoints()
     row.hl:SetColorTexture(1, 0.82, 0, 0.08)
     row.hl:Hide()
-    row.set = row:CreateTexture(nil, "BACKGROUND", nil, -1)
-    row.set:SetAllPoints()
-    row.set:SetColorTexture(1, 0.82, 0, 0.1)
-    row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    row.label:SetPoint("TOPLEFT", 6, -5)
-    row.value = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    row.value:SetPoint("RIGHT", -8, 0)
-    row.what = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    row.what:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -2)
-    row.what:SetPoint("RIGHT", row.value, "LEFT", -10, 0)
-    row.what:SetJustifyH("LEFT")
-    row.what:SetWordWrap(false)
-    row.prev = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    row.prev:SetPoint("TOPLEFT", row.what, "BOTTOMLEFT", 0, -2)
-    row.prev:SetPoint("RIGHT", row.value, "LEFT", -10, 0)
-    row.prev:SetJustifyH("LEFT")
-    row.prev:SetWordWrap(false)
-    row.line = row:CreateTexture(nil, "ARTWORK")
-    row.line:SetColorTexture(0.3, 0.26, 0.2, 0.6)
-    row.line:SetHeight(1)
-    row.line:SetPoint("BOTTOMLEFT", 0, 0)
-    row.line:SetPoint("BOTTOMRIGHT", 0, 0)
+    row.when = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.when:SetPoint("TOPRIGHT", -6, -6)
+    row.title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.title:SetPoint("TOPLEFT", 6, -5)
+    row.title:SetPoint("RIGHT", row.when, "LEFT", -8, 0)
+    row.title:SetJustifyH("LEFT")
+    row.title:SetWordWrap(false)
+    row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
+    row.sub:SetPoint("RIGHT", -6, 0)
+    row.sub:SetJustifyH("LEFT")
+    row.sub:SetWordWrap(false)
     row:SetScript("OnEnter", function(self) self.hl:Show() end)
     row:SetScript("OnLeave", function(self) self.hl:Hide() end)
     row:SetScript("OnClick", function(self)
-        if not self.record then return end
+        if not self.run then return end
         ns.Screens:SetMode("map")
-        ns.Map:JumpTo(self.record.t, self.record.c, self.record.x, self.record.y)
+        ns.Map:JumpTo(self.run.t, self.run.c, self.run.x, self.run.y)
     end)
-    ui.recordRows[n] = row
+    ui.instanceRows[n] = row
     return row
 end
 
-local function FillRecords(w)
-    local width = ui.recordsScroll:GetWidth()
-    local y = 0
-    for n, entry in ipairs(w.records) do
-        local r = entry.record
-        local spec = RECORDS[r.key]
-        local Format = spec[2] or Commas
-        local row = RecordRow(n)
-        row.record = r
-        row.label:SetText(spec[1])
-        row.value:SetText(Format(r.value))
-        row.what:SetText(What(r.key, r.what, r.t))
-        local prev = r.prev and ("beat %s, %s"):format(What(r.key, r.prev.what, r.prev.t), Format(r.prev.value)) or "the first of its kind"
-        row.prev:SetText((entry.set and GOLD .. "New record|r  " or "") .. prev)
-        row.set:SetShown(entry.set)
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 0, -y)
-        row:SetWidth(width)
-        row:Show()
-        y = y + RECORD_H
+-- A battleground's result, from its score (Battlegrounds.lua): won and lost
+-- once the match had a winner, left before that otherwise. A run saved
+-- without a score has none.
+local function Result(pvp)
+    if not pvp then return "" end
+    if pvp.won == true then return "  " .. GREEN .. "Won|r" end
+    if pvp.won == false then return "  " .. RED .. "Lost|r" end
+    return "  " .. GREY .. "Left early|r"
+end
+
+local function Count(n) return type(n) == "number" and n > 0 and n or nil end
+
+-- What a run did, in a line: a dungeon's or raid's length, kills, xp, blues
+-- and the party, a battleground's honor and score.
+local function RunLine(run)
+    local parts = { Duration(run.duration) }
+    local function Add(n, one, many)
+        if Count(n) then parts[#parts + 1] = Plural(n, one, many) end
     end
-    for k = #w.records + 1, #ui.recordRows do ui.recordRows[k]:Hide() end
-    ui.recordsChild:SetHeight(math.max(1, y))
-    ui.recordsEmpty:SetShown(#w.records == 0)
+    local pvp = run.pvp
+    if run.type == "pvp" or run.type == "arena" then
+        Add(pvp and (pvp.honor or pvp.scoreHonor), "honor", "honor")
+        Add(pvp and (pvp.hk or pvp.chatKills), "honorable kill")
+        Add(pvp and pvp.kb, "killing blow")
+        Add(pvp and pvp.deaths or run.deaths, "death")
+        return table.concat(parts, ", ")
+    end
+    Add(run.kills, "kill")
+    if Count(run.xp) then parts[#parts + 1] = Commas(run.xp) .. " xp" end
+    Add(#run.blues, "blue")
+    if #run.dings > 0 then parts[#parts + 1] = ("you reached %d"):format(run.dings[#run.dings].level) end
+    Add(run.deaths, "death")
+    local line = table.concat(parts, ", ")
+    local names = {}
+    for _, entry in ipairs(run.group and run.group.members or {}) do
+        names[#names + 1] = ClassText(entry.m[5], Name(entry.m[2]))
+    end
+    if #names > 0 then line = line .. ", with " .. List(names) end
+    return line
+end
+
+local function FillInstances(sections)
+    local width = ui.instancesScroll:GetWidth()
+    local y, nh, nr = 0, 0, 0
+    local function Place(f, h)
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", 0, -y)
+        f:SetWidth(width)
+        f:Show()
+        y = y + h
+    end
+    for _, section in ipairs(sections) do
+        local spec = SECTIONS[section.kind]
+        nh = nh + 1
+        local h = SectionHeader(nh)
+        h.text:SetText(spec[1])
+        h.right:SetText(Plural(#section.runs, spec[2], spec[3]))
+        Place(h, SECTION_H)
+        for _, run in ipairs(section.runs) do
+            nr = nr + 1
+            local row = InstanceRow(nr)
+            row.run = run
+            local title = run.name
+            if section.kind == "pvp" then title = title .. Result(run.pvp) end
+            row.title:SetText(title)
+            row.when:SetText(("%s, %s"):format(ShortDay(run.t), date("%H:%M", run.t)))
+            row.sub:SetText(RunLine(run))
+            Place(row, INSTANCE_H)
+        end
+    end
+    for k = nh + 1, #ui.sectionHeaders do ui.sectionHeaders[k]:Hide() end
+    for k = nr + 1, #ui.instanceRows do ui.instanceRows[k]:Hide() end
+    ui.instancesChild:SetHeight(math.max(1, y))
+    ui.instancesEmpty:SetShown(#sections == 0)
 end
 
 -- One player's card ------------------------------------------------------------------
@@ -898,9 +939,9 @@ local function Layout()
     ui.lately:SetPoint("TOPLEFT", PAD, -below)
     ui.lately:SetPoint("BOTTOMLEFT", PAD, PAD)
     ui.lately:SetWidth(left)
-    ui.records:ClearAllPoints()
-    ui.records:SetPoint("TOPLEFT", PAD + left + GAP, -below)
-    ui.records:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+    ui.instances:ClearAllPoints()
+    ui.instances:SetPoint("TOPLEFT", PAD + left + GAP, -below)
+    ui.instances:SetPoint("BOTTOMRIGHT", -PAD, PAD)
 end
 
 function SocialScreen:Redraw()
@@ -912,7 +953,7 @@ function SocialScreen:Redraw()
     ui.waiting = false
     FillSummary(w, from, to)
     FillLately(w)
-    FillRecords(w)
+    FillInstances(Social.Instances(model, followT ~= math.huge and followT or nil))
 end
 
 local function CreateView(frames)
@@ -936,7 +977,7 @@ local function CreateView(frames)
 
     CreateSummary()
     CreateLately()
-    CreateRecords()
+    CreateInstances()
 
     -- Showing reads when the screen was last looked at, for the new marks;
     -- hiding it (another mode, or the window closed) counts as having

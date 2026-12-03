@@ -96,30 +96,46 @@ check(seq == "killed,gift,group,again,killed,higher,short,group,run", "the rows 
 check(all.rows[1].new and not all.rows[#all.rows].new, "rows after seen are new, older ones are not")
 for _, row in ipairs(all.rows) do
     if row.kind == "short" then check(row.count == 1, "one short group on day one") end
-    if row.kind == "run" then
-        local holds = table.concat(row.records, ",")
-        check(holds == "longest,kills,xp,blues,dings", "the run holds its records, got " .. holds)
-    end
 end
-for _, r in ipairs(all.records) do check(not r.set, "nothing is set inside all time") end
 
--- 3. Records.
-local records = {}
-for _, r in ipairs(Social.Records(model)) do records[r.key] = r end
-check(records.longest.value == 3600, "the longest run")
-check(records.players.value == 5 and records.players.prev == nil, "five players on day one, the first record")
-check(records.repeats == nil, "no dungeon twice in a day, so no such record")
-check(records.killer.value == 2 and records.killer.what.killer == "Grim", "Grim killed the player twice")
-check(records.killer.prev == nil, "the killer record has nothing before it")
+-- 3. Instances: every run, alone or not, by kind, newest first.
+local runs = Social.Build({ events = {
+    { D, "in", 0, 1, 1, 36, "Deadmines", "party" },
+    { D + 600, "out", 0, 0, 0, 36, { name = "Deadmines", duration = 600, kills = 40, xp = 2000, type = "party" } },
+    { D + 1000, "grp", 0, 0, 0, "raid", { ANNA, BEN } },
+    { D + 1100, "in", 0, 2, 2, 409, "Molten Core", "raid" },
+    { D + 5000, "out", 0, 0, 0, 409, { name = "Molten Core", duration = 3900, kills = 90, type = "raid" } },
+    { D + 5100, "grpx", 0, 0, 0, { duration = 4100 } },
+    { D + 6000, "in", 0, 3, 3, 489, "Warsong Gulch", "pvp" },
+    { D + 7500, "out", 0, 0, 0, 489, { name = "Warsong Gulch", duration = 1500, type = "pvp",
+        pvp = { won = true, hk = 12, honor = 840 } } },
+    { D + 8000, "in", 0, 4, 4, 36, "Deadmines", "party" },
+    -- An old run's summary without its type: the type comes from its "in".
+    { D + 8600, "out", 0, 0, 0, 36, { name = "Deadmines", duration = 600 } },
+    { D + 9000, "in", 0, 5, 5, 529, "Arathi Basin", "pvp" },
+    { D + 9500, "out", 0, 0, 0, 529, { name = "Arathi Basin", duration = 500, type = "pvp" } },
+} }, "Me")
+check(#runs.instances == 5, "every run is in the history, got " .. #runs.instances)
+check(#runs.runs == 1 and runs.runs[1].name == "Molten Core", "only the raid with a group is a social run")
+local sections = Social.Instances(runs)
+local kinds2 = {}
+for _, sec in ipairs(sections) do kinds2[#kinds2 + 1] = sec.kind .. "=" .. #sec.runs end
+check(table.concat(kinds2, ",") == "dungeon=2,raid=1,pvp=2", "dungeons, raids, battlegrounds, got " .. table.concat(kinds2, ","))
+check(sections[1].runs[1].t == D + 8000 and sections[1].runs[1].type == "party", "newest first, the old run typed from its in")
+check(sections[2].runs[1].group and #sections[2].runs[1].group.members == 2, "the raid with its group")
+local wsg = sections[3].runs[2]
+check(wsg.name == "Warsong Gulch" and wsg.pvp.won == true and wsg.pvp.honor == 840, "the match's score")
+check(wsg.group == nil, "a battleground has no group")
+check(sections[3].runs[1].pvp == nil, "a match saved without a score has none")
+local early = Social.Instances(runs, D + 2000)
+check(#early == 2 and early[2].kind == "raid", "up to a moment: the runs entered by then, got " .. #early)
+check(#Social.Instances(Social.Build({ events = {} }, "Me")) == 0, "no runs, no sections")
 
 -- 4. Day two, against day one.
 local day2 = Social.Window(model, D + 80000, D + 90000, nil)
 check(day2.summary.players == 1 and day2.summary.fresh == 0, "Anna again, not new")
 check(day2.before and day2.before.players == 0, "the stretch before day two is the night")
 check(day2.rows[1].new == nil or day2.rows[1].new == false, "nothing is new without seen")
-local set = {}
-for _, r in ipairs(day2.records) do if r.set then set[#set + 1] = r.record.key end end
-check(table.concat(set, ",") == "killer", "Grim's second kill set the killer record on day two")
 
 -- 5. A stretch with no groups shows the ones before it.
 local quiet = Social.Window(model, D + 7050, D + 7090, nil)
