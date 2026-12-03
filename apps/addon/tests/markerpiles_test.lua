@@ -94,6 +94,24 @@ do
         ("and not on each other: %s,%s and %s,%s"):format(a.px, a.py, b.px, b.py))
 end
 
+-- Three markers of different kinds at a dungeon's door, where a hearthstone
+-- leaves from: on the portal, or just off its middle.
+for _, y in ipairs({ -100, -97 }) do
+    local spot = { 100, -100, 11 }
+    local list = { Marker("a", 100, y), Marker("b", 100, y), Marker("c", 100, y) }
+    Load():Place(list, {}, W, H, { spot })
+    local where = ""
+    for _, m in ipairs(list) do where = where .. (" %.1f,%.1f"):format(m.px, m.py) end
+    for i, a in ipairs(list) do
+        check(Clear(a, spot), ("three at %s: each clear of the portal:%s"):format(y, where))
+        for k = i + 1, #list do
+            local b = list[k]
+            check(math.abs(a.px - b.px) >= 16 - EPS or math.abs(a.py - b.py) >= 16 - EPS,
+                ("three at %s: none on another:%s"):format(y, where))
+        end
+    end
+end
+
 do
     local spot = { 100, -100, 11 }
     local m = Marker("grp", 100, -100)

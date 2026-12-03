@@ -319,6 +319,36 @@ local function Spread(count)
     end
 end
 
+-- Markers whose place a fixed spot covers (items count + 1 on) start on a
+-- ring round it, evenly spaced from the side they lean to (the top when
+-- centred), each just clear of it. Pushed straight off, several there would
+-- leave in one column and end up on each other (#22); Spread settles the rest.
+local under = {}
+local function Ring(count, total)
+    for k = count + 1, total do
+        local f = items[k]
+        wipe(under)
+        local sx, sy = 0, 0
+        for i = 1, count do
+            local a = items[i]
+            if not a.ringed and math.abs(a.hx - f.x) < a.hw + f.hw + GAP
+                and math.abs(a.hy - f.y) < a.hh + f.hh + GAP then
+                under[#under + 1] = a
+                sx, sy = sx + a.hx - f.x, sy + a.hy - f.y
+            end
+        end
+        local base = (sx ~= 0 or sy ~= 0) and math.atan2(sy, sx) or math.pi / 2
+        for j, a in ipairs(under) do
+            local angle = base - 2 * math.pi * (j - 1) / #under
+            local ux, uy = math.cos(angle), math.sin(angle)
+            -- Out along that way until its box clears the spot's.
+            local d = math.min((a.hw + f.hw + GAP) / math.max(math.abs(ux), 1e-6),
+                (a.hh + f.hh + GAP) / math.max(math.abs(uy), 1e-6))
+            a.x, a.y, a.ringed = f.x + ux * d, f.y + uy * d, true
+        end
+    end
+end
+
 -- Places the shown markers (list, in time order, each with its place on
 -- the canvas in cx, cy) on parent, piling and spreading them, and hides
 -- the ones a pile covers. w and h: the canvas size; markers off it are
@@ -400,7 +430,7 @@ function MarkerPiles:Place(list, parent, w, h, spots)
             local a = items[count] or {}
             items[count] = a
             a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = face, count, x, y, x, y, mw / 2, mh / 2
-            a.fixed = nil
+            a.fixed, a.ringed = nil, nil
         else
             face:ClearAllPoints()
             face:SetPoint("CENTER", parent, "TOPLEFT", x, y)
@@ -409,14 +439,22 @@ function MarkerPiles:Place(list, parent, w, h, spots)
             end
         end
     end
-    -- The spots go after the markers, spread with them but never placed.
+    -- The spots on the canvas go after the markers, spread with them but
+    -- never placed.
+    local total = count
     for k = 1, spotCount do
-        local spot, a = spots[k], items[count + k] or {}
-        items[count + k] = a
-        a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = nil, count + k, spot[1], spot[2], spot[1], spot[2], spot[3], spot[3]
-        a.fixed = true
+        local spot = spots[k]
+        local x, y, half = spot[1], spot[2], spot[3]
+        if x > -CELL and x < w + CELL and -y > -CELL and -y < h + CELL then
+            total = total + 1
+            local a = items[total] or {}
+            items[total] = a
+            a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = nil, total, x, y, x, y, half, half
+            a.fixed = true
+        end
     end
-    Spread(count + spotCount)
+    Ring(count, total)
+    Spread(total)
     for i = 1, count do
         local a = items[i]
         a.m:ClearAllPoints()
