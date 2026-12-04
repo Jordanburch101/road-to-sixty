@@ -112,16 +112,67 @@ check(not home.flip, "Auberdine to Stormwind is drawn the way it was sailed")
 check(Angle(aubBefore, aubEnd, c[1], c[2]) < 10, "leaves along the departure line")
 check(Angle(c[#c - 1], c[#c], swEnd, swAfter) < 10, "arrives along the arrival line")
 
--- Turn-back: leaving Auberdine heading south, the course's first waypoints
--- (north of the end) lie behind it and must be dropped, so the start of
--- the curve never runs north of the end.
-local south = ns.BoatTrip(aub, sw, aubEnd, swEnd, aubPier, swPier, W, H, { aubEnd[1], aubEnd[2] - 10 }, nil)
-c = south.curve
-local turned = false
-for _, p in ipairs(c) do
-    if p[3] <= c[#c][3] * 0.1 and p[2] < aubEnd[2] - 1e-6 then turned = true end
+-- Turn-back: out of Auberdine heading east, the course's first waypoint is
+-- by the pier behind the end, already passed, so it is left out rather than
+-- turned back to (as in #14's screenshots).
+local east = { aubPier[1] + 30, aubPier[2] }
+local first = ns.SeaCourse("Auberdine", "Stormwind Harbor")[1]
+local function Through(trip, p)
+    for _, q in ipairs(trip.curve) do
+        if math.abs(q[1] - p[1] * W) < 1e-6 and math.abs(q[2] - p[2] * H) < 1e-6 then return true end
+    end
+    return false
 end
-check(not turned, "no turning back towards a waypoint behind the end")
+check(Through(ns.BoatTrip(aub, sw, east, swEnd, aubPier, swPier, W, H), first),
+    "without a heading the course runs through the waypoint behind the end")
+check(not Through(ns.BoatTrip(aub, sw, east, swEnd, aubPier, swPier, W, H, { east[1] - 1, east[2] }, nil), first),
+    "no turning back to a waypoint the boat has passed")
+
+-- The ten routes of issue #14's journey, from the bearing and distance the
+-- boat was recorded leaving its pier at (compass bearing, yards), arriving
+-- along the course's last leg: a course that turns hard after the loading
+-- screen keeps its waypoints round the coast (#14 review), so it keeps its
+-- middle and stays where it was, instead of cutting across the land.
+local YARDS = 43.4      -- world yards per map unit at W by H, about
+local refs = { [0] = { -8550, 1450, swPier }, [1] = { 6547, 944, aubPier } }
+local function OnMap(c, x, y)      -- world yards (x north, y west) to map units
+    local r = refs[c]
+    return { r[3][1] + (r[2] - y) / YARDS, r[3][2] - (x - r[1]) / YARDS }
+end
+local PIERS = {
+    ["Stormwind Harbor"] = { 0, -8550, 1450 }, ["Menethil Harbor"] = { 0, -3906, -584 },
+    ["Southshore"] = { 0, -1102, -556 }, ["Booty Bay"] = { 0, -14279, 581 },
+    ["Powderfuse Port"] = { 0, -8232, -5801 }, ["Auberdine"] = { 1, 6547, 944 },
+    ["Theramore"] = { 1, -4018, -4739 }, ["Ratchet"] = { 1, -1009, -3842 }, ["Gadgetzan"] = { 1, -6933, -4952 },
+}
+for _, r in ipairs({
+    { "Menethil Harbor", "Theramore", 262, 970, 580 }, { "Theramore", "Menethil Harbor", 32, 960, 505 },
+    { "Stormwind Harbor", "Auberdine", 300, 169, 228 }, { "Auberdine", "Menethil Harbor", 220, 586, 304 },
+    { "Southshore", "Auberdine", 222, 600, 620 }, { "Ratchet", "Booty Bay", 117, 1425, 250 },
+    { "Gadgetzan", "Powderfuse Port", 119, 807, 136 }, { "Booty Bay", "Ratchet", 202, 696, 1085 },
+    { "Auberdine", "Stormwind Harbor", 264, 645, 208 }, { "Powderfuse Port", "Gadgetzan", 157, 628, 288 },
+}) do
+    local f, t = PIERS[r[1]], PIERS[r[2]]
+    local pa, pb = OnMap(f[1], f[2], f[3]), OnMap(t[1], t[2], t[3])
+    local dx, dy = math.sin(math.rad(r[3])), -math.cos(math.rad(r[3]))
+    local a = { pa[1] + dx * r[4] / YARDS, pa[2] + dy * r[4] / YARDS }
+    local course = ns.SeaCourse(r[1], r[2])
+    local leg = course[#course]
+    local ex, ey = pb[1] - leg[1] * W, pb[2] - leg[2] * H
+    local el = math.sqrt(ex * ex + ey * ey)
+    ex, ey = ex / el, ey / el
+    local b = { pb[1] - ex * r[5] / YARDS, pb[2] - ey * r[5] / YARDS }
+    local from, to = ns.Dock(f[1], f[2], f[3]), ns.Dock(t[1], t[2], t[3])
+    local was = ns.BoatTrip(from, to, a, b, pa, pb, W, H)
+    local trip = ns.BoatTrip(from, to, a, b, pa, pb, W, H,
+        { a[1] - dx * 100 / YARDS, a[2] - dy * 100 / YARDS }, { b[1] + ex * 100 / YARDS, b[2] + ey * 100 / YARDS })
+    local name = r[1] .. " to " .. r[2]
+    check(trip.anchor, name .. " keeps its middle waypoint")
+    local wide = 0
+    for k = 1, 4 do wide = math.max(wide, math.abs(trip.box[k] - was.box[k]) / (k % 2 == 1 and W or H)) end
+    check(wide < 0.03, name .. " stays where its course runs (" .. string.format("%.3f", wide) .. " off)")
+end
+
 -- A heading point on the end itself counts as no heading.
 local same = ns.BoatTrip(sw, aub, swEnd, aubEnd, swPier, aubPier, W, H, { swEnd[1], swEnd[2] }, nil)
 local plain = ns.BoatTrip(sw, aub, swEnd, aubEnd, swPier, aubPier, W, H)

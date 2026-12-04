@@ -6,7 +6,7 @@ where recording started again along the boat's arrival line. Today it leaves
 `a` pointed at whatever waypoint comes next, and it sometimes turns back.
 
 **Goals.** The course leaves `a` along the departure heading and reaches `b`
-along the arrival heading. No waypoint behind either end.
+along the arrival heading. No turning back to a waypoint the boat has passed.
 
 **Non-goals.** Redrawing `COURSES`; drawing `dupe` trips; zeppelins (no course,
 they keep the arc); hearthstone and teleport lanes (`SeaLane`).
@@ -39,8 +39,11 @@ Routes.lua. Nothing saved changes: no `DATA_VERSION` bump.
   points 10% of the way out; those left the curve 15 to 28 degrees off, as
   the short end piece took the long tangent at the guide.)
 - A waypoint is kept only if it lies between `a` and `b` on the pier-to-pier
-  curve (as now), ahead of `a` on the heading out and short of `b` on the
-  heading in.
+  curve (as now). Of those, the ones next to an end that lie behind it on its
+  heading and nearer the pier than the end are dropped: the boat has passed
+  them. (A plain "behind the end" rule dropped whole courses that turn right
+  round after the loading screen, such as Auberdine to Stormwind leaving
+  west, found in review with the issue's recorded bearings.)
 - The dots' anchor stays the middle waypoint; if that waypoint is dropped,
   dots count from the curve's middle, as today.
 - Tests in `tests/routes_test.lua`. CHANGELOG: a Fixed line under `## 1.23.1`.

@@ -215,8 +215,8 @@ end
 -- aBefore and bAfter, when known, are points recorded on the boat before a
 -- and after b (ns.BoatHeading), so the course carries on from the line the
 -- boat sailed (#14): the curve leaves a along the heading out and reaches b
--- along the heading in, and waypoints behind a or beyond b on those
--- headings are left out, as the course would turn back to reach them.
+-- along the heading in, and waypoints by the piers the boat has already
+-- passed are left out, as the course would turn back to reach them.
 function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
     local flip = from[1] .. from[3] .. from[4] > to[1] .. to[3] .. to[4]
     if flip then
@@ -245,15 +245,31 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
     full[#full + 1] = pierB
     full = ns.CourseCurve(full)
     local da, db = ns.CurveDistance(full, a[1], a[2]), ns.CurveDistance(full, b[1], b[2])
-    local points, middle, anchor = { a }, math.ceil(#waypoints / 2), nil
+    local kept = {}
     for i, p in ipairs(waypoints) do
         local d = ns.CurveDistance(full, p[1], p[2])
-        if d > da and d < db
-            and (not ha or (p[1] - a[1]) * ha[1] + (p[2] - a[2]) * ha[2] > 0)
-            and (not hb or (b[1] - p[1]) * hb[1] + (b[2] - p[2]) * hb[2] > 0) then
-            points[#points + 1] = p
-            if i == middle then anchor = p end
+        if d > da and d < db then
+            kept[#kept + 1] = i
         end
+    end
+    -- Waypoints by the piers the boat has already passed: behind the end on
+    -- its heading and nearer the pier than the end is. Only those next to
+    -- the ends go, as a course may turn right round later (out of Auberdine
+    -- west, then north round Kalimdor), and its waypoints there stay.
+    local function Passed(p, e, h, pier, s)
+        return h and ((p[1] - e[1]) * h[1] + (p[2] - e[2]) * h[2]) * s <= 0
+            and (p[1] - pier[1]) ^ 2 + (p[2] - pier[2]) ^ 2 < (e[1] - pier[1]) ^ 2 + (e[2] - pier[2]) ^ 2
+    end
+    while kept[1] and Passed(waypoints[kept[1]], a, ha, pierA, 1) do
+        table.remove(kept, 1)
+    end
+    while kept[1] and Passed(waypoints[kept[#kept]], b, hb, pierB, -1) do
+        kept[#kept] = nil
+    end
+    local points, middle, anchor = { a }, math.ceil(#waypoints / 2), nil
+    for _, i in ipairs(kept) do
+        points[#points + 1] = waypoints[i]
+        if i == middle then anchor = waypoints[i] end
     end
     points[#points + 1] = b
 
