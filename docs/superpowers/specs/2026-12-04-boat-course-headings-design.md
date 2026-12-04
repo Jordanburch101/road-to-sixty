@@ -34,14 +34,16 @@ Routes.lua. Nothing saved changes: no `DATA_VERSION` bump.
   and the first after it (forwards), converts both to map units and passes
   them to `BoatTrip`.
 - `BoatTrip` takes two optional arguments, `aBefore` and `bAfter`; on `flip`
-  they swap. It adds a guide point ahead of `a` along the departure heading,
-  and one behind `b` along the arrival heading, each 10% of the `a`-`b`
-  distance (builder's call), so the curve leaves exactly along the heading.
+  they swap. `CourseCurve` sets the spline's phantom end points from the
+  headings, so the curve leaves and arrives along them. (Built first as guide
+  points 10% of the way out; those left the curve 15 to 28 degrees off, as
+  the short end piece took the long tangent at the guide.)
 - A waypoint is kept only if it lies between `a` and `b` on the pier-to-pier
-  curve (as now), ahead of the departure guide and short of the arrival guide.
+  curve (as now), ahead of `a` on the heading out and short of `b` on the
+  heading in.
 - The dots' anchor stays the middle waypoint; if that waypoint is dropped,
   dots count from the curve's middle, as today.
 - Tests in `tests/routes_test.lua`. CHANGELOG: a Fixed line under `## 1.23.1`.
 
-**Left to the builder.** The guide distance and the 100 yards, to be tuned
+**Left to the builder.** The 100 yards, to be tuned
 once Jordan sees it in game.
