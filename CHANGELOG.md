@@ -6,7 +6,21 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
-## 1.22.1
+## 1.23.0
+
+### New
+- A new Social screen beside Map, Gear and Stats shows the people of your
+  journey. It follows the range under the map, so it changes as you play.
+- Lately lists what you did with other players, newest first: dungeon runs
+  with your party and the blues that dropped, higher-level players who
+  grouped with you, the quests and rares you did together, players you
+  met again, gifts, and players who killed you. Anything new since you
+  last looked is marked.
+- Instances lists every dungeon, raid and battleground you have run, with
+  your party and your loot.
+- Click any face on the Social screen to see everything your journey
+  remembers about that player: where you met, the time, kills and level
+  ups you shared, and every group you were in together.
 
 ### Fixed
 - Markers on the map no longer cover a hearthstone or teleport portal: they
@@ -22,6 +36,11 @@ broken and now works. Leave out internal changes. Sections are
 - A /reload, or logging back in within 5 minutes, keeps the same session.
   Change the minutes in the settings, under Sessions.
 - Sessions, Levels and Dates were built by chazragg on GitHub. Thank you!
+
+### Fixed
+- Clicking a level up or death inside a dungeon in History now takes the
+  map to the dungeon's door, also on older journeys that saved no place
+  for it.
 
 ## 1.21.0
 

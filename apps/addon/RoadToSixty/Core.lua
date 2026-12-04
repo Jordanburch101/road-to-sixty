@@ -87,6 +87,7 @@ local defaults = {
     friends = {},       -- friends and their synced journeys, see Friends.lua
     autoSync = 0,       -- minutes between automatic syncs with friends; 0 is off
     sessionGap = 5,     -- minutes from a logout to the next login that still make one session (Range.lua, #70)
+    socialSeen = {},    -- journeyId -> when the Social screen was last looked at, for its new marks (SocialScreen.lua, #214)
 }
 
 -- Layout of RoadToSixtyCharDB; bump it at every change to what is saved
