@@ -397,6 +397,29 @@ function Portals:Ends(i)
     end
 end
 
+-- Fills list with where each portal shown is drawn, { x, y } in content
+-- units, for the markers to step aside from (MarkerPiles.lua, #22). Zoomed
+-- out, only the pair the replay is going through, as Draw shows no others.
+-- Reuses list's entries, as the map asks every frame of a replay.
+function Portals:Spots(list)
+    local n, c = 0, crossing
+    for side, pool in pairs(pools) do
+        for i = 1, used[side] do
+            local p = pool[i]
+            if p.jump.visible and (zoom >= Portals.ZOOM or c and (c.from == p or c.to == p)) then
+                n = n + 1
+                local spot = list[n] or {}
+                list[n] = spot
+                spot[1], spot[2] = p.x, p.y
+            end
+        end
+    end
+    for k = #list, n + 1, -1 do
+        list[k] = nil
+    end
+    return list
+end
+
 -- Lights the portals of jump i (its point index) of style, along curve, and
 -- starts the comet between them; Hover() for none.
 function Portals:Hover(i, curve, style)

@@ -22,6 +22,10 @@ broken and now works. Leave out internal changes. Sections are
   remembers about that player: where you met, the time, kills and level
   ups you shared, and every group you were in together.
 
+### Fixed
+- Markers on the map no longer cover a hearthstone or teleport portal: they
+  step aside so both can be seen and hovered.
+
 ## 1.22.0
 
 ### New

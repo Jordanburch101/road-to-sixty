@@ -1010,9 +1010,9 @@ local ROUTES = {
 ROUTES.Gnome, ROUTES.Troll = ROUTES.Dwarf, ROUTES.Orc
 
 -- Dungeons per faction, run once the character is at least level and, if
--- zone is set, questing in that route zone. Alliance runs happen at the real
--- entrance (map, x, y: uiMapID and map position), drop the real loot (worn
--- if better) and give the quest reward on the way back:
+-- zone is set, questing in that route zone. Runs with map, x, y (uiMapID
+-- and map position) happen at the real entrance; Alliance runs also drop
+-- the real loot (worn if better) and give the quest reward on the way back:
 --   { level, zone, id = instanceID, name, map, x, y, loot = {...}, reward = {...} }
 -- All item IDs, levels and slots checked in game with /rts itemcheck.
 local DUNGEONS = {
@@ -1030,9 +1030,17 @@ local DUNGEONS = {
         { level = 28, zone = 1440, id = 48, name = "Blackfathom Deeps", map = 1440, x = 0.143, y = 0.139,
             loot = { 6909, 6906, 6907 } },
     },
+    -- Ragefire Chasm, Wailing Caverns and Blackfathom Deeps have entrances,
+    -- so a Horde seed also hearths home from a dungeon's door (a portal under
+    -- its marker, #22). The first two are their instance portals from the
+    -- client's JournalInstanceEntrance (via wago.tools), not checked in game;
+    -- Blackfathom Deeps' is the Alliance one's. Deeps comes at 24 here, while
+    -- the Horde route is still in Ashenvale.
     Horde = {
-        { level = 15, id = 389, name = "Ragefire Chasm" }, { level = 19, id = 43, name = "Wailing Caverns" },
-        { level = 23, id = 33, name = "Shadowfang Keep" }, { level = 26, id = 48, name = "Blackfathom Deeps" },
+        { level = 15, zone = 1413, id = 389, name = "Ragefire Chasm", map = 1454, x = 0.532, y = 0.487 },
+        { level = 19, zone = 1413, id = 43, name = "Wailing Caverns", map = 1413, x = 0.477, y = 0.350 },
+        { level = 23, id = 33, name = "Shadowfang Keep" },
+        { level = 24, zone = 1440, id = 48, name = "Blackfathom Deeps", map = 1440, x = 0.143, y = 0.139 },
         { level = 29, id = 47, name = "Razorfen Kraul" },
     },
 }
