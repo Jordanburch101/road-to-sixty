@@ -127,6 +127,17 @@ check(Through(ns.BoatTrip(aub, sw, east, swEnd, aubPier, swPier, W, H), first),
     "without a heading the course runs through the waypoint behind the end")
 check(not Through(ns.BoatTrip(aub, sw, east, swEnd, aubPier, swPier, W, H, { east[1] - 1, east[2] }, nil), first),
     "no turning back to a waypoint the boat has passed")
+-- The same coming in: into Stormwind from the south-west, heading north-east,
+-- the course's last waypoint is by the pier ahead of the end, so the course
+-- comes straight in rather than reaching past the end for it and back.
+local last = ns.SeaCourse("Auberdine", "Stormwind Harbor")
+last = last[#last]
+local inbound = { swPier[1] - 40 * math.sin(math.rad(60)), swPier[2] + 40 * math.cos(math.rad(60)) }
+local onward = { inbound[1] + math.sin(math.rad(60)), inbound[2] - math.cos(math.rad(60)) }
+check(Through(ns.BoatTrip(aub, sw, aubEnd, inbound, aubPier, swPier, W, H), last),
+    "without a heading the course runs through the waypoint past the end")
+check(not Through(ns.BoatTrip(aub, sw, aubEnd, inbound, aubPier, swPier, W, H, nil, onward), last),
+    "no reaching past the end for a waypoint by the pier")
 
 -- The ten routes of issue #14's journey, from the bearing and distance the
 -- boat was recorded leaving its pier at (compass bearing, yards), arriving

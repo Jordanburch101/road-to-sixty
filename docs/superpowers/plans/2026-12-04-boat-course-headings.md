@@ -1,5 +1,7 @@
 # Boat Courses Follow the Recorded Heading Implementation Plan (#14)
 
+> **Superseded in places:** see the spec's Design section for what shipped. The guide points became phantom spline points set from the headings, and the "behind the end" waypoint rule was narrowed to waypoints by the pier the boat has passed (the review found the plain rule dropped whole courses), with tests to match.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** A boat trip's dotted sea course leaves where the recorded path stopped, along the boat's heading, and arrives where recording started again, along the arrival line, without turning back.
