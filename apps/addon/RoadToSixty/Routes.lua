@@ -70,6 +70,31 @@ function ns.BoatRoute(c1, x1, y1, c2, x2, y2)
     return from and to and (from .. " to " .. to)
 end
 
+local HEADING_YARDS = 100   -- how far along the boat's line its heading is taken
+
+-- Where a boat was heading at one end of a trip (#14): the recorded point
+-- HEADING_YARDS along the path from xs[first], ys[first], walking by step
+-- (-1 back from a departure's last point, 1 on from an arrival's first),
+-- as x, y in world yards, or nil if the path has no other point. The walk
+-- stops at the point nearest the pier (pierX, pierY): the boat closes on
+-- the pier, and past it the player walks along or off it, which says
+-- nothing about the boat's course.
+function ns.BoatHeading(xs, ys, first, step, pierX, pierY)
+    local x0, y0 = xs[first], ys[first]
+    local i = first
+    local near = (x0 - pierX) ^ 2 + (y0 - pierY) ^ 2
+    while xs[i + step] do
+        local x, y = xs[i + step], ys[i + step]
+        local d = (x - pierX) ^ 2 + (y - pierY) ^ 2
+        if d > near then break end
+        i, near = i + step, d
+        if (x - x0) ^ 2 + (y - y0) ^ 2 >= HEADING_YARDS * HEADING_YARDS then break end
+    end
+    if i ~= first then
+        return xs[i], ys[i]
+    end
+end
+
 -- Sea courses of the boats between the continents, so a trip goes round the
 -- coast instead of over land: { from dock, to dock, { u1, v1, u2, v2, ... } },
 -- waypoints between the two piers as 0-1 positions on the world map (uiMap
@@ -124,13 +149,28 @@ local COURSE_STEPS = 12     -- curve points between two waypoints
 
 -- A smooth curve through points ({ x, y } in map content units), as
 -- Catmull-Rom splines: { x, y, distance along the curve }, like the map's
--- jump arcs.
-function ns.CourseCurve(points)
-    local p = { points[1] }
+-- jump arcs. From and to, when given, are unit headings { x, y } the curve
+-- leaves its first point and reaches its last along: the phantom points
+-- beyond the ends are set so the end tangents run along them, as long as
+-- the end piece, rather than straight at the next point.
+function ns.CourseCurve(points, from, to)
+    local first, last = points[1], points[#points]
+    local p = { first }
     for _, point in ipairs(points) do
         p[#p + 1] = point
     end
-    p[#p + 1] = points[#points]
+    p[#p + 1] = last
+    if #points > 1 then
+        local second, before = points[2], points[#points - 1]
+        if from then
+            local d = 2 * math.sqrt((second[1] - first[1]) ^ 2 + (second[2] - first[2]) ^ 2)
+            p[1] = { second[1] - from[1] * d, second[2] - from[2] * d }
+        end
+        if to then
+            local d = 2 * math.sqrt((last[1] - before[1]) ^ 2 + (last[2] - before[2]) ^ 2)
+            p[#p] = { before[1] + to[1] * d, before[2] + to[2] * d }
+        end
+    end
     local curve, along = {}, 0
     local function Add(x, y)
         local last = curve[#curve]
@@ -152,7 +192,6 @@ function ns.CourseCurve(points)
             Add(At(1), At(2))
         end
     end
-    local last = points[#points]
     Add(last[1], last[2])
     return curve
 end
@@ -172,14 +211,31 @@ end
 -- course's middle waypoint, so trips out and back put their dots on the same
 -- spots out at sea. Without a course, curve and anchor are nil and the map
 -- draws its usual arc. box is the area the curve covers.
-function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H)
+--
+-- aBefore and bAfter, when known, are points recorded on the boat before a
+-- and after b (ns.BoatHeading), so the course carries on from the line the
+-- boat sailed (#14): the curve leaves a along the heading out and reaches b
+-- along the heading in, and waypoints behind a or beyond b on those
+-- headings are left out, as the course would turn back to reach them.
+function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
     local flip = from[1] .. from[3] .. from[4] > to[1] .. to[3] .. to[4]
     if flip then
         from, to, a, b, pierA, pierB = to, from, b, a, pierB, pierA
+        -- Drawn the other way round, the point after b is the one behind a.
+        aBefore, bAfter = bAfter, aBefore
     end
     local trip = { a[1], a[2], b[1], b[2], flip = flip }
     local course = ns.SeaCourse(from[1], to[1])
     if not course then return trip end
+
+    -- The unit heading from p to q, or nil when they are one point.
+    local function Heading(p, q)
+        if not (p and q) then return end
+        local dx, dy = q[1] - p[1], q[2] - p[2]
+        local d = math.sqrt(dx * dx + dy * dy)
+        if d > 1e-9 then return { dx / d, dy / d } end
+    end
+    local ha, hb = Heading(aBefore, a), Heading(b, bAfter)
 
     local waypoints, full = {}, { pierA }
     for i, p in ipairs(course) do
@@ -192,14 +248,16 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H)
     local points, middle, anchor = { a }, math.ceil(#waypoints / 2), nil
     for i, p in ipairs(waypoints) do
         local d = ns.CurveDistance(full, p[1], p[2])
-        if d > da and d < db then
+        if d > da and d < db
+            and (not ha or (p[1] - a[1]) * ha[1] + (p[2] - a[2]) * ha[2] > 0)
+            and (not hb or (b[1] - p[1]) * hb[1] + (b[2] - p[2]) * hb[2] > 0) then
             points[#points + 1] = p
             if i == middle then anchor = p end
         end
     end
     points[#points + 1] = b
 
-    local curve = ns.CourseCurve(points)
+    local curve = ns.CourseCurve(points, ha, hb)
     local box = { math.huge, math.huge, -math.huge, -math.huge }
     for _, p in ipairs(curve) do
         box[1], box[2] = math.min(box[1], p[1]), math.min(box[2], p[2])

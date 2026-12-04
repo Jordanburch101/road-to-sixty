@@ -77,6 +77,56 @@ end
 check(ns.BoatTrip(ns.Dock(1, 1361, -4633), ns.Dock(0, 2063, 236), { 1, 1 }, { 2, 2 }, { 0, 0 }, { 3, 3 }, W, H).curve == nil,
     "zeppelins keep the arc")
 
+-- BoatHeading: about 100 yards along the boat's own line, never past the pier.
+local xs, ys = {}, {}
+for i = 1, 10 do xs[i], ys[i] = i * 20, 0 end          -- sailing away from a pier at 0,0
+local hx, hy = ns.BoatHeading(xs, ys, 10, -1, 0, 0)
+check(hx == 100 and hy == 0, "departure heading 100 yards back along the boat's line")
+xs, ys = { 60, 40, 20, 0, 0, 0 }, { 0, 0, 0, 0, 20, 40 } -- arrives at the pier, then walks off it
+hx, hy = ns.BoatHeading(xs, ys, 1, 1, 0, 0)
+check(hx == 0 and hy == 0, "arrival heading stops at the point nearest the pier")
+check(ns.BoatHeading({ 5 }, { 5 }, 1, 1, 0, 0) == nil, "no heading from a single point")
+
+-- Headings: a course leaves its start along the departure line and reaches
+-- its end along the arrival line, whichever way round it is drawn. Within
+-- 10 degrees: the curve's first and last steps are chords of the bend, so
+-- they lean into it a little (without headings these are off by 20 to 170).
+local function Angle(p, q, u, v)   -- degrees between p->q and u->v
+    local x1, y1, x2, y2 = q[1] - p[1], q[2] - p[2], v[1] - u[1], v[2] - u[2]
+    local c = (x1 * x2 + y1 * y2) / math.sqrt((x1 * x1 + y1 * y1) * (x2 * x2 + y2 * y2))
+    return math.deg(math.acos(math.max(-1, math.min(1, c))))
+end
+local swEnd, aubEnd = { 0.6936 * W, 0.6170 * H }, { 0.1725 * W, 0.2704 * H }
+-- (made-up headings as real trips have them: out from the pier, in towards it)
+local swBefore, aubAfter = { swEnd[1] + 10, swEnd[2] + 2 }, { aubEnd[1] - 1, aubEnd[2] + 9 }
+local sailed = ns.BoatTrip(sw, aub, swEnd, aubEnd, swPier, aubPier, W, H, swBefore, aubAfter)
+local c = sailed.curve
+check(sailed.flip, "Stormwind to Auberdine is drawn from its second end")
+-- Flipped, the curve runs from the arrival end back to the departure end.
+check(Angle(aubAfter, aubEnd, c[1], c[2]) < 10, "flipped: leaves the arrival end back along its line")
+check(Angle(swEnd, swBefore, c[#c - 1], c[#c]) < 10, "flipped: reaches the departure end back along its line")
+local aubBefore, swAfter = { aubEnd[1] + 3, aubEnd[2] + 8 }, { swEnd[1] + 9, swEnd[2] + 1 }
+local home = ns.BoatTrip(aub, sw, aubEnd, swEnd, aubPier, swPier, W, H, aubBefore, swAfter)
+c = home.curve
+check(not home.flip, "Auberdine to Stormwind is drawn the way it was sailed")
+check(Angle(aubBefore, aubEnd, c[1], c[2]) < 10, "leaves along the departure line")
+check(Angle(c[#c - 1], c[#c], swEnd, swAfter) < 10, "arrives along the arrival line")
+
+-- Turn-back: leaving Auberdine heading south, the course's first waypoints
+-- (north of the end) lie behind it and must be dropped, so the start of
+-- the curve never runs north of the end.
+local south = ns.BoatTrip(aub, sw, aubEnd, swEnd, aubPier, swPier, W, H, { aubEnd[1], aubEnd[2] - 10 }, nil)
+c = south.curve
+local turned = false
+for _, p in ipairs(c) do
+    if p[3] <= c[#c][3] * 0.1 and p[2] < aubEnd[2] - 1e-6 then turned = true end
+end
+check(not turned, "no turning back towards a waypoint behind the end")
+-- A heading point on the end itself counts as no heading.
+local same = ns.BoatTrip(sw, aub, swEnd, aubEnd, swPier, aubPier, W, H, { swEnd[1], swEnd[2] }, nil)
+local plain = ns.BoatTrip(sw, aub, swEnd, aubEnd, swPier, aubPier, W, H)
+check(#same.curve == #plain.curve, "a zero-length heading is ignored")
+
 -- Hearthstone and teleport lanes: only between Kalimdor and the Eastern
 -- Kingdoms, each trip from its own ends, the trunk shared both ways.
 check(ns.SeaLane("h", 0, { 1, 1 }, 0, { 2, 2 }, W, H) == nil, "no lane on one continent")
