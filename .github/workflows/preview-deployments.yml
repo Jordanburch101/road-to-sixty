@@ -87,7 +87,9 @@ jobs:
                 owner, repo, deployment_id: deployment.id, state,
                 environment_url: state === 'success' && row.url ? row.url : undefined,
                 log_url: context.payload.comment.html_url,
-                description: `Dokploy: ${row.status}`.slice(0, 140),
+                // Dokploy's status starts with an emoji, and GitHub refuses
+                // characters outside the BMP in a status's description.
+                description: `Dokploy: ${row.status.replace(/[^\p{L}\p{N}\s.,:'()-]/gu, '').trim()}`.slice(0, 140),
                 // Other pull requests' previews in the environment stay up.
                 auto_inactive: false,
               });
