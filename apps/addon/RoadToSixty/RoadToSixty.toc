@@ -66,6 +66,8 @@ GearTimeline.lua
 Stats.lua
 GearScreen.lua
 StatsScreen.lua
+Social.lua
+SocialScreen.lua
 QuestPop.lua
 GuildPop.lua
 LevelPop.lua
