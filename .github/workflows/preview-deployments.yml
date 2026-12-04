@@ -1,0 +1,130 @@
+# GitHub deployments for the website's pull request previews, as Vercel
+# made them: the pull request gets a "View deployment" button and the repo a
+# Preview environment. Dokploy builds each preview (on *.roadtosixty.online)
+# but tells GitHub only by a comment it posts on the pull request and edits
+# at each build ("Dokploy Preview Deployment": a table of app, status and
+# link). This reads that comment and writes a deployment for the pull
+# request's head commit with the comment's status and link. Closing or
+# merging the pull request takes the preview down, so its deployments are
+# marked inactive then.
+#
+# Runs from main with the repo's own token and never checks out the pull
+# request's code, so fork pull requests get deployments too and their code
+# never runs here. Production deploys are not reported: Dokploy says nothing
+# when it deploys main.
+name: Preview deployments
+
+on:
+  issue_comment:
+    types: [created, edited]
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  deployments: write
+  pull-requests: read
+
+# One pull request's events in order: a build's comment is edited from
+# building to done seconds apart.
+concurrency:
+  group: preview-deployments-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      github.event.comment.user.type == 'Bot' &&
+      startsWith(github.event.comment.user.login, 'dokploy-') &&
+      contains(github.event.comment.body, 'Dokploy Preview Deployment')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const number = context.issue.number;
+            // Rows of the comment's table: | app | status | [Preview URL](link) | updated |
+            const rows = [];
+            for (const line of context.payload.comment.body.split('\n')) {
+              const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+              if (cells.length < 3 || cells[0] === 'Name' || /^-+$/.test(cells[0])) continue;
+              const link = cells[2].match(/\((https:\/\/[^)\s]+)\)/);
+              rows.push({ app: cells[0], status: cells[1].toLowerCase(), url: link && link[1] });
+            }
+            if (rows.length === 0) {
+              core.info('No previews in the comment.');
+              return;
+            }
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            if (pr.state !== 'open') {
+              core.info('The pull request is closed; its previews are gone.');
+              return;
+            }
+            const sha = pr.head.sha;
+            for (const row of rows) {
+              const state = /done|success/.test(row.status) ? 'success'
+                : /error|fail|cancel/.test(row.status) ? 'failure'
+                : 'in_progress';
+              // One environment for a repo with one preview app, as Vercel's "Preview".
+              const environment = rows.length === 1 ? 'Preview' : `Preview (${row.app})`;
+              const { data: existing } = await github.rest.repos.listDeployments({
+                owner, repo, sha, environment, per_page: 100,
+              });
+              let deployment = existing.find((d) => d.payload && d.payload.pr === number);
+              if (!deployment) {
+                ({ data: deployment } = await github.rest.repos.createDeployment({
+                  owner, repo, ref: sha, environment,
+                  auto_merge: false,
+                  required_contexts: [],
+                  transient_environment: true,
+                  production_environment: false,
+                  payload: { pr: number, app: row.app },
+                  description: `Dokploy preview of ${row.app} for #${number}`,
+                }));
+              }
+              await github.rest.repos.createDeploymentStatus({
+                owner, repo, deployment_id: deployment.id, state,
+                environment_url: state === 'success' && row.url ? row.url : undefined,
+                log_url: context.payload.comment.html_url,
+                description: `Dokploy: ${row.status}`.slice(0, 140),
+                // Other pull requests' previews in the environment stay up.
+                auto_inactive: false,
+              });
+              core.info(`#${number} ${row.app}: ${state} ${row.url || ''} (${sha.slice(0, 7)})`);
+              // This pull request's older commits' previews were replaced by this one.
+              if (state === 'success') {
+                const { data: all } = await github.rest.repos.listDeployments({
+                  owner, repo, environment, per_page: 100,
+                });
+                for (const old of all) {
+                  if (old.id !== deployment.id && old.payload && old.payload.pr === number) {
+                    await github.rest.repos.createDeploymentStatus({
+                      owner, repo, deployment_id: old.id, state: 'inactive', auto_inactive: false,
+                    });
+                  }
+                }
+              }
+            }
+
+  closed:
+    if: github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const number = context.payload.pull_request.number;
+            const deployments = await github.paginate(github.rest.repos.listDeployments, {
+              owner, repo, per_page: 100,
+            });
+            for (const d of deployments) {
+              if (d.environment.startsWith('Preview') && d.payload && d.payload.pr === number) {
+                await github.rest.repos.createDeploymentStatus({
+                  owner, repo, deployment_id: d.id, state: 'inactive', auto_inactive: false,
+                  description: 'Pull request closed: Dokploy took the preview down',
+                });
+                core.info(`Deployment ${d.id} of #${number} marked inactive.`);
+              }
+            }
