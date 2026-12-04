@@ -25,6 +25,9 @@ broken and now works. Leave out internal changes. Sections are
 ### Fixed
 - Markers on the map no longer cover a hearthstone or teleport portal: they
   step aside so both can be seen and hovered.
+- Clicking a level up or death inside a dungeon in History moves the map
+  to the dungeon's door, even when it was saved without a place.
+- Both fixes were made by chazragg on GitHub. Thank you!
 
 ## 1.22.0
 
