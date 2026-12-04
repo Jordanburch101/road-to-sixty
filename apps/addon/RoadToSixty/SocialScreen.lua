@@ -811,7 +811,10 @@ end
 local function CreatePerson()
     local shade = CreateFrame("Button", nil, view)
     shade:SetAllPoints()
-    shade:SetFrameLevel(view:GetFrameLevel() + 80)
+    -- Above the window's own strata (HIGH), whose list rows the lists'
+    -- scroll frames lift above any level given here, and below the party
+    -- cards (TOOLTIP) its rows show on hover.
+    shade:SetFrameStrata("DIALOG")
     local dim = shade:CreateTexture(nil, "BACKGROUND")
     dim:SetAllPoints()
     dim:SetColorTexture(0, 0, 0, 0.6)
