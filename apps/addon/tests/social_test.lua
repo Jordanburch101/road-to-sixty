@@ -76,7 +76,7 @@ check(run.t == D + 200 and run.finish == D + 3800, "the run runs from its in to 
 check(#run.blues == 2, "the run's two blues, not the green, got " .. #run.blues)
 check(#run.dings == 1 and run.dings[1].level == 21, "the player's level up in the run")
 check(Social.RunDings(run) == 2, "the player's and Ben's level ups, got " .. Social.RunDings(run))
-check(run.group == model.groups[1] and model.groups[1].run == run, "the run is joined to its group")
+check(run.group == model.groups[1] and model.groups[1].runs[1] == run, "the run is joined to its group")
 check(#model.kills == 2, "two deaths to Grim, not the player's own, got " .. #model.kills)
 check(#model.gifts == 1 and model.gifts[1].from == "Anna", "Anna's gift")
 check(#model.again == 1 and model.again[1].member[2] == "Anna", "Anna seen again")
@@ -128,7 +128,8 @@ check(wsg.name == "Warsong Gulch" and wsg.pvp.won == true and wsg.pvp.honor == 8
 check(wsg.group == nil, "a battleground has no group")
 check(sections[3].runs[1].pvp == nil, "a match saved without a score has none")
 local early = Social.Instances(runs, D + 2000)
-check(#early == 2 and early[2].kind == "raid", "up to a moment: the runs entered by then, got " .. #early)
+check(#early == 1 and early[1].kind == "dungeon", "up to a moment: the runs ended by then, not the raid still going, got " .. #early)
+check(#Social.Instances(runs, D + 5000) == 2, "the raid once it ended")
 check(#Social.Instances(Social.Build({ events = {} }, "Me")) == 0, "no runs, no sections")
 
 -- 4. Day two, against day one.
@@ -149,7 +150,7 @@ check(anna and anna.member[2] == "Anna", "Anna's card")
 check(anna.groups == 2 and anna.runs == 1, "two groups with Anna, one of them the run")
 check(anna.seconds == 3800 + 600 and anna.kills == 150 + 12, "time and kills with Anna")
 check(anna.first == model.groups[1] and anna.firstLevel == 20 and anna.myFirstLevel == 20, "where Anna was first met")
-check(anna.together[1].run == run and anna.together[1].to == 20, "the run with Anna, her level at its end")
+check(anna.together[1].runs[1] == run and anna.together[1].to == 20, "the run with Anna, her level at its end")
 check(anna.myDings == 1, "the player's level up while with Anna")
 local eve = Social.Person(model, "P-5")
 check(#eve.quests == 1 and #eve.rares == 1, "the quest and the rare done with Eve")
@@ -165,7 +166,91 @@ local grim = Social.Build({ events = {
 } }, "Me")
 check(#Social.Person(grim, "P-7").killedMe == 1, "Grim Reaper killed the player after grouping with them")
 
--- 7. Changed.
+-- 7. What the review found (#214).
+-- A run left with no summary counts, but has no card to show.
+local bare = Social.Build({ events = {
+    { D, "grp", 0, 0, 0, "party", { ANNA } },
+    { D + 10, "in", 0, 0, 0, 36, "Deadmines", "party" },
+    { D + 500, "out", 0, 0, 0, 36 },
+    { D + 600, "grpx", 0, 0, 0, { duration = 600 } },
+} }, "Me")
+check(#bare.runs == 1 and bare.runs[1].e == nil and bare.runs[1].name == "Deadmines", "a bare out: a run without a card")
+-- One group, two runs, and an hour of questing after them.
+local two = Social.Build({ events = {
+    { D, "on", 0, 0, 0, 20 },
+    { D, "grp", 0, 0, 0, "party", { ANNA, BEN } },
+    { D + 100, "in", 0, 0, 0, 36, "Deadmines", "party" },
+    { D + 1900, "out", 0, 0, 0, 36, { name = "Deadmines", duration = 1800, type = "party" } },
+    { D + 2000, "in", 0, 0, 0, 36, "Deadmines", "party" },
+    { D + 3800, "out", 0, 0, 0, 36, { name = "Deadmines", duration = 1800, type = "party" } },
+    { D + 5000, "qd", 0, 0, 0, 7, 100, 0, "The Defias Brotherhood" },
+    { D + 7400, "grpx", 0, 0, 0, { duration = 7400, kills = 300 } },
+} }, "Me")
+check(#two.groups[1].runs == 2 and #two.runs == 2, "both runs kept on their group")
+check(Social.Person(two, "P-1").runs == 2, "two runs with Anna, got " .. Social.Person(two, "P-1").runs)
+local twoKinds = {}
+for _, row in ipairs(Social.Window(two, nil, nil, nil).rows) do twoKinds[#twoKinds + 1] = row.kind end
+check(table.concat(twoKinds, ",") == "run,run,group", "both runs and the group's hour outside them, got " .. table.concat(twoKinds, ","))
+-- Only the run rows when the runs took the group.
+local covered = 0
+for _, row in ipairs(Social.Window(model, nil, nil, nil).rows) do if row.group == model.groups[1] then covered = covered + 1 end end
+check(covered == 0, "the Deadmines group is told by its run")
+-- A friend's journey with gifts that aren't gear, an item string that isn't one, and junk.
+local junk = Social.Build({ events = {
+    { D, "eq", 0, 0, 0, 3, nil, "item:1", nil, { how = "trade", name = "Anna" } },
+    { D + 1, "eq", 0, 0, 0, 3, 2000, "|Hjunk|h", nil, { how = "mail", name = "Ben" } },
+    { "soon", "grp", 0, 0, 0, "party", { ANNA } },
+    { D + 2, "grp", 0, 0, 0, "party", "not a list" },
+    { D + 3, "grpa", 0, 0, 0, { 42, "Odd" } },
+    { D + 4, "grpx", 0, 0, 0, { duration = "long", kills = 0 / 0, levels = { ["P-1"] = "ten" } } },
+    { D + 5, "loot", 0, 0, 0, "|Hitem:1|h", "epic", 36 },
+    { D + 6, "out", 0, 0, 0, 36, "summary" },
+    { D + 7, "die", 0, 0, 0, 12, "p" },
+} }, "Me")
+check(#junk.gifts == 1 and junk.gifts[1].itemID == 2000 and junk.gifts[1].item == nil, "a gift needs an item ID; a junk item string is dropped")
+check(#junk.groups == 1 and #junk.groups[1].members == 0 and junk.groups[1].kills == 0, "junk members and numbers are left out")
+check(#junk.instances == 1 and junk.instances[1].e == nil, "a summary that isn't one")
+check(#junk.kills == 0, "a killer that isn't a name")
+check(Social.Window(junk, nil, nil, nil) ~= nil, "a window over junk")
+-- Range.lua's open ends: 0 and math.huge are no stretch to compare with.
+check(Social.Window(model, 0, D + 90000, nil).before == nil, "levelling from the start: nothing before it")
+check(Social.Window(model, D + 80000, math.huge, nil).before == nil, "the endgame to now: nothing after it")
+-- All time without any groups says so.
+local alone = Social.Window(Social.Build({ events = { { D, "on", 0, 0, 0, 1 } } }, "Me"), nil, nil, nil)
+check(#alone.rows == 0 and alone.earlier and #alone.earlier == 0, "a solo journey: no rows, nothing earlier")
+-- The player's own names, as the old deaths by their own hand saved them.
+local own = Social.Build({ events = {
+    { D, "die", 0, 0, 0, "Hollywood Hootsman", "p", "Ez-Thro Dynamite Backfire" },
+    { D + 1, "die", 0, 0, 0, "Hollywood", "p", "Dynamite" },
+    { D + 2, "die", 0, 0, 0, "Chanimal Hunterr", "p", "Auto Shot" },
+} }, { "Hollywood Hootsman", "Hollywood" })
+check(#own.kills == 1 and own.kills[1].killer == "Chanimal Hunterr", "the player's own deaths by either name are left out")
+
+-- 8. A long journey builds quickly: thousands of groups, runs and blues.
+local long = { events = {} }
+local ev = long.events
+local t = D
+for i = 1, 10000 do
+    ev[#ev + 1] = { t, "grp", 0, 0, 0, "party", { M("G-" .. (i % 700), "P" .. i, "MAGE", 30) } }
+    if i % 3 == 0 then
+        ev[#ev + 1] = { t + 10, "in", 0, 0, 0, 36, "Deadmines", "party" }
+        ev[#ev + 1] = { t + 100, "loot", 0, 0, 0, "|Hitem:1|h", 3, 36 }
+        ev[#ev + 1] = { t + 200, "loot", 0, 0, 0, "|Hitem:2|h", 3, 36 }
+        ev[#ev + 1] = { t + 500, "out", 0, 0, 0, 36, { name = "Deadmines", duration = 490, type = "party" } }
+    end
+    ev[#ev + 1] = { t + 600, "grpx", 0, 0, 0, { duration = 600, kills = 10 } }
+    t = t + 1000
+end
+local clock = os.clock()
+local big = Social.Build(long, "Me")
+Social.Window(big, nil, nil, nil)
+Social.Person(big, "G-1")
+local took = os.clock() - clock
+check(#big.runs == 3333 and #big.runs[1].blues == 2, "every run of the long journey with its blues")
+check(took < 1, ("a long journey in under a second, took %.2f s"):format(took))
+print(("Social on 10,000 groups and 3,333 runs: %d ms"):format(took * 1000))
+
+-- 9. Changed.
 check(not Social.Changed(model, journey), "unchanged")
 journey.events[#journey.events + 1] = { D + 90000, "on", 0, 0, 0, 21 }
 check(Social.Changed(model, journey), "a new event changes it")
