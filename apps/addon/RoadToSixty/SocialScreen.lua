@@ -826,6 +826,12 @@ local function CreatePerson()
     card:SetSize(CARD_W, CARD_H)
     card:SetPoint("CENTER")
     card:SetBackdropColor(0.05, 0.04, 0.03, 0.97)
+    -- The tooltip ground lets what is under it show through; the card is
+    -- read on its own, so it gets a solid one inside its edge.
+    local ground = card:CreateTexture(nil, "BACKGROUND", nil, -8)
+    ground:SetPoint("TOPLEFT", 3, -3)
+    ground:SetPoint("BOTTOMRIGHT", -3, 3)
+    ground:SetColorTexture(0.05, 0.04, 0.03, 1)
     card:EnableMouse(true)          -- a click on the card is not one on the shade
     -- Escape closes the card only, not the map window under it (in
     -- UISpecialFrames). Every other key goes on to the game. Keeping a key
