@@ -34,7 +34,7 @@ local GAP = 8
 local ROW_H = 40
 local HEADER_H = 24
 local SHORT_H = 18
-local INSTANCE_H = 38
+local INSTANCE_H = 40
 local SECTION_H = 28
 local LATELY_SHARE = 0.6
 local MAX_BLUES = 4
@@ -566,30 +566,58 @@ local function SectionHeader(n)
     return h
 end
 
+-- A run's row, as Lately's: the kind's icon, the name in gold over a line
+-- of numbers, and on the right the blues looted and the party. Hovering
+-- shows the run's card, a click on a face that player's card, anywhere
+-- else the map at the run.
+local KIND_ICONS = {
+    dungeon = { atlas = "Dungeon" },
+    raid = { atlas = "Raid" },
+    pvp = { file = "Interface\\Icons\\INV_BannerPVP_02" },
+}
+
 local function InstanceRow(n)
     local row = ui.instanceRows[n]
     if row then return row end
     row = CreateFrame("Button", nil, ui.instancesChild)
     row:SetHeight(INSTANCE_H)
+    row.stripe = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+    row.stripe:SetAllPoints()
+    row.stripe:SetColorTexture(1, 1, 1, 0.03)
     row.hl = row:CreateTexture(nil, "BACKGROUND")
     row.hl:SetAllPoints()
     row.hl:SetColorTexture(1, 0.82, 0, 0.08)
     row.hl:Hide()
-    row.when = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    row.when:SetPoint("TOPRIGHT", -6, -6)
-    row.title = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    row.title:SetPoint("TOPLEFT", 6, -5)
-    row.title:SetPoint("RIGHT", row.when, "LEFT", -8, 0)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("LEFT", 6, 0)
+    row.icon:SetSize(22, 22)
+    row.party = ns.Parties:CreateStack(row, 20)
+    row.party:SetPoint("RIGHT", -6, 0)
+    row.blues = {}
+    for k = 1, MAX_BLUES do row.blues[k] = ns.Screens.IconButton(row, 18) end
+    row.title = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.title:SetPoint("TOPLEFT", 36, -5)
     row.title:SetJustifyH("LEFT")
     row.title:SetWordWrap(false)
-    row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     row.sub:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
-    row.sub:SetPoint("RIGHT", -6, 0)
     row.sub:SetJustifyH("LEFT")
     row.sub:SetWordWrap(false)
-    row:SetScript("OnEnter", function(self) self.hl:Show() end)
-    row:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    row.sub:SetTextColor(0.7, 0.68, 0.64)
+    row:SetScript("OnEnter", function(self)
+        self.hl:Show()
+        ns.Parties:Spread(self.party, true)
+        if self.run and self.run.e then ns.Parties:ShowRunCard(self, self.run.e, self.run.t, "left") end
+    end)
+    row:SetScript("OnLeave", function(self)
+        self.hl:Hide()
+        ns.Parties:Spread(self.party, false)
+        ns.Parties:HideCard()
+    end)
     row:SetScript("OnClick", function(self)
+        ns.Parties:HideCard()
+        local member = FaceAt(self.party)
+        if member then return SocialScreen:ShowPerson(member[1]) end
         if not self.run then return end
         ns.Screens:SetMode("map")
         ns.Map:JumpTo(self.run.t, self.run.c, self.run.x, self.run.y)
@@ -623,20 +651,13 @@ local function RunLine(run)
         Add(pvp and (pvp.hk or pvp.chatKills), "honorable kill")
         Add(pvp and pvp.kb, "killing blow")
         Add(pvp and pvp.deaths or run.deaths, "death")
-        return table.concat(parts, ", ")
+        return table.concat(parts, "  ·  ")
     end
     Add(run.kills, "kill")
     if Count(run.xp) then parts[#parts + 1] = Commas(run.xp) .. " xp" end
-    Add(#run.blues, "blue")
-    if #run.dings > 0 then parts[#parts + 1] = ("you reached %d"):format(run.dings[#run.dings].level) end
     Add(run.deaths, "death")
-    local line = table.concat(parts, ", ")
-    local names = {}
-    for _, entry in ipairs(run.group and run.group.members or {}) do
-        names[#names + 1] = ClassText(entry.m[5], Name(entry.m[2]))
-    end
-    if #names > 0 then line = line .. ", with " .. List(names) end
-    return line
+    if #run.dings > 0 then parts[#parts + 1] = GOLD .. ("reached %d"):format(run.dings[#run.dings].level) .. "|r" end
+    return table.concat(parts, "  ·  ")
 end
 
 local function FillInstances(sections)
@@ -656,15 +677,52 @@ local function FillInstances(sections)
         h.text:SetText(spec[1])
         h.right:SetText(Plural(#section.runs, spec[2], spec[3]))
         Place(h, SECTION_H)
-        for _, run in ipairs(section.runs) do
+        local icon = KIND_ICONS[section.kind]
+        for k, run in ipairs(section.runs) do
             nr = nr + 1
             local row = InstanceRow(nr)
             row.run = run
+            if icon.atlas then row.icon:SetAtlas(icon.atlas) else row.icon:SetTexture(icon.file) end
+            row.stripe:SetShown(k % 2 == 0)
             local title = run.name
             if section.kind == "pvp" then title = title .. Result(run.pvp) end
             row.title:SetText(title)
-            row.when:SetText(("%s, %s"):format(ShortDay(run.t), date("%H:%M", run.t)))
-            row.sub:SetText(RunLine(run))
+            -- The date leads the numbers, dimmer, so a day of runs reads down the list.
+            row.sub:SetText(("|cff8a847a%s, %s|r    %s"):format(ShortDay(run.t), date("%H:%M", run.t), RunLine(run)))
+            -- The party on the right, the blues before it.
+            local right
+            local members = run.group and run.group.members or {}
+            if #members > 0 then
+                ns.Parties:SetStack(row.party, { kind = run.group.kind, members = members })
+                row.party:Show()
+                right = row.party
+            else
+                row.party:Hide()
+            end
+            local blues = run.blues or {}
+            for b = 1, MAX_BLUES do
+                local button, blue = row.blues[b], blues[b]
+                if blue then
+                    ns.Screens.SetIcon(button, ItemIcon(blue.link), blue.quality)
+                    button:ClearAllPoints()
+                    if right then
+                        button:SetPoint("RIGHT", right, "LEFT", b == 1 and -10 or -3, 0)
+                    else
+                        button:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+                    end
+                    button:Show()
+                    right = button
+                else
+                    button:Hide()
+                end
+            end
+            if right then
+                row.title:SetPoint("RIGHT", right, "LEFT", -10, 0)
+                row.sub:SetPoint("RIGHT", right, "LEFT", -10, 0)
+            else
+                row.title:SetPoint("RIGHT", -8, 0)
+                row.sub:SetPoint("RIGHT", -8, 0)
+            end
             Place(row, INSTANCE_H)
         end
     end
