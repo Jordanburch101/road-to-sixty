@@ -17,6 +17,11 @@ broken and now works. Leave out internal changes. Sections are
   Change the minutes in the settings, under Sessions.
 - Sessions, Levels and Dates were built by chazragg on GitHub. Thank you!
 
+### Fixed
+- Clicking a level up or death inside a dungeon in History now takes the
+  map to the dungeon's door, also on older journeys that saved no place
+  for it.
+
 ## 1.21.0
 
 ### New
