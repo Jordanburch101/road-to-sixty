@@ -11,7 +11,6 @@ local function check(ok, message)
 end
 
 wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
-unpack = unpack or table.unpack
 GetCursorPosition = function() return 0, 0 end
 -- Frames MarkerPiles makes (fan lines, its watcher, a pile's badge): calls
 -- do nothing, and give the frame back, so a texture or text made on one works too.
@@ -144,6 +143,47 @@ do
     check(m.px == 100 and m.py == -100, "no portal yet: on its spot")
     piles:Place({ m }, {}, W, H, { spot })
     check(Clear(m, spot), "a portal appearing moves unchanged markers")
+end
+
+-- Markers of different kinds that overlap, with no portals, part as before:
+-- each half the way.
+do
+    local a, b = Marker("a", 100, -100), Marker("b", 110, -100)
+    Load():Place({ a, b }, {}, W, H, nil)
+    check(a.px == 96 and b.px == 114 and a.py == -100 and b.py == -100,
+        ("no portals: two markers part evenly: %s and %s"):format(a.px, b.px))
+end
+
+-- A marker between two portals a little apart ends clear of both, not
+-- pushed from one on to the other.
+for _, apart in ipairs({ 30, 36, 40 }) do
+    for _, dx in ipairs({ 0, 1, 5 }) do
+        local s1, s2 = { 100 - apart / 2, -100, 11 }, { 100 + apart / 2, -100, 11 }
+        local m = Marker("grp", 100 + dx, -97)
+        Load():Place({ m }, {}, W, H, { s1, s2 })
+        check(Clear(m, s1) and Clear(m, s2) and Moved(m) <= 40 + EPS,
+            ("between portals %s apart: clear of both: at %.1f,%.1f"):format(apart, m.px, m.py))
+    end
+end
+
+-- Two markers of different kinds at one spot by a portal keep the same
+-- places as the map pans (the same layout, moved with it), and both stay
+-- on their side of the portal, clear of it.
+do
+    local layout
+    local same, clear = true, true
+    for f = 0, 200 do
+        local ox = 0.013 * 3 * f
+        local spot = { 500 + ox, -500, 11 }
+        local a, b = Marker("a", 518 + ox, -482), Marker("b", 518 + ox, -482)
+        Load():Place({ a, b }, {}, W, H, { spot })
+        local here = ("%.3f,%.3f %.3f,%.3f"):format(a.px - ox, a.py, b.px - ox, b.py)
+        layout = layout or here
+        same = same and here == layout
+        clear = clear and Clear(a, spot) and Clear(b, spot) and a.px > spot[1] - 8 and b.px > spot[1] - 8
+    end
+    check(same, "two markers at one spot by a portal keep their places as the map pans")
+    check(clear, "and stay clear of the portal, on their side of it")
 end
 
 if failures > 0 then

@@ -41,9 +41,18 @@ bullet) and the issue's other bullets.
 - `MarkerPiles`' `Spread` treats each as a fixed box: a marker overlapping
   one moves the whole overlap away from it; the portal never moves; the
   40 px limit (`MAX_PUSH`) and the 2 px gap still apply. Markers whose
-  place a portal covers start on a ring round it first, evenly spaced and
-  just clear of it: pushed straight off, three at one door stacked in a
-  column and the third landed on the second (found in review). `Place`'s
+  place a portal covers start round it first, just clear of it: pushed
+  straight off, three at one door stacked in a column and the third landed
+  on the second (found in review). Each keeps the way it already lies from
+  the portal, neighbours parted just enough to clear each other; only when
+  they cannot all fit round it are they spaced evenly. Spaced evenly
+  always, two on one side had one thrown across the portal and pulled back
+  on to it by the 40 px limit, and markers sharing one spot turned with
+  rounding noise, swapping as the map panned. A place round one portal
+  that lands on another is passed over for the nearest clear way round:
+  pushed straight off, a marker between two portals bounced from one on to
+  the other. Zoomed out, the pair of portals the replay is going through
+  counts too, as it is drawn. `Place`'s
   shortcut for an unchanged list of markers also checks the number of
   portals, so a portal opening in a replay pushes markers aside.
 

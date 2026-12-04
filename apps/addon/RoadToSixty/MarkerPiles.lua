@@ -291,8 +291,11 @@ local function Spread(count)
                                 -- Each one's share of the way.
                                 local ka = a.fixed and 0 or b.fixed and 1 or 0.5
                                 local kb = b.fixed and 0 or a.fixed and 1 or 0.5
-                                -- Apart along the way that needs less.
-                                if ox < oy then
+                                -- Apart along the way that needs less; a tie
+                                -- (one diagonally off another) goes up or
+                                -- down, not to whichever rounding favours,
+                                -- or markers would swap as the map pans.
+                                if ox < oy - 1e-6 then
                                     local s = dx < 0 and -ox or ox
                                     a.x, b.x = a.x - ka * s, b.x + kb * s
                                 else
@@ -319,21 +322,72 @@ local function Spread(count)
     end
 end
 
--- Markers whose place a fixed spot covers (items count + 1 on) start on a
--- ring round it, evenly spaced, each just clear of it and on its own side:
--- in order round the spot, the ring turned to move them least (those right
+-- Markers whose place a fixed spot covers (items count + 1 on) start round
+-- it, each just clear of it on its own side: in order round the spot, as
+-- near the way they already lie from it as STEP apart allows (those right
 -- on it count as at its top). Pushed straight off, several there would
--- leave in one column, and taken round in time order they would cross over;
--- either way they end up on it or each other (#22). Spread settles the rest.
+-- leave in one column; taken round in time order they would cross over;
+-- and spaced evenly all round, two on one side would have one thrown
+-- across the spot, and on to it again by MAX_PUSH (#22). Only when they
+-- cannot all keep a side are they spaced evenly, turned to move them
+-- least. A place on another spot is passed over for the nearest way round
+-- that is clear of every spot and within MAX_PUSH of home: Spread alone
+-- would push a marker between two spots from one on to the other. Spread
+-- settles the rest.
 local under = {}
+local TRIES = 16                -- ways round a spot tried for a clear place
 local function ByAngle(p, q)
     if p.angle ~= q.angle then return p.angle < q.angle end
     return p.i < q.i
 end
+
+-- Where a's box just clears spot f's, out from f's middle along angle.
+local function Out(a, f, angle)
+    local ux, uy = math.cos(angle), math.sin(angle)
+    local d = math.min((a.hw + f.hw + GAP) / math.max(math.abs(ux), 1e-6),
+        (a.hh + f.hh + GAP) / math.max(math.abs(uy), 1e-6))
+    return f.x + ux * d, f.y + uy * d
+end
+
+-- Whether a's box at x, y is within MAX_PUSH of home and clear of every
+-- spot (items count + 1 to total) but f.
+local function Clear(a, x, y, f, count, total)
+    if (x - a.hx) ^ 2 + (y - a.hy) ^ 2 > MAX_PUSH * MAX_PUSH then
+        return false
+    end
+    for k = count + 1, total do
+        local g = items[k]
+        if g ~= f and math.abs(g.x - x) < a.hw + g.hw + GAP and math.abs(g.y - y) < a.hh + g.hh + GAP then
+            return false
+        end
+    end
+    return true
+end
+
+-- The angles round f in under (sorted) are pushed apart to at least step,
+-- each pair of neighbours by the same amount, so ties part evenly.
+local function Part(step)
+    local n = #under
+    for _ = 1, 4 * n do
+        local moved = false
+        for j = 1, n do
+            local a, b = under[j], under[j % n + 1]
+            local gap = b.to - a.to + (j == n and 2 * math.pi or 0)
+            if gap < step - 1e-9 then
+                local push = (step - gap) / 2
+                a.to, b.to = a.to - push, b.to + push
+                moved = true
+            end
+        end
+        if not moved then break end
+    end
+end
+
 local function Ring(count, total)
     for k = count + 1, total do
         local f = items[k]
         wipe(under)
+        local wide = 0
         for i = 1, count do
             local a = items[i]
             if not a.ringed and math.abs(a.hx - f.x) < a.hw + f.hw + GAP
@@ -341,24 +395,45 @@ local function Ring(count, total)
                 under[#under + 1] = a
                 local ox, oy = a.hx - f.x, a.hy - f.y
                 a.angle = (ox ~= 0 or oy ~= 0) and math.atan2(oy, ox) or math.pi / 2
+                a.to = a.angle
+                wide = math.max(wide, a.hw, a.hh)
             end
         end
-        if #under > 1 then
+        local n = #under
+        if n > 1 then
             table.sort(under, ByAngle)
+            -- Neighbours this far apart round the ring's inner circle clear
+            -- each other, even with one diagonally off the other.
+            local step = 2 * math.asin(math.min(1, (wide + GAP / 2) * math.sqrt(2) / (f.hw + wide + GAP)))
+            if n * step < 2 * math.pi then
+                Part(step)
+            else
+                local cs, sn = 0, 0
+                for j, a in ipairs(under) do
+                    local r = a.angle - 2 * math.pi * (j - 1) / n
+                    cs, sn = cs + math.cos(r), sn + math.sin(r)
+                end
+                -- No turn moves them least (they lie evenly already): the
+                -- first keeps its way, rather than one from rounding noise.
+                local base = cs * cs + sn * sn > 1e-6 and math.atan2(sn, cs) or under[1].angle
+                for j, a in ipairs(under) do
+                    a.to = base + 2 * math.pi * (j - 1) / n
+                end
+            end
         end
-        local cs, sn = 0, 0
-        for j, a in ipairs(under) do
-            local r = a.angle - 2 * math.pi * (j - 1) / #under
-            cs, sn = cs + math.cos(r), sn + math.sin(r)
-        end
-        local base = (cs ~= 0 or sn ~= 0) and math.atan2(sn, cs) or math.pi / 2
-        for j, a in ipairs(under) do
-            local angle = base + 2 * math.pi * (j - 1) / #under
-            local ux, uy = math.cos(angle), math.sin(angle)
-            -- Out along that way until its box clears the spot's.
-            local d = math.min((a.hw + f.hw + GAP) / math.max(math.abs(ux), 1e-6),
-                (a.hh + f.hh + GAP) / math.max(math.abs(uy), 1e-6))
-            a.x, a.y, a.ringed = f.x + ux * d, f.y + uy * d, true
+        for _, a in ipairs(under) do
+            local x, y = Out(a, f, a.to)
+            if not Clear(a, x, y, f, count, total) then
+                for t = 1, TRIES - 1 do
+                    local turn = math.ceil(t / 2) * 2 * math.pi / TRIES * (t % 2 == 1 and 1 or -1)
+                    local tx, ty = Out(a, f, a.to + turn)
+                    if Clear(a, tx, ty, f, count, total) then
+                        x, y = tx, ty
+                        break
+                    end
+                end
+            end
+            a.x, a.y, a.ringed = x, y, true
         end
     end
 end
@@ -444,8 +519,9 @@ function MarkerPiles:Place(list, parent, w, h, spots)
             local a = items[count] or {}
             items[count] = a
             -- A pile's badge hangs BADGE / 2 - 2 off its corner: counted, so
-            -- it keeps clear too.
-            local grow = face.pile and BADGE / 2 - 2 or 0
+            -- it keeps clear too, and still while its fan is open, or the
+            -- face would step under the mouse as it opens.
+            local grow = #members > 1 and BADGE / 2 - 2 or 0
             a.m, a.i, a.x, a.y, a.hx, a.hy, a.hw, a.hh = face, count, x, y, x, y, mw / 2 + grow, mh / 2 + grow
             a.fixed, a.ringed = nil, nil
         else

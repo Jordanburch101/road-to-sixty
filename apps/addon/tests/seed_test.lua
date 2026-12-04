@@ -325,6 +325,9 @@ do
         end
         check(hearthed, name .. " left by hearthstone from its door")
     end
+    -- Back to the Alliance character the blocks above assume.
+    UnitRace = function() return "Human", "Human" end
+    UnitFactionGroup = function() return "Alliance" end
 end
 
 if failures == 0 then

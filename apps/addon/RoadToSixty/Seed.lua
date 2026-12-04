@@ -1010,9 +1010,9 @@ local ROUTES = {
 ROUTES.Gnome, ROUTES.Troll = ROUTES.Dwarf, ROUTES.Orc
 
 -- Dungeons per faction, run once the character is at least level and, if
--- zone is set, questing in that route zone. Alliance runs happen at the real
--- entrance (map, x, y: uiMapID and map position), drop the real loot (worn
--- if better) and give the quest reward on the way back:
+-- zone is set, questing in that route zone. Runs with map, x, y (uiMapID
+-- and map position) happen at the real entrance; Alliance runs also drop
+-- the real loot (worn if better) and give the quest reward on the way back:
 --   { level, zone, id = instanceID, name, map, x, y, loot = {...}, reward = {...} }
 -- All item IDs, levels and slots checked in game with /rts itemcheck.
 local DUNGEONS = {

@@ -398,21 +398,19 @@ function Portals:Ends(i)
 end
 
 -- Fills list with where each portal shown is drawn, { x, y } in content
--- units, for the markers to step aside from (MarkerPiles.lua, #22); empty
--- zoomed out, where they are hidden. Reuses list's entries, as the map asks
--- every frame of a replay.
+-- units, for the markers to step aside from (MarkerPiles.lua, #22). Zoomed
+-- out, only the pair the replay is going through, as Draw shows no others.
+-- Reuses list's entries, as the map asks every frame of a replay.
 function Portals:Spots(list)
-    local n = 0
-    if zoom >= Portals.ZOOM then
-        for side, pool in pairs(pools) do
-            for i = 1, used[side] do
-                local p = pool[i]
-                if p.jump.visible then
-                    n = n + 1
-                    local spot = list[n] or {}
-                    list[n] = spot
-                    spot[1], spot[2] = p.x, p.y
-                end
+    local n, c = 0, crossing
+    for side, pool in pairs(pools) do
+        for i = 1, used[side] do
+            local p = pool[i]
+            if p.jump.visible and (zoom >= Portals.ZOOM or c and (c.from == p or c.to == p)) then
+                n = n + 1
+                local spot = list[n] or {}
+                list[n] = spot
+                spot[1], spot[2] = p.x, p.y
             end
         end
     end

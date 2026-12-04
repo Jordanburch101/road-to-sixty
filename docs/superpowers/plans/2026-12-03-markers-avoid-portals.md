@@ -75,7 +75,7 @@ Issue #22 (Jordanburch101/road-to-sixty) lists map follow-ups. Its first bullet:
 
 - [ ] **Step 1: Implement `Portals:Spots(list)`** in Portals.lua, reusing the entry tables in `list` across calls (the map calls it every replay frame).
 - [ ] **Step 2: Wire it in `UpdateMarkers`:** fill a table kept on `state` (e.g. `state.portalSpots`, not a new top-level local) via `ns.Portals:Spots`, convert each entry in place to canvas with `ToCanvas(x, y)` and set `half = ns.Portals.RADIUS`, pass it as `Place`'s fifth argument.
-- [ ] **Step 3: Changelog.** 1.22.0 is tagged, so add a `## 1.22.1` section at the top with `### Fixed`: "- Markers on the map no longer cover a hearthstone or teleport portal: they step aside so both can be seen and hovered." (Jordan may renumber it.)
+- [ ] **Step 3: Changelog.** 1.22.0 is tagged, so add a `## 1.22.1` section at the top with `### Fixed`: "- Markers on the map no longer cover a hearthstone or teleport portal: they step aside so both can be seen and hovered." (Jordan may renumber it.) It went under 1.23.0's `### Fixed` when main was merged in, as 1.23.0 was not yet released.
 - [ ] **Step 4: Run** from `apps/addon`: `bun run test` → every test file passes under luajit and lua5.1. `pwsh` isn't installed here, so `check.ps1` is left to CI; run `luajit -bl RoadToSixty/Portals.lua >/dev/null && luajit -bl RoadToSixty/Map.lua >/dev/null` as the syntax check.
 - [ ] **Step 5: Commit** `Map, Portals: markers step aside from portals (#22)`.
 
