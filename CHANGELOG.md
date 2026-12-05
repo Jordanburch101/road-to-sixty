@@ -11,6 +11,9 @@ broken and now works. Leave out internal changes. Sections are
 ### Fixed
 - Boat trips on the map now leave and arrive along the line the boat
   actually sailed, instead of setting off at an angle or turning back.
+  They turn wide, as a ship would, and boats going the same way share
+  one line rather than crossing or running side by side.
+- Built by chazragg on GitHub. Thank you!
 
 ## 1.23.0
 
