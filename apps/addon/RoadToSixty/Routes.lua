@@ -148,17 +148,21 @@ end
 local COURSE_STEPS = 12     -- curve points between two waypoints
 -- Where a boat's recorded heading and a course's waypoints disagree (#14):
 -- a waypoint within NEAR_END of the map's width of an end, more than TURN
--- off the heading, is left out; a heading is turned to at most BEND_MAX off
--- the way to the next point. Chosen by replaying a real journey's twenty
--- trips over ten routes: with these, no course loops or crosses another near
--- a harbour, except where courses into Auberdine meet at the waypoint they
--- share and go on as one line. Without either rule, or with a TURN of 75,
--- Menethil Harbor's courses crossed again; at 60 the course from Theramore
--- still climbed to the harbour mouth 48 degrees off its heading and back, and
--- under 40 Ratchet's and Booty Bay's crossed.
+-- off the heading, is left out, and the course turns from the heading as a
+-- ship would, round a circle of TURN_RADIUS (of the map's width; 8 units of
+-- the 1002 wide world map, about 360 yards), until it heads at the next
+-- point. Chosen by replaying a real journey's twenty trips over ten routes
+-- and drawing them: with TURN under 40 Ratchet's and Booty Bay's crossed, at
+-- 60 the course from Theramore climbed to Menethil's harbour mouth 48 degrees
+-- off its heading and back, at 75 it crossed the one from Auberdine. Without
+-- the turn the curve looped past the end (Booty Bay) or, held to the way of
+-- the next point, made a corner no boat could; a short lead along the
+-- heading before turning was as sharp.
 local NEAR_END = 0.03
 local TURN_COS = math.cos(math.rad(45))
-local BEND_MAX = math.rad(60)
+local TURN_RADIUS = 8 / 1002
+local TURN_STEP = math.rad(5)      -- the turn as points this far apart round its circle
+local BEND_MAX = math.rad(60)      -- see Limit
 
 -- A smooth curve through points ({ x, y } in map content units), as
 -- centripetal Catmull-Rom splines: { x, y, distance along the curve }. The
@@ -311,22 +315,84 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
     end
     points[#points + 1] = b
 
-    -- A heading more than BEND_MAX off the way to the next point is turned
-    -- to BEND_MAX: pulled further, the curve swung out past the end and back
-    -- in a loop (into Menethil Harbor from Auberdine, arriving south while
-    -- the course comes from the west). Within BEND_MAX it is kept as it was.
+    -- The ship's turn from end e on heading h towards q: points round a
+    -- circle of TURN_RADIUS on the side q lies, from e (left out) to where
+    -- the heading points straight at q, and that heading; or nil when no
+    -- turn is needed or q is inside the circle. The turn is drawn as it is,
+    -- not through the spline: its short pieces next to the long one to q
+    -- bent the spline harder than the turn where they met (Booty Bay).
+    local radius = TURN_RADIUS * W
+    local function Turn(e, h, q)
+        local vx, vy = q[1] - e[1], q[2] - e[2]
+        local side = (h[1] * vy - h[2] * vx) >= 0 and 1 or -1
+        local cx, cy = e[1] - side * h[2] * radius, e[2] + side * h[1] * radius
+        local d = math.sqrt((q[1] - cx) ^ 2 + (q[2] - cy) ^ 2)
+        if d <= radius * 1.05 then return end
+        local from = math.atan2(e[2] - cy, e[1] - cx)
+        local to = math.atan2(q[2] - cy, q[1] - cx) - side * math.acos(radius / d)
+        local sweep = ((to - from) * side) % (2 * math.pi)
+        if sweep < math.rad(5) or sweep > 2 * math.pi - math.rad(5) then return end
+        local turn, n = {}, math.ceil(sweep / TURN_STEP)
+        for k = 1, n do
+            local angle = from + side * sweep * k / n
+            turn[k] = { cx + radius * math.cos(angle), cy + radius * math.sin(angle) }
+        end
+        local angle = from + side * sweep
+        return turn, { -side * math.sin(angle), side * math.cos(angle) }
+    end
+    -- Without room for the turn, a heading more than BEND_MAX off the way to
+    -- the next point is turned to BEND_MAX, so the curve can't swing out past
+    -- the end and back in a loop.
     local function Limit(h, p, q)
-        if not h then return end
         local way = math.atan2(q[2] - p[2], q[1] - p[1])
         local off = (math.atan2(h[2], h[1]) - way + math.pi) % (2 * math.pi) - math.pi
         if math.abs(off) <= BEND_MAX then return h end
         local turned = way + (off > 0 and BEND_MAX or -BEND_MAX)
         return { math.cos(turned), math.sin(turned) }
     end
-    ha = Limit(ha, points[1], points[2])
-    hb = Limit(hb, points[#points - 1], points[#points])
+    -- The spline runs between the turns' ends, along their last headings.
+    local startTurn, endTurn
+    if ha then
+        local turn, out = Turn(points[1], ha, points[2])
+        if turn and out then
+            startTurn, ha = turn, out
+            points[1] = turn[#turn]
+        else
+            ha = Limit(ha, points[1], points[2])
+        end
+    end
+    if hb then
+        -- Turned from b backwards, so its heading and order are reversed.
+        local turn, out = Turn(points[#points], { -hb[1], -hb[2] }, points[#points - 1])
+        if turn and out then
+            endTurn, hb = turn, { -out[1], -out[2] }
+            points[#points] = turn[#turn]
+        else
+            local back = Limit({ -hb[1], -hb[2] }, points[#points], points[#points - 1])
+            hb = { -back[1], -back[2] }
+        end
+    end
 
-    local curve = ns.CourseCurve(points, ha, hb)
+    local spline = ns.CourseCurve(points, ha, hb)
+    local curve, along = {}, 0
+    local function Add(x, y)
+        local last = curve[#curve]
+        if last then
+            along = along + math.sqrt((x - last[1]) ^ 2 + (y - last[2]) ^ 2)
+        end
+        curve[#curve + 1] = { x, y, along }
+    end
+    Add(a[1], a[2])
+    for k = 1, startTurn and #startTurn - 1 or 0 do
+        Add(startTurn[k][1], startTurn[k][2])
+    end
+    for k = startTurn and 1 or 2, #spline - (endTurn and 0 or 1) do
+        Add(spline[k][1], spline[k][2])
+    end
+    for k = endTurn and #endTurn - 1 or 0, 1, -1 do
+        Add(endTurn[k][1], endTurn[k][2])
+    end
+    Add(b[1], b[2])
     local box = { math.huge, math.huge, -math.huge, -math.huge }
     for _, p in ipairs(curve) do
         box[1], box[2] = math.min(box[1], p[1]), math.min(box[2], p[2])

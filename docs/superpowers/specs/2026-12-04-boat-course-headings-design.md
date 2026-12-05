@@ -64,11 +64,17 @@ Gadgetzan's end. Three changes:
   more than 45 degrees off the boat's heading is left out: a harbour mouth
   the recorded line already took the boat past another way. Courses into one
   harbour share it, so reaching for it and back is what crossed them.
-- A heading more than 60 degrees off the way to the next point is turned to
-  60: pulled further, the curve swung out past the end and back in a loop.
+- From each end the course turns as a ship would: round a circle of fixed
+  radius (8 units of the 1002 wide map, about 360 yards) on the side of the
+  next point, from the boat's heading until it heads straight at that point,
+  drawn as an exact arc with the spline starting along it. Without it the
+  curve looped past the end (Booty Bay) or, held to 60 degrees of the next
+  point's way, made corners Jordan found no boat could make; a short lead
+  along the heading before turning was as sharp. Only where the next point
+  is inside the circle does the 60 degree hold still apply.
 
 With all three, no course loops or crosses another near a harbour, except
-where those into Auberdine meet at their shared waypoint and go on as one
-line. Without either rule, or with a turn limit of 75, Menethil's crossed
+where boats out of Auberdine turn round from the south-west to head north,
+across the courses coming in: the paths of ships, not loops or corners. Without either rule, or with a turn limit of 75, Menethil's crossed
 again; at 60 the course from Theramore still climbed 48 degrees off its
 heading to the harbour mouth; under 40, Ratchet's and Booty Bay's crossed.

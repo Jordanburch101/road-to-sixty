@@ -259,6 +259,30 @@ end
 local gadgetzan = ns.BoatTrip(ns.Dock(1, -6933, -4952), ns.Dock(0, -8232, -5801), { 320.8, 495.1 }, { 861.2, 412.4 },
     { 305.3, 485.8 }, { 858.3, 414.1 }, W2, H2, { 318.3, 495.1 }, { 858.8, 413.6 })
 check(gadgetzan.curve and Crossings(gadgetzan.curve, gadgetzan.curve) == 0, "Gadgetzan to Powderfuse Port doesn't loop")
+-- Leaving Booty Bay the boat sails south, and its course is west: it turns
+-- as a ship would, round a circle 8 units across the 1002 wide map, never
+-- sharper (the radius through any three points of the turn), and doesn't
+-- loop. Without the turn it made a corner at the end or looped past it.
+local booty = ns.BoatTrip(ns.Dock(0, -14279, 581), ns.Dock(1, -1009, -3842), { 698.3, 557.5 }, { 300.4, 367.5 },
+    { 704.6, 543.7 }, { 280.6, 353.5 }, W2, H2, { 698.1, 555.2 }, { 298.6, 365.7 })
+check(booty.curve and Crossings(booty.curve, booty.curve) == 0, "Booty Bay to Ratchet doesn't loop")
+if booty.curve then
+    -- Drawn the other way round (flip), Booty Bay's end is the curve's last.
+    local c, sharpest = booty.curve, math.huge
+    for i = 2, math.min(#c - 1, 60) do
+        local p, q, r = c[i - 1], c[i], c[i + 1]
+        local ab = math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
+        local bc = math.sqrt((r[1] - q[1]) ^ 2 + (r[2] - q[2]) ^ 2)
+        local ca = math.sqrt((p[1] - r[1]) ^ 2 + (p[2] - r[2]) ^ 2)
+        local area = math.abs((q[1] - p[1]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[1] - p[1])) / 2
+        if area > 1e-9 and ab > 1e-6 and bc > 1e-6 then
+            sharpest = math.min(sharpest, ab * bc * ca / (4 * area))
+        end
+    end
+    check(sharpest > 8 * 0.9, ("leaving Booty Bay the course turns no sharper than a ship: radius %.1f"):format(sharpest))
+    check(not booty.flip and Angle({ 698.1, 555.2 }, { 698.3, 557.5 }, c[1], c[2]) < 5,
+        "and leaves Booty Bay along the boat's line, with no corner at the end")
+end
 -- Uneven pieces in general: a short one then a long one, either way round.
 local uneven = ns.CourseCurve({ { 0, 0 }, { 15, 3 }, { 180, 30 }, { 380, 84 } }, { 0.88, 0.47 })
 check(Crossings(uneven, uneven) == 0, "a short piece before a long one makes no knot")
