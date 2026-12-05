@@ -548,7 +548,8 @@ local function BuildPoints(paths)
     local n = 0
     -- Jumps across the sea follow a line drawn in Routes.lua (seaTrips:
     -- point index -> ns.BoatTrip for boat trips between known docks,
-    -- ns.SeaLane for hearthstones and teleports). Boat trips on one
+    -- ns.SeaLane for hearthstones and teleports); a boat trip carries on
+    -- along the line recorded on the boat at each end. Boat trips on one
     -- route the same way share a list of their point indexes in time order
     -- (trips); only the first is drawn, the rest are marked dupe, and its
     -- tooltip counts them.
@@ -581,10 +582,12 @@ local function BuildPoints(paths)
                         local to = ns.Dock(path.c, path.x[1], path.y[1])
                         local fromContent = from and state.toContent[previous.c]
                         if fromContent and to then
+                            local ox, oy = ns.BoatHeading(previous.x, previous.y, last, -1, from[3], from[4])
+                            local ix, iy = ns.BoatHeading(path.x, path.y, 1, 1, to[3], to[4])
                             seaTrips[n] = ns.BoatTrip(from, to,
                                 { fromContent(previous.x[last], previous.y[last]) }, { px[n], py[n] },
                                 { fromContent(from[3], from[4]) }, { toContent(to[3], to[4]) },
-                                state.W, state.H)
+                                state.W, state.H, ox and { fromContent(ox, oy) }, ix and { toContent(ix, iy) })
                             local trips = routeTrips[boats[n]] or {}
                             routeTrips[boats[n]] = trips
                             trips[#trips + 1] = n

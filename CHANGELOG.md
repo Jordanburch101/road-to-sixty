@@ -6,6 +6,12 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.23.1
+
+### Fixed
+- Boat trips on the map now leave and arrive along the line the boat
+  actually sailed, instead of setting off at an angle or turning back.
+
 ## 1.23.0
 
 ### New
