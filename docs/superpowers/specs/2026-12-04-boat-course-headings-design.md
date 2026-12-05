@@ -50,3 +50,25 @@ Routes.lua. Nothing saved changes: no `DATA_VERSION` bump.
 
 **Left to the builder.** The 100 yards, to be tuned
 once Jordan sees it in game.
+
+**Courses crossing at a harbour (review, 2026-12-05).** Seen in game at
+Menethil Harbor: the courses in from Auberdine and from Theramore crossed off
+the harbour, and the one from Auberdine looped. Replaying a real journey's
+twenty trips over ten routes through `BoatTrip` (world map placement from the
+client's UiMapAssignment) found these near harbours, and a knot at
+Gadgetzan's end. Three changes:
+- `CourseCurve` is a centripetal Catmull-Rom (knots by the square root of
+  each piece's length), as Hermite pieces whose end tangents take the
+  headings. The uniform spline knotted where a short piece met a long one.
+- At each end, at most one waypoint within 3% of the map's width that is
+  more than 45 degrees off the boat's heading is left out: a harbour mouth
+  the recorded line already took the boat past another way. Courses into one
+  harbour share it, so reaching for it and back is what crossed them.
+- A heading more than 60 degrees off the way to the next point is turned to
+  60: pulled further, the curve swung out past the end and back in a loop.
+
+With all three, no course loops or crosses another near a harbour, except
+where those into Auberdine meet at their shared waypoint and go on as one
+line. Without either rule, or with a turn limit of 75, Menethil's crossed
+again; at 60 the course from Theramore still climbed 48 degrees off its
+heading to the harbour mouth; under 40, Ratchet's and Booty Bay's crossed.

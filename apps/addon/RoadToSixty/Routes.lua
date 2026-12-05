@@ -146,31 +146,29 @@ function ns.SeaCourse(from, to)
 end
 
 local COURSE_STEPS = 12     -- curve points between two waypoints
+-- Where a boat's recorded heading and a course's waypoints disagree (#14):
+-- a waypoint within NEAR_END of the map's width of an end, more than TURN
+-- off the heading, is left out; a heading is turned to at most BEND_MAX off
+-- the way to the next point. Chosen by replaying a real journey's twenty
+-- trips over ten routes: with these, no course loops or crosses another near
+-- a harbour, except where courses into Auberdine meet at the waypoint they
+-- share and go on as one line. Without either rule, or with a TURN of 75,
+-- Menethil Harbor's courses crossed again; at 60 the course from Theramore
+-- still climbed to the harbour mouth 48 degrees off its heading and back, and
+-- under 40 Ratchet's and Booty Bay's crossed.
+local NEAR_END = 0.03
+local TURN_COS = math.cos(math.rad(45))
+local BEND_MAX = math.rad(60)
 
 -- A smooth curve through points ({ x, y } in map content units), as
--- Catmull-Rom splines: { x, y, distance along the curve }, like the map's
--- jump arcs. From and to, when given, are unit headings { x, y } the curve
--- leaves its first point and reaches its last along: the phantom points
--- beyond the ends are set so the end tangents run along them, as long as
--- the end piece, rather than straight at the next point.
+-- centripetal Catmull-Rom splines: { x, y, distance along the curve }. The
+-- centripetal kind (knots spaced by the square root of each piece's length)
+-- never loops or kinks where a short piece meets a long one, as a boat's
+-- recorded end a little way from a course's first waypoint does: the uniform
+-- kind tied a knot there (Gadgetzan, #14). From and to, when given, are unit
+-- headings { x, y } the curve leaves its first point and reaches its last
+-- along, as long as the end piece, rather than straight at the next point.
 function ns.CourseCurve(points, from, to)
-    local first, last = points[1], points[#points]
-    local p = { first }
-    for _, point in ipairs(points) do
-        p[#p + 1] = point
-    end
-    p[#p + 1] = last
-    if #points > 1 then
-        local second, before = points[2], points[#points - 1]
-        if from then
-            local d = 2 * math.sqrt((second[1] - first[1]) ^ 2 + (second[2] - first[2]) ^ 2)
-            p[1] = { second[1] - from[1] * d, second[2] - from[2] * d }
-        end
-        if to then
-            local d = 2 * math.sqrt((last[1] - before[1]) ^ 2 + (last[2] - before[2]) ^ 2)
-            p[#p] = { before[1] + to[1] * d, before[2] + to[2] * d }
-        end
-    end
     local curve, along = {}, 0
     local function Add(x, y)
         local last = curve[#curve]
@@ -179,19 +177,41 @@ function ns.CourseCurve(points, from, to)
         end
         curve[#curve + 1] = { x, y, along }
     end
-    for i = 2, #p - 2 do
-        local p0, p1, p2, p3 = p[i - 1], p[i], p[i + 1], p[i + 2]
+    local function Knot(p, q)
+        return math.max(((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2) ^ 0.25, 1e-6)
+    end
+    -- Each piece p1 to p2 as a Hermite curve, with the tangents the
+    -- centripetal spline gives it from its neighbours p0 and p3; with no
+    -- neighbour, along the heading given, or half the piece as before.
+    for i = 1, #points - 1 do
+        local p0, p1, p2, p3 = points[i - 1], points[i], points[i + 1], points[i + 2]
+        local t12 = Knot(p1, p2)
+        local length = t12 * t12
+        local m1, m2 = {}, {}
+        for k = 1, 2 do
+            local d = p2[k] - p1[k]
+            if p0 then
+                local t01 = Knot(p0, p1)
+                m1[k] = d + t12 * ((p1[k] - p0[k]) / t01 - (p2[k] - p0[k]) / (t01 + t12))
+            else
+                m1[k] = from and from[k] * length or d / 2
+            end
+            if p3 then
+                local t23 = Knot(p2, p3)
+                m2[k] = d + t12 * ((p3[k] - p2[k]) / t23 - (p3[k] - p1[k]) / (t12 + t23))
+            else
+                m2[k] = to and to[k] * length or d / 2
+            end
+        end
         for s = 0, COURSE_STEPS - 1 do
             local t = s / COURSE_STEPS
             local t2, t3 = t * t, t * t * t
-            local function At(k)
-                return 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * t
-                    + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2
-                    + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * t3)
-            end
-            Add(At(1), At(2))
+            local h00, h10, h01, h11 = 2 * t3 - 3 * t2 + 1, t3 - 2 * t2 + t, 3 * t2 - 2 * t3, t3 - t2
+            Add(h00 * p1[1] + h10 * m1[1] + h01 * p2[1] + h11 * m2[1],
+                h00 * p1[2] + h10 * m1[2] + h01 * p2[2] + h11 * m2[2])
         end
     end
+    local last = points[#points]
     Add(last[1], last[2])
     return curve
 end
@@ -266,12 +286,45 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
     while kept[1] and Passed(waypoints[kept[#kept]], b, hb, pierB, -1) do
         kept[#kept] = nil
     end
+    -- A waypoint just off an end (within NEAR_END of the map's width) that
+    -- the boat would have to turn more than TURN from its heading to reach:
+    -- a harbour mouth the recorded line already took the boat past another
+    -- way. Courses into one harbour share it, so reaching for it and back
+    -- crossed one another (Menethil Harbor's from Auberdine and Theramore,
+    -- #14). One at each end at most: further on, the course is the course.
+    local function Off(h, e, p, s)
+        if not (h and p) then return false end
+        local dx, dy = (p[1] - e[1]) * s, (p[2] - e[2]) * s
+        local d = math.sqrt(dx * dx + dy * dy)
+        return d > 1e-9 and d < NEAR_END * W and (h[1] * dx + h[2] * dy) / d < TURN_COS
+    end
+    if kept[1] and Off(ha, a, waypoints[kept[1]], 1) then
+        table.remove(kept, 1)
+    end
+    if kept[1] and Off(hb, b, waypoints[kept[#kept]], -1) then
+        kept[#kept] = nil
+    end
     local points, middle, anchor = { a }, math.ceil(#waypoints / 2), nil
     for _, i in ipairs(kept) do
         points[#points + 1] = waypoints[i]
         if i == middle then anchor = waypoints[i] end
     end
     points[#points + 1] = b
+
+    -- A heading more than BEND_MAX off the way to the next point is turned
+    -- to BEND_MAX: pulled further, the curve swung out past the end and back
+    -- in a loop (into Menethil Harbor from Auberdine, arriving south while
+    -- the course comes from the west). Within BEND_MAX it is kept as it was.
+    local function Limit(h, p, q)
+        if not h then return end
+        local way = math.atan2(q[2] - p[2], q[1] - p[1])
+        local off = (math.atan2(h[2], h[1]) - way + math.pi) % (2 * math.pi) - math.pi
+        if math.abs(off) <= BEND_MAX then return h end
+        local turned = way + (off > 0 and BEND_MAX or -BEND_MAX)
+        return { math.cos(turned), math.sin(turned) }
+    end
+    ha = Limit(ha, points[1], points[2])
+    hb = Limit(hb, points[#points - 1], points[#points])
 
     local curve = ns.CourseCurve(points, ha, hb)
     local box = { math.huge, math.huge, -math.huge, -math.huge }

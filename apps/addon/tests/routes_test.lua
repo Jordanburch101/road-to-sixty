@@ -215,6 +215,54 @@ end
 local teleport = ns.SeaLane("p", 1, west, 0, east, W, H)
 check(teleport and there and teleport.box[4] > there.box[4], "teleports keep a lane of their own, south of the hearthstones")
 
+-- Real trips (#14), as the map places them on a 1002 by 668 world map: the
+-- ends where the path stopped and started again, the points 100 yards along
+-- the boat's line (BoatHeading), and the piers.
+local function Crossings(c1, c2, near, radius)
+    local function Cross(p1, p2, q1, q2)
+        local d = (p2[1] - p1[1]) * (q2[2] - q1[2]) - (p2[2] - p1[2]) * (q2[1] - q1[1])
+        if math.abs(d) < 1e-12 then return end
+        local t = ((q1[1] - p1[1]) * (q2[2] - q1[2]) - (q1[2] - p1[2]) * (q2[1] - q1[1])) / d
+        local s = ((q1[1] - p1[1]) * (p2[2] - p1[2]) - (q1[2] - p1[2]) * (p2[1] - p1[1])) / d
+        if t > 0 and t < 1 and s > 0 and s < 1 then
+            return p1[1] + (p2[1] - p1[1]) * t, p1[2] + (p2[2] - p1[2]) * t
+        end
+    end
+    local n = 0
+    for k = 2, #c1 do
+        for l = (c1 == c2) and k + 2 or 2, #c2 do
+            local x, y = Cross(c1[k - 1], c1[k], c2[l - 1], c2[l])
+            if x and (not near or (x - near[1]) ^ 2 + (y - near[2]) ^ 2 < radius * radius) then n = n + 1 end
+        end
+    end
+    return n
+end
+local W2, H2 = 1002, 668
+local menethil = ns.Dock(0, -3906, -584)
+local fromAuberdine = ns.BoatTrip(aub, menethil, { 168.3, 196.9 }, { 732.3, 310.8 }, { 173.7, 184.8 },
+    { 732.4, 317.3 }, W2, H2, { 168.4, 194.2 }, { 733.4, 313.0 })
+local fromTheramore = ns.BoatTrip(ns.Dock(1, -4018, -4739), menethil, { 312.1, 402.7 }, { 722.1, 326.4 },
+    { 300.6, 420.7 }, { 732.6, 321.5 }, W2, H2, { 311.5, 405.2 }, { 724.4, 327.1 })
+check(fromAuberdine.curve and fromTheramore.curve, "Auberdine and Theramore to Menethil Harbor have courses")
+if fromAuberdine.curve and fromTheramore.curve then
+    check(Crossings(fromAuberdine.curve, fromTheramore.curve, { 732.4, 317.3 }, 40) == 0,
+        "courses into Menethil Harbor from Auberdine and Theramore don't cross off the harbour")
+    check(Crossings(fromAuberdine.curve, fromAuberdine.curve) == 0,
+        "arriving south while the course comes from the west, the course doesn't loop")
+    -- Drawn the other way round (flip), it leaves that end back along the line.
+    local c = fromTheramore.curve
+    check(fromTheramore.flip and Angle(c[1], c[2], { 724.4, 327.1 }, { 722.1, 326.4 }) < 10,
+        "the course from Theramore still meets its end along the boat's line")
+end
+-- Gadgetzan's end is a short way from the course's first waypoint, with a
+-- long way to the next: the uniform spline tied a knot there.
+local gadgetzan = ns.BoatTrip(ns.Dock(1, -6933, -4952), ns.Dock(0, -8232, -5801), { 320.8, 495.1 }, { 861.2, 412.4 },
+    { 305.3, 485.8 }, { 858.3, 414.1 }, W2, H2, { 318.3, 495.1 }, { 858.8, 413.6 })
+check(gadgetzan.curve and Crossings(gadgetzan.curve, gadgetzan.curve) == 0, "Gadgetzan to Powderfuse Port doesn't loop")
+-- Uneven pieces in general: a short one then a long one, either way round.
+local uneven = ns.CourseCurve({ { 0, 0 }, { 15, 3 }, { 180, 30 }, { 380, 84 } }, { 0.88, 0.47 })
+check(Crossings(uneven, uneven) == 0, "a short piece before a long one makes no knot")
+
 if failures == 0 then
     print("Routes tests passed.")
 else
