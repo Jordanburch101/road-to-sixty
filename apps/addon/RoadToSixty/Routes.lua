@@ -107,10 +107,11 @@ local COURSES = {
         0.66, 0.615, 0.55, 0.46, 0.43, 0.4, 0.38, 0.28, 0.35, 0.185, 0.27, 0.17, 0.195, 0.2,
         0.163, 0.24 } },
     -- Out of Southshore's bay to the south, under the headland, then north
-    -- of Zephras Isle and round the north of Kalimdor.
+    -- of Zephras Isle and round the north of Kalimdor, on the same last
+    -- three waypoints as from Stormwind, so the two are one line there.
     { "Southshore", "Auberdine", {
         0.735, 0.39, 0.715, 0.42, 0.665, 0.43, 0.6, 0.36, 0.56, 0.25, 0.49, 0.19, 0.4, 0.165,
-        0.27, 0.165, 0.195, 0.2, 0.163, 0.24 } },
+        0.27, 0.17, 0.195, 0.2, 0.163, 0.24 } },
     { "Menethil Harbor", "Theramore", { 0.715, 0.47, 0.56, 0.56, 0.4, 0.615, 0.33, 0.635 } },
     -- Not in Forever's list of boats, but recorded on the beta: south-west of
     -- Zephras Isle and round the north of Kalimdor, as from Stormwind.
@@ -163,6 +164,7 @@ local TURN_COS = math.cos(math.rad(45))
 local TURN_RADIUS = 8 / 1002
 local TURN_STEP = math.rad(5)      -- the turn as points this far apart round its circle
 local BEND_MAX = math.rad(60)      -- see Limit
+local JOIN_COS = math.cos(math.rad(20))   -- see Sooner
 
 -- A smooth curve through points ({ x, y } in map content units), as
 -- centripetal Catmull-Rom splines: { x, y, distance along the curve }. The
@@ -284,11 +286,15 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
         return h and ((p[1] - e[1]) * h[1] + (p[2] - e[2]) * h[2]) * s <= 0
             and (p[1] - pier[1]) ^ 2 + (p[2] - pier[2]) ^ 2 < (e[1] - pier[1]) ^ 2 + (e[2] - pier[2]) ^ 2
     end
+    -- Which ends lost a waypoint to the rules below, for Sooner.
+    local dropped = {}
     while kept[1] and Passed(waypoints[kept[1]], a, ha, pierA, 1) do
         table.remove(kept, 1)
+        dropped.first = true
     end
     while kept[1] and Passed(waypoints[kept[#kept]], b, hb, pierB, -1) do
         kept[#kept] = nil
+        dropped.last = true
     end
     -- A waypoint just off an end (within NEAR_END of the map's width) that
     -- the boat would have to turn more than TURN from its heading to reach:
@@ -304,9 +310,11 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
     end
     if kept[1] and Off(ha, a, waypoints[kept[1]], 1) then
         table.remove(kept, 1)
+        dropped.first = true
     end
     if kept[1] and Off(hb, b, waypoints[kept[#kept]], -1) then
         kept[#kept] = nil
+        dropped.last = true
     end
     local points, middle, anchor = { a }, math.ceil(#waypoints / 2), nil
     for _, i in ipairs(kept) do
@@ -373,7 +381,51 @@ function ns.BoatTrip(from, to, a, b, pierA, pierB, W, H, aBefore, bAfter)
         end
     end
 
-    local spline = ns.CourseCurve(points, ha, hb)
+    -- Between the first and last waypoints kept, the trip follows the
+    -- course's own curve from pier to pier, so trips on one course, or on
+    -- courses sharing waypoints, are one line there: spline through each
+    -- trip's own points, each bent the waypoints a little differently from
+    -- the others by its own ends, and side by side they showed as a band
+    -- (out of Auberdine). Each end joins it at its waypoint along its way.
+    local spline
+    local first, last = kept[1], kept[#kept]
+    if first and last - first + 1 == #kept then
+        local i1, i2 = 1 + COURSE_STEPS * first, 1 + COURSE_STEPS * last
+        local function Way(i)
+            local p, q = full[math.max(1, i - 1)], full[math.min(#full, i + 1)]
+            return Heading(p, q)
+        end
+        -- Joined sooner where a waypoint was left out before the first kept:
+        -- at the first point of the course from it on that lies ahead of
+        -- the end and that the end can run to within JOIN of the course's
+        -- way there. Running straight on to the waypoint instead, it went
+        -- side by side with trips that kept the one left out.
+        local function Sooner(e, h, from, to, s)
+            for k = from, to, s do
+                local p, way = full[k], Way(k)
+                local dir = Heading(e, p)
+                if way and dir and (not h or (dir[1] * h[1] + dir[2] * h[2]) > 0)
+                    and (dir[1] * way[1] + dir[2] * way[2]) * s >= JOIN_COS then
+                    return k
+                end
+            end
+            return to
+        end
+        if first > 1 and dropped.first then
+            i1 = Sooner(points[1], ha, 1 + COURSE_STEPS * (first - 1), i1, 1)
+        end
+        if last < #waypoints and dropped.last then
+            i2 = Sooner(points[#points], hb and { -hb[1], -hb[2] }, 1 + COURSE_STEPS * (last + 1), i2, -1)
+        end
+        local into = ns.CourseCurve({ points[1], full[i1] }, ha, Way(i1))
+        local onto = ns.CourseCurve({ full[i2], points[#points] }, Way(i2), hb)
+        spline = {}
+        for k = 1, #into - 1 do spline[#spline + 1] = into[k] end
+        for k = i1, i2 do spline[#spline + 1] = full[k] end
+        for k = 2, #onto do spline[#spline + 1] = onto[k] end
+    else
+        spline = ns.CourseCurve(points, ha, hb)
+    end
     local curve, along = {}, 0
     local function Add(x, y)
         local last = curve[#curve]

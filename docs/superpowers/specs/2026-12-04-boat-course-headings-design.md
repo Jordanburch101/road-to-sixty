@@ -78,3 +78,16 @@ where boats out of Auberdine turn round from the south-west to head north,
 across the courses coming in: the paths of ships, not loops or corners. Without either rule, or with a turn limit of 75, Menethil's crossed
 again; at 60 the course from Theramore still climbed 48 degrees off its
 heading to the harbour mouth; under 40, Ratchet's and Booty Bay's crossed.
+
+**Courses merging (review, 2026-12-05).** Jordan asked that courses
+going the same way merge as soon as they can. Between the first and last
+waypoints it keeps, a trip now follows the course's own pier-to-pier curve
+rather than a spline through its own points, so trips sharing waypoints are
+one line there (each spline had bent the shared waypoints a little
+differently, by its own ends, and side by side they showed as a band out of
+Auberdine). Each end joins that curve along its way; where a waypoint was
+left out, it joins at the first point from that waypoint on that lies ahead
+and within 20 degrees of the course's way, rather than running on to the
+next waypoint beside the trips that kept it. Southshore's course to
+Auberdine takes Stormwind's waypoint north of Kalimdor (0.27, 0.17, from
+0.165), so the two share their last three.

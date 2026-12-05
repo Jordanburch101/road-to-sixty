@@ -283,6 +283,23 @@ if booty.curve then
     check(not booty.flip and Angle({ 698.1, 555.2 }, { 698.3, 557.5 }, c[1], c[2]) < 5,
         "and leaves Booty Bay along the boat's line, with no corner at the end")
 end
+-- Out of Auberdine to Stormwind Harbor, and in from Southshore: the boats
+-- leave and arrive different ways, but once on the waypoints the courses
+-- share they are one line, not two side by side.
+local toStormwind = ns.BoatTrip(aub, sw, { 159.5, 187.2 }, { 686.4, 424.7 }, { 173.7, 184.8 }, { 683.7, 421.0 },
+    W2, H2, { 162.2, 187.7 }, { 686.0, 423.1 })
+local fromSouthshore = ns.BoatTrip(ns.Dock(0, -1102, -556), aub, { 722.2, 270.1 }, { 173.9, 198.8 },
+    { 732.0, 261.4 }, { 173.7, 184.8 }, W2, H2, { 723.7, 267.9 }, { 176.0, 197.3 })
+if toStormwind.curve and fromSouthshore.curve then
+    local on, shared = {}, 0
+    for _, p in ipairs(toStormwind.curve) do on[("%.6f,%.6f"):format(p[1], p[2])] = true end
+    for _, p in ipairs(fromSouthshore.curve) do
+        if on[("%.6f,%.6f"):format(p[1], p[2])] and (p[1] - 173.7) ^ 2 + (p[2] - 184.8) ^ 2 < 120 * 120 then
+            shared = shared + 1
+        end
+    end
+    check(shared >= 12, "out of Auberdine to Stormwind and in from Southshore, one line where they meet: " .. shared)
+end
 -- Uneven pieces in general: a short one then a long one, either way round.
 local uneven = ns.CourseCurve({ { 0, 0 }, { 15, 3 }, { 180, 30 }, { 380, 84 } }, { 0.88, 0.47 })
 check(Crossings(uneven, uneven) == 0, "a short piece before a long one makes no knot")
