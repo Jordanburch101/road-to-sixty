@@ -3,6 +3,7 @@
 <p align="center">
   <a href="https://www.curseforge.com/wow/addons/road-to-sixty">Get the addon</a> ·
   <a href="https://roadtosixty.online">Get the app</a> ·
+  <a href="https://discord.gg/nTXV8yA3cK">Join the Discord</a> ·
   <a href="CHANGELOG.md">What's new</a>
 </p>
 
