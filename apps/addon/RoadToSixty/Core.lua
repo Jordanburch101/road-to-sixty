@@ -1,7 +1,8 @@
 local addonName, ns = ...
 
 -- Shared ground for every module: saved variable defaults, ns.On (event
--- bus), ns.Command (slash commands), ns.SafeCall and ns.Print.
+-- bus), ns.Command (slash commands), ns.SafeCall, ns.Print and
+-- ns.CreditButton (the credit line, whose click copies the Patreon link).
 --
 -- ns.Classic is true on the clients with the classic map art: Classic Era
 -- (#72, interface 11509) and the Anniversary realms (20506). Forever
@@ -146,6 +147,67 @@ local function Print(msg)
     print("|cff33ff99" .. addonName .. "|r: " .. msg)
 end
 ns.Print = Print
+
+-- The credit on the map, in the settings and in What's new, and its link.
+-- The game can't open a browser, so a click shows the address selected in
+-- a box, to copy with Ctrl+C. The box is made at the first click, not as
+-- this file loads, which the offline tests do without the game's UI.
+ns.PATREON = "https://www.patreon.com/Hotdoghands"
+local LINK_POPUP = {
+    text = "Press Ctrl+C to copy the link, then paste it into your browser.",
+    button1 = "Close",
+    hasEditBox = true,
+    editBoxWidth = 280,
+    OnShow = function(dialog, data)
+        local box = dialog.GetEditBox and dialog:GetEditBox() or dialog.editBox
+        box:SetText(data or ns.PATREON)
+        box:HighlightText()
+        box:SetFocus()
+    end,
+    -- Read only: typing puts the link back, selected.
+    EditBoxOnTextChanged = function(box, data)
+        if box:GetText() ~= (data or ns.PATREON) then
+            box:SetText(data or ns.PATREON)
+            box:HighlightText()
+        end
+    end,
+    EditBoxOnEnterPressed = function(box) box:GetParent():Hide() end,
+    EditBoxOnEscapePressed = function(box) box:GetParent():Hide() end,
+    -- Shown over What's new, which is a dialog too; the frame is shared.
+    OnHide = function(dialog) dialog:SetFrameStrata("DIALOG") end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+
+-- A line of text in font on parent that copies the link when clicked: it
+-- lights up under the mouse, with a tooltip saying so.
+function ns.CreditButton(parent, font, text)
+    local button = CreateFrame("Button", nil, parent)
+    local label = button:CreateFontString(nil, "OVERLAY", font)
+    label:SetPoint("CENTER")
+    label:SetText(text)
+    button.label = label
+    button:SetSize(label:GetStringWidth() + 4, label:GetStringHeight() + 4)
+    local r, g, b = label:GetTextColor()
+    button:SetScript("OnEnter", function(self)
+        label:SetTextColor(1, 1, 1)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Support Road to Sixty")
+        GameTooltip:AddLine("Click to copy the Patreon link.", 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", function()
+        label:SetTextColor(r, g, b)
+        GameTooltip:Hide()
+    end)
+    button:SetScript("OnClick", function()
+        StaticPopupDialogs.ROADTOSIXTY_LINK = StaticPopupDialogs.ROADTOSIXTY_LINK or LINK_POPUP
+        local dialog = StaticPopup_Show("ROADTOSIXTY_LINK", nil, nil, ns.PATREON)
+        if dialog then dialog:SetFrameStrata("FULLSCREEN_DIALOG") end
+    end)
+    return button
+end
 
 local function ApplyDefaults(db, source)
     for k, v in pairs(source) do

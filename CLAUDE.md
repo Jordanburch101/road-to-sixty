@@ -30,7 +30,7 @@ for data, its exact format; read that before changing a module.
 
 | File | Role |
 |---|---|
-| Core.lua | saved variable defaults, `ns.On` (event bus), `ns.Command` (slash commands), `ns.SafeCall`, `ns.Print` |
+| Core.lua | saved variable defaults, `ns.On` (event bus), `ns.Command` (slash commands), `ns.SafeCall`, `ns.Print`, `ns.CreditButton` (the credit, whose click copies the Patreon link) |
 | Packed.lua | the packed kill and path formats as plain functions (no game calls) |
 | Tidy.lua | the login repairs of saved journeys as plain functions (no game calls) |
 | Parse.lua | reads and writes saved data in the game's format, refusing anything that isn't data (no game calls) |

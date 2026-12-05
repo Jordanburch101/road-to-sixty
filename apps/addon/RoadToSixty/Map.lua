@@ -4203,6 +4203,10 @@ local function CreateWindow()
     scrub:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", SCRUB.KNOB / 2, -SCRUB.TOP)
     phaseButton:SetPoint("RIGHT", panel, "BOTTOMRIGHT", MAP_BORDER,
         -(SCRUB.TOP + SCRUB.ROW + SCRUB.BELOW + BUTTON_HEIGHT / 2))
+    -- The credit, at the bar's right end: where the phase button would be,
+    -- or just left of it while it shows (Open places it).
+    frame.credit = ns.CreditButton(frame, "GameFontDisableSmall",
+        "Made by Hotdoghands  \194\183  patreon.com/Hotdoghands")
     local panelEdges = Outline(panel, 10)
     -- Map | Gear | Stats; the screens take the map's and the panel's place (Screens.lua).
     ns.Screens:Attach(frame, canvas, panel, panelEdges)
@@ -4258,6 +4262,12 @@ function Map:OpenNow(keep)
     ns.RangeBar:Update()
     frame.phaseButton:SetShown(ns.Range.capAt ~= nil)
     frame.phaseButton:SetText(ns.Range:PhaseLabel())
+    frame.credit:ClearAllPoints()
+    if frame.phaseButton:IsShown() then
+        frame.credit:SetPoint("RIGHT", frame.phaseButton, "LEFT", -10, 0)
+    else
+        frame.credit:SetPoint("RIGHT", frame.phaseButton, "RIGHT", 0, 0)
+    end
     local view = ns.view
     -- The range's start moves only as the journey grows (Range.lua), and an
     -- end at now is left out, so the cache holds meanwhile.

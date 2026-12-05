@@ -388,7 +388,11 @@ local function Build()
     local help = body:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     help:SetPoint("TOPLEFT", LEFT, y - 36)
     help:SetText("Type /rts in chat for the commands.")
-    body:SetHeight(-y + 60)
+
+    local credit = ns.CreditButton(body, "GameFontDisableSmall",
+        "Made by Hotdoghands. Support it at patreon.com/Hotdoghands")
+    credit:SetPoint("TOPLEFT", help, "BOTTOMLEFT", -2, -6)
+    body:SetHeight(-y + 80)
 end
 
 -- Updates the checkboxes and counts, after a change made somewhere else.
