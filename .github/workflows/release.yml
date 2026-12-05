@@ -128,6 +128,8 @@ jobs:
           BETA_WEBHOOK: ${{ secrets.DISCORD_BETA_WEBHOOK }}
           DISCORD_ROLE: ${{ steps.type.outputs.type == 'release' && '1578625969818959932' || '1578625960029323385' }}
           DISCORD_COLOR: "15158332"
+          DISCORD_USERNAME: Road to Sixty
+          DISCORD_AVATAR: https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/main/apps/desktop/src-tauri/icons/Square142x142Logo.png
         run: |
           link="https://www.curseforge.com/wow/addons/road-to-sixty"
           export DISCORD_WEBHOOK="$RELEASES_WEBHOOK"
