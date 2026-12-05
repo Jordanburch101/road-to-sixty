@@ -2,6 +2,8 @@
 
 # Road to Sixty
 
+**[Join the Discord](https://discord.gg/nTXV8yA3cK)** for help, bug reports, ideas and news of every release.
+
 Road to Sixty records your character's road from level 1 to 60 and replays it on the world map: every road, flight, boat, hearthstone and corpse run, drawn where it happened. The Hero's Path from Breath of the Wild, for Azeroth.
 
 **Install it before you start.** It records from the moment it is installed; travel from before then can't be recovered. WoW Forever launches on 4 November 2026.
