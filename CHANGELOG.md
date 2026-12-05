@@ -6,6 +6,12 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.23.2
+
+### Fixed
+- The map, the settings and What's new now say who made Road to Sixty,
+  with a link to support it on Patreon: click it to copy the address.
+
 ## 1.23.1
 
 ### Fixed

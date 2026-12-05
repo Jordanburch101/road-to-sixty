@@ -157,12 +157,23 @@ local function Create()
 
     local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", PAD + 4, -26 - bannerH - 34)
-    scroll:SetPoint("BOTTOMRIGHT", -32, 44)
+    scroll:SetPoint("BOTTOMRIGHT", -32, 70)
     frame.child = CreateFrame("Frame", nil, scroll)
     frame.child:SetSize(WIDTH + 20 - PAD - 4 - 32, 1)
     scroll:SetScrollChild(frame.child)
     frame.scroll = scroll
     frame.pools, frame.rules = {}, {}
+
+    -- The credit, on a strip of its own above the buttons, in gold so it is
+    -- seen: the window every player opens after an update.
+    local creditRule = frame:CreateTexture(nil, "ARTWORK")
+    creditRule:SetColorTexture(1, 0.82, 0, 0.25)
+    creditRule:SetHeight(1)
+    creditRule:SetPoint("BOTTOMLEFT", PAD + 4, 64)
+    creditRule:SetPoint("BOTTOMRIGHT", -PAD - 4, 64)
+    local credit = ns.CreditButton(frame, "GameFontNormal",
+        "Made by Hotdoghands. Enjoying it? patreon.com/Hotdoghands")
+    credit:SetPoint("BOTTOM", 0, 42)
 
     local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     close:SetSize(96, 22)
