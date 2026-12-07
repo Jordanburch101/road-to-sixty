@@ -153,7 +153,9 @@ end
 -- A level starts at its first "lvl" event: its snapshot is taken late when
 -- a PC that missed the level up takes one at its next login (Journal.lua).
 -- The snapshot's time is the fallback, for level 1 and levels from before
--- the journal had level ups.
+-- the journal had level ups. A level was reached before the one above it,
+-- so a late start after the next level's moves to a second before it, and
+-- no level ends before it starts (#211).
 local function LevelList(levels, events)
     local first = {}
     for _, e in ipairs(events or {}) do
@@ -169,6 +171,9 @@ local function LevelList(levels, events)
         end
     end
     table.sort(reached, function(a, b) return a[1] < b[1] end)
+    for i = #reached - 1, 1, -1 do
+        reached[i][2] = math.min(reached[i][2], reached[i + 1][2] - 1)
+    end
     local list = {}
     for i, r in ipairs(reached) do
         local nextOne = reached[i + 1]
