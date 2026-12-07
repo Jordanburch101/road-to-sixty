@@ -15,6 +15,7 @@
         "BNGetInfo",
         "Ambiguate",
         "RegionalUniqueNamesEnabled",
+        "TooltipDataProcessor",
         "ChatFrame_AddMessageEventFilter",
         "ChatFrameUtil",
         "ERR_CHAT_PLAYER_NOT_FOUND_S",

@@ -51,6 +51,7 @@ for data, its exact format; read that before changing a module.
 | Duels.lua | duels the player fights (`duel` events): the opponent, the result, who challenged, `/rts duelprobe` (#88) |
 | WorldPvP.lua | enemy players killed in the open world (`hk` events), from the honorable kill message, described from enemies seen just before; `/rts pvpprobe` |
 | Sources.lua | where each piece of gear came from (drop, quest, vendor, trade, mail, ...), noted as items arrive and put into the `eq` event when worn |
+| PeopleTip.lua | on a player's tooltip, how much this character grouped with them (parties, time, dungeons, raids) from `ns.char.people`; option `peopleTip` |
 | Roster.lua | account-wide character list with a copy of each journey; `ns.view`, the journey the map shows |
 | Friends.lua | syncing journeys with friends by addon whisper, and automatic sync; friends list through `Roster:Entries` but stay out of the roster; format in its header; `/rts friendprobe` |
 | Range.lua | the journey map's range (all time, or from one session, level or day to another): what the map, History, the gear and Stats screens show (#66, #70) |
