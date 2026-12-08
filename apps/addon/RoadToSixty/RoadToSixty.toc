@@ -45,6 +45,7 @@ Groups.lua
 Enchants.lua
 Sources.lua
 Parties.lua
+PeopleTip.lua
 Roster.lua
 Friends.lua
 Range.lua

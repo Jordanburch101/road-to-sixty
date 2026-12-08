@@ -6,6 +6,14 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.24.0
+
+### New
+- Hover over a player you have grouped with to see, on their tooltip, how
+  many times you grouped, how long you spent together and the dungeons and
+  raids you ran. It works alongside tooltip addons such as TacoTip, and can
+  be turned off in the settings.
+
 ## 1.23.2
 
 ### Fixed
