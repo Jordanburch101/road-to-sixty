@@ -5,13 +5,21 @@ local _, ns = ...
 -- them, the dungeons run together, and the same for raids. An experiment;
 -- the option peopleTip turns it off. Saves nothing.
 --
--- Forever (and the classic clients) fill tooltips from tooltip data, so the
--- line goes in a post call for unit tooltips (TooltipDataProcessor, as
--- Blizzard's own TooltipDataRules.lua and GameTooltipWoWHackAuras.lua add
--- theirs); a client without it gets the older OnTooltipSetUnit hook.
-
-local LABEL = NORMAL_FONT_COLOR or CreateColor(1, 0.82, 0)
-local VALUE = HIGHLIGHT_FONT_COLOR or CreateColor(1, 1, 1)
+-- Forever fills tooltips from tooltip data, so the line goes in a post call
+-- for unit tooltips (TooltipDataProcessor, as Blizzard's own
+-- TooltipDataRules.lua adds its lines); the post calls run before the
+-- tooltip's Show, which sizes it. The Anniversary client defines
+-- TooltipDataProcessor too but its GameTooltip never runs the post calls
+-- (it lacks TooltipDataHandlerMixin), so only a tooltip with that mixin's
+-- GetPrimaryTooltipData takes the post call, and the rest the older
+-- OnTooltipSetUnit hook.
+--
+-- Tooltip addons rewrite the unit tooltip in their own post call: TacoTip
+-- reads back only the left text of every line, rewrites them in place and
+-- hides the lines past its own. A line added before it would lose its right
+-- half or vanish, so the hook goes in at PLAYER_LOGIN, after every addon has
+-- added its own, and the line is one left text ("Grouped: 4 times"), as
+-- TacoTip's own lines are.
 
 local function Times(n)
     return n == 1 and "once" or (n .. " times")
@@ -36,12 +44,10 @@ local function AddLines(tooltip, guid)
     local party = Describe(T(p.groups), T(p.seconds), T(p.dungeons), "dungeon")
     local raid = Describe(T(p.raids), T(p.raidSeconds), T(p.raidRuns), "raid run")
     if not party and not raid then return end
-    if party then
-        tooltip:AddDoubleLine("Grouped", party, LABEL.r, LABEL.g, LABEL.b, VALUE.r, VALUE.g, VALUE.b)
-    end
-    if raid then
-        tooltip:AddDoubleLine("Raided", raid, LABEL.r, LABEL.g, LABEL.b, VALUE.r, VALUE.g, VALUE.b)
-    end
+    local r, g, b = 1, 0.82, 0
+    if NORMAL_FONT_COLOR then r, g, b = NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b end
+    if party then tooltip:AddLine("Grouped: |cffffffff" .. party .. "|r", r, g, b) end
+    if raid then tooltip:AddLine("Raided: |cffffffff" .. raid .. "|r", r, g, b) end
     return true
 end
 
@@ -70,14 +76,18 @@ local function OnUnit(tooltip, data)
     return guid and AddLines(tooltip, guid)
 end
 
-if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum.TooltipDataType then
-    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
-        ns.SafeCall(OnUnit, tooltip, data)
-    end)
-else
-    GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
-        ns.SafeCall(function()
-            if OnUnit(tooltip) then tooltip:Show() end
+ns.On("PLAYER_LOGIN", function()
+    local tip = GameTooltip ---@type table
+    if tip.GetPrimaryTooltipData and TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
+        and Enum.TooltipDataType then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tooltip, data)
+            ns.SafeCall(OnUnit, tooltip, data)
         end)
-    end)
-end
+    else
+        GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+            ns.SafeCall(function()
+                if OnUnit(tooltip) then tooltip:Show() end
+            end)
+        end)
+    end
+end)
