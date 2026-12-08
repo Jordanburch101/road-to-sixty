@@ -54,6 +54,12 @@ local SECTIONS = {
             get = function() return ns.db.levelShot end,
             set = function(on) ns.db.levelShot = on end,
         },
+        {
+            label = "Show time grouped together on player tooltips",
+            tip = "Hover a player you have grouped with to see how many times, for how long, and the dungeons and raids you ran together.",
+            get = function() return ns.db.peopleTip end,
+            set = function(on) ns.db.peopleTip = on end,
+        },
     },
     {
         title = "Journey map",

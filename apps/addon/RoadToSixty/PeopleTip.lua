@@ -2,8 +2,8 @@ local _, ns = ...
 
 -- A line on a player's tooltip for someone this character has grouped with
 -- (ns.char.people, Groups.lua): how many parties together and the time in
--- them, the dungeons run together, and the same for raids. An experiment;
--- the option peopleTip turns it off. Saves nothing.
+-- them, the dungeons run together, and the same for raids. The option
+-- peopleTip (Options.lua) turns it off. Saves nothing.
 --
 -- Forever fills tooltips from tooltip data, so the line goes in a post call
 -- for unit tooltips (TooltipDataProcessor, as Blizzard's own
