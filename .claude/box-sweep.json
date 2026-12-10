@@ -120,5 +120,23 @@
         }
       ]
     }
+  },
+  "ab": {
+    "liveBase": "https://roadtosixty.online",
+    "localBuild": {
+      "why": "B is the website's own nginx image built locally (docker build -f apps/web/Dockerfile . from the repo root) with production's build args: PUBLIC_SITE_URL=https://roadtosixty.online, PUBLIC_DOWNLOADS=https://dl.roadtosixty.online, PUBLIC_ADDON_URL=https://www.curseforge.com/wow/addons/road-to-sixty; run it with -p 127.0.0.1:3100:80. astro preview can't load the config without those set, and nginx gives the real 404. Live pages carry a few extra meta tags Cloudflare injects (agent:*), so ab.py sees bigger A pages with the same text."
+    },
+    "pages": ["/", "/download", "/download/windows", "/download/mac", "/download/linux", "/privacy", "/terms", "/no-such-page"],
+    "browser": [
+      { "label": "home", "path": "/", "waitMs": 3000, "maxPixelDiff": 0.05 },
+      { "label": "app demo (React island, loads when scrolled to)", "path": "/", "click": "section[aria-label='The app']", "expectSelector": ".demo", "waitMs": 4000, "maxPixelDiff": 0.15 },
+      { "label": "download", "path": "/download", "waitMs": 2000 },
+      { "label": "download, Windows", "path": "/download/windows", "waitMs": 2000 },
+      { "label": "privacy", "path": "/privacy", "waitMs": 1500 }
+    ],
+    "manual": [
+      "sign in with Battle.net on the deployed server and link a PC (better-auth bump)",
+      "the desktop app: an app release built from this (tauri 2.13, notify 9) syncs a saved journey after a /reload"
+    ]
   }
 }
