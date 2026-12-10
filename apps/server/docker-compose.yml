@@ -5,7 +5,7 @@
 name: rts-server
 services:
   postgres:
-    image: postgres:17.11
+    image: postgres:17.12
     environment:
       POSTGRES_USER: rts
       POSTGRES_PASSWORD: rts
@@ -16,7 +16,7 @@ services:
       interval: 2s
       retries: 30
   s3:
-    image: chrislusf/seaweedfs:4.55
+    image: chrislusf/seaweedfs:4.56
     command: server -s3
     ports: ["127.0.0.1:58333:8333"]
     # Ready once the S3 gateway answers, so `up --wait` (CI) waits for it:

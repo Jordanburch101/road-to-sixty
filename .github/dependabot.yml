@@ -7,7 +7,7 @@
 #
 # Rules that bite here:
 # - Tauri is pinned exactly and its Rust crates and @tauri-apps packages must
-#   match (tauri 2.12.3 with @tauri-apps/api 2.12.3, each plugin with its
+#   match (tauri 2.13.0 with @tauri-apps/api 2.13.0, each plugin with its
 #   JS half): the "tauri" groups in cargo and bun come as two pull requests
 #   and merge together, or `tauri build` refuses the mismatch. Majors by hand.
 # - Bun's version is pinned in package.json (packageManager), CI
