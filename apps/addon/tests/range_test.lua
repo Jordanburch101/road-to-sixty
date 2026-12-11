@@ -243,6 +243,24 @@ Range:SetJourney("late2", joined, lateLevels, false, { { 50, "lvl", 0, 0, 0, "x"
 Range:Set("all", 9999)
 Range:Set("level", 9999)
 check(#Range:Entries() == 3 and Range:Entries()[2][1] == 5000, "a junk level up is left out, the snapshot used")
+-- A late snapshot can also come after the next level's start, with or
+-- without a level up for that next level (#211): no level may end before
+-- it starts, and no level may start before the one under it.
+local function InOrder(name, levels, events)
+    Range:SetJourney(name, joined, levels, false, events)
+    Range:Set("all", 9999)
+    Range:Set("level", 9999)
+    local list = Range:Entries()
+    for i, entry in ipairs(list) do
+        check(entry[2] >= entry[1], name .. ": level " .. entry[5] .. " ends at " .. entry[2] .. ", before its start " .. entry[1])
+        if list[i + 1] then
+            check(list[i + 1][1] >= entry[1], name .. ": level " .. list[i + 1][5] .. " starts before level " .. entry[5])
+        end
+    end
+    check(#list == 3, name .. ": every level listed, got " .. #list)
+end
+InOrder("late3", { [1] = { t = 100 }, [2] = { t = 5000 }, [3] = { t = 4000 } })
+InOrder("late4", lateLevels, { { 3000, "lvl", 0, 0, 0, 3 } })
 Range:SetJourney("me", joined, levels)
 
 -- 15. Nothing past the journey's end: a friend's session in the future is
