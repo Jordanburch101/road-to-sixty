@@ -6,6 +6,13 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.24.1
+
+### Fixed
+- The map's Levels menus no longer show an empty level when a level up
+  was missed, for example on another PC.
+- Built by chazragg on GitHub. Thank you!
+
 ## 1.24.0
 
 ### New
