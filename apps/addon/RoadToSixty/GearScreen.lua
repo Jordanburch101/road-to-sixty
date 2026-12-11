@@ -947,31 +947,30 @@ local function Layout()
     return laneH, Clamp(laneH - 6, 16, 28)
 end
 
-function GearScreen:Redraw()
-    if not (view and view:IsShown()) then return end
-    if dirty or not timeline then
-        local now = ns.Roster:IsMe(ns.Roster:ViewEntry()) and ns.Now() or nil
-        -- The level cap: 60 on Forever and Era, 70 on the Anniversary realms (#75).
-        local ok, cap = pcall(GetMaxPlayerLevel)
-        G.CAP = ok and type(cap) == "number" and cap >= 60 and cap or 60
-        timeline = G.Build(ns.view, now)
-        dirty = false
-        ResetDerived()
-        SetExtent()
-        stripDirty = true
-        -- Open on the map's date range (Range.lua), or else the last part of
-        -- the journey.
-        local range = ns.Range
-        if range and not range:IsAll() and range.from < timeline.finish then
-            SetWindow(U(math.max(range.from, timeline.start)), U(math.min(range.to, timeline.finish)))
-        else
-            SetWindow(axis.last - OPEN_SPAN, axis.last)
-        end
+-- Builds the journey when it is dirty: the level cap, the timeline and the
+-- window to open on.
+local function RebuildTimeline()
+    local now = ns.Roster:IsMe(ns.Roster:ViewEntry()) and ns.Now() or nil
+    -- The level cap: 60 on Forever and Era, 70 on the Anniversary realms (#75).
+    local ok, cap = pcall(GetMaxPlayerLevel)
+    G.CAP = ok and type(cap) == "number" and cap >= 60 and cap or 60
+    timeline = G.Build(ns.view, now)
+    dirty = false
+    ResetDerived()
+    SetExtent()
+    stripDirty = true
+    -- Open on the map's date range (Range.lua), or else the last part of
+    -- the journey.
+    local range = ns.Range
+    if range and not range:IsAll() and range.from < timeline.finish then
+        SetWindow(U(math.max(range.from, timeline.start)), U(math.min(range.to, timeline.finish)))
+    else
+        SetWindow(axis.last - OPEN_SPAN, axis.last)
     end
-    for _, tab in ipairs(ui.swapTabs) do SetTabOn(tab, tab.every == every) end
+end
 
-    local laneH, barH = Layout()
-    local w = ui.track:GetWidth()
+-- A bar per span inside the window, on its lane, with its badges.
+local function DrawBars(laneH, barH, w)
     local count = 0
     for i, slot in ipairs(LANES) do
         local y = -(i - 1) * laneH - (laneH - barH) / 2
@@ -997,7 +996,11 @@ function GearScreen:Redraw()
         bars[k]:Hide()
     end
     barCount = count
+end
 
+-- The axis: a line and a label at each mark, and the ones past the last
+-- mark hidden.
+local function DrawMarks(w)
     local marks = Marks()
     for k, m in ipairs(marks) do
         local line = AxisLine(k)
@@ -1024,7 +1027,13 @@ function GearScreen:Redraw()
         ticks[k]:Hide()
         tickLabels[k]:Hide()
     end
+end
 
+-- Flags above the lanes: each label goes in the lowest of three rows where
+-- it fits beside the labels already there (kept inside the screen), joined
+-- to its diamond by a stem. When none has room at the diamond, the label
+-- moves right in the row where it moves least, and the stem slants to it.
+local function DrawFlags(w)
     -- Flags above the lanes: each label goes in the lowest of three rows
     -- where it fits beside the labels already there (kept inside the
     -- screen), joined to its diamond by a stem. When none has room at the
@@ -1071,11 +1080,12 @@ function GearScreen:Redraw()
         flagStems[k]:Hide()
         flagPlates[k]:Hide()
     end
+end
 
-    -- Average item level across the window: a gold line over an area fading
-    -- down, a few guide lines with their values, and a diamond in the
-    -- item's colour where a blue or epic first went on: once for each item,
-    -- not again each time it was swapped back in (#137).
+-- Average item level across the window: a gold line over an area fading
+-- down, and a few guide lines with their values. Returns the sampled values
+-- and the value-to-pixel map, which the diamonds sit on.
+local function DrawCurve(w)
     local h = ui.curve:GetHeight() - 16
     local points, lowest, highest = {}, math.huge, 0
     for k = 0, CURVE_STEPS do
@@ -1139,6 +1149,12 @@ function GearScreen:Redraw()
         line:SetShown(a ~= nil and b ~= nil)
         fill:SetShown(a ~= nil and b ~= nil)
     end
+    return points, Y
+end
+
+-- A diamond in the item's colour where a blue or epic first went on: once
+-- for each item, not again each time it was swapped back in (#137).
+local function DrawDiamonds(w, points, Y)
     local diamonds, first = 0, {}
     for _, slot in ipairs(LANES) do
         for _, span in ipairs((timeline.held or timeline.kept)[slot] or {}) do
@@ -1189,8 +1205,10 @@ function GearScreen:Redraw()
         end
     end
     for k = diamonds + 1, #curveDiamonds do curveDiamonds[k]:Hide() end
+end
 
-    -- Levelling and Endgame under the parts of the axis shown.
+-- Levelling and Endgame under the parts of the axis shown.
+local function DrawPhases(w)
     local levelLo, levelHi = math.max(axis.lo, axis.first), math.min(axis.hi, G.CAP)
     ui.phaseLevel:SetShown(levelHi > levelLo)
     ui.phaseLevel:ClearAllPoints()
@@ -1199,9 +1217,11 @@ function GearScreen:Redraw()
     ui.phaseEnd:SetShown(timeline.capAt ~= nil and axis.hi > endLo)
     ui.phaseEnd:ClearAllPoints()
     ui.phaseEnd:SetPoint("TOP", ui.track, "BOTTOMLEFT", w * X((endLo + axis.hi) / 2), -22)
+end
 
-    -- The strip: the whole journey, coloured by the gear worn at each point,
-    -- with the rest dimmed around the window shown and a frame on it.
+-- The strip: the whole journey, coloured by the gear worn at each point,
+-- with the rest dimmed around the window shown and a frame on it.
+local function DrawStrip()
     local whole = axis.last - axis.first
     local strip = ui.stripInner
     local sw = strip:GetWidth()
@@ -1251,6 +1271,22 @@ function GearScreen:Redraw()
     end
     ui.stripCap:SetShown(capInside or false)
     ui.stripCapLabel:SetShown(capInside or false)
+end
+
+function GearScreen:Redraw()
+    if not (view and view:IsShown()) then return end
+    if dirty or not timeline then RebuildTimeline() end
+    for _, tab in ipairs(ui.swapTabs) do SetTabOn(tab, tab.every == every) end
+
+    local laneH, barH = Layout()
+    local w = ui.track:GetWidth()
+    DrawBars(laneH, barH, w)
+    DrawMarks(w)
+    DrawFlags(w)
+    local points, Y = DrawCurve(w)
+    DrawDiamonds(w, points, Y)
+    DrawPhases(w)
+    DrawStrip()
     self:ShowMoment()
 end
 
