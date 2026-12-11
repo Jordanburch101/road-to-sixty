@@ -283,7 +283,10 @@ check(#Range.JoinSessions({ { 100, 1000, 0 } }, 60, 1000, true) == 1, "a session
 local saved = Range.MAX_ENTRIES
 Range.MAX_ENTRIES = 3
 local many = {}
-for i = 1, 5 do many[i] = { midnight + i * DAY, midnight + i * DAY + 600 } end
+for i = 1, 5 do
+    local start = os.time({ year = 2026, month = 10, day = 22 + i, hour = 0, min = 0, sec = 0 })
+    many[i] = { start, start + 600 }
+end
 Range:SetJourney("many", many, levels)
 Range:Set("all", clock)
 Range:Set("session", clock)
@@ -291,7 +294,7 @@ local list = Range:Entries()
 check(#list == 3 and list[1][4]:find("^#3 ") ~= nil and list[3][4]:find("^#5 ") ~= nil,
     "the newest three sessions, numbered #3 to #5")
 Range:Set("date", clock)
-check(#Range:Entries() == 3 and Range:Entries()[1][1] == midnight + 3 * DAY, "the newest three days")
+check(#Range:Entries() == 3 and Range:Entries()[1][1] == many[3][1], "the newest three days")
 Range.MAX_ENTRIES = saved
 
 -- 17. Ends on the latest are named so in the key, so a new session leaves
