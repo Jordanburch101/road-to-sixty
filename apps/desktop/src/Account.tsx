@@ -7,8 +7,6 @@ import {
 import { Shell, type Tab } from "./Characters";
 import { deviceLine, folderWords, gameName, installFolder, updateWords } from "./format";
 
-const small = "h-[30px] whitespace-nowrap rounded-lg px-3 text-xs";
-
 export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => void }) {
   const pcs = useLoad(devices, [status.lastSynced]);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
@@ -65,7 +63,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                         onChange={(e) => setRenaming({ id: d.id, name: e.target.value })}
                         className="h-8 min-w-0 flex-1 rounded-lg border border-accent bg-ground px-2.5 text-sm text-text outline-none"
                       />
-                      <Button look="cream" type="submit" className="h-8 rounded-lg px-3 text-xs">
+                      <Button look="cream" type="submit" size="small">
                         Save
                       </Button>
                     </div>
@@ -95,7 +93,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                       Rename
                     </button>
                     {d.id !== status.pc && (
-                      <Button className={small} onClick={() => setAsking(d.id)}>
+                      <Button size="small" className="whitespace-nowrap" onClick={() => setAsking(d.id)}>
                         Unlink
                       </Button>
                     )}
@@ -119,7 +117,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                     <div className="flex items-baseline gap-2">
                       <span className="text-sm font-medium">{gameName(f.name)}</span>
                       {w.action === "install" ? (
-                        <Button className={`ml-auto ${small}`} onClick={act("folders", () => installAddon(f.path))}>
+                        <Button className="ml-auto whitespace-nowrap" size="small" onClick={act("folders", () => installAddon(f.path))}>
                           Install the addon
                         </Button>
                       ) : (
@@ -129,7 +127,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                     <div className="flex items-center gap-2">
                       <span className={`text-xs ${w.warn ? "text-warn" : "text-muted"}`}>{w.line}</span>
                       {w.action === "update" && (
-                        <Button className={`ml-auto ${small}`} onClick={act("folders", () => updateAddon(f.path))}>
+                        <Button className="ml-auto whitespace-nowrap" size="small" onClick={act("folders", () => updateAddon(f.path))}>
                           Update
                         </Button>
                       )}
@@ -143,7 +141,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
             );
           })}
           {problem("folders")}
-          <Button className="h-[30px] self-start rounded-lg px-3 text-xs" onClick={pickFolder}>
+          <Button size="small" className="self-start" onClick={pickFolder}>
             Add a game folder…
           </Button>
         </Section>
@@ -193,11 +191,11 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                 <span className="text-xs leading-[1.45] text-muted">{updateWords(status.update, checked)}</span>
               </div>
               {status.update.state === "ready" ? (
-                <Button className={small} onClick={act("update", installUpdate)}>
+                <Button size="small" className="whitespace-nowrap" onClick={act("update", installUpdate)}>
                   Restart now
                 </Button>
               ) : (
-                <Button className={small} onClick={act("update", async () => setChecked(await checkUpdate()))}>
+                <Button size="small" className="whitespace-nowrap" onClick={act("update", async () => setChecked(await checkUpdate()))}>
                   Check now
                 </Button>
               )}
@@ -217,7 +215,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                     <span className="text-sm font-medium">Linked to {status.linkedTo}</span>
                     <span className="text-xs leading-[1.45] text-muted">Unlink to stop syncing here.</span>
                   </div>
-                  <Button className={small} onClick={() => setAsking("this PC")}>
+                  <Button size="small" className="whitespace-nowrap" onClick={() => setAsking("this PC")}>
                     Unlink
                   </Button>
                 </>
@@ -234,7 +232,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                 <span className="text-sm font-medium">Download all my data</span>
                 <span className="text-xs leading-[1.45] text-muted">{saved ? "Saved." : "A zip with each character's newest journey."}</span>
               </div>
-              <Button className={small} onClick={act("data", async () => setSaved(await exportData()))}>
+              <Button size="small" className="whitespace-nowrap" onClick={act("data", async () => setSaved(await exportData()))}>
                 Download
               </Button>
             </Row>
@@ -261,7 +259,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                         : "Removes your account and every journey from the server. Journeys on your PCs stay."}
                     </span>
                   </div>
-                  <Button className={`${small} border-danger-line! text-danger!`} onClick={() => setAsking("delete")}>
+                  <Button size="small" className="whitespace-nowrap border-danger-line! text-danger!" onClick={() => setAsking("delete")}>
                     Delete
                   </Button>
                 </>
