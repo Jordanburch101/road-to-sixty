@@ -9,8 +9,8 @@ broken and now works. Leave out internal changes. Sections are
 ## 1.24.2
 
 ### Fixed
-- The Stats screen's comparison with your other characters draws its
-  lines whole again, instead of in broken dashes.
+- The Stats screen's comparison with your other characters now draws its
+  lines whole, instead of in broken dashes.
 
 ## 1.24.1
 

@@ -918,8 +918,8 @@ local WINDOW_ALTS = 14      -- other characters in the larger window
 local TABLE_ROW = 15
 local PAST_MINE = 5         -- levels the pane's chart runs past the shown character's highest
 local SMOOTH = 4            -- pieces each level's stretch of a curve is drawn in
-local MIN_PIECE = 4         -- shortest piece drawn, in the chart's units: the game leaves much shorter lines out,
-                            -- so the pane's small chart drew its flatter stretches as dashes
+local MIN_PIECE = 4         -- shortest piece drawn, in the chart's units: much shorter pieces, off the pixel grid,
+                            -- went missing in game, so the pane's small chart drew its flatter stretches as dashes
 
 -- What the curves can show, from the running totals every level snapshot
 -- has: field, name, a value's words, the axis's, and which way is better
