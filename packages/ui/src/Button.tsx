@@ -1,8 +1,11 @@
 import type { ButtonHTMLAttributes } from "react";
 
-type Size = "default" | "small";
+type Size = "large" | "default" | "small";
 
+// Each size sets its height, padding and text itself: a caller's own classes
+// for these would lose to Button's, as nothing merges them (#61).
 const sizes: Record<Size, string> = {
+  large: "h-10 rounded-[10px] px-3.5 text-sm",
   default: "h-9 rounded-[9px] px-3.5 text-[13px]",
   small: "h-[30px] rounded-lg px-3 text-xs",
 };

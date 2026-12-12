@@ -23,7 +23,10 @@ button, blue only for status, fog of war background).
   not a circle each, and the loop length sits on the svg as `--rts-fog-s`,
   so two fogs on one page keep their own speeds. The server's link page
   draws it from `dots.ts` without React; the website uses it with `animate`.
-  `src/Button.tsx` is the cream and outline button.
+  `src/Button.tsx` is the cream and outline button, in three sizes: `size`
+  "large" (40 px), the default (36 px) and "small" (30 px). Each sets the
+  height, padding and text itself; never pass those as classes, as a
+  caller's classes are joined, not merged, and Button's own win (#61).
 - `classes/` holds the class icons (cut from the game's UI-Classes-Circles
   by `apps/desktop/scripts/class-icons.py`), and `src/classes.ts` maps the
   game's class names (`WARRIOR`) to them for the app; the website imports

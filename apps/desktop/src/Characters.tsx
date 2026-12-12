@@ -82,11 +82,11 @@ export function Characters({ status, onTab, onOpen }: { status: Status; onTab: (
           <>
             <li className="mt-2 flex items-center gap-2 px-1">
               <h2 className="text-xs font-medium text-faint">Beta and stress test ({test.length})</h2>
-              <Button className="ml-auto h-[26px] rounded-lg px-2.5 text-xs" onClick={() => setShowTest(!showTest)}>
+              <Button size="small" className="ml-auto" onClick={() => setShowTest(!showTest)}>
                 {showTest ? "Hide" : "Show"}
               </Button>
               {!asking && (
-                <Button className="h-[26px] rounded-lg px-2.5 text-xs" onClick={() => setAsking(true)}>
+                <Button size="small" onClick={() => setAsking(true)}>
                   Remove all
                 </Button>
               )}

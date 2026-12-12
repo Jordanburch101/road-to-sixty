@@ -23,3 +23,12 @@ test("the caller's classes still join the size classes", () => {
   expect(html).toContain("ml-auto");
   expect(html).toContain("h-[30px]");
 });
+
+test("a large button sets the large height, corners and text itself", () => {
+  const html = renderToStaticMarkup(<Button size="large">Install the addon</Button>);
+  expect(html).toContain("h-10");
+  expect(html).toContain("rounded-[10px]");
+  expect(html).toContain("text-sm");
+  expect(html).not.toContain("h-9");
+  expect(html).not.toContain("text-[13px]");
+});
