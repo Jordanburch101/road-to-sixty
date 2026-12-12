@@ -44,7 +44,7 @@ export function FirstRun({ status, onDone }: { status: Status; onDone: () => voi
               <div className="flex items-baseline gap-2">
                 <span className="text-sm font-medium">{gameName(f.name)}</span>
                 {f.state === "missing" && ready ? (
-                  <Button className="ml-auto h-[30px] rounded-lg px-3 text-xs" onClick={() => install([f.path])}>
+                  <Button size="small" className="ml-auto" onClick={() => install([f.path])}>
                     Install the addon
                   </Button>
                 ) : (

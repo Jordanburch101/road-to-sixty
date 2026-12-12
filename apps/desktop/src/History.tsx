@@ -103,7 +103,7 @@ export function History({ status, character, onBack }: { status: Status; charact
                 <span className="text-sm font-medium">{when(v.createdAt, now)}</span>
                 <span className="text-xs text-muted">{versionLine(v, now)}</span>
               </div>
-              <Button className="h-[30px] rounded-lg px-3 text-xs" onClick={() => setAsking(v.id)}>
+              <Button size="small" onClick={() => setAsking(v.id)}>
                 Restore
               </Button>
             </li>
@@ -121,7 +121,7 @@ export function History({ status, character, onBack }: { status: Status; charact
                 ) : (
                   <div className="flex items-center gap-2.5 rounded-[10px] border border-line bg-panel px-3.5 py-3">
                     <span className="flex-1 text-xs text-muted">{earlierLine(e, now) || "An earlier journey"}</span>
-                    <Button className="h-[30px] rounded-lg px-3 text-xs" onClick={() => setRemoving(e.id)}>
+                    <Button size="small" onClick={() => setRemoving(e.id)}>
                       Remove
                     </Button>
                   </div>
