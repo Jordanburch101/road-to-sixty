@@ -6,6 +6,12 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 1.24.2
+
+### Fixed
+- The Stats screen's comparison with your other characters draws its
+  lines whole again, instead of in broken dashes.
+
 ## 1.24.1
 
 ### Fixed
