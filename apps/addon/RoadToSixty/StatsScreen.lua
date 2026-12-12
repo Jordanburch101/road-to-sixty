@@ -918,6 +918,8 @@ local WINDOW_ALTS = 14      -- other characters in the larger window
 local TABLE_ROW = 15
 local PAST_MINE = 5         -- levels the pane's chart runs past the shown character's highest
 local SMOOTH = 4            -- pieces each level's stretch of a curve is drawn in
+local MIN_PIECE = 4         -- shortest piece drawn, in the chart's units: the game leaves much shorter lines out,
+                            -- so the pane's small chart drew its flatter stretches as dashes
 
 -- What the curves can show, from the running totals every level snapshot
 -- has: field, name, a value's words, the axis's, and which way is better
@@ -1093,20 +1095,25 @@ local function DrawCurves(chart, series, last, level, axisWords, key)
                         pts[#pts + 1] = { X(l), Y(one.reached[l]) }
                         l = l + 1
                     end
+                    -- A piece ends only once it is MIN_PIECE long, or at
+                    -- the stretch's end, so a small chart's pieces still show.
+                    local px, py = pts[1][1], pts[1][2]
                     for i = 1, #pts - 1 do
                         local p0, p1, p2, p3 = pts[math.max(1, i - 1)], pts[i], pts[i + 1], pts[math.min(#pts, i + 2)]
-                        local px, py = p1[1], p1[2]
                         for piece = 1, SMOOTH do
                             local x, y = CurvePoint(p0, p1, p2, p3, piece / SMOOTH)
-                            n = n + 1
-                            local line = ChartLine(chart, n)
-                            line:SetDrawLayer("ARTWORK", layer)
-                            line:SetThickness(thick)
-                            line:SetStartPoint("BOTTOMLEFT", plot, px, py)
-                            line:SetEndPoint("BOTTOMLEFT", plot, x, y)
-                            line:SetColorTexture(r, g, b, a)
-                            line:Show()
-                            px, py = x, y
+                            local dx, dy = x - px, y - py
+                            if dx * dx + dy * dy >= MIN_PIECE * MIN_PIECE or (i == #pts - 1 and piece == SMOOTH) then
+                                n = n + 1
+                                local line = ChartLine(chart, n)
+                                line:SetDrawLayer("ARTWORK", layer)
+                                line:SetThickness(thick)
+                                line:SetStartPoint("BOTTOMLEFT", plot, px, py)
+                                line:SetEndPoint("BOTTOMLEFT", plot, x, y)
+                                line:SetColorTexture(r, g, b, a)
+                                line:Show()
+                                px, py = x, y
+                            end
                         end
                     end
                 else
