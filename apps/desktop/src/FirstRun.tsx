@@ -56,7 +56,7 @@ export function FirstRun({ status, onDone }: { status: Status; onDone: () => voi
           ))}
           {found && !ready && missing.length > 0 && (
             <>
-              <Button look="cream" className="h-10 w-full rounded-[10px] text-sm" onClick={() => install(missing.map((f) => f.path))}>
+              <Button look="cream" size="large" className="w-full" onClick={() => install(missing.map((f) => f.path))}>
                 Install Road to Sixty {missing[0]!.state === "missing" ? missing[0]!.latest : ""}
               </Button>
               <p className="text-xs text-faint">Puts the addon in this game's AddOns folder. It keeps itself up to date after that.</p>
@@ -82,7 +82,7 @@ export function FirstRun({ status, onDone }: { status: Status; onDone: () => voi
                   />
                 </label>
               )}
-              <Button look={status.linkCode ? "outline" : "cream"} className="h-10 w-full rounded-[10px] text-sm" onClick={() => link(name)}>
+              <Button look={status.linkCode ? "outline" : "cream"} size="large" className="w-full" onClick={() => link(name)}>
                 {status.linkCode ? "Start over" : "Link this PC"}
               </Button>
               {status.linkCode && (
@@ -103,7 +103,7 @@ export function FirstRun({ status, onDone }: { status: Status; onDone: () => voi
         <Step n={3} current={linked} title="Restart WoW once">
           <p className="text-[13px] leading-snug text-muted">So the game loads the addon and the sync folder. Your journeys stay where they are.</p>
           {linked && (
-            <Button look="cream" className="h-10 w-full rounded-[10px] text-sm" onClick={() => setStartsAtLogin(true).catch(() => {}).then(onDone)}>
+            <Button look="cream" size="large" className="w-full" onClick={() => setStartsAtLogin(true).catch(() => {}).then(onDone)}>
               Done
             </Button>
           )}

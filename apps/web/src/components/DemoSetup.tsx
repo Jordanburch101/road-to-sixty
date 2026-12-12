@@ -12,7 +12,7 @@ import { Fold, Swap } from "./DemoMotion";
 // tightens there to keep every step inside the 640 px window.
 
 const cream = (pressed: boolean) =>
-  `h-10 w-full rounded-[10px] text-sm transition-[scale,filter] duration-100 ${pressed ? "scale-[0.97] brightness-90" : ""}`;
+  `w-full transition-[scale,filter] duration-100 ${pressed ? "scale-[0.97] brightness-90" : ""}`;
 
 export function DemoSetup({ demo, shown, pressed }: { demo: Demo; shown: boolean; pressed: Target | null }) {
   const [one, two, three] = demo.steps;
@@ -32,7 +32,7 @@ export function DemoSetup({ demo, shown, pressed }: { demo: Demo; shown: boolean
           </div>
           <Fold open={!demo.installed}>
             <div className="flex flex-col gap-2.5 pt-2.5">
-              <Button data-target="install" look="cream" tabIndex={-1} className={cream(pressed === "install")}>
+              <Button data-target="install" look="cream" size="large" tabIndex={-1} className={cream(pressed === "install")}>
                 Install Road to Sixty 1.10.2
               </Button>
               <p className="text-xs text-muted">Puts the addon in this game's AddOns folder. It keeps itself up to date after that.</p>
@@ -59,7 +59,7 @@ export function DemoSetup({ demo, shown, pressed }: { demo: Demo; shown: boolean
                   <span className={`ml-px h-4 w-px bg-text ${two === "current" ? "demo-caret" : "opacity-0"}`} />
                 </div>
               </div>
-              <Button data-target="link" look="cream" tabIndex={-1} className={cream(pressed === "link")}>
+              <Button data-target="link" look="cream" size="large" tabIndex={-1} className={cream(pressed === "link")}>
                 Link this PC
               </Button>
             </div>
@@ -73,7 +73,7 @@ export function DemoSetup({ demo, shown, pressed }: { demo: Demo; shown: boolean
           <p className="mt-2.5 text-[13px] leading-snug text-muted">So the game loads the addon and the sync folder. Your journeys stay where they are.</p>
           <Fold open={three === "current"}>
             <div className="flex pt-2.5">
-              <Button data-target="done" look="cream" tabIndex={-1} className={cream(pressed === "done")}>
+              <Button data-target="done" look="cream" size="large" tabIndex={-1} className={cream(pressed === "done")}>
                 Done
               </Button>
             </div>
