@@ -45,6 +45,11 @@ So a merge to `main` that touches them is a deploy. The design is
   anything that unpacks past 32 MB.
 - `test/` holds the tests; `test/battlenet.ts` stands in for Battle.net's
   sign-in. `scripts/` holds tools to try a running server by hand.
+- `src/timeline.ts` makes the website's world timeline each night at 16:00
+  UTC, in a process of its own (`timeline-run.ts`): every player's Forever
+  characters as nameless trails, read by `runner.lua`'s `trail` mode and
+  turned into files by `timeline-files.ts` (no server calls in it), into a
+  public bucket. `TIMELINE` is `off` by default.
 
 ## Commands (from apps/server)
 
@@ -178,5 +183,20 @@ bun run dev               # port 3000, with .env copied from .env.example
 - The merge's level, time played and last played go into integer and date
   columns through `column` and `lastPlayed` (`src/worker.ts`): a value no
   column holds is kept as null, or the job would fail on every try.
+- The world timeline shows everyone but the players with a row in
+  `timeline_opt_outs` (`PATCH /v1/settings`, the app's Account screen), and
+  the Privacy page promises they are gone within a day. So each night
+  starts from the rows there now, the kept trails (`trails`) go with a
+  character or an opt-out, and every other night's files are deleted as
+  soon as `latest.json` names the new ones. A trail is kept uncut, and only
+  `timelineFiles` leaves out the last day: never publish one any other way.
+  When more than 5% of journeys can't be read the night fails and the last
+  one stays up, opted-out players in it too, so a missed
+  `TIMELINE_HEARTBEAT` needs looking at the same day.
+- The files hold a class, levels, times and places, and nothing else.
+  Anything more added to `trail` mode or `Trail` is public the next night.
+  Raise `FORMAT` when what a kept trail holds changes.
+- The timeline's bucket is its own, with keys that reach nothing else:
+  never the downloads bucket, which holds the app's installers.
 - Secrets live in Dokploy and in `.env`, which git ignores. Never put one in
   code, a test or an issue.

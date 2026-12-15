@@ -1,4 +1,4 @@
-import type { CharacterInfo, DeviceInfo, RestoreResponse, VersionInfo } from "@road-to-sixty/api";
+import type { CharacterInfo, DeviceInfo, RestoreResponse, Settings, VersionInfo } from "@road-to-sixty/api";
 import { TransactionRollbackError, and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { config } from "./config";
@@ -12,6 +12,7 @@ import { rowId } from "./ids";
 import { readableHead } from "./heads";
 import { getPackedIfThere, remove, removeAll, unpack } from "./storage";
 import { currentIds } from "./sync";
+import { inTimeline, setTimeline } from "./timeline";
 import { zip } from "./zip";
 
 const HISTORY = 100;
@@ -305,6 +306,18 @@ export const account = pcRoutes()
       }
     });
     return { ok: true };
+  })
+
+  .get("/settings", async ({ device }): Promise<Settings> => ({ timeline: await inTimeline(device!.userId) }))
+
+  .patch("/settings", async ({ device, body, set }): Promise<Settings | { error: string }> => {
+    const timeline = (body as { timeline?: unknown } | null)?.timeline;
+    if (typeof timeline !== "boolean") {
+      set.status = 400;
+      return { error: "timeline is true or false" };
+    }
+    await setTimeline(device!.userId, timeline);
+    return { timeline };
   })
 
   .get("/devices", async ({ device }): Promise<DeviceInfo[]> =>

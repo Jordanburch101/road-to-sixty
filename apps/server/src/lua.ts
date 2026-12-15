@@ -106,6 +106,21 @@ export async function runWindows(old: Uint8Array, kept: Uint8Array, limits: Limi
   }
 }
 
+// What the world timeline shows of a stored journey, as runner.lua's
+// "trail" lines (src/timeline-files.ts reads them). Under the same limits.
+export async function runTrail(head: Uint8Array, limits: Limits = LIMITS, runner = `${import.meta.dir}/runner.lua`): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "rts-trail-"));
+  try {
+    await Bun.write(join(dir, "head.lua"), head);
+    const { stdout, stderr, exitCode } = await run(["trail", join(dir, "head.lua"), join(dir, "out.txt"), String(limits.mb), String(limits.seconds)], limits, runner);
+    const [word, ...rest] = (stdout.trim().split("\n").pop() ?? "").split(" ");
+    if (word !== "trail") throw new Error(`a journey's trail couldn't be read: ${(word === "failed" ? rest.join(" ") : stderr.trim().split("\n")[0]) || `exit code ${exitCode}`}`);
+    return await Bun.file(join(dir, "out.txt")).text();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 // Whether a stamped upload continues head, a stored journey from before
 // stamps (Merge.SameJourney). An upload the merge would refuse counts as
 // the same, so the merge refuses it with its own reason.
