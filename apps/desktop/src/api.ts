@@ -1,7 +1,7 @@
 // Everything the window asks of the app. The names and shapes match
 // src-tauri/src/commands.rs, account.rs, update.rs and status.rs; the
 // server's answers are typed by @road-to-sixty/api.
-import type { CharacterInfo, DeviceInfo, RestoreResponse, VersionInfo } from "@road-to-sixty/api";
+import type { CharacterInfo, DeviceInfo, RestoreResponse, Settings, VersionInfo } from "@road-to-sixty/api";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { isEnabled } from "@tauri-apps/plugin-autostart";
@@ -68,6 +68,8 @@ export const removeCharacter = (id: number) => invoke("remove_character", { id }
 export const devices = () => invoke<DeviceInfo[]>("devices");
 export const renameDevice = (id: string, name: string) => invoke<DeviceInfo>("rename_device", { id, name });
 export const unlinkDevice = (id: string) => invoke("unlink_device", { id });
+export const settings = () => invoke<Settings>("settings");
+export const setTimeline = (on: boolean) => invoke<Settings>("set_timeline", { on });
 export const exportData = () => invoke<boolean>("export_data");
 export const deleteAccount = () => invoke("delete_account");
 

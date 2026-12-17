@@ -6,6 +6,7 @@
 --   lua5.1 runner.lua <lua dir> merge <upload> <current or ""> <out> <pc> <windows or ""> <max MB> <max seconds>
 --   lua5.1 runner.lua <lua dir> windows <old> <kept> <max MB> <max seconds>
 --   lua5.1 runner.lua <lua dir> same <head> <upload> <max MB> <max seconds>
+--   lua5.1 runner.lua <lua dir> trail <head> <out> <max MB> <max seconds>
 --
 -- merge: <upload> is the SavedVariables file a PC uploaded, <current> the
 -- character's merged journey as Parse.Write text (none for a first
@@ -23,6 +24,11 @@
 -- SavedVariables file; prints whether the upload continues it
 -- (Merge.SameJourney), after both are prepared and tidied:
 --   same yes|no
+-- trail: <head> is a stored journey; writes to <out> the little the world
+-- timeline shows of it (src/timeline-files.ts), a line each, and prints
+-- "trail". Never a name, a place's name or anyone else:
+--   class <class>    level <time> <level>    from <time>    to <time>
+--   run <continent> <time> <x> <y> <steps>
 
 local args = { ... }
 local dir, mode = args[1], args[2]
@@ -31,6 +37,8 @@ local oldPath, keptPath
 local headPath
 if mode == "windows" then
     oldPath, keptPath, maxMB, maxSeconds = args[3], args[4], args[5], args[6]
+elseif mode == "trail" then
+    headPath, outPath, maxMB, maxSeconds = args[3], args[4], args[5], args[6]
 elseif mode == "same" then
     headPath, uploadPath, maxMB, maxSeconds = args[3], args[4], args[5], args[6]
 else
@@ -175,7 +183,50 @@ local function Same()
     return "same " .. (ns.Merge.SameJourney(head, upload) and "yes" or "no")
 end
 
-local ok, result = pcall(({ windows = Windows, same = Same })[mode] or Run)
+local function Trail()
+    local read, char = Try(ns.Parse.Read, Read(headPath))
+    if not read then Fault("the stored journey can't be read: " .. tostring(char)) end
+    local bad
+    char, bad = ns.Merge.Prepare(char, "server")
+    if not char then Fault("the stored journey can't be used: " .. tostring(bad)) end
+    local function Whole(v) return type(v) == "number" and v == v and math.abs(v) < 1e11 and math.floor(v + 0.5) or nil end
+    local lines, last = {}, nil
+    local function Add(...) lines[#lines + 1] = string.format(...) end
+    if not char.seeded then
+        if type(char.class) == "string" and char.class:match("^%u+$") then Add("class %s", char.class) end
+        for level, s in pairs(char.levels or {}) do
+            if Whole(level) and type(s) == "table" and Whole(s.t) then Add("level %d %d", Whole(s.t), Whole(level)) end
+        end
+        for _, e in ipairs(char.events or {}) do
+            local t = Whole(e[1])
+            if t then
+                if (e[2] == "lvl" or e[2] == "on") and Whole(e[6]) then Add("level %d %d", t, Whole(e[6])) end
+                if e[2] == "on" then
+                    -- A crash leaves no "off": that session ended at the last thing seen in it.
+                    if last then Add("to %d", last) end
+                    Add("from %d", t)
+                elseif e[2] == "off" then
+                    Add("to %d", t)
+                end
+                last = t
+            end
+        end
+        if last then Add("to %d", last) end
+        for _, s in ipairs(char.segments or {}) do
+            if type(s) == "table" and Whole(s.c) and Whole(s.t) and Whole(s.x) and Whole(s.y) then
+                local d = type(s.d) == "string" and not s.d:find("[^%d%-,;]") and s.d or ""
+                lines[#lines + 1] = ("run %d %d %d %d "):format(Whole(s.c), Whole(s.t), Whole(s.x), Whole(s.y)) .. d
+            end
+        end
+    end
+    local file = io.open(outPath, "wb")
+    if not file then Fault("couldn't write the trail") end
+    file:write(table.concat(lines, "\n"))
+    file:close()
+    return "trail"
+end
+
+local ok, result = pcall(({ windows = Windows, same = Same, trail = Trail })[mode] or Run)
 debug.sethook()
 if ok then
     io.write(result, "\n")

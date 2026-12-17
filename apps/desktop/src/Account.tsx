@@ -2,13 +2,14 @@ import { Button } from "@road-to-sixty/ui/Button";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   checkUpdate, deleteAccount, devices, exportData, installAddon, installUpdate, isMac, pickFolder, renameDevice,
-  setAddonUpdates, setStartsAtLogin, startsAtLogin, unlink, unlinkDevice, updateAddon, useLoad, type Status,
+  setAddonUpdates, setStartsAtLogin, setTimeline, settings, startsAtLogin, unlink, unlinkDevice, updateAddon, useLoad, type Status,
 } from "./api";
 import { Shell, type Tab } from "./Characters";
 import { deviceLine, folderWords, gameName, installFolder, updateWords } from "./format";
 
 export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => void }) {
   const pcs = useLoad(devices, [status.lastSynced]);
+  const own = useLoad(settings, [status.lastSynced]);
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   // Which inline question is open: a PC's id, "this PC" or "delete".
   const [asking, setAsking] = useState<string | null>(null);
@@ -153,19 +154,14 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                 <span className="text-sm font-medium">Start at login</span>
                 <span className="text-xs leading-[1.45] text-muted">Opens hidden in the {isMac ? "menu bar" : "tray"}, so every session is backed up.</span>
               </label>
-              <button
+              <Switch
                 id="atlogin"
-                type="button"
-                role="switch"
-                aria-checked={atLogin}
+                on={atLogin}
                 onClick={act("login", async () => {
                   await setStartsAtLogin(!atLogin);
                   setAtLogin(await startsAtLogin());
                 })}
-                className={`flex h-6 w-10 shrink-0 rounded-full p-[3px] ${atLogin ? "justify-end bg-accent" : "justify-start bg-outline"}`}
-              >
-                <span className="size-[18px] rounded-full bg-cream" />
-              </button>
+              />
             </Row>
             {error?.at === "login" && <p className="px-3.5 pb-3 text-xs text-warn">Couldn't change it: {error.why}</p>}
             <Row line>
@@ -173,16 +169,7 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
                 <span className="text-sm font-medium">Keep the addon up to date</span>
                 <span className="text-xs leading-[1.45] text-muted">New versions install while WoW is closed. A developer copy is never changed.</span>
               </label>
-              <button
-                id="addonupdates"
-                type="button"
-                role="switch"
-                aria-checked={status.addonUpdates}
-                onClick={act("addon", () => setAddonUpdates(!status.addonUpdates))}
-                className={`flex h-6 w-10 shrink-0 rounded-full p-[3px] ${status.addonUpdates ? "justify-end bg-accent" : "justify-start bg-outline"}`}
-              >
-                <span className="size-[18px] rounded-full bg-cream" />
-              </button>
+              <Switch id="addonupdates" on={status.addonUpdates} onClick={act("addon", () => setAddonUpdates(!status.addonUpdates))} />
             </Row>
             {error?.at === "addon" && <p className="px-3.5 pb-3 text-xs text-warn">Couldn't change it: {error.why}</p>}
             <Row line>
@@ -227,6 +214,33 @@ export function Account({ status, onTab }: { status: Status; onTab: (t: Tab) => 
 
         <Section title="Your data">
           <Card>
+            {/* A server from before the timeline answers 404: nothing to leave yet. */}
+            {!own.error?.includes("404") && (
+              <>
+                <Row>
+                  <label htmlFor="timeline" className="flex flex-1 flex-col gap-1">
+                    <span className="text-sm font-medium">World timeline</span>
+                    <span className="text-xs leading-[1.45] text-muted">
+                      {own.error && !own.data
+                        ? `Couldn't load this: ${own.error}`
+                        : "Shows your characters' roads on the website's map of everyone, without names and a day behind. Turned off, they're gone within a day."}
+                    </span>
+                  </label>
+                  {own.data && (
+                    <Switch
+                      id="timeline"
+                      on={own.data.timeline}
+                      onClick={act("timeline", async () => {
+                        await setTimeline(!own.data!.timeline);
+                        own.reload();
+                      })}
+                    />
+                  )}
+                </Row>
+                {error?.at === "timeline" && <p className="px-3.5 pb-3 text-xs text-warn">Couldn't change it: {error.why}</p>}
+                <div className="mx-3.5 h-px bg-line-soft" />
+              </>
+            )}
             <Row>
               <div className="flex flex-1 flex-col gap-1">
                 <span className="text-sm font-medium">Download all my data</span>
@@ -284,6 +298,21 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Card({ children }: { children: ReactNode }) {
   return <div className="flex flex-col rounded-[10px] border border-line bg-panel">{children}</div>;
+}
+
+function Switch({ id, on, onClick }: { id: string; on: boolean; onClick: () => void }) {
+  return (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onClick}
+      className={`flex h-6 w-10 shrink-0 rounded-full p-[3px] ${on ? "justify-end bg-accent" : "justify-start bg-outline"}`}
+    >
+      <span className="size-[18px] rounded-full bg-cream" />
+    </button>
+  );
 }
 
 // One row of a card; line draws the divider above it.
