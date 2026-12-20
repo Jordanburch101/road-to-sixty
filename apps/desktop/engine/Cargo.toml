@@ -7,7 +7,7 @@ edition = "2024"
 base64 = "=0.23.1"
 dirs = "7.0.0"
 hex = "0.4.3"
-minisign-verify = "=0.3.0"
+minisign-verify = "=0.3.2"
 notify = "9.0.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "=1.0.157"
