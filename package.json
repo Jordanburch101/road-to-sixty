@@ -11,8 +11,8 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "playwright-core": "^1.65.2",
-    "turbo": "^2.11.13",
+    "playwright-core": "^1.66.0",
+    "turbo": "^2.11.14",
     "typescript": "^7.0.2"
   }
 }
