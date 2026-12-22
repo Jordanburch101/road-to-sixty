@@ -369,14 +369,15 @@ local function CreateMarks()
             bar:SetPoint("CENTER")
             bar:SetColorTexture(1, 0.1, 0.1)
         end
-        local label = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmallOutline")
+        local label = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         label:SetPoint("LEFT", m, "RIGHT", 2, 0)
         label:SetText(p[1])
         marks[i] = m
     end
 end
 
-local function Create()
+-- The window with its test pictures, which need nothing but the files.
+local function CreateWindow()
     frame = CreateFrame("Frame", "RoadToSixtyReliefProbe", UIParent, "BasicFrameTemplateWithInset")
     frame:SetSize(W + 24, H + TEST + 124)
     frame:SetPoint("CENTER")
@@ -396,6 +397,12 @@ local function Create()
     canvas = CreateFrame("Frame", nil, frame)
     canvas:SetSize(W, H)
     canvas:SetPoint("TOPLEFT", 12, -(TEST + 50))
+    readout = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    readout:SetPoint("TOPLEFT", canvas, "BOTTOMLEFT", 0, -6)
+    readout:SetJustifyH("LEFT")
+end
+
+local function CreateMap()
     canvas:SetClipsChildren(true)
     canvas:EnableMouse(true)
     canvas:EnableMouseWheel(true)
@@ -428,10 +435,6 @@ local function Create()
         drag = nil
         ApplyView()
     end)
-
-    readout = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    readout:SetPoint("TOPLEFT", canvas, "BOTTOMLEFT", 0, -6)
-    readout:SetJustifyH("LEFT")
 
     local last
     local function Button(text, width, onClick)
@@ -470,23 +473,49 @@ local function Create()
         ApplyView()
     end)
 
-    frame:SetScript("OnUpdate", OnUpdate)
     frame:SetScript("OnHide", function() drag, sweep = nil, nil end)
 end
 
-ns.Command("reliefprobe", "the relief map tried out: which texture formats load, and the path on it; 'sweep' times it (developer)", function(arg)
-    if not Relief() then return end
-    local first = not frame
-    if first then Create() end
-    path, built = ProjectPath(), nil
-    frame:Show()
+local mapState                  -- nil until the map is first shown, then "ready" or "broken"
+
+local function ShowMap(arg)
+    local first = not mapState
     if first then
-        if Character() then FindMe() else Go(RoadToSixtyRelief.width / 2, RoadToSixtyRelief.height / 2, 0) end
+        mapState = "broken"     -- until all of it is there
+        CreateMap()
+    end
+    path, built = ProjectPath(), nil
+    if first and Character() then
+        FindMe()
+    elseif first then
+        Go(RoadToSixtyRelief.width / 2, RoadToSixtyRelief.height / 2, 0)
     else
         ApplyView()
     end
+    mapState = "ready"
+    frame:SetScript("OnUpdate", OnUpdate)
     if arg == "sweep" then
         sweep = { t = 0, n = 0, total = 0, worst = 0, slow = 0, x = view.x, y = view.y }
+    end
+end
+
+ns.Command("reliefprobe", "the relief map tried out: which texture formats load, and the path on it; 'sweep' times it (developer)", function(arg)
+    if not frame then CreateWindow() end
+    frame:Show()
+    -- The pictures above answer the first question by themselves, so nothing
+    -- that goes wrong with the map may take them away.
+    if mapState == "broken" then
+        ns.Print("The map part failed before: type /reload to try it again.")
+    elseif Relief() then
+        local ok, err = pcall(ShowMap, arg)
+        if not ok then
+            mapState = "broken"
+            frame:SetScript("OnUpdate", nil)
+            readout:SetText("The map part failed: " .. tostring(err))
+            ns.Print("Relief probe, map part: " .. tostring(err))
+        end
+    else
+        readout:SetText("The map needs the data addon, which did not load (see chat). The pictures above don't.")
     end
 end)
 
