@@ -11,6 +11,8 @@ broken and now works. Leave out internal changes. Sections are
 ### Fixed
 - The Stats screen's comparison with your other characters now draws its
   lines whole, instead of in broken dashes.
+- Endgame now starts at the moment you reached level 60, the same as
+  Level 60 in the Levels menus. Before, it could start a little later.
 
 ## 1.24.1
 
