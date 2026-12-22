@@ -478,6 +478,10 @@ local function SetupWorld(worldLayer)
     -- The view's limits and how far out it zooms: the world map, unless the
     -- Cosmic map holds it (Cosmic.lua).
     state.area, state.minZoom = { 0, 0, W, H }, 1
+    --@debug@
+    -- The painted relief map in place of all of it (/rts reliefmap, #283).
+    if ns.ReliefProbe and ns.ReliefProbe.on then return ns.ReliefProbe:Setup(state, worldLayer) end
+    --@end-debug@
     local cosmic = ns.Cosmic:Available(world)
     AddArt(worldLayer, world, 0, 0, W, H, cosmic and ns.Gaps.Mask(worldLayer, ns.Gaps.FEATHER, 0, 0, W, H))
 
@@ -608,6 +612,10 @@ local function BuildPoints(paths)
         previous = path
     end
     state.boats, state.seaTrips = boats, seaTrips
+    --@debug@
+    -- Sea courses are drawn for the world map's art, not the relief's sea.
+    if ns.ReliefProbe and ns.ReliefProbe.on then state.seaTrips = {} end
+    --@end-debug@
 
     local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
     for i = 1, n do
@@ -1007,6 +1015,10 @@ end
 -- so is an older journey of the same character (the same GUID before the
 -- stamp's start), which an erase leaves behind (Core.lua's ResetCharacter).
 DETAIL.Cache = function()
+    --@debug@
+    -- Lines merged on the relief's leaning ground must not be saved over the map's own.
+    if ns.ReliefProbe and ns.ReliefProbe.on then return nil end
+    --@end-debug@
     local id = ns.view and ns.view.journeyId
     if type(id) ~= "string" or not ns.Range:IsAll() then return nil end
     RoadToSixtyCache = type(RoadToSixtyCache) == "table" and RoadToSixtyCache or {}
@@ -2822,6 +2834,9 @@ local function ApplyView()
     ns.KillMarks:SetZoom(z)
     ns.Islands:SetZoom(z, ns.db.terrain and Fade(tz, TERRAIN_FADE) or 0)
     ns.Cosmic:SetZoom(z, ViewArea(0))
+    --@debug@
+    if ns.ReliefProbe and ns.ReliefProbe.on then ns.ReliefProbe:Update(ViewArea(0)) end
+    --@end-debug@
     if not ns.db.terrain and z >= zoneView.FADE[1] then
         zoneView:SetZoom(z)
         zoneView:Update(ViewArea(0))

@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Road to Sixty: Relief map
+## Notes: The painted relief map, for Road to Sixty to draw journeys on
+## Author: Jordan
+## Version: 0.0.1
+## LoadOnDemand: 1
+
+ReliefData.lua
+Relief.lua

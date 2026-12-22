@@ -99,4 +99,5 @@ GearSwatch.lua
 BGProbe.lua
 LineProbe.lua
 PerfLog.lua
+ReliefProbe.lua
 #@end-debug@
