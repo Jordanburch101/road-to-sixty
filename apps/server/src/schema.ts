@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { bigint, bigserial, boolean, index, integer, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, customType, index, integer, pgTable, primaryKey, text, timestamp, unique } from "drizzle-orm/pg-core";
 import { user } from "./auth-schema";
 
 export * from "./auth-schema";
@@ -117,3 +117,24 @@ export const jobs = pgTable("jobs", {
   index("jobs_version").on(t.versionId),
   index("jobs_character").on(t.characterId),
 ]);
+
+// Players who keep their characters out of the world timeline (the app's
+// Account screen). Everyone else is in it, so a row is a no.
+export const timelineOptOuts = pgTable("timeline_opt_outs", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
+
+// Each character's trail for the world timeline (src/timeline-files.ts),
+// compressed, so a night reads only the journeys that changed. It is made
+// from the version versionId by the code of that format, isn't cut at a
+// day old yet, and so never leaves the server as it is. Goes with its
+// character, and when its player leaves the timeline.
+export const trails = pgTable("trails", {
+  characterId: bigint("character_id", { mode: "number" }).primaryKey().references(() => characters.id, { onDelete: "cascade" }),
+  versionId: bigint("version_id", { mode: "number" }).notNull(),
+  format: integer("format").notNull(),
+  data: bytea("data").notNull(),
+});

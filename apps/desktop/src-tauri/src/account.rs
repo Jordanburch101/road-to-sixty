@@ -103,6 +103,19 @@ pub async fn unlink_device(account: State<'_, Account>, id: String) -> Result<Va
     account.call("DELETE", path, None).await
 }
 
+/// The player's own choices, the same on every PC (packages/api's Settings).
+#[tauri::command]
+pub async fn settings(account: State<'_, Account>) -> Result<Value, String> {
+    account.call("GET", "/v1/settings".into(), None).await
+}
+
+/// Puts the player's characters in the website's world timeline, or takes
+/// them out of it.
+#[tauri::command]
+pub async fn set_timeline(account: State<'_, Account>, on: bool) -> Result<Value, String> {
+    account.call("PATCH", "/v1/settings".into(), Some(json!({ "timeline": on }))).await
+}
+
 /// Asks where to save, then saves every character's journey there as a
 /// zip. False when the player cancelled.
 #[tauri::command]

@@ -171,6 +171,8 @@ fn main() {
             account::devices,
             account::rename_device,
             account::unlink_device,
+            account::settings,
+            account::set_timeline,
             account::export_data,
             account::delete_account,
             commands::set_paused,

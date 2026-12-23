@@ -14,7 +14,7 @@ const MAX_STEPS = 1000;
 // good, and only a database edit by hand got it going again. The play only
 // the lost file held is gone from the server; the PCs that played it send
 // it again with their next upload of that character.
-export async function readableHead(userId: string, head: Version): Promise<{ id: number; journey: Uint8Array } | null> {
+export async function readableHead(userId: string, head: Pick<Version, "id" | "characterId" | "fingerprint">): Promise<{ id: number; journey: Uint8Array } | null> {
   const packed = await getPackedIfThere(userId, head.fingerprint);
   if (packed) return { id: head.id, journey: unpack(packed) };
   console.error(`character ${head.characterId}: its head, version ${head.id}, has no file in storage; building on an earlier one`);

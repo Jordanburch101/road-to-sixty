@@ -101,6 +101,14 @@ export type RestoreResponse = { version: number };
 // DELETE /v1/characters/:id removes one journey from the backup: { ok: true },
 // 404 if it isn't this player's, 409 while its latest upload is being merged.
 
+// GET /v1/settings, and PATCH with the same shape to change it: the
+// player's own choices, for every PC. A server from before it answers 404.
+export type Settings = {
+  // Whether their characters are in the world timeline on the website,
+  // without names. True until they say otherwise; out by the next night's.
+  timeline: boolean;
+};
+
 // GET /v1/devices: the player's linked PCs, most recently seen first.
 // PATCH /v1/devices/:id, body { name }, renames one; DELETE unlinks it.
 export type DeviceInfo = {
