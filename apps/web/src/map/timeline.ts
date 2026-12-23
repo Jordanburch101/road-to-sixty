@@ -54,7 +54,7 @@ async function start() {
   finding.catch(() => {});      // (met below, with the art on its way until then)
 
   // The land first, live behind the bar; the characters join it once they are all there.
-  const { world, whole } = await openLand(ART);
+  const { world, lifted } = await openLand(ART);
   const canvas = $<HTMLCanvasElement>("map"), shown = createVeil();
   let moved = () => {};
   const stage = createStage(canvas, world, ART, shown.layer, () => moved());
@@ -69,7 +69,7 @@ async function start() {
     loader.land();
   });
 
-  await whole;
+  await lifted;
   const night = await finding, { saved, all } = await reader.read(world, night, drawn), end = saved.until * saved.tick;
   const icons = Object.fromEntries(Object.keys(CLASSES).map((key) => {
     const icon = new Image();

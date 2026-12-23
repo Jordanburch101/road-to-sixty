@@ -30,7 +30,7 @@ test("the light file and every patch make the whole trails again, point for poin
   expect(PATCH_YARDS).toBe(PATCH);
   const { all, few, asked, saved, names } = await loaded(-1e6, -1e6, 1e6, 1e6);
   expect(asked.sort()).toEqual(names.filter((n) => !n.startsWith("9_")).sort());
-  const whole = decode(world, { ...saved, characters: trails });
+  const whole = decode(world, { ...saved, steps: undefined, characters: trails });
   all.forEach((c, n) => {
     expect(c.t.length).toBeGreaterThan(few[n]! * 2);
     for (const key of ["t", "x", "y", "starts", "bands", "boxes"] as const) expect([...c[key]]).toEqual([...whole[n]![key]]);

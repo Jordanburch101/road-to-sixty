@@ -44,7 +44,8 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   font is the game's, Friz Quadrata (`font.ts`): its file is with the art
   and never in the repo.
 - `files.ts` reads the timeline's nightly files, and `reader.ts` does it in
-  a worker.
+  a worker. `columns.ts` is how the roads in them are written: every
+  step in three columns, much smaller zipped than as text.
 
 ## Rules that bite
 
@@ -64,6 +65,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - Everything the map loads must be of a kind Cloudflare keeps by itself
   (`.bin`, `.webp`, `.js`, not `.pmtiles`), and never parts of one large
   file: Chrome asks for those one after another, or keeps none of them.
+- A file the page asks for early (a preload) is read with `arrayBuffer()` or
+  its stream, never `blob()`: Chrome fails that while the file is still on
+  its way. It never shows locally, where files are there at once.
 - Draw pictures through `pictures.ts`. Drawn straight from an `<img>` or an
   ImageBitmap, Chrome took 8 ms a picture, against 0.05 ms from a canvas.
   The ground is on a canvas of its own so that the sea and sky can move
