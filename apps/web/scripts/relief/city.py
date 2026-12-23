@@ -94,7 +94,7 @@ ROCK = [dict(groups=r"(^|_)(bigass01|crypt|firstroomcrypt|goinginstair|turndowst
 HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2, 0.18, 0.16))]
 # The Undercity under Lordaeron's ruins: a steep pit in its own rock down to it, its cut-away picture set in, the ruins and
 # the lake gone where they lay over it and standing round the edge
-PIT = [dict(groups=r".", without=r"ffroute|sewerent", below=-20.0, plane=-108.0, ground=True, slice=8, rise=5.0, bare=True, rock_all=True, rock_size=66.0, cap=(0.2, 0.18, 0.16),
+PIT = [dict(groups=r".", without=r"ffroute|sewerent", way=True, below=-20.0, plane=-108.0, ground=True, slice=8, rise=5.0, bare=True, rock_all=True, rock_size=66.0, cap=(0.2, 0.18, 0.16),
             rock=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/rock/jlo_udercity_rock.png").as_posix())]
 CITIES = [
     # torchlit (Jordan's pick of three): its lanterns up and the even light down. It is not on the map by itself: ironhill, which
@@ -104,9 +104,10 @@ CITIES = [
          wet=False, look=dict(roof_shade=0), render=dict(holes=0)),
     dict(name="undercity", continent=0, model="20736_set0.obj", cut=True, part=True,     # (not on the map by itself: underpit sets it into the ground)
          halo=(0.45, 1.0, 0.12),
-         look=dict(also=["ffroute"], climbs=["sewerent", "ffroute"], liquids=0, slime_lamp=3000)),          # its canals' slime is in the model itself, under plain water
+         look=dict(also=["ffroute"], climbs=["sewerent", "ffroute"], back=True, liquids=0, slime_lamp=3000, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),     # (torchlit, as Ironforge is)
+                  # its canals' slime is in the model itself, under plain water
     dict(name="underpit", continent=0, model="20736_set0.obj", rect=(30.2, 28.0, 2.2, 2.1), height=62, north=0.25, high=500, px=2048, open=PIT, set_in="undercity",
-         clip=True, halo=(0.22, 0.5, 0.06),         # (its glow at half: down in the pit it lit everything green)
+         clip="edge", halo=(0.22, 0.5, 0.06),         # (its glow at half: down in the pit it lit everything green)
          wet=False, look=dict(roof_shade=0), render=dict(holes=0)),
     dict(name="stormwind", continent=0, model="21138_set0.obj", rect=(29.2, 46.8, 2.55, 2.35), height=102,     # harbour to gate
          open=[KEEP, STREETS], px=2048, wet=False, look=dict(roof_shade=0),      # (so many roofs off: their shade would lie on every street)
@@ -395,12 +396,13 @@ def render(c):
             if halo: on = glowing(on, px, halo)
             at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
             ca = Image.new("L", rgb.size, 0); ca.paste(ci.getchannel("A"), at)
-            if c.get("clip"):
+            if c.get("clip"):               # ("edge": only its edge)
                 # what runs on past the pit's walls is under the ground there (the Undercity's sewer lay over the hill)
-                r_ = 2 * int(16 * px / 1024) + 1
-                pit = Image.fromarray(alpha).point(lambda q: 255 if q > 128 else 0).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.GaussianBlur(px / 1024))
-                ca = Image.fromarray(np.minimum(np.asarray(ca), np.asarray(pit)))
-                ci.putalpha(ca.crop((*at, at[0] + ci.width, at[1] + ci.height)))
+                if c["clip"] != "edge":
+                    r_ = 2 * int(16 * px / 1024) + 1
+                    pit = Image.fromarray(alpha).point(lambda q: 255 if q > 128 else 0).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.GaussianBlur(px / 1024))
+                    ca = Image.fromarray(np.minimum(np.asarray(ca), np.asarray(pit)))
+                    ci.putalpha(ca.crop((*at, at[0] + ci.width, at[1] + ci.height)))
                 # the pit's edge in one line: it went by the ground's cells, in steps, with scraps of what stood by it. Only the
                 # largest piece, evened over a few yards, soft at the very edge
                 k_ = 8; whole = np.asarray(Image.fromarray(np.maximum(alpha, np.asarray(ca))).resize((W_ // k_, H_ // k_), Image.BOX)) > 100

@@ -1213,11 +1213,20 @@ if CITY.get("open") and CITY_AT:
         if z_.get("model"):                       # one of a city's many models, with yards of its own
             if z_["model"] not in CITY_PARTS: print("open: not placed", z_["model"]); continue
             Mc = np.array(CITY_PARTS[z_["model"]]); Mi = np.linalg.inv(Mc)
-        plane_ = float((Mc @ np.array([0, 0, z_["plane"], 1]))[2]); floors, tris, taken, lit_ = [], {}, 0, []
+        plane_ = float((Mc @ np.array([0, 0, z_["plane"], 1]))[2]); floors, tris, taken, lit_, way_ = [], {}, 0, [], []
         if z_.get("without"):
             # rooms left out: inside a sliced mountain their tops would stand out of it
             for o in [o_ for o_ in pieces_o if not o_.get("opened") and re.search(z_["without"], re.sub(r"\.\d+$", "", o_.data.name.lower()))]:
                 bb_ = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]); lo_b, hi_b = bb_.min(0) - 1, bb_.max(0) + 1
+                if z_.get("way"):
+                    # a way out of the city, open in its own picture as it climbs (CITY["back"]): the ground is opened along it, down to
+                    # the tops of its cut walls, so less and less until it comes out
+                    me_ = o.data; me_.calc_loop_triangles(); vi = np.empty(len(me_.loop_triangles) * 3, np.int64); me_.loop_triangles.foreach_get("vertices", vi)
+                    co = np.empty(len(me_.vertices) * 3); me_.vertices.foreach_get("co", co); Mw = np.array(o.matrix_world); way_.append((co.reshape(-1, 3) @ Mw[:3, :3].T + Mw[:3, 3])[vi.reshape(-1, 3)])
+                    for p_o in props_o:                                  # (what stands in it too, and is in the city's own picture)
+                        m_ = np.array([p_o.matrix_world @ Vector(b) for b in p_o.bound_box]).mean(0)
+                        if (m_ > lo_b - 4).all() and (m_ < hi_b + 4).all(): p_o.hide_render = True
+                    ghosts.append(o); o["city"] = 3; o["opened"] = 1; continue
                 if z_.get("below") is not None and (hi_b[2] - 1 - Mc[2, 3]) / np.linalg.det(Mc[:3, :3]) ** (1 / 3) > z_["below"]: continue      # (what shows above the ground stays)
                 for p_o in props_o:
                     m_ = np.array([p_o.matrix_world @ Vector(b) for b in p_o.bound_box]).mean(0)
@@ -1312,7 +1321,7 @@ if CITY.get("open") and CITY_AT:
         wall_strips(tris_c, {}, plane_, None, to_cam, float(z_.get("wide", 1.6)), tuple(z_.get("cap", (0.60, 0.56, 0.50))), 0.0)
         inside_ += [o for o in scene.objects if o not in had_]
         # what stood on the floors and roofs taken off, over the zone's own plan
-        allt = np.concatenate([t for t, _ in tris.values()]); cs_ = 3.0; ox, oy = allt[:, :, 0].min() - 9, allt[:, :, 1].min() - 9
+        allt = np.concatenate([t for t, _ in tris.values()] + way_); cs_ = 3.0; ox, oy = allt[:, :, 0].min() - 9, allt[:, :, 1].min() - 9
         plan = np.zeros((int((allt[:, :, 1].max() - oy) / cs_) + 6, int((allt[:, :, 0].max() - ox) / cs_) + 6), bool)
         def cells(P):
             return np.clip(((P[:, 1] - oy) / cs_).astype(int), 0, plan.shape[0] - 1), np.clip(((P[:, 0] - ox) / cs_).astype(int), 0, plan.shape[1] - 1)
@@ -1426,7 +1435,20 @@ if CITY.get("open") and CITY_AT:
                 if z_.get("rise"):
                     # a pit's walls are steep, but for its south one: the tilted view must see over that, or the ground in front hid
                     # the rooms along it (they were drawn over the lake)
-                    up_ = np.where(far_ <= float(z_["slice"]), 0.0, 1e6); st_, ea_ = float(z_["rise"]) * cs_, 1.2 * cs_
+                    up_ = np.where(far_ <= float(z_["slice"]), 0.0, 1e6)
+                    if way_:
+                        # how high the way's floor is at each spot (the lowest there: over it are its roof and the rock), and round it
+                        W_ = np.concatenate(way_); n_w = np.cross(W_[:, 1] - W_[:, 0], W_[:, 2] - W_[:, 0]); Q_ = across(W_[np.abs(n_w[:, 2]) > 0.7 * np.maximum(np.linalg.norm(n_w, axis=1), 1e-9)])
+                        run_ = np.full(plan.shape, np.inf); np.minimum.at(run_, cells(Q_), Q_[:, 2]); run_ = np.pad(run_, 200, constant_values=np.inf)
+                        for k_ in range(int(np.ceil(float(z_["slice"]) / cs_)) + 1):
+                            p_ = np.pad(run_, 1, constant_values=np.inf); near_ = np.minimum.reduce([p_[1:-1, :-2], p_[1:-1, 2:], p_[:-2, 1:-1], p_[2:, 1:-1]]); run_ = np.where(np.isinf(run_), near_, run_)
+                        own_w = np.isfinite(run_); rooms_ = np.zeros_like(own_w); rooms_[200:-200, 200:-200][cells(across(np.concatenate([t for t, _ in tris.values()])))] = True
+                        # (out past the city's own rooms only the way is cut: what it winds round was dug out as deep as they are)
+                        up_[:, :np.flatnonzero(rooms_.any(0))[0] - 3] = 1e6; up_[:, np.flatnonzero(rooms_.any(0))[-1] + 4:] = np.where(far_[:, np.flatnonzero(rooms_.any(0))[-1] + 4:] <= float(z_["slice"]), 0.0, 1e6)
+                        on_w = np.clip((W_[:, :, 0].max() - (ox + (np.arange(run_.shape[1]) - 199.5) * cs_)) / 150.0, 0, 1); on_w = (on_w * on_w * (3 - 2 * on_w))[None, :]      # (as its picture is lifted)
+                        up_ = np.where(own_w & ~rooms_, np.maximum(run_ + float(z_.get("walls", 14.0)) - plane_, 0.0) * on_w, up_)
+                        print("open: a way", int(own_w.sum()), "cells, its floor from", round(float(run_[own_w].min())), "to", round(float(run_[own_w].max())), "the cut at", round(plane_))
+                    st_, ea_ = float(z_["rise"]) * cs_, 1.2 * cs_
                     for _ in range(200):
                         p_ = np.pad(up_, 1, constant_values=1e6)
                         up_ = np.minimum.reduce([up_, p_[1:-1, :-2] + st_, p_[1:-1, 2:] + st_, p_[:-2, 1:-1] + st_, p_[2:, 1:-1] + ea_,
@@ -1604,9 +1626,16 @@ if CITY.get("cut"):
             """How far a thing standing in the way goes down with it: 0 for anything not in it."""
             _, i_, d_ = ground_.find((q[0], q[1], 0))
             return float(let_down(np.array([q]))[0]) if d_ < 14 and abs(q[2] - steps[i_][2]) < 25 else 0.0
+        climbs_ = {o.name for o in climbing}
         print("let down to the main floor:", len(climbing), "pieces, from up to", round(float(steps[:, 2].max() - level), 1), "yards over it")
     else:
         def beside(q): return 0.0
+        climbs_ = set()
+    # opened, it is put back where it was (CITY["back"]): it climbs in the picture as it does in the game, up to its mouth
+    back_ = bool(CITY.get("back")) and bool(climbs_)
+    def lifted(P):
+        """How far up it goes back: from nothing where it leaves the city (there it would lie over the halls) to all of it 150 yards on."""
+        on_ = np.clip((steps[:, 0].max() - P[:, 0]) / 150.0, 0, 1); return let_down(P) * on_ * on_ * (3 - 2 * on_)
 
     # the baked light, by place: each corner takes its own (corners shared by faces lit apart, their mean); eased so the
     # dim halls read and the brightest spots keep their colour
@@ -1699,12 +1728,17 @@ if CITY.get("cut"):
         bm.to_mesh(me_); bm.free()
         co = np.empty(len(me_.vertices) * 3); me_.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
         if not len(co): continue
-        co[:, 2] = drawn(co[:, 2]); co[:, 1] += slid(co[:, 2]); me_.vertices.foreach_set("co", co.reshape(-1)); me_.update(); ext.append(co)
+        up_b = lifted(co) if back_ and o.name in climbs_ else 0.0
+        co[:, 2] = drawn(co[:, 2]); co[:, 1] += slid(co[:, 2]); co[:, 2] += up_b; me_.vertices.foreach_set("co", co.reshape(-1)); me_.update(); ext.append(co)
     # The walls given their thickness (the model's are sheets): along each wall's cut a pale strip of stone, CITY["wall"]
     # yards wide, away from its room. The far walls are cut at the plane; the near ones, turned away and gone, come back
     # as a low kerb with its outer face, so a room is closed all round and still open to the eye.
     wide, kerb = float(CITY.get("wall", 1.6)), level + float(CITY.get("kerb", 3.0))
-    wall_strips({k: (v[1], v[2]) for k, v in pieces.items()}, roofless, plane, kerb, to_cam, wide)
+    wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide)
+    if back_:
+        was_ = set(scene.objects); wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if k in climbs_}, roofless, plane, kerb, to_cam, wide)
+        for o in [o for o in scene.objects if o not in was_]:
+            co = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3); co[:, 2] += lifted(co); o.data.vertices.foreach_set("co", co.reshape(-1)); o.data.update()
     if bake is not None: print("baked light matched on", hits, "of", tot, "corners")
     print("faces turned away removed:", gone_n)
     props_gone = 0
@@ -1722,7 +1756,7 @@ if CITY.get("cut"):
             for m in o.data.materials: lit(m, True)
         base = o.matrix_world.translation.z
         to = float(drawn(base))
-        o.matrix_world = Matrix.Translation((0, float(slid(to)), to - base)) @ o.matrix_world
+        o.matrix_world = Matrix.Translation((0, float(slid(to)), to - base + (float(lifted(mid[None])[0]) if back_ and fall_ else 0))) @ o.matrix_world
     print("props over the cut:", props_gone)
 
     # its liquids (wmowater.py's, in the block's water): in the city's footprint, over their own beds; deep lava is in
@@ -1823,23 +1857,23 @@ if CITY.get("cut"):
                 for i_ in range(k + 1):
                     for j_ in range(k + 1 - i_):
                         q = tri[0] + (tri[1] - tri[0]) * i_ / k + (tri[2] - tri[0]) * j_ / k
-                        s_ = spots.setdefault((int(q[0] // step_), int(q[1] // step_)), [0, np.zeros(3)]); s_[0] += 1; s_[1] += q
+                        s_ = spots.setdefault((int(q[0] // step_), int(q[1] // step_), back_ and o.name in climbs_), [0, np.zeros(3)]); s_[0] += 1; s_[1] += q
         full = np.percentile([s[0] for s in spots.values()], 80) if spots else 1
-        for n_s, tot_ in spots.values():
+        for (_, _, climbs_up), (n_s, tot_) in spots.items():
             if n_s < 0.12 * full: continue
             q = tot_ / n_s; z_ = float(drawn(q[2]))
             ld = bpy.data.lights.new("slime", "POINT"); ld.energy = float(CITY["slime_lamp"]) * min(1.0, n_s / full)
             ld.color = CITY.get("slime_colour", (0.30, 1.0, 0.06)); ld.shadow_soft_size = 4.0
-            lo = bpy.data.objects.new("slime", ld); lo.location = (q[0], q[1] + float(slid(z_)), max(z_, level - 6) + 9.0); lo.visible_camera = False; lo.visible_glossy = False
+            lo = bpy.data.objects.new("slime", ld); lo.location = (q[0], q[1] + float(slid(z_)), max(z_, level - 6) + 9.0 + (float(lifted(q[None])[0]) if climbs_up else 0.0)); lo.visible_camera = False; lo.visible_glossy = False
             scene.collection.objects.link(lo)
         print("slime lights:", len(spots))
     lit_n = 0
     for p_ in globals().get("city_lamps", []):
-        p_ = (p_[0], p_[1], p_[2] - beside(p_))
+        fall_ = beside(p_); p_ = (p_[0], p_[1], p_[2] - fall_)
         if p_[2] > plane + 4: continue
         ld = bpy.data.lights.new("lamp", "POINT"); ld.energy = float(CITY.get("lamp", 250.0))
         ld.color = CITY.get("lamp_colour", (1.0, 0.62, 0.3)); ld.shadow_soft_size = 0.6
-        lo = bpy.data.objects.new("lamp", ld); z_ = float(drawn(p_[2])); lo.location = (p_[0], p_[1] + float(slid(z_)), z_); scene.collection.objects.link(lo); lit_n += 1
+        lo = bpy.data.objects.new("lamp", ld); z_ = float(drawn(p_[2])); lo.location = (p_[0], p_[1] + float(slid(z_)), z_ + (float(lifted(np.array([p_]))[0]) if back_ and fall_ else 0)); scene.collection.objects.link(lo); lit_n += 1
     print("lamps:", lit_n)
     # the view drawn in to the city itself (its corners as the tilted camera sees them), so its pixels all go on it
     allp = np.concatenate(ext); edge_ = 24.0

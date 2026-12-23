@@ -16,6 +16,9 @@ import numpy as np
 TILE = 1600 / 3
 # what a model's name says it is, the first that fits: kind, reach in yards, strength
 KINDS = [
+    # the Forsaken's: amber panes in iron, and chandeliers of burning slime (before the next, whose "dead" is in their names)
+    (r"undead_?torch|undead\w*(lantern|lamp)", "lamp", 17, .8),
+    (r"undead\w*chandelier", "green", 17, .7),
     (r"dead|unlit|empty|holder|firewood|fireworks?|firefl|firepole|campfirelog|burnt|ashes|lamp+ostbroken|(tree|bush|pine)\d|fire(ant|hawk|elemental)|candy|torchbug|stump", None, 0, 0),
     (r"(brazier|torch|fire\w*)purple", "purple", 20, .85),
     (r"(brazier|torch)\w*green", "green", 17, .8),
@@ -197,6 +200,8 @@ def slopes(table, lean, path):
 
 # close-ups that open the ground itself: what stood on it there is gone while they show, and its lights with it
 PITS = ("underpit",)
+# where a way out of such a city climbs to the surface: x, y, x, y on the grid. Its lamps are the city's however near the top
+WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
 
 def opened(folder, city):
@@ -236,9 +241,12 @@ def gathered(export, table, lean, continents, cities=(), grown=()):
         dx, dy = continents[c]["dx"], continents[c]["dy"]
         for kind, x, y, z, reach, strong, indoors in found:
             x, y = x + dx, y + dy; i, j = int(x * lean["steps"]), int(y * lean["steps"])
+            way = indoors and c == "0" and any(c_["name"] in WAYS and WAYS[c_["name"]][0] < x < WAYS[c_["name"]][2] and WAYS[c_["name"]][1] < y < WAYS[c_["name"]][3] for c_ in cities)
+            if way:                                      # (its last stretch is drawn lower, down to the halls' floor: lifted() in blend_render.py)
+                on = min(1, max(0, (WAYS["underpit"][2] - x) * TILE / 150)); z = -53 + (z + 53) * on * on * (3 - 2 * on)
             if not (0 <= i < table.shape[1] and 0 <= j < table.shape[0]):
                 continue
-            if z < table[max(0, j - 1):j + 2, max(0, i - 1):i + 2].min() - 14:
+            if way or z < table[max(0, j - 1):j + 2, max(0, i - 1):i + 2].min() - 14:
                 v = (y - z * lean["rise"]) * lean["cos"]; under += 1
                 for c_ in cities:                        # (in 512 px a tile, as cities.json has them)
                     if c_["x"] < x * 512 < c_["x"] + c_["w"] and c_["y"] < v * 512 < c_["y"] + c_["h"]:
