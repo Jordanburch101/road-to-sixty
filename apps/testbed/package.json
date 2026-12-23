@@ -1,0 +1,8 @@
+{
+  "name": "@road-to-sixty/testbed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
