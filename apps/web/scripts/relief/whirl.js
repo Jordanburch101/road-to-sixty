@@ -8,23 +8,17 @@
 const WHIRL = { x: 29300, y: 15700, r: 1950 };                         // the eye and the funnel's radius, in the viewer's picture pixels
 const WHIRL_LOOK = { speed: 1, depth: 1, waves: 1, foam: 1.12, storm: 1, glow: .3 };
 
-// How the Maelstrom comes to be, from calm sea (p = 0) to all of it (p = 1), over WHIRL_OPENS milliseconds. grown: its size; seen: how much of
-// its water shows; from: only the water further out than this; hue: its own colour, over the sea's; depth: the hole's; mist: how
-// thick the storm lies, which gathers where it is and is never wound in; turn: seconds its water is behind, so that it races
-// round at first and settles; struck: when the first lightning falls. All of p = 1 is the Maelstrom as it always is
-const WHIRL_OPENS = 7000;
-const WHIRL_OPENINGS = {
-  // a dimple in the calm sea that spins open, and the storm gathers over it
-  opens: { struck: .90, at: (p, on, sink) => ({ grown: .14 + .86 * on(0, .74), seen: on(0, .12), from: -9, hue: on(.02, .5), depth: sink(.10, .66), mist: on(.42, .97), turn: 16 * (1 - p) ** 3 }) },
-  // foam from far out runs in along the spiral until it meets, and the middle gives way
-  drawn: { struck: .95, at: (p, on, sink) => ({ grown: 1, seen: on(0, .10), from: p < .56 ? 2.7 - 3.9 * on(0, .56) : -9, hue: on(.30, .72), depth: sink(.44, .86), mist: on(.55, 1), turn: 22 * (1 - p) ** 3 }) },
-  // the storm gathers over a calm sea, lightning strikes, and the sea falls in under it
-  struck: { struck: .46, at: (p, on, sink) => ({ grown: .22 + .78 * on(.46, .86), seen: on(.46, .54), from: -9, hue: on(.46, .72), depth: sink(.47, .84), mist: on(0, .42), turn: 15 * (1 - on(.40, 1)) ** 2 }) },
-};
+// How the Maelstrom comes to be, from calm sea (p = 0) to all of it (p = 1), over WHIRL_OPENS milliseconds: foam from far out runs in
+// along the spiral until it meets, the middle gives way, and the storm gathers over it. seen: how much of its water shows; from:
+// only the water further out than this; hue: its own colour, over the sea's; depth: the hole's; mist: how thick the storm
+// lies, which gathers where it is and is never wound in; turn: seconds its water is behind, so that it races round at first
+// and settles. All of p = 1 is the Maelstrom as it always is
+const WHIRL_OPENS = 7000, WHIRL_STRUCK = .95;                           // (and when the first lightning falls)
 function whirlOpening(p) {
+  if (p >= 1) return { seen: 1, from: -9, hue: 1, depth: 1, mist: 1, turn: 0 };
   const on = (a, b) => { const v = Math.max(0, Math.min(1, (p - a) / (b - a))); return v * v * (3 - 2 * v); };
-  const sink = (a, b) => on(a, b) + .14 * Math.sin(Math.PI * on(a + (b - a) * .55, Math.min(1, b + .14)));        // (a little too deep, and back)
-  return p >= 1 ? { grown: 1, seen: 1, from: -9, hue: 1, depth: 1, mist: 1, turn: 0 } : WHIRL_OPENINGS[WHIRL_LOOK.opening || "opens"].at(p, on, sink);
+  const depth = on(.44, .86) + .14 * Math.sin(Math.PI * on(.671, 1));     // (a little too deep, and back)
+  return { seen: on(0, .10), from: p < .56 ? 2.7 - 3.9 * on(0, .56) : -9, hue: on(.30, .72), depth, mist: on(.55, 1), turn: 22 * (1 - p) ** 3 };
 }
 
 // seaflow.js's textures 1 (the waves; square is the layer kept for this) and 2 (lace and cloud) are used, and 8, 9 and
@@ -252,20 +246,19 @@ function seaWhirl(gl, base, square, changed) {
     // drawn on the canvas, W by H; x, y the eye on it and r the radius, in its pixels; yards the radius on the ground; strong as seaflow.js's; p how far it has opened
     draw(W, H, x, y, r, yards, t, strong, sea, p = 1) {
       if (p <= 0) return;
-      // (small: the shader counts in the funnel's radius, and the storm and its lightning are their full size from the start)
-      const L = WHIRL_LOOK, T = t * L.speed, O = whirlOpening(p), small = O.grown, storm = L.storm * Math.min(1, O.mist * 3);
-      if (p < 1) ahead = (.14 + hash(0, 1) * .42) * EVERY - T - (WHIRL_OPENINGS[L.opening || "opens"].struck - p) * WHIRL_OPENS / 1000 * L.speed;
+      const L = WHIRL_LOOK, T = t * L.speed, O = whirlOpening(p), storm = L.storm * Math.min(1, O.mist * 3);
+      if (p < 1) ahead = (.14 + hash(0, 1) * .42) * EVERY - T - (WHIRL_STRUCK - p) * WHIRL_OPENS / 1000 * L.speed;
       const { pts, fork, flash, line, power, spots } = lightning(T), reach = (flash + power[0]) * L.storm > 0 ? 6.5 : 3.7;
       const x0 = Math.max(0, x - reach * r), x1 = Math.min(W, x + reach * r), y0 = Math.max(0, y - reach * .87 * r), y1 = Math.min(H, y + reach * .87 * r);
       if (!this.on || !this.ready || x1 <= x0 || y1 <= y0) return;
       // close to, the view goes down through the mist and it thins to nothing
       const near = Math.max(0, Math.min(1, (r / this.sharp / WHIRL.r - .50) / .55)), low = 1 - near * near * (3 - 2 * near);
       if (storm > 0 && low > 0) { drawSky(r, T, power.map(v => v * storm), spots, O.mist); gl.viewport(0, 0, W, H); }
-      gl.useProgram(g.g); gl.uniform1i(U.cloud, 11); gl.uniform4f(U.sky, ...SKY.map(v => v / small)); gl.uniform1f(U.low, low); gl.uniform1i(U.waves, 1); gl.uniform1i(U.foams, 2); gl.uniform1i(U.foam, 8); gl.uniform1i(U.churn, 9);
-      gl.uniform4f(U.box, x0 / W * 2 - 1, 1 - y1 / H * 2, x1 / W * 2 - 1, 1 - y0 / H * 2); gl.uniform2f(U.eye, x, y); gl.uniform1f(U.R, r * small); gl.uniform1f(U.high, H); gl.uniform1f(U.yards, yards);
+      gl.useProgram(g.g); gl.uniform1i(U.cloud, 11); gl.uniform4f(U.sky, ...SKY); gl.uniform1f(U.low, low); gl.uniform1i(U.waves, 1); gl.uniform1i(U.foams, 2); gl.uniform1i(U.foam, 8); gl.uniform1i(U.churn, 9);
+      gl.uniform4f(U.box, x0 / W * 2 - 1, 1 - y1 / H * 2, x1 / W * 2 - 1, 1 - y0 / H * 2); gl.uniform2f(U.eye, x, y); gl.uniform1f(U.R, r); gl.uniform1f(U.high, H); gl.uniform1f(U.yards, yards);
       gl.uniform1f(U.seen, O.seen); gl.uniform1f(U.from, O.from); gl.uniform1f(U.hue, O.hue);
       gl.uniform1f(U.t, T - O.turn); gl.uniform1f(U.strong, strong); gl.uniform1f(U.fine, 250 * this.sharp); gl.uniform1f(U.depth, L.depth * O.depth); gl.uniform1f(U.steep, L.waves); gl.uniform1f(U.froth, L.foam);
-      gl.uniform1f(U.storm, storm); gl.uniform1f(U.glow, L.glow); gl.uniform1f(U.flash, flash * storm); gl.uniform1f(U.line, line * storm); gl.uniform1f(U.reach, reach / small); gl.uniform1f(U.glowing, Math.max(...power)); gl.uniform2fv(U.bolt, pts.map(v => v / small)); gl.uniform2fv(U.fork, fork.map(v => v / small)); gl.uniform3f(U.sea, ...sea.map(v => v / 255));
+      gl.uniform1f(U.storm, storm); gl.uniform1f(U.glow, L.glow); gl.uniform1f(U.flash, flash * storm); gl.uniform1f(U.line, line * storm); gl.uniform1f(U.reach, reach); gl.uniform1f(U.glowing, Math.max(...power)); gl.uniform2fv(U.bolt, pts); gl.uniform2fv(U.fork, fork); gl.uniform3f(U.sea, ...sea.map(v => v / 255));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     sharp: 1                                                            // canvas pixels a screen pixel, set by seaflow.js

@@ -387,7 +387,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
       const W = Math.max(1, Math.round(w * quality)), H = Math.max(1, Math.round(h * quality));
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       const ypp = YARD / scale, x = Math.log2(ypp * 250), k = Math.floor(x), f = x - k, T = t * SEAFLOW_LOOK.speed;
-      const sizes = [0, 1, 2, 3].map(i => 2 ** (k + i)).concat(2 ** k * .43), turning = eddy && eddy.on && eddy.ready; const risen = this.risen, wide = WHIRL.r * (turning ? whirlOpening(risen).grown : 1) * smooth(0, .3, risen); stir(T, turning ? sizes.concat(200) : sizes);     // (the Maelstrom's keeps one pace at any zoom)
+      const sizes = [0, 1, 2, 3].map(i => 2 ** (k + i)).concat(2 ** k * .43), turning = eddy && eddy.on && eddy.ready; const risen = this.risen, wide = WHIRL.r * smooth(0, .3, risen); stir(T, turning ? sizes.concat(200) : sizes);     // (the Maelstrom's keeps one pace at any zoom)
       gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       // where the view's middle is in each square, worked out here, where numbers are long enough for the whole world
       const X = cx * YARD, Y = cy / COS * YARD, at = [];
