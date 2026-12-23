@@ -177,10 +177,15 @@ def slopes(table, lean, path):
     a quarter of the way; blue, its height."""
     from PIL import Image
     n = lean["steps"]; yard = TILE / n; h, w = table.shape; more = 4
-    p = np.pad(table, 1, mode="edge"); east, north = (p[1:-1, 2:] - p[1:-1, :-2]) / (2 * yard), (p[:-2, 1:-1] - p[2:, 1:-1]) / (2 * yard)
+    # Land that ends in the sea slopes as it does up to there: the drop from a cliff's foot to the water, which has no
+    # height on Zephras Isle, is no slope, and lit it was a row of dots.
+    p = np.pad(table, 1, mode="edge"); sea = table == 0
+    to = lambda a: np.where(sea | (a == 0), table, a)
+    east, north = (to(p[1:-1, 2:]) - to(p[1:-1, :-2])) / (2 * yard), (to(p[:-2, 1:-1]) - to(p[2:, 1:-1])) / (2 * yard)
     tall = int(h * lean["cos"]) + 1; out = np.zeros((tall, w, 3), np.float32); cols = np.arange(w)
     for k in range((h - 1) * more):                        # from the north to the south, what is nearer over what is further
         j, f = divmod(k, more); f /= more
+        f = np.where(sea[j] != sea[j + 1], round(f), f)     # (nothing stands between a cliff's foot and the sea under it)
         z = table[j] * (1 - f) + table[j + 1] * f
         v = np.clip(((j + f) - z * lean["rise"] * n) * lean["cos"], 0, tall - 1.001).astype(int)
         q = np.stack([a[j] * (1 - f) + a[j + 1] * f for a in (east, north)] + [z], -1)

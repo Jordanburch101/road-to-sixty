@@ -5,7 +5,8 @@
 // scripts that webworld.py puts beside their pictures, loaded once the page
 // has its first view: without them the ground is still, not broken.
 import type { World } from "./journey";
-import { createNight, nightCanvases, NOON, skyOver, type Sky } from "./night";
+import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky } from "./night";
+import { easing } from "./easing";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
 import { createPictures } from "./pictures";
@@ -14,7 +15,7 @@ const UNIT = 512;               // the viewer's picture pixels a grid tile, whic
 const MARGIN = 64;              // pixels of all this drawn beyond the page's edges, to slide in as the map moves
 const OPENS = 110;              // milliseconds in which a city opens most of the way
 const ARRIVES = 1200;           // and a layer to come in when it is first there
-const DUSK = 1.4, HOURLY = 0.3;                 // seconds the night takes to fall, and to follow the clock
+const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
 const SOON = 0.18;              // of the page's width: a city this wide is fetched before the pointer is on it
 
 type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
@@ -50,6 +51,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const still = matchMedia("(prefers-reduced-motion: reduce)"), sea = (world.ground.sea.match(/\d+/g) ?? []).map(Number);
   let night: ReturnType<typeof createNight> | null = null;
   const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true };
+  const light = easing(9);      // the sky's five numbers, the three of where its light comes from, and the morning's mist
   let sky: Sky = NOON, skyWas = 0, told = 0, toldDark = 0;
   const pictures = createPictures(24, () => paint(true));
   let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
@@ -169,7 +171,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       told = most;
       turned();
     }
-    night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, hour: switches.hour ?? 22.5, sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open });
+    night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, from: light.now.slice(5, 8), dawn: light.now[8], sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open });
     for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
   }
 
@@ -189,12 +191,14 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     return true;
   }
 
-  // The sky goes to what it should be in a second or so, and with the clock, which turns by itself, at once behind it.
+  // The sky, where its light comes from and the morning's mist, all of a piece after what they should be.
   function turnSky(now: number) {
-    const { hour, depth } = switches, to = hour === null ? (switches.night ? skyOver(0) : NOON) : skyOver(hour).map((v, i) => NOON[i] + (v - NOON[i]) * depth);
-    const step = still.matches || skyWas === 0 ? 1 : Math.min(pace.level.frozen ? 1 : 0.1, (now - skyWas) / 1000) / (hour === null ? DUSK : HOURLY);
+    const { night: chosen, hour, depth } = switches, at = hour ?? (chosen ? 22.5 : 12), over = skyOver(at);
+    const to = [...over.map((v, i) => NOON[i] + (v - NOON[i]) * (hour === null ? 1 : depth)), ...lightFrom(at), dawnAt(at)];
+    const since = still.matches || skyWas === 0 ? Infinity : Math.min(pace.level.frozen ? 1 : 0.1, (now - skyWas) / 1000);
     skyWas = now;
-    sky = to.map((v, i) => sky[i] + Math.max(-step, Math.min(step, v - sky[i])));
+    light.go(to, since / (hour === null ? DUSK : HOURLY));
+    sky = light.now.slice(0, 5);
   }
 
   function drawMist(m: Mist, x0: number, y0: number, x1: number, y1: number, scale: number, dpr: number, seconds: number, fine: number) {

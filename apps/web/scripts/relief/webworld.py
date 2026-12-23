@@ -31,6 +31,9 @@ def heights(job):
         except Exception as e:                          # (a tile the game names and does not have)
             print("no tile", x, y, e); continue
         up = np.maximum(np.fmax(h[:128, :128], np.nan_to_num(w[:128, :128], nan=-1e4)), -60)          # (as deep as the renders go)
+        if cid == cont.ISLE:                            # (under its painted sea: posts of the game's own stand there, which the moon lit)
+            import islesea
+            up = np.where(np.nan_to_num(up) < islesea.LEVEL, 0, up)
         out[x + cont.DX, y + cont.DY] = np.nan_to_num(up).reshape(STEPS, 128 // STEPS, STEPS, 128 // STEPS).mean((1, 3))
     return out
 

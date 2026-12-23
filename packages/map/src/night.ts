@@ -27,26 +27,40 @@ const YARDS = 1600 / 3, STRIDE = 10;
 // night, and how much of the light comes from one side (the low sun, the moon).
 // By day it is the render's own light, untouched.
 const HOURS = [
-  [0, 0.34, 0.43, 0.68, 1, 0.55], [5, 0.34, 0.43, 0.68, 1, 0.55], [6, 0.6, 0.5, 0.58, 0.6, 0.5], [7, 1, 0.83, 0.7, 0.1, 0.4], [8.5, 1, 1, 1, 0, 0],
-  [17, 1, 1, 1, 0, 0], [18.5, 1, 0.82, 0.64, 0.1, 0.4], [19.5, 0.8, 0.55, 0.54, 0.5, 0.5], [20.5, 0.48, 0.47, 0.68, 0.88, 0.5], [21.5, 0.34, 0.43, 0.68, 1, 0.55], [24, 0.34, 0.43, 0.68, 1, 0.55],
+  [0, 0.34, 0.43, 0.68, 1, 0.55], [4.5, 0.34, 0.43, 0.68, 1, 0.55], [6, 0.6, 0.5, 0.58, 0.6, 0.5], [7.25, 1, 0.83, 0.7, 0.12, 0.4], [9.25, 1, 1, 1, 0, 0],
+  [16.25, 1, 1, 1, 0, 0], [18.25, 1, 0.82, 0.64, 0.12, 0.4], [19.5, 0.8, 0.55, 0.54, 0.5, 0.5], [20.75, 0.48, 0.47, 0.68, 0.88, 0.5], [22.25, 0.34, 0.43, 0.68, 1, 0.55], [24, 0.34, 0.43, 0.68, 1, 0.55],
 ];
 export type Sky = number[];     // red, green, blue, night, side
 export const NOON: Sky = [1, 1, 1, 0, 0];
+// A curve through all of them, not lines: the light would change its pace at each with a jerk. It never goes beyond them.
+const BENDS = HOURS.map((at, i) => at.map((v, n) => {
+  if (n === 0 || i === 0 || i === HOURS.length - 1) return 0;
+  const [a, b] = [HOURS[i - 1], HOURS[i + 1]], was = (v - a[n]) / (at[0] - a[0]), next = (b[n] - v) / (b[0] - at[0]);
+  return was * next <= 0 ? 0 : (2 * was * next) / (was + next);
+}));
 export function skyOver(hour: number): Sky {
-  const h = ((hour % 24) + 24) % 24, i = HOURS.findIndex((s) => h < s[0]), [a, b] = [HOURS[i - 1], HOURS[i]], part = (h - a[0]) / (b[0] - a[0]);
-  return [1, 2, 3, 4, 5].map((n) => a[n] + (b[n] - a[n]) * part);
+  const h = ((hour % 24) + 24) % 24, i = HOURS.findIndex((s) => h < s[0]), [a, b] = [HOURS[i - 1], HOURS[i]], long = b[0] - a[0], p = (h - a[0]) / long;
+  const [u, v] = [p * p * (3 - 2 * p), p * (1 - p)];
+  return [1, 2, 3, 4, 5].map((n) => Math.max(0, a[n] + (b[n] - a[n]) * u + long * v * (BENDS[i - 1][n] * (1 - p) - BENDS[i][n] * p)));
 }
 // Where that side light comes from (east, north, up): the sun low in the east
-// or the west, or the moon on its way across the south.
+// or the west, or the moon on its way across the south. The one takes over
+// from the other little by little, by way of the sky overhead.
+const HANDS = 2.5;              // hours that takes
 export function lightFrom(hour: number): [number, number, number] {
-  const night = hour >= 19.5 || hour < 6, x = night ? Math.cos(Math.PI * moonAt(hour)) * 0.75 : hour < 12 ? 0.85 : -0.85;
-  const y = night ? -0.4 : -0.1, z = night ? 0.62 : 0.42, long = Math.hypot(x, y, z);
+  const h = ((hour % 24) + 24) % 24, ease = (p: number) => ((p = Math.min(1, Math.max(0, p))), p * p * (3 - 2 * p));
+  const night = h < 12 ? 1 - ease((h - 6) / HANDS + 0.5) : ease((h - 19.5) / HANDS + 0.5);
+  // (from the east to the west at noon, when there is no light from a side)
+  const sun = [Math.cos((Math.PI * Math.min(1, Math.max(0, (h - 9) / 6)))) * 0.85, -0.1, 0.42], moon = [Math.cos(Math.PI * moonAt(h)) * 0.75, -0.4, 0.62];
+  const [x, y, z] = sun.map((v, n) => v + (moon[n] - v) * night), long = Math.hypot(x, y, z);
   return [x / long, y / long, z / long];
 }
+// How much of the morning's mist there is.
+export const dawnAt = (hour: number) => Math.max(0, 1 - Math.abs(hour - 6.5) / 2.5);
 
 type Light = [x: number, y: number, reach: number, strength: number];
 export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; falls?: number[][]; spray?: Light[] };
-export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; hour: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
+export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
 
 const HEAD = "#version 300 es\nprecision highp float;\n";
 const LIGHT_IN = `layout(location=0) in vec2 at; layout(location=1) in vec2 size; layout(location=2) in vec4 tint; layout(location=3) in vec2 ways;
@@ -267,7 +281,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   let airOf = "", airAt = 0;
   function drawAir(v: NightView) {
     if (!air) return;
-    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.hour, ...v.sky, v.clouds, v.mists, misty].join(), now = performance.now();
+    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.dawn, ...v.sky, v.clouds, v.mists, misty].join(), now = performance.now();
     if (of === airOf && now - airAt < SLOW) return;
     airOf = of;
     airAt = now;
@@ -283,7 +297,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.uniform2f(u("world"), ...world);
     gl.uniform4f(u("view"), v.left, v.top, v.w / v.tile, v.h / v.tile);
     gl.uniform3f(u("sky"), v.sky[0], v.sky[1], v.sky[2]);
-    for (const [name, n] of [["t", v.seconds], ["tile", v.tile / v.dpr], ["dawn", Math.max(0, 1 - Math.abs(v.hour - 6.5) / 2.5) + 0.5 * v.sky[3]], ["clouds", v.clouds ? 1 : 0], ["mists", v.mists ? 1 : 0]] as const) gl.uniform1f(u(name), n);
+    for (const [name, n] of [["t", v.seconds], ["tile", v.tile / v.dpr], ["dawn", v.dawn + 0.5 * v.sky[3]], ["clouds", v.clouds ? 1 : 0], ["mists", v.mists ? 1 : 0]] as const) gl.uniform1f(u(name), n);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -392,7 +406,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     g.uniform2f(shade.u("whole"), pictures.slopes.size[0] / 32, pictures.slopes.size[1] / 32);
     g.uniform2f(shade.u("lava"), pictures.shine.size[0] / 32, pictures.shine.size[1] / 32);
     g.uniform3f(shade.u("sky"), r, gr, b);
-    g.uniform3f(shade.u("from"), ...lightFrom(v.hour));
+    g.uniform3f(shade.u("from"), v.from[0], v.from[1], v.from[2]);
     g.uniform1f(shade.u("dark"), dark);
     g.uniform1f(shade.u("side"), side);
     g.uniform1i(shade.u("lies"), 4);

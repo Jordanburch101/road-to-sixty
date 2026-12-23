@@ -14,3 +14,9 @@ test("the low light is in the east in the morning and the west in the evening, a
   expect(lightFrom(18)[0]).toBeLessThan(0);
   for (let h = 0; h < 24; h += 0.5) expect(lightFrom(h)[2]).toBeGreaterThan(0.3);
 });
+
+test("the light changes little by little all day, and never jumps", () => {
+  const all = (h: number) => [...skyOver(h), ...lightFrom(h)];
+  // (at the clock's fastest, 4 hours a second, a sixtieth of a second is 0.07 of an hour)
+  for (let h = 0; h < 24; h += 0.01) for (const [i, v] of all(h).entries()) expect(Math.abs(v - all(h + 0.01)[i])).toBeLessThan(0.02);
+});
