@@ -12,6 +12,7 @@
   "dependencies": {
     "@better-auth/core": "1.7.30",
     "@road-to-sixty/api": "workspace:*",
+    "@road-to-sixty/map": "workspace:*",
     "@road-to-sixty/ui": "workspace:*",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",

@@ -1,6 +1,6 @@
 ---
 import { Fog } from "@road-to-sixty/ui/Fog";
-import { addonUrl } from "../config";
+import { TIMELINE, addonUrl } from "../config";
 import { HERO, HERO_MARKS, HERO_ROADS } from "../roads";
 
 // The mask below hides everything from 68% of the height down, so the fog
@@ -9,14 +9,23 @@ const HERO_SHOWN = Math.round(HERO.height * 0.68);
 import DownloadButton from "./DownloadButton.astro";
 ---
 <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-[900px] overflow-hidden [mask-image:linear-gradient(to_bottom,#000_0%,#000_45%,transparent_68%)]">
-  <div class="absolute left-1/2 top-0 -translate-x-1/2" style={`width:${HERO.width}px;height:${HERO.height}px`}>
+  {/* content-visibility: its thousand dots, each moving, slowed the whole page from off the screen. */}
+  <div class="absolute left-1/2 top-0 -translate-x-1/2 [content-visibility:auto]" style={`width:${HERO.width}px;height:${HERO.height}px`}>
     <Fog width={HERO.width} height={HERO_SHOWN} step={18} roads={HERO_ROADS} marks={HERO_MARKS} animate={22} />
   </div>
   <div class="absolute inset-0 bg-[radial-gradient(ellipse_620px_300px_at_50%_300px,rgba(7,6,10,0.94)_0%,rgba(7,6,10,0.6)_55%,transparent_100%)]"></div>
 </div>
 
 <section data-reveal class="relative flex flex-col items-center px-4 pt-12 text-center md:px-16 md:pt-[72px]">
-  <span class="rounded-full border border-outline bg-panel/85 px-3.5 py-1.5 text-xs text-[#c9c4d6] md:text-[13px]">The companion app for the Road to Sixty addon</span>
+  {TIMELINE ? (
+    <a href="/timeline" class="group inline-flex items-center gap-2 rounded-full border border-outline bg-panel/85 px-3.5 py-1.5 text-xs text-[#c9c4d6] hover:border-accent hover:text-text md:text-[13px]">
+      <span class="size-[7px] rounded-full bg-accent" aria-hidden="true"></span>
+      New: watch everyone's road to 60
+      <span aria-hidden="true" class="transition-transform group-hover:translate-x-0.5">→</span>
+    </a>
+  ) : (
+    <span class="rounded-full border border-outline bg-panel/85 px-3.5 py-1.5 text-xs text-[#c9c4d6] md:text-[13px]">The companion app for the Road to Sixty addon</span>
+  )}
   <h1 class="mt-6 max-w-[760px] text-4xl font-medium leading-[1.06] tracking-[-0.035em] md:text-[54px]">Your road to sixty, on every PC you play.</h1>
   <p class="mt-[18px] max-w-[580px] text-base leading-[1.55] text-muted md:text-lg">
     The addon records each character's journey from level 1 to 60. The app backs it up and keeps it the same on every computer you play on.

@@ -1,0 +1,449 @@
+// The light over the relief (living.ts): the sky's colour through the day,
+// the moon on the slopes, mist and thin clouds, and by night every lamp,
+// torch and campfire the game places, with what they light round them. Two
+// canvases, both the graphics card's: shade, which the map is multiplied by,
+// and glow, light added over it (flames, sparks, chimney smoke).
+// scripts/relief/lights.py makes the files: where the lights are, how the
+// ground slopes, and water.py the light lava and fel throw.
+import { moonAt } from "./sky";
+import { MISTS } from "./mists";
+
+// What each kind of light gives: its colour, how much it flickers, the size of
+// its flame in yards, and how it moves: 0 stands, 1 drifts, 2 flashes.
+const KINDS: Record<string, { colour: [number, number, number]; flicker: number; flame: number; moves: number }> = {
+  fire: { colour: [1, 0.56, 0.22], flicker: 0.3, flame: 4.5, moves: 0 },
+  torch: { colour: [1, 0.6, 0.27], flicker: 0.24, flame: 2.6, moves: 0 },
+  lamp: { colour: [1, 0.74, 0.42], flicker: 0.05, flame: 2.4, moves: 0 },
+  moon: { colour: [0.66, 0.8, 1], flicker: 0.05, flame: 2.6, moves: 0 },
+  blue: { colour: [0.36, 0.62, 1], flicker: 0.16, flame: 2.8, moves: 0 },
+  green: { colour: [0.5, 1, 0.32], flicker: 0.2, flame: 2.8, moves: 0 },
+  purple: { colour: [0.72, 0.4, 1], flicker: 0.12, flame: 3.2, moves: 0 },
+  wisp: { colour: [0.66, 0.92, 1], flicker: 0.2, flame: 1.6, moves: 1 },
+  storm: { colour: [0.8, 0.74, 1], flicker: 0, flame: 14, moves: 2 },
+};
+const YARDS = 1600 / 3, STRIDE = 10;
+
+// The sky by the hour: the colour flat ground is multiplied by, the share of
+// night, and how much of the light comes from one side (the low sun, the moon).
+// By day it is the render's own light, untouched.
+const HOURS = [
+  [0, 0.34, 0.43, 0.68, 1, 0.55], [5, 0.34, 0.43, 0.68, 1, 0.55], [6, 0.6, 0.5, 0.58, 0.6, 0.5], [7, 1, 0.83, 0.7, 0.1, 0.4], [8.5, 1, 1, 1, 0, 0],
+  [17, 1, 1, 1, 0, 0], [18.5, 1, 0.82, 0.64, 0.1, 0.4], [19.5, 0.8, 0.55, 0.54, 0.5, 0.5], [20.5, 0.48, 0.47, 0.68, 0.88, 0.5], [21.5, 0.34, 0.43, 0.68, 1, 0.55], [24, 0.34, 0.43, 0.68, 1, 0.55],
+];
+export type Sky = number[];     // red, green, blue, night, side
+export const NOON: Sky = [1, 1, 1, 0, 0];
+export function skyOver(hour: number): Sky {
+  const h = ((hour % 24) + 24) % 24, i = HOURS.findIndex((s) => h < s[0]), [a, b] = [HOURS[i - 1], HOURS[i]], part = (h - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3, 4, 5].map((n) => a[n] + (b[n] - a[n]) * part);
+}
+// Where that side light comes from (east, north, up): the sun low in the east
+// or the west, or the moon on its way across the south.
+export function lightFrom(hour: number): [number, number, number] {
+  const night = hour >= 19.5 || hour < 6, x = night ? Math.cos(Math.PI * moonAt(hour)) * 0.75 : hour < 12 ? 0.85 : -0.85;
+  const y = night ? -0.4 : -0.1, z = night ? 0.62 : 0.42, long = Math.hypot(x, y, z);
+  return [x / long, y / long, z / long];
+}
+
+type Light = [x: number, y: number, reach: number, strength: number];
+export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; falls?: number[][]; spray?: Light[] };
+export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; hour: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
+
+const HEAD = "#version 300 es\nprecision highp float;\n";
+const LIGHT_IN = `layout(location=0) in vec2 at; layout(location=1) in vec2 size; layout(location=2) in vec4 tint; layout(location=3) in vec2 ways;
+  uniform vec4 view; uniform vec2 res; uniform float t, share;     // view: the corner on the grid, and pixels a grid tile
+  vec2 corner(int i){ return vec2(i == 1 || i == 2 || i == 4 ? 1. : -1., i == 2 || i == 4 || i == 5 ? 1. : -1.); }
+  float rnd(float n){ return fract(sin(n * 91.345) * 47453.5453); }
+  // how bright it is just now: a flame's own unrest, or a storm's rare flash
+  float lit(float seed, float flicker, float moves){
+    if (moves > 1.5) { float s = floor(t * 1.4 + seed), f = fract(t * 1.4 + seed); return rnd(s + seed * 17.) > .995 ? exp(-f * 7.) * (.6 + .4 * sin(f * 60.)) : 0.; }
+    float q = t * 7. + seed * 60.; return 1. - flicker * (.5 + .22 * sin(q) + .17 * sin(q * 2.31 + 1.) + .11 * sin(q * 4.7));
+  }
+  vec2 stands(vec2 p, float seed, float moves){ return moves > .5 && moves < 1.5 ? p + vec2(sin(t * .23 + seed * 50.), sin(t * .31 + seed * 80.) * .7) * .022 : p; }
+  vec4 place(vec2 px){ return vec4(px.x / res.x * 2. - 1., 1. - px.y / res.y * 2., 0., 1.); }`;
+
+// The light on the ground: a round pool of it, flat as the ground is. From far off it is never less than a speck.
+const POOL_V = `${HEAD}${LIGHT_IN}
+  out vec2 q; out vec3 c;
+  void main(){
+    q = corner(gl_VertexID); float r = size.x * 1.4 / ${YARDS.toFixed(3)} * view.z, grown = max(1., 1.6 / r);
+    c = tint.rgb * size.y * lit(tint.a, ways.x, ways.y) * share / pow(grown, 2.1);
+    gl_Position = place((stands(at, tint.a, ways.y) - view.xy) * view.z + q * r * grown * vec2(1., .84));
+  }`;
+const POOL_F = `${HEAD}in vec2 q; in vec3 c; out vec4 o; void main(){ float d = 1. - dot(q, q); if (d <= 0.) discard; o = vec4(c * d * d * .5, 1.); }`;
+
+const SHADE_V = `${HEAD}layout(location=0) in vec2 p; out vec2 uv; void main(){ uv = p; gl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0., 1.); }`;
+const SHADE_F = `${HEAD}in vec2 uv; out vec4 o;
+  uniform sampler2D pools, slopes, shine; uniform vec4 view; uniform vec2 whole, lava; uniform vec3 sky, from; uniform float dark, side; uniform sampler2D lies; uniform vec2 world;
+  float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  void main(){
+    vec2 g = view.xy + uv * view.zw; vec2 s = (texture(slopes, g / whole).rg * 255. - 128.) / 96.;
+    vec3 n = normalize(vec3(-s, 1.));
+    vec3 c = sky * mix(1., min(1.75, max(0., dot(n, from)) / from.z), side);
+    vec3 l = texture(pools, vec2(uv.x, 1. - uv.y)).rgb * 2.; vec3 m = texture(shine, g / lava).rgb; m *= m;
+    l += (m.r * vec3(2.6, 1., .34) + m.g * vec3(.5, 1.7, .3) + m.b * vec3(.4, 1.5, .4)) * dark;
+    // what a slope turned away from the sky gets of it is less; a lamp's light falls on all sides
+    // (and on snow, which gives back most of it, a lamp's pool would be plain white)
+    c += l * (.8 + .2 * n.z) * texture(lies, g / world).a;
+    o = vec4(min(c, 1.) + (hash(gl_FragCoord.xy) - .5) / 255., 1.);
+  }`;
+
+// The flame itself with its halo, then the sparks going up from a fire.
+const SPARKS = 7;
+const FLAME_V = `${HEAD}${LIGHT_IN}
+  layout(location=4) in float flame; out vec2 q; out vec3 c;
+  void main(){
+    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share; vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
+    float yard = view.z / ${YARDS.toFixed(3)}, r;
+    if (k == 0) { r = flame * yard; float grown = max(1., 1.5 / r); c = tint.rgb * on * .85 / pow(grown, .62); r *= grown; }
+    else {
+      float life = fract(t * (.22 + .2 * rnd(seed + float(k))) + rnd(seed * 3. + float(k) * 7.));
+      p += vec2(sin(life * 5. + seed * 40. + float(k)) * 1.3 * life + life * 1.4, -life * (7. + 5. * rnd(float(k) + seed))) * yard;
+      r = .2 * yard; c = flame > 4. && yard > .7 ? vec3(1., .55, .18) * on * (1. - life) * 1.3 : vec3(0.);
+      if (c.r <= 0.) r = 0.;
+    }
+    gl_Position = place(p + q * r);
+  }`;
+const FLAME_F = `${HEAD}in vec2 q; in vec3 c; out vec4 o; void main(){ float d = max(0., 1. - length(q)); o = vec4(c * (d * d * .55 + pow(d, 6.) * .9), 0.); }`;
+
+const PUFFS = 14;
+const SMOKE_V = `${HEAD}${LIGHT_IN}
+  out vec2 q; out float a; flat out float turn;
+  void main(){
+    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, life = fract(t * .055 + float(k) / ${PUFFS}. + seed), yard = view.z / ${YARDS.toFixed(3)};
+    vec2 p = (at - view.xy) * view.z + vec2(life * life * 15. + sin(life * 6. + seed * 30.) * 1.1 * life, -life * 17.) * yard;
+    a = smoothstep(0., .1, life) * (1. - life) * (1. - life) * smoothstep(.12, .35, yard) * .5; turn = seed * 9. + float(k);
+    gl_Position = place(p + q * (1.1 + life * 5.) * yard * (a > 0. ? 1. : 0.));
+  }`;
+const SMOKE_F = `${HEAD}in vec2 q; in float a; flat in float turn; uniform vec3 sky; out vec4 o;
+  void main(){ float d = 1. - length(q); if (d <= 0.) discard; float w = .75 + .25 * sin(q.x * 5. + turn) * sin(q.y * 4. + turn * 2.); float k = a * smoothstep(0., .7, d) * w; o = vec4(sky * vec3(.8, .79, .78) * k, k); }`;
+
+// Falling water: its sheets as the game shapes them, streaks running down them, and white spray over the foot.
+const FALL_V = `${HEAD}layout(location=0) in vec2 at; layout(location=1) in vec2 on; layout(location=2) in float fel; uniform vec4 view; uniform vec2 res; out vec2 q; out float f;
+  void main(){ q = on; f = fel; vec2 px = (at - view.xy) * view.z; gl_Position = vec4(px.x / res.x * 2. - 1., 1. - px.y / res.y * 2., 0., 1.); }`;
+const FALL_F = `${HEAD}in vec2 q; in float f; uniform vec3 sky; uniform float t; out vec4 o;
+  float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+  float n(vec2 p){ vec2 i = floor(p), k = fract(p); k = k * k * (3. - 2. * k); return mix(mix(h(i), h(i + vec2(1, 0)), k.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), k.x), k.y); }
+  void main(){
+    float fast = t * 1.5, a = n(vec2(q.x * 22., q.y * 5. - fast * 2.2)), b = n(vec2(q.x * 47. + 9., q.y * 9. - fast * 3.6)), w = .55 * a + .45 * b;
+    float edge = smoothstep(0., .16, q.x) * smoothstep(1., .84, q.x) * smoothstep(0., .06, q.y) * smoothstep(1., .9, q.y);
+    float k = edge * (.3 + .5 * smoothstep(.35, .8, w)); vec3 c = mix(vec3(.36, .53, .6), vec3(.86, .93, .96), smoothstep(.35, .9, w + q.y * .15));
+    c = mix(c * sky, mix(vec3(.2, .62, .06), vec3(.75, 1., .35), w), f); o = vec4(c * k, k);
+  }`;
+const SPRAYS = 10;
+const SPRAY_V = `${HEAD}${LIGHT_IN}
+  out vec2 q; out float a; flat out float turn;
+  void main(){
+    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, life = fract(t * .42 + float(k) / ${SPRAYS}. + rnd(float(k) + seed)), yard = view.z / ${YARDS.toFixed(3)}, wide = min(size.x, 60.) * .4;
+    vec2 p = (at - view.xy) * view.z + vec2((rnd(float(k) * 3. + seed) - .5) * 2. * wide, -life * 4.) * yard;
+    a = smoothstep(0., .15, life) * (1. - life) * smoothstep(.12, .35, yard) * .34; turn = float(k);
+    gl_Position = place(p + q * (1.5 + life * 3.5 + wide * .08) * yard * (a > 0. ? 1. : 0.));
+  }`;
+
+type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
+type Batch = { vao: WebGLVertexArrayObject; count: number };
+
+// (its size is given first: set once shaders are being built, it waits for them)
+function context(alpha: boolean, [width, height]: number[]) {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height }), gl = canvas.getContext("webgl2", { alpha, premultipliedAlpha: true, antialias: false, powerPreference: "low-power" });
+  if (!gl) return null;
+  // Built in the background where the browser can: asked how it went at once, it would hold the page up for seconds.
+  const aside = gl.getExtension("KHR_parallel_shader_compile"), building: WebGLProgram[] = [];
+  const built = () => {
+    if (aside && !building.every((p) => gl.getProgramParameter(p, aside.COMPLETION_STATUS_KHR))) return false;
+    for (const p of building.splice(0)) {
+      if (gl.getProgramParameter(p, gl.LINK_STATUS)) continue;
+      throw new Error([gl.getProgramInfoLog(p), ...gl.getAttachedShaders(p)!.map((s) => gl.getShaderInfoLog(s))].filter(Boolean).join("; "));
+    }
+    return true;
+  };
+  const program = (vs: string, fs: string): Program => {
+    const p = gl.createProgram();
+    for (const [kind, text] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+      const s = gl.createShader(kind)!;
+      gl.shaderSource(s, text);
+      gl.compileShader(s);
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    building.push(p);
+    const known = new Map<string, WebGLUniformLocation | null>();
+    return { p, u: (name) => (known.has(name) ? known.get(name)! : (known.set(name, gl.getUniformLocation(p, name)), known.get(name)!)) };
+  };
+  // Lights as the shaders read them, one instance each.
+  const batch = (data: Float32Array): Batch => {
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    let from = 0;
+    [2, 2, 4, 2, 1].forEach((n, i) => {
+      gl.enableVertexAttribArray(i);
+      gl.vertexAttribPointer(i, n, gl.FLOAT, false, (STRIDE + 1) * 4, from * 4);
+      gl.vertexAttribDivisor(i, 1);
+      from += n;
+    });
+    gl.bindVertexArray(null);
+    return { vao, count: data.length / (STRIDE + 1) };
+  };
+  canvas.style.display = "none";       // until it is first drawn: one that multiplies is black till then
+  return { canvas, gl, program, batch, built };
+}
+
+function packed(rows: [string, ...Light][]): Float32Array {
+  const out = new Float32Array(rows.length * (STRIDE + 1));
+  rows.forEach(([kind, x, y, reach, strength], i) => {
+    const k = KINDS[kind] ?? KINDS.lamp;
+    out.set([x, y, reach, strength, ...k.colour, (Math.abs(Math.sin(x * 127.1 + y * 311.7)) * 43758.5) % 1, k.flicker, k.moves, k.flame], i * (STRIDE + 1));
+  });
+  return out;
+}
+
+// The waterfalls' triangles, each corner its place, its spot on the sheet and whether it is fel.
+function sheetsOf(gl: WebGL2RenderingContext, sheets: number[][]): Batch {
+  const vao = gl.createVertexArray(), data = new Float32Array(sheets.flatMap(([fel, ...at]) => [0, 4, 8].flatMap((i) => [...at.slice(i, i + 4), fel])));
+  gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  [[2, 0], [2, 8], [1, 16]].forEach(([n, from], i) => {
+    gl.enableVertexAttribArray(i);
+    gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, from);
+  });
+  gl.bindVertexArray(null);
+  return { vao, count: data.length / 5 };
+}
+
+// The night's canvases, made before any shader on the page is being built, which a new one would wait for.
+export async function nightCanvases(breath: () => Promise<void>, size: [number, number]) {
+  const half = size.map((v) => Math.max(1, Math.round(v / 2))), under = context(false, half);
+  await breath();
+  const over = context(true, size);
+  await breath();
+  const air = context(true, half);
+  await breath();
+  return under && over ? { under, over, air, half } : null;        // no WebGL 2: it is always day
+}
+
+export function createNight(folder: string, changed: () => void, { under, over, air, half }: NonNullable<Awaited<ReturnType<typeof nightCanvases>>>) {
+  under.canvas.style.mixBlendMode = "multiply";
+  const pool = under.program(POOL_V, POOL_F), shade = under.program(SHADE_V, SHADE_F), flame = over.program(FLAME_V, FLAME_F), smoke = over.program(SMOKE_V, SMOKE_F), fall = over.program(FALL_V, FALL_F), spray = over.program(SPRAY_V, SMOKE_F);
+  type Set = { pools: Batch; flames: Batch };
+  let all: Set | null = null, smokes: Batch | null = null, sprays: Batch | null = null, falls: Batch | null = null, ready = 0;
+  const inside = new Map<string, Set>();
+  const set = (rows: [string, ...Light][]): Set => ({ pools: under.batch(packed(rows)), flames: over.batch(packed(rows)) });
+
+  // The mists' own canvas, over the shade and under the lamps.
+  const clouded = air?.program(SHADE_V, MISTS), corner = air?.gl.createVertexArray();
+  if (air) {
+    air.gl.bindVertexArray(corner!);
+    air.gl.bindBuffer(air.gl.ARRAY_BUFFER, air.gl.createBuffer());
+    air.gl.bufferData(air.gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), air.gl.STATIC_DRAW);
+    air.gl.enableVertexAttribArray(0);
+    air.gl.vertexAttribPointer(0, 2, air.gl.FLOAT, false, 0, 0);
+  }
+  // Where mist lies, and what it is made of: on units 4 and 5 of the two cards that ask, where they stay.
+  let world: [number, number] = [1, 1], misty = false;
+  async function loadMists() {
+    const images = await Promise.all(["mists", "drift"].map(async (n) => {
+      const answer = await fetch(`${folder}/${n}.webp`);
+      if (!answer.ok) throw new Error(`${n}: ${answer.status}`);
+      return createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    }));
+    world = [images[0].width / 16, images[0].height / 16];
+    for (const card of [under, air]) images.forEach((image, i) => {
+      if (!card) return;
+      const { gl } = card, wrap = i === 1 ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+      gl.activeTexture(gl.TEXTURE4 + i);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.activeTexture(gl.TEXTURE0);
+    });
+    misty = true;
+    changed();
+  }
+  // Mist goes a pixel or two a second: while nothing else changes, ten pictures of it a second look as smooth as thirty.
+  const SLOW = 95;
+  let airOf = "", airAt = 0;
+  function drawAir(v: NightView) {
+    if (!air) return;
+    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.hour, ...v.sky, v.clouds, v.mists, misty].join(), now = performance.now();
+    if (of === airOf && now - airAt < SLOW) return;
+    airOf = of;
+    airAt = now;
+    const { gl, canvas } = air, on = misty && (v.mists || (v.clouds && v.tile / v.dpr < 300));
+    canvas.style.display = on ? "block" : "none";
+    if (!on) return;
+    sized(canvas, Math.max(1, Math.round((v.w / 2) * v.fine)), Math.max(1, Math.round((v.h / 2) * v.fine)));
+    const { p, u } = clouded!;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.useProgram(p);
+    gl.uniform1i(u("lies"), 4);
+    gl.uniform1i(u("drift"), 5);
+    gl.uniform2f(u("world"), ...world);
+    gl.uniform4f(u("view"), v.left, v.top, v.w / v.tile, v.h / v.tile);
+    gl.uniform3f(u("sky"), v.sky[0], v.sky[1], v.sky[2]);
+    for (const [name, n] of [["t", v.seconds], ["tile", v.tile / v.dpr], ["dawn", Math.max(0, 1 - Math.abs(v.hour - 6.5) / 2.5) + 0.5 * v.sky[3]], ["clouds", v.clouds ? 1 : 0], ["mists", v.mists ? 1 : 0]] as const) gl.uniform1f(u(name), n);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  const g = under.gl, quad = g.createVertexArray(), buffer = g.createFramebuffer(), pools = g.createTexture();
+  g.bindVertexArray(quad);
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+  g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW);
+  g.enableVertexAttribArray(0);
+  g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+  g.bindVertexArray(null);
+  const soft = (texture: WebGLTexture) => {
+    g.bindTexture(g.TEXTURE_2D, texture);
+    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v);
+  };
+  soft(pools);
+  g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, half[0], half[1], 0, g.RGBA, g.UNSIGNED_BYTE, null);
+  g.bindFramebuffer(g.FRAMEBUFFER, buffer);
+  g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, pools, 0);
+  g.bindFramebuffer(g.FRAMEBUFFER, null);
+  const pictures: Record<string, { texture: WebGLTexture; size: [number, number] }> = {};
+  async function picture(name: string, file: string) {
+    const answer = await fetch(`${folder}/${file}`);
+    if (!answer.ok) throw new Error(`${file}: ${answer.status}`);
+    const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" }), texture = g.createTexture();
+    soft(texture);
+    g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
+    pictures[name] = { texture, size: [image.width, image.height] };
+  }
+  async function load() {
+    const [lights] = await Promise.all([fetch(`${folder}/lights.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
+    const { inside: rooms = {}, smoke: chimneys = [], falls: sheets = [], spray: feet = [], ...kinds } = lights;
+    all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
+    for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
+    smokes = over!.batch(packed(chimneys.map((l): [string, ...Light] => ["lamp", ...l])));
+    sprays = over!.batch(packed(feet.map((l): [string, ...Light] => ["lamp", ...l])));
+    falls = sheetsOf(over!.gl, sheets);
+    ready = 1;
+    changed();
+  }
+  const cards = [under, over, air].filter((c) => c !== null);
+  // Whether the programs are there; false for good if one could not be built, and it is always day.
+  let whole = false, broken = false;
+  function built() {
+    if (whole || broken) return whole;
+    try {
+      whole = cards.every((c) => c.built());
+    } catch (e) {
+      broken = true;
+      console.warn("The relief's light could not be built:", e);
+    }
+    return whole;
+  }
+  const loading = load();
+  loadMists().catch((e) => console.warn("The relief's mist did not load:", e));
+  loading.catch((e) => console.warn("The relief's night did not load:", e));
+
+  // Lights of a batch, with the view told to the program that draws them.
+  function lights(gl: WebGL2RenderingContext, { p, u }: Program, b: Batch, v: NightView, w: number, h: number, share: number, corners: number) {
+    gl.useProgram(p);
+    gl.uniform4f(u("view"), v.left, v.top, (v.tile * w) / v.w, 0);
+    gl.uniform2f(u("res"), w, h);
+    gl.uniform1f(u("t"), v.seconds % 3600);
+    gl.uniform1f(u("share"), share);
+    gl.bindVertexArray(b.vao);
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, corners, b.count);
+  }
+  const sized = (canvas: HTMLCanvasElement, w: number, h: number) => {
+    if (canvas.width === w && canvas.height === h) return false;
+    canvas.width = w;
+    canvas.height = h;
+    return true;
+  };
+
+  function drawShade(v: NightView) {
+    const [r, gr, b, dark, side] = v.sky, on = dark > 0 || side > 0;
+    under!.canvas.style.display = on ? "block" : "none";
+    if (!on) return;
+    // All of it is soft, so half the screen's pixels each way are enough, and fewer on a slow computer.
+    const w = Math.max(1, Math.round((v.w / 2) * v.fine)), h = Math.max(1, Math.round((v.h / 2) * v.fine));
+    if (sized(under!.canvas, w, h)) {
+      g.bindTexture(g.TEXTURE_2D, pools);
+      g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+      g.bindFramebuffer(g.FRAMEBUFFER, buffer);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, pools, 0);
+    }
+    g.viewport(0, 0, w, h);
+    g.bindFramebuffer(g.FRAMEBUFFER, buffer);
+    g.clearColor(0, 0, 0, 1);
+    g.clear(g.COLOR_BUFFER_BIT);
+    if (dark > 0) {
+      g.enable(g.BLEND);
+      g.blendFunc(g.ONE, g.ONE_MINUS_SRC_COLOR);       // two lamps together are brighter than one, never white
+      lights(g, pool, all!.pools, v, w, h, dark, 6);
+      for (const o of v.open) if (inside.has(o.name)) lights(g, pool, inside.get(o.name)!.pools, v, w, h, dark * o.share, 6);
+      g.disable(g.BLEND);
+    }
+    g.bindFramebuffer(g.FRAMEBUFFER, null);
+    g.useProgram(shade.p);
+    [pools, pictures.slopes.texture, pictures.shine.texture].forEach((t, i) => {
+      g.activeTexture(g.TEXTURE0 + i);
+      g.bindTexture(g.TEXTURE_2D, t);
+      g.uniform1i(shade.u(["pools", "slopes", "shine"][i]), i);
+    });
+    g.activeTexture(g.TEXTURE0);
+    g.uniform4f(shade.u("view"), v.left, v.top, v.w / v.tile, v.h / v.tile);
+    g.uniform2f(shade.u("whole"), pictures.slopes.size[0] / 32, pictures.slopes.size[1] / 32);
+    g.uniform2f(shade.u("lava"), pictures.shine.size[0] / 32, pictures.shine.size[1] / 32);
+    g.uniform3f(shade.u("sky"), r, gr, b);
+    g.uniform3f(shade.u("from"), ...lightFrom(v.hour));
+    g.uniform1f(shade.u("dark"), dark);
+    g.uniform1f(shade.u("side"), side);
+    g.uniform1i(shade.u("lies"), 4);
+    g.uniform2f(shade.u("world"), ...world);
+    g.bindVertexArray(quad);
+    g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  }
+
+  function drawGlow(full: NightView) {
+    const f = Math.max(0.5, full.fine), v = f === 1 ? full : { ...full, w: Math.round(full.w * f), h: Math.round(full.h * f), tile: full.tile * f, dpr: full.dpr * f };
+    const { gl, canvas } = over!, dark = v.sky[3], smoky = full.tile > 60;
+    canvas.style.display = dark > 0 || smoky ? "block" : "none";
+    if (dark === 0 && !smoky) return;
+    sized(canvas, v.w, v.h);
+    gl.viewport(0, 0, v.w, v.h);
+    // a thin blue veil over the night: by the moon there is little colour to see, and multiplying alone kept it all
+    gl.clearColor(0.028 * dark, 0.045 * dark, 0.085 * dark, 0.2 * dark);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (smoky && falls && falls.count > 0) {
+      gl.useProgram(fall.p);
+      gl.uniform4f(fall.u("view"), v.left, v.top, v.tile, 0);
+      gl.uniform2f(fall.u("res"), v.w, v.h);
+      gl.uniform1f(fall.u("t"), v.seconds % 600);
+      gl.uniform3f(fall.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
+      gl.bindVertexArray(falls.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, falls.count);
+    }
+    if (smoky) for (const [program, puffs, n] of [[spray, sprays, SPRAYS], [smoke, smokes, PUFFS]] as const) {
+      if (!puffs) continue;
+      gl.useProgram(program.p);
+      gl.uniform3f(program.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
+      lights(gl, program, puffs, v, v.w, v.h, 1, 6 * n);
+    }
+    if (dark === 0) return;
+    const corners = full.tile > 300 ? 6 * (1 + SPARKS) : 6;
+    lights(gl, flame, all!.flames, v, v.w, v.h, dark, corners);
+    for (const o of v.open) if (inside.has(o.name)) lights(gl, flame, inside.get(o.name)!.flames, v, v.w, v.h, dark * o.share, corners);
+  }
+
+  return {
+    shade: under.canvas,
+    glow: over.canvas,
+    air: air?.canvas ?? null,
+    loading,
+    draw(v: NightView) {
+      if (!ready || !built()) return;
+      drawShade(v);
+      drawAir(v);
+      drawGlow(v);
+    },
+  };
+}

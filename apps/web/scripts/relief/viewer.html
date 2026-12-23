@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relief: continent prototype</title>
+<!-- continent.py copies this beside the tile pyramid it makes (index.html there): pan and zoom over the tiles. The
+     manifest is read again every minute, so blocks appear as a run lays them. Served by notes_server.py, it also takes
+     notes: paint over what needs changing, write what, and the note is saved to notes.json, with its status and the
+     reply to it (notes.py lists them, crops their pictures and answers them). Opened straight from the disk, it only
+     shows the map. -->
+<style>
+  html, body { margin: 0; height: 100%; background: #1e3e52; overflow: hidden; font: 13px system-ui, sans-serif; color: #e8e2d0; }
+  #mist { position: fixed; pointer-events: none; }
+  #water canvas, #top { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  #map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #map.drag { cursor: grabbing; }
+  #map.paint { cursor: crosshair; }
+  .box { background: rgba(10, 20, 28, 0.86); border-radius: 8px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.4); }
+  #status { position: fixed; left: 12px; bottom: 12px; padding: 6px 10px; pointer-events: none; }
+  #tools { position: fixed; left: 12px; top: 12px; padding: 8px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; max-width: calc(100vw - 24px); }
+  button, select, textarea, input { font: inherit; color: inherit; }
+  button { background: #2b3d49; border: 1px solid #4a6170; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover { background: #36505f; }
+  button.on { background: #b5722c; border-color: #e0a050; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #panel { position: fixed; right: 12px; top: 12px; bottom: 12px; width: 340px; display: flex; flex-direction: column; }
+  #panel.hidden { display: none; }
+  #panel header { padding: 10px 12px; display: flex; gap: 8px; align-items: center; border-bottom: 1px solid #33485a; }
+  #panel header b { flex: 1; }
+  #list { overflow-y: auto; flex: 1; padding: 6px; }
+  .note { padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; background: #1a2a35; cursor: pointer; border-left: 4px solid; }
+  .note:hover { outline: 1px solid #4a6170; }
+  .note .top { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .note .top span { flex: 1; opacity: 0.75; font-size: 12px; }
+  .note p { margin: 4px 0; white-space: pre-wrap; }
+  .note .reply { border-top: 1px solid #33485a; padding-top: 4px; color: #b9d4e6; }
+  .note .shots { display: flex; gap: 6px; margin-top: 6px; }
+  .note .shots a { flex: 1; } .note .shots img { width: 100%; border-radius: 4px; display: block; }
+  .note .shots small { display: block; opacity: 0.7; }
+  #form { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 14px; width: min(420px, 90vw); display: none; }
+  #form textarea { width: 100%; box-sizing: border-box; height: 110px; background: #13212b; border: 1px solid #4a6170; border-radius: 6px; padding: 8px; resize: vertical; }
+  #form .row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  #form .row select { flex: 1; background: #13212b; border: 1px solid #4a6170; border-radius: 6px; padding: 5px; }
+  select.status { background: #13212b; border: 1px solid #4a6170; border-radius: 4px; padding: 1px 2px; font-size: 12px; }
+  label { opacity: 0.8; }
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="water"></div>
+<canvas id="top"></canvas>
+<div id="mist"></div>
+<div id="tools" class="box">
+  <button id="paint" title="Paint over what needs changing (P); right-drag or two fingers still move the map">Paint</button>
+  <button id="erase" title="Rub out paint (E)">Erase</button>
+  <label>Brush <input id="brush" type="range" min="6" max="90" value="28"></label>
+  <button id="save" disabled title="Write what needs changing (Enter)">Add note…</button>
+  <button id="clear" disabled title="Throw the paint away (Esc)">Clear</button>
+  <button id="toggle" title="Show or hide the notes (N)">Notes</button>
+  <button id="cities" class="on" title="City close-ups, opened up: they show while the mouse is over a city (C)">Cities</button>
+  <button id="flow" class="on" title="The water moving (W)">Water</button>
+  <button id="whirl" hidden class="on" title="The Maelstrom, in the moving water (M)">Maelstrom</button>
+  <button id="fog" class="on" title="The mist moving round Zephras Isle (F)">Mist</button>
+</div>
+<div id="panel" class="box">
+  <header><b>Notes</b>
+    <select id="filter" class="status"><option value="live">Open and in hand</option><option value="all">All</option><option value="done">Done</option></select>
+  </header>
+  <div id="list"></div>
+</div>
+<div id="form" class="box">
+  <div style="margin-bottom:8px">What needs changing here?</div>
+  <textarea id="text" placeholder="e.g. lava too yellow, should glow deep red; the hill looks puffy; seam between blocks"></textarea>
+  <div class="row"><label>Kind</label>
+    <select id="kind">
+      <option>terrain</option><option>ground colour</option><option>water</option><option>buildings and models</option>
+      <option>trees and plants</option><option>light and mist</option><option>seam</option><option>other</option>
+    </select>
+  </div>
+  <div class="row" style="justify-content:flex-end"><button id="cancel">Cancel</button><button id="ok" class="on">Save note</button></div>
+</div>
+<div id="status" class="box">Loading…</div>
+<script src="whirl/whirl.js"></script><script src="water/water.js"></script><script src="water/seaflow.js"></script>
+<script src="fog/isle.js"></script><script src="fog/islefog.js"></script>
+<script>
+// the cities opened, the notes and the paint lie on a canvas over the moving water: lava ran on over Blackrock's opened cavern
+const canvas = document.getElementById("map"), ctx = canvas.getContext("2d"), topEl = document.getElementById("top"), tctx = topEl.getContext("2d"), statusEl = document.getElementById("status");
+const $ = id => document.getElementById(id);
+let M = null, scale = 0, cx = 0, cy = 0;   // scale: screen pixels a picture pixel; cx, cy: the picture spot at the centre
+const tiles = new Map();
+// the best picture of the map there is, and only that: sharp/ (continent.py's, twice as sharp, with the deeper sea), else
+// deep/ (the deeper sea alone), else the folder's own
+let deep = null, sharp = null;
+async function readManifest(folder) {
+  const r = await fetch(`${folder}/manifest.js?${Date.now()}`);
+  return r.ok ? JSON.parse((await r.text()).split("=").slice(1).join("=").trim().replace(/;$/, "")) : null;
+}
+async function loadSharp() {
+  try {
+    const d = await readManifest("sharp");
+    if (d && (!sharp || d.updated !== sharp.updated || d.done !== sharp.done)) { sharp = d; tiles.clear(); stamp = Date.now(); seaChanged(); say(); }
+  } catch { }
+}
+const SEA = [30, 62, 82], sea = () => sharp ? sharp.sea : deep ? deep.sea : SEA;
+async function loadDeep() {
+  try {
+    const r = await fetch("deep/manifest.js?" + Date.now());
+    if (!r.ok) return;
+    const d = JSON.parse((await r.text()).split("=").slice(1).join("=").trim().replace(/;$/, "")), first = !deep;
+    if (first || d.updated !== deep.updated) { deep = d; tiles.clear(); stamp = Date.now(); cities = []; loadCities(); seaChanged(); }
+  } catch { }
+}
+function seaChanged() {
+  document.body.style.background = `rgb(${sea()})`;
+  if (mist) { mist.sea = sea(); mistLast = ""; }
+  if (flow) { flow.sea = sea(); flowLast = ""; }
+  draw();
+}
+let stamp = 0;
+// notes: the server's list; served: whether notes_server.py is behind the page (else the map alone)
+let notes = [], served = false, mode = "move", strokes = [], current = null, shown = true;
+const COLOURS = { open: "#e0533c", doing: "#e8a33a", check: "#4aa3e0", done: "#5cbf6a" };
+const WORDS = { open: "open", doing: "in hand", check: "look again", done: "done" };
+
+function loadManifest() {
+  const s = document.createElement("script");
+  s.src = "manifest.js?" + Date.now();
+  s.onload = () => {
+    s.remove();
+    const first = !M;
+    if (M && (M.done !== window.RELIEF.done || M.updated !== window.RELIEF.updated)) { stamp = Date.now(); tiles.clear(); }
+    M = window.RELIEF;
+    if (first) fit();
+    say();
+    draw();
+  };
+  s.onerror = () => { s.remove(); statusEl.textContent = "No manifest yet: continent.py writes it when it starts"; };
+  document.head.appendChild(s);
+}
+
+// City close-ups (city.py's cities.js): each a picture over the map, its corner and size in picture pixels. One shows only
+// while the mouse is over its city, so the map is the map until then. A touch screen has no mouse to rest there: on one
+// they come in as the view zooms close (CITY_NEAR, screen pixels a picture pixel). The cities cut away (Ironforge, the
+// Undercity) lie on the map as a lifted piece, the others are sharper copies, opened, faded at the edge.
+const CITY_NEAR = [0.35, 0.7];
+let touched = false;
+let cities = [], citiesOn = true, mouse = null;
+function loadCities() {
+  const s = document.createElement("script");
+  s.src = "cities.js?" + Date.now();
+  s.onload = () => {
+    s.remove();
+    cities = (window.RELIEF_CITIES || []).map(c => {
+      const old = cities.find(o => o.name === c.name && o.updated === c.updated);
+      if (old) return old;
+      return { ...c, img: null, a: 0 };
+    });
+    draw();
+  };
+  s.onerror = () => s.remove();
+  document.head.appendChild(s);
+}
+// A close-up is fetched when it may soon be wanted, as they are most of what the page weighs: the mouse is over its city, or
+// the city is in view and large enough on screen to be looked at. The copy with the deeper sea if it has been given one, else
+// the plain one.
+function fetchCity(c) {
+  if (c.img) return;
+  const img = c.img = new Image(), plain = `${c.file}?${c.updated}`;
+  img.onload = draw;
+  if (deep) { img.onerror = () => { img.onerror = null; img.src = plain; }; img.src = `deep/${c.file}?${c.updated}-${deep.updated}`; }
+  else img.src = plain;
+}
+const CITY_SOON = 0.18;          // of the window's width
+function cityAt(x, y) {
+  return cities.find(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
+}
+let fading = false;
+function drawCities() {
+  if (!citiesOn) return;
+  const near = touched ? Math.min(1, Math.max(0, (scale - CITY_NEAR[0]) / (CITY_NEAR[1] - CITY_NEAR[0]))) : 0;
+  const over = mouse && cityAt(px(mouse[0]), py(mouse[1]));
+  let moving = false;
+  for (const c of cities) {
+    const want = Math.max(near, c === over ? 1 : 0), inView = sx(c.x) < canvas.width && sx(c.x + c.w) > 0 && sy(c.y) < canvas.height && sy(c.y + c.h) > 0;
+    if (c === over || (inView && c.w * scale > canvas.width * CITY_SOON)) fetchCity(c);
+    const img = c.img;
+    if (!img || !img.complete || !img.naturalWidth) { c.a = 0; continue; }          // (it fades in once it is here)
+    c.a += (want - c.a) * 0.25;
+    if (Math.abs(want - c.a) > 0.01) moving = true; else c.a = want;
+    if (c.a <= 0.01) continue;
+    tctx.globalAlpha = c.a;
+    if (c.cut) {
+      // the cut piece casts a soft shadow on the map, as if lifted off it
+      tctx.shadowColor = "rgba(0,0,0,0.55)"; tctx.shadowBlur = 18 * scale * 4; tctx.shadowOffsetY = 6 * scale * 4;
+    }
+    tctx.drawImage(img, sx(c.x), sy(c.y), c.w * scale, c.h * scale);
+    tctx.shadowColor = "transparent"; tctx.shadowBlur = 0; tctx.shadowOffsetY = 0;
+    tctx.globalAlpha = 1;
+  }
+  if (moving && !fading) { fading = true; requestAnimationFrame(() => { fading = false; draw(); }); }
+}
+
+// Zephras Isle's moving mist (islefog.js), on a canvas of its own over the part of the isle in view, so the map under it
+// isn't drawn again. Thirty times a second at most, and only while the isle is on screen; still for anyone who has asked
+// their computer for less movement.
+const mist = window.RELIEF_FOG && window.isleFog ? isleFog(RELIEF_FOG, "") : null, calm = matchMedia("(prefers-reduced-motion: reduce)");
+let mistOn = true, mistAt = 0, mistLast = "";
+if (mist) $("mist").appendChild(mist.canvas);
+else $("fog").hidden = true;
+function moveMist(now) {
+  requestAnimationFrame(moveMist);
+  const F = window.RELIEF_FOG, el = $("mist"), view = `${cx} ${cy} ${scale} ${canvas.width} ${canvas.height}`;
+  if (!M || !mist.ready) return;
+  const x0 = Math.max(F.x, px(0)), y0 = Math.max(F.y, py(0)), x1 = Math.min(F.x + F.w, px(canvas.width)), y1 = Math.min(F.y + F.h, py(canvas.height));
+  const show = mistOn && x1 > x0 && y1 > y0 && mist.seen(x0, y0, x1, y1);
+  el.style.display = show ? "block" : "none";
+  if (!show || (view === mistLast && (calm.matches || now - mistAt < 32))) return;
+  mist.apart = !!flow && flowOn && flow.under;
+  mistAt = now; mistLast = view;
+  const r = devicePixelRatio || 1, w = (x1 - x0) * scale, h = (y1 - y0) * scale, s = mist.canvas.style;
+  el.style.left = sx(x0) / r + "px"; el.style.top = sy(y0) / r + "px"; s.width = w / r + "px"; s.height = h / r + "px"; s.display = "block";
+  mist.draw(x0, y0, x1, y1, Math.max(1, Math.round(w / 1.5)), Math.max(1, Math.round(h / 1.5)), calm.matches ? 100 : 100 + now / 1000);
+}
+if (mist) requestAnimationFrame(moveMist);
+
+// The moving water (seaflow.js), on a canvas of its own like the mist's and under it: thirty times a second at most, at once when the
+// view moves, and not at all while there is no water in it; still for anyone who has asked for less movement.
+const flow = window.RELIEF_WATER && window.seaFlow ? seaFlow(RELIEF_WATER, "water/", () => { flowLast = ""; }, window.RELIEF_FOG, "", "whirl/") : null;
+let flowOn = true, flowAt = 0, flowLast = "";
+if (flow) $("water").appendChild(flow.canvas);
+else $("flow").hidden = true;
+$("whirl").hidden = !(flow && flow.eddy);
+function moveWater(now) {
+  requestAnimationFrame(moveWater);
+  if (!M) return;
+  const view = `${cx} ${cy} ${scale} ${canvas.width} ${canvas.height}`, still = view === flowLast;
+  if (!flowOn || (still && (calm.matches || now - flowAt < 32))) return;
+  const wet = flow.draw(cx, cy, scale, canvas.width, canvas.height, calm.matches ? 100 : 100 + now / 1000, still ? now : 0);
+  flow.canvas.style.display = wet ? "block" : "none"; flowAt = now; flowLast = view;
+}
+if (flow) requestAnimationFrame(moveWater);
+// The water's tiles and its shader change together: a page left open over a change drew the new tiles with the old shader
+// (hairlines along the shores). So when either is new the page opens itself again where it was, but never over unsaved paint
+let flowWas = "";
+async function waterChanged() {
+  try {
+    const now = (await Promise.all(["water/water.js", "water/seaflow.js"].map(f => fetch(f, { method: "HEAD", cache: "no-store" })))).map(r => r.headers.get("Last-Modified")).join();
+    if (flowWas && now !== flowWas && !strokes.length && $("form").style.display !== "block") { history.replaceState(null, "", `#${cx},${cy},${scale}`); location.reload(); return; }
+    if (!flowWas) flowWas = now;
+  } catch { }
+}
+if (flow) { waterChanged(); setInterval(waterChanged, 30000); }
+
+function say() {
+  if (!M) return;
+  const open = notes.filter(n => n.status !== "done").length;
+  const m = sharp || deep || M;
+  statusEl.textContent = (m.done < m.blocks ? `${m.done} of ${m.blocks} pieces up to date · ` : "") + `updated ${m.updated} · ` +
+    (served ? `${open} open notes · ` : "notes need notes_server.py · ") + "drag to move, wheel or pinch to zoom";
+}
+
+function fit() {
+  resize();
+  // #x,y,scale opens the map there (picture pixels)
+  const at = location.hash.slice(1).split(",").map(Number);
+  if (at.length === 3 && at.every(n => n > 0)) { [cx, cy, scale] = at; return; }
+  scale = Math.min(canvas.width / M.width, canvas.height / M.height);
+  cx = M.width / 2; cy = M.height / 2;
+}
+
+function resize() {
+  const r = devicePixelRatio || 1;
+  canvas.width = innerWidth * r; canvas.height = innerHeight * r;
+}
+
+function tile(lv, x, y) {
+  const key = lv + "/" + x + "_" + y;
+  let t = tiles.get(key);
+  if (!t) {
+    t = new Image();
+    t.onload = draw;
+    t.onerror = () => { t.missing = true; };
+    t.src = `${sharp ? "sharp/" : deep ? "deep/" : ""}${lv}/${x}_${y}.jpg?${stamp}`;
+    tiles.set(key, t);
+  }
+  return t;
+}
+
+// picture pixels to screen pixels and back
+const sx = x => canvas.width / 2 + (x - cx) * scale, sy = y => canvas.height / 2 + (y - cy) * scale;
+const px = x => cx + (x - canvas.width / 2) / scale, py = y => cy + (y - canvas.height / 2) / scale;
+
+// paint goes on a layer of its own, so rubbing out takes away paint and not the map
+const layer = document.createElement("canvas"), lctx = layer.getContext("2d");
+
+let queued = false;
+function draw() {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    if (!M) return;
+    ctx.fillStyle = `rgb(${sea()})`; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // the level whose pixels are at least as fine as the screen's
+    const want = Math.max(0, Math.min(sharp ? sharp.levels : M.levels, M.levels + Math.ceil(Math.log2(scale))));
+    for (let lv = Math.max(0, want - 3); lv <= want; lv++) {          // coarser levels first, under the finer
+      const f = 2 ** (M.levels - lv);                                  // picture pixels a pixel of this level
+      const size = M.tile * f * scale;
+      const left = sx(0), top = sy(0);
+      const x0 = Math.max(0, Math.floor(-left / size)), y0 = Math.max(0, Math.floor(-top / size));
+      const x1 = Math.min(Math.ceil(M.width / (M.tile * f)), Math.ceil((canvas.width - left) / size));
+      const y1 = Math.min(Math.ceil(M.height / (M.tile * f)), Math.ceil((canvas.height - top) / size));
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const t = tile(lv, x, y);
+        if (t.complete && !t.missing && t.naturalWidth)
+          ctx.drawImage(t, Math.round(left + x * size), Math.round(top + y * size), Math.ceil(size) + 1, Math.ceil(size) + 1);
+      }
+    }
+    if (topEl.width !== canvas.width || topEl.height !== canvas.height) { topEl.width = canvas.width; topEl.height = canvas.height; }
+    tctx.clearRect(0, 0, topEl.width, topEl.height);
+    drawCities();
+    // the notes, each in its status's colour with its number, then the paint not yet saved
+    layer.width = canvas.width; layer.height = canvas.height;
+    const real = tctx;
+    if (shown) for (const n of visible()) {
+      lctx.clearRect(0, 0, layer.width, layer.height);
+      drawOn(lctx, n.strokes, COLOURS[n.status] || COLOURS.open);
+      real.globalAlpha = n.id === focus ? 0.55 : 0.32; real.drawImage(layer, 0, 0); real.globalAlpha = 1;
+      const [x0, y0] = n.bbox;
+      real.font = `bold ${13 * (devicePixelRatio || 1)}px system-ui`;
+      real.fillStyle = "#0b151c"; real.fillRect(sx(x0) - 2, sy(y0) - 18 * (devicePixelRatio || 1), 34 * (devicePixelRatio || 1), 18 * (devicePixelRatio || 1));
+      real.fillStyle = COLOURS[n.status] || COLOURS.open; real.fillText("#" + n.id, sx(x0) + 2, sy(y0) - 4 * (devicePixelRatio || 1));
+    }
+    if (strokes.length) {
+      lctx.clearRect(0, 0, layer.width, layer.height);
+      drawOn(lctx, strokes, "#ffd34d");
+      real.globalAlpha = 0.5; real.drawImage(layer, 0, 0); real.globalAlpha = 1;
+    }
+  });
+}
+function drawOn(c, list, colour) {
+  c.save(); c.strokeStyle = colour; c.lineCap = "round"; c.lineJoin = "round";
+  for (const s of list) {
+    c.globalCompositeOperation = s.erase ? "destination-out" : "source-over";
+    c.lineWidth = Math.max(2, s.r * 2 * scale);
+    c.beginPath();
+    s.pts.forEach(([x, y], i) => i ? c.lineTo(sx(x), sy(y)) : c.moveTo(sx(x), sy(y)));
+    if (s.pts.length === 1) c.lineTo(sx(s.pts[0][0]) + 0.1, sy(s.pts[0][1]));
+    c.stroke();
+  }
+  c.restore();
+}
+
+function zoomAt(k, x, y) {
+  const min = Math.min(canvas.width / M.width, canvas.height / M.height) * 0.8;
+  const ns = Math.max(min, Math.min(4, scale * k));
+  cx += (x - canvas.width / 2) * (1 / scale - 1 / ns);
+  cy += (y - canvas.height / 2) * (1 / scale - 1 / ns);
+  scale = ns; draw();
+}
+
+// --- moving, zooming and painting ---
+const pts = new Map();
+let panning = false;
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("pointerdown", e => {
+  touched = e.pointerType === "touch";
+  canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+  const r = devicePixelRatio || 1;
+  panning = mode === "move" || e.button !== 0 || pts.size > 1;
+  if (pts.size > 1 && current) { strokes.pop(); current = null; }   // a second finger: a pinch, not paint
+  if (!panning && M) {
+    current = { r: +$("brush").value * r / scale, pts: [[px(e.clientX * r), py(e.clientY * r)]], erase: mode === "erase" };
+    strokes.push(current); tools(); draw();
+  }
+  canvas.classList.toggle("drag", panning);
+});
+canvas.addEventListener("pointerup", e => { pts.delete(e.pointerId); if (!pts.size) { canvas.classList.remove("drag"); current = null; } });
+canvas.addEventListener("pointercancel", e => { pts.delete(e.pointerId); current = null; });
+canvas.addEventListener("pointerleave", () => { mouse = null; draw(); });
+canvas.addEventListener("pointermove", e => {
+  if (e.pointerType === "mouse") {
+    // the mouse over a city brings its close-up in
+    const r = devicePixelRatio || 1, was = mouse && cityAt(px(mouse[0]), py(mouse[1]));
+    mouse = [e.clientX * r, e.clientY * r];
+    if (cities.length && (mouse && cityAt(px(mouse[0]), py(mouse[1]))) !== was) draw();
+  }
+  if (!pts.has(e.pointerId) || !M) return;
+  const r = devicePixelRatio || 1, [qx, qy] = pts.get(e.pointerId);
+  if (pts.size === 2) {
+    const [a, b] = [...pts.values()];
+    const before = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    pts.set(e.pointerId, [e.clientX, e.clientY]);
+    const [c, d] = [...pts.values()];
+    const after = Math.hypot(c[0] - d[0], c[1] - d[1]);
+    cx -= (e.clientX - qx) * r / scale / 2; cy -= (e.clientY - qy) * r / scale / 2;
+    if (before > 0) zoomAt(after / before, (c[0] + d[0]) / 2 * r, (c[1] + d[1]) / 2 * r);
+    return;
+  }
+  pts.set(e.pointerId, [e.clientX, e.clientY]);
+  if (current) { current.pts.push([px(e.clientX * r), py(e.clientY * r)]); draw(); return; }
+  cx -= (e.clientX - qx) * r / scale; cy -= (e.clientY - qy) * r / scale; draw();
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  if (!M) return;
+  const r = devicePixelRatio || 1;
+  zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX * r, e.clientY * r);
+}, { passive: false });
+addEventListener("resize", () => { resize(); draw(); });
+
+function setMode(m) {
+  mode = mode === m ? "move" : m;
+  $("paint").classList.toggle("on", mode === "paint"); $("erase").classList.toggle("on", mode === "erase");
+  canvas.classList.toggle("paint", mode !== "move");
+}
+function tools() {
+  const any = strokes.some(s => !s.erase);
+  $("save").disabled = !any || !served; $("clear").disabled = !strokes.length;
+}
+$("paint").onclick = () => setMode("paint");
+$("erase").onclick = () => setMode("erase");
+$("clear").onclick = () => { strokes = []; tools(); draw(); };
+$("toggle").onclick = () => { shown = !shown; $("panel").classList.toggle("hidden", !shown); draw(); };
+$("cities").onclick = () => { citiesOn = !citiesOn; $("cities").classList.toggle("on", citiesOn); draw(); };
+$("flow").onclick = () => { flowOn = !flowOn; flowLast = ""; mistLast = ""; flow.canvas.style.display = flowOn ? "block" : "none"; $("flow").classList.toggle("on", flowOn); };
+$("whirl").onclick = () => { flow.eddy.on = !flow.eddy.on; flowLast = ""; $("whirl").classList.toggle("on", flow.eddy.on); };
+$("fog").onclick = () => { mistOn = !mistOn; mistLast = ""; $("fog").classList.toggle("on", mistOn); };
+$("save").onclick = () => { $("form").style.display = "block"; $("text").focus(); };
+$("cancel").onclick = () => { $("form").style.display = "none"; };
+$("ok").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text) { $("text").focus(); return; }
+  // the painted area, in picture pixels (rubbed-out paint still counts towards it: a little wider is harmless)
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of strokes) if (!s.erase) for (const [x, y] of s.pts) {
+    x0 = Math.min(x0, x - s.r); y0 = Math.min(y0, y - s.r); x1 = Math.max(x1, x + s.r); y1 = Math.max(y1, y + s.r);
+  }
+  const round = s => ({ r: +s.r.toFixed(1), pts: s.pts.map(([x, y]) => [Math.round(x), Math.round(y)]), ...(s.erase ? { erase: true } : {}) });
+  const n = { comment: text, kind: $("kind").value, status: "open", created: new Date().toISOString(),
+              strokes: strokes.map(round), bbox: [x0, y0, x1, y1].map(Math.round), reply: "", shots: {} };
+  await change(list => { n.id = list.reduce((m, o) => Math.max(m, o.id), 0) + 1; list.push(n); });
+  strokes = []; $("text").value = ""; $("form").style.display = "none"; setMode("move"); tools();
+};
+addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA") { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("ok").click(); if (e.key === "Escape") $("cancel").click(); return; }
+  if (e.key === "p" || e.key === "P") setMode("paint");
+  else if (e.key === "e" || e.key === "E") setMode("erase");
+  else if (e.key === "n" || e.key === "N") $("toggle").click();
+  else if (e.key === "c" || e.key === "C") $("cities").click();
+  else if (e.key === "w" || e.key === "W") { if (flow) $("flow").click(); }
+  else if (e.key === "m" || e.key === "M") { if (flow && flow.eddy) $("whirl").click(); }
+  else if (e.key === "f" || e.key === "F") $("fog").click();
+  else if (e.key === "Escape") { if (strokes.length) $("clear").click(); else setMode("move"); }
+  else if (e.key === "Enter" && !$("save").disabled) $("save").click();
+});
+
+// --- the notes, kept by the server ---
+let focus = null;
+function visible() {
+  const f = $("filter").value;
+  return notes.filter(n => f === "all" || (f === "done" ? n.status === "done" : n.status !== "done"));
+}
+async function loadNotes() {
+  try {
+    const r = await fetch("notes.json?" + Date.now());
+    if (!r.ok) throw new Error(r.status);
+    notes = (await r.json()).notes; served = true;
+  } catch { served = false; }
+  list(); say(); tools(); draw();
+}
+// a change is made to the latest list (replies and statuses may have been written meanwhile), then saved whole
+async function change(fn) {
+  const r = await fetch("notes.json?" + Date.now());
+  const data = await r.json();
+  fn(data.notes);
+  await fetch("notes.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  notes = data.notes; list(); say(); draw();
+}
+function list() {
+  const el = $("list"); el.innerHTML = "";
+  if (!served) { el.innerHTML = "<p style='padding:8px'>Notes need the notes server: <code>python notes_server.py</code> (see its header), then open <code>http://127.0.0.1:8765/</code>.</p>"; return; }
+  const shownNotes = visible().slice().reverse();
+  if (!shownNotes.length) el.innerHTML = "<p style='padding:8px;opacity:.7'>No notes here. Press Paint, paint over something that needs changing, then Add note.</p>";
+  for (const n of shownNotes) {
+    const d = document.createElement("div");
+    d.className = "note"; d.style.borderLeftColor = COLOURS[n.status] || COLOURS.open;
+    const sel = `<select class="status">${Object.keys(WORDS).map(k => `<option value="${k}"${k === n.status ? " selected" : ""}>${WORDS[k]}</option>`).join("")}</select>`;
+    const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+    const shots = ["before", "after"].filter(k => n.shots && n.shots[k]).map(k => `<a href="${n.shots[k]}" target="_blank"><img src="${n.shots[k]}?${Date.now() >> 14}" alt=""><small>${k}</small></a>`).join("");
+    d.innerHTML = `<div class="top"><b>#${n.id}</b><span>${esc(n.kind)}</span>${sel}<button class="del" title="Delete">✕</button></div>
+      <p>${esc(n.comment)}</p>${n.reply ? `<p class="reply">${esc(n.reply)}</p>` : ""}${shots ? `<div class="shots">${shots}</div>` : ""}`;
+    d.onclick = e => { if (e.target.closest("select,button,a")) return; flyTo(n); };
+    d.querySelector("select").onchange = e => change(l => { const o = l.find(o => o.id === n.id); if (o) o.status = e.target.value; });
+    d.querySelector(".del").onclick = () => { if (confirm(`Delete note #${n.id}?`)) change(l => l.splice(l.findIndex(o => o.id === n.id), 1)); };
+    el.appendChild(d);
+  }
+}
+function flyTo(n) {
+  const [x0, y0, x1, y1] = n.bbox;
+  focus = n.id;
+  cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+  const panelW = shown ? 360 * (devicePixelRatio || 1) : 0;
+  scale = Math.min(2, Math.min((canvas.width - panelW) / (x1 - x0 + 200), canvas.height / (y1 - y0 + 200)));
+  cx += panelW / 2 / scale;
+  draw();
+}
+$("filter").onchange = () => { list(); draw(); };
+
+resize();
+// which picture there is comes first, so that no other one shows before it
+Promise.all([loadSharp(), loadDeep()]).then(loadManifest);
+loadNotes();
+setInterval(loadManifest, 60000);
+setInterval(loadDeep, 60000);
+setInterval(loadSharp, 60000);
+loadCities();
+setInterval(loadCities, 60000);
+setInterval(() => { if (served && $("form").style.display !== "block") loadNotes(); }, 20000);
+</script>
+</body>
+</html>

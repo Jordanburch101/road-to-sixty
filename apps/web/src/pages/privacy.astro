@@ -1,11 +1,13 @@
 ---
 import Prose from "../layouts/Prose.astro";
-import { addonUrl } from "../config";
+import { TIMELINE, addonUrl } from "../config";
 ---
-<Prose title="Privacy" changed="2 December 2026">
+<Prose title="Privacy" changed={TIMELINE ? "16 December 2026" : "2 December 2026"}>
   <p class="mt-4">
     This page explains what Road to Sixty keeps about you, where it's stored, who can see it, and how to have it removed. We keep only what syncing
-    your journeys needs. Nothing is public, and nothing is sold.
+    your journeys needs. {TIMELINE
+      ? "Nothing is sold, and the only thing others can see is a map of every character's travels, without names."
+      : "Nothing is public, and nothing is sold."}
   </p>
 
   <section>
@@ -37,11 +39,35 @@ import { addonUrl } from "../config";
 
   <section>
     <h2>Who can see it</h2>
-    <p>
-      Only you, through the app on a PC you've linked. Nothing is shown publicly, and we never sell or share your data. We access stored data only
-      when running or repairing the service needs it.
-    </p>
+    {TIMELINE ? (
+      <p>
+        Only you can see your journeys, through the app on a PC you've linked. The one thing made from them that others see is the world timeline,
+        below. We never sell your data, and we open stored journeys only when running or repairing the service needs it.
+      </p>
+    ) : (
+      <p>
+        Only you, through the app on a PC you've linked. Nothing is shown publicly, and we never sell or share your data. We access stored data
+        only when running or repairing the service needs it.
+      </p>
+    )}
   </section>
+
+  {TIMELINE && <section>
+    <h2>The world timeline</h2>
+    <p>This site shows the characters the app has backed up travelling the world together, from the day the game launched. For each character it shows:</p>
+    <ul>
+      <li>Its class and its level at the time.</li>
+      <li>Where it was and when, to within a few yards and seconds, and at least a day after it happened.</li>
+    </ul>
+    <p>
+      It never shows a name, realm, guild or BattleTag, which characters belong to the same person, or who anyone played with. Someone who already
+      knows where and when you played could still recognise your character by its path.
+    </p>
+    <p>
+      To leave your characters out, turn off World timeline under Account in the app. They are gone from it within a day, as they are if you remove
+      a character or delete everything.
+    </p>
+  </section>}
 
   <section>
     <h2>Deleting it</h2>

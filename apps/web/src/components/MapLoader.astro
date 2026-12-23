@@ -1,0 +1,56 @@
+---
+// The timeline's loading screen, after the game's: the land's name, the
+// game's own bar and a tip, over the map while it is out of focus
+// (src/map/loader.ts, and the styles of timeline.astro for the map).
+import cinzel from "@fontsource/cinzel/files/cinzel-latin-700-normal.woff2?url";
+import { ART } from "../map/files";
+
+const TIPS = [
+  "Characters are shown without names, and a day behind.",
+  "Click a character on the map to follow their road.",
+  "Zoom in close to see every step they took.",
+  "Real time is the slowest speed. At the fastest, a day passes in a second and a half.",
+  "Turn mist, clouds and names on or off under Map options.",
+];
+---
+<link rel="preload" as="font" type="font/woff2" href={cinzel} crossorigin />
+<div id="loading" class="loader">
+  <p role="status" class="sr-only">Loading the timeline</p>
+  <div class="low">
+    <p class="land" aria-hidden="true">Azeroth</p>
+    <p class="what" aria-hidden="true">Everyone's road to 60</p>
+    <div class="bar" data-bar aria-hidden="true">
+      <img src={`${ART}/game/loading-back.webp`} alt="" />
+      <div class="track"><div class="fill"></div></div>
+      <img src={`${ART}/game/loading-frame.webp`} alt="" />
+      <div class="track over"><img class="spark" src={`${ART}/game/loading-spark.webp`} alt="" /></div>
+    </div>
+    <div class="tips" aria-hidden="true">{TIPS.map((tip, i) => <p data-tip class:list={{ on: i === 0 }}><b>Tip:</b> {tip}</p>)}</div>
+    <div class="lost"><p role="alert">The timeline couldn't be loaded.</p><a href="/timeline">Try again</a></div>
+  </div>
+</div>
+
+<style>
+  .loader { position: absolute; inset: 0; z-index: 20; overflow: hidden; transition: opacity 1.1s ease;
+    background: radial-gradient(ellipse 75% 70% at 50% 42%, transparent, rgb(7 5 3 / 0.5) 70%, rgb(5 4 2 / 0.92)); }
+  .loader.gone { opacity: 0; pointer-events: none; }
+  .low { position: absolute; inset: auto 0 max(9%, 28px); display: flex; flex-direction: column; align-items: center; text-align: center; opacity: 0; transition: opacity 0.35s; }
+  .in .low { opacity: 1; }
+  .land { font: 400 clamp(44px, 6vw, 84px)/1 "Friz Quadrata", "Cinzel", serif; letter-spacing: 0.06em; color: #ffd87a; text-shadow: 0 0 34px rgb(255 180 50 / 0.35), 0 3px 0 #2a1500, 0 6px 18px #000; }
+  .what { margin: 12px 0 40px; font: 400 clamp(13px, 1.3vw, 17px)/1 "Friz Quadrata", "Cinzel", serif; letter-spacing: 0.12em; color: #e8dcc0; text-shadow: 0 2px 6px #000; }
+  .bar { --full: 0; position: relative; width: min(860px, 90vw); aspect-ratio: 1024 / 64; }
+  .bar > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* The hollow of the game's frame. */
+  .track { position: absolute; inset: 29% 3.3%; overflow: hidden; background: #120b06; }
+  .track.over { overflow: visible; background: none; }
+  .fill { height: 100%; background: linear-gradient(#ffe08a, #f0a020 45%, #a85a08 55%, #d98a18); transform-origin: left; transform: scaleX(var(--full)); }
+  .spark { position: absolute; top: 50%; left: calc(var(--full) * 100%); height: 240%; max-width: none; aspect-ratio: 25 / 32; translate: -50% -50%; mix-blend-mode: screen; }
+  .tips { position: relative; width: min(680px, 90vw); height: 44px; margin-top: 12px; font-size: 15px; line-height: 22px; color: #d9cfb8; text-shadow: 0 1px 4px #000; }
+  .tips p { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s; }
+  .tips p.on { opacity: 1; }
+  .tips b { font-weight: 500; color: #ffd100; }
+  .lost { display: none; }
+  .failed .bar, .failed .tips { display: none; }
+  .failed .lost { display: flex; flex-direction: column; align-items: center; gap: 14px; font-size: 15px; }
+  .lost a { border: 1px solid var(--color-outline); border-radius: 10px; background: var(--color-panel); padding: 9px 18px; font-size: 14px; }
+</style>

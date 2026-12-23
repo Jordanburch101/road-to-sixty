@@ -2,3 +2,9 @@
 .astro/
 # The link to the Vercel project, made by vercel link.
 .vercel/
+# The browser map's tiles and journey (scripts/map-tiles.py, map-journey.lua): Blizzard's art and a real player's road.
+public/map/
+# What those scripts downloaded: wago.tools is slow to give it again.
+.map-cache/
+# Where the relief's work and the game's export are on this PC (scripts/relief/relief.py)
+scripts/relief/relief.local.json

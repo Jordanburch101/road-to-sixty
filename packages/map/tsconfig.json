@@ -1,0 +1,7 @@
+{
+  // The map works on long lists of numbers by index, where checking each
+  // read for undefined would bury the sums.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "lib": ["ESNext", "DOM"], "types": ["bun"], "noUncheckedIndexedAccess": false },
+  "include": ["src"]
+}

@@ -1,0 +1,8 @@
+{
+  // The browser map works on long lists of numbers by index, where checking
+  // each read for undefined would bury the sums; kept apart for that.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "include": ["src/map/**/*.ts"],
+  "exclude": []
+}

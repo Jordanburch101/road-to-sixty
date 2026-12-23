@@ -1,0 +1,148 @@
+{
+ "wild": {
+  "scale": 5,
+  "billow": 1.0,
+  "octaves": 5,
+  "rough_min": 60,
+  "rough_max": 110,
+  "drops": 0,
+  "rocks": 0.07,
+  "snow_by_height": 1,
+  "snow_rise": [
+   25,
+   70
+  ],
+  "snow_region": 4,
+  "snow_high": [
+   300,
+   400
+  ],
+  "khaki": [
+   188,
+   162,
+   96
+  ],
+  "brown": [
+   140,
+   114,
+   70
+  ],
+  "crest": [
+   226,
+   204,
+   140
+  ],
+  "join": 110
+ },
+ "render": {
+  "exag": 1.8,
+  "tilt": 10,
+  "smooth": 0,
+  "sun": 5.5,
+  "sky": 1.0,
+  "rough": 0.95,
+  "spec": 0.03,
+  "shallow": [
+   0.035,
+   0.16,
+   0.2
+  ],
+  "deepc": [
+   0.004,
+   0.028,
+   0.06
+  ],
+  "altitude": 48,
+  "fine": 1,
+  "bump": 1.0,
+  "bump_depth": 1.5,
+  "ao": 0.8,
+  "ao_reach": 40,
+  "water_glow": 0.8
+ },
+ "continent": {
+  "wooded": [{"name": "Teldrassil", "continent": 1, "map": "kalimdor", "x": [26.4, 32.6], "y": [10.9, 16.1], "high": 1500, "trees_below": 1100}],
+  "real": [{"continent": 1, "box": [19.45, 43.2, 22.7, 44.8]}],
+    "redress": [{"continent": 1, "x": [25, 33], "y": [9, 16], "dirt": 188590, "steep": [188606, 188604], "flat": [188596, 188600, 188602], "above": 40, "keep": [[25.5, 12.4, 27.8, 13.97]]}],
+  "south": {"59_22": 900, "59_26": 900, "15_10": 1570, "15_14": 1340, "19_6": 990, "19_10": 1770, "19_14": 1440, "23_6": 1070, "23_10": 1090, "23_14": 1100},
+  "hires": 1024,
+  "paving": "dungeons/textures/floor/mm_street_02.png",
+  "wall": "world/wmo/autogen-names/stormwindcity/21138_8180123.png",
+  "tower_top": "world/wmo/azeroth/buildings/guardtower/guardtower_set0.obj",
+  "render": {
+   "tilt": 35,
+   "exag": 1.0,
+   "build_up": 1.0,
+   "samples": 32,
+   "altitude": 28,
+   "azimuth": 300,
+   "sun": 6.0,
+   "sun_colour": [
+    1.0,
+    0.82,
+    0.62
+   ],
+   "sky": 1.1,
+   "sky_colour": [
+    0.55,
+    0.68,
+    0.95
+   ],
+   "building_props": 0,
+   "min_size": 4.0,
+   "shoulder": 1,
+   "water_alpha_range": [
+    0.25,
+    0.95
+   ],
+   "ripple": 0.25,
+   "reflect_strength": 0.9,
+   "water_coat": 0.7,
+   "reflect_horizon": [
+    0.5,
+    0.58,
+    0.66
+   ],
+   "reflect_zenith": [
+    0.1,
+    0.2,
+    0.38
+   ],
+   "shallow_real": [
+    0.025,
+    0.1,
+    0.12
+   ],
+   "deep_real": [
+    0.003,
+    0.02,
+    0.04
+   ],
+   "glow_power": 30000.0,
+   "glow_strength": 0.6,
+   "glow_height": 7.0
+  },
+  "finish": {
+   "mist": 0.35,
+   "mist_low": 0.22,
+   "mist_high": 0.31,
+   "clouds": 0.25,
+   "reflections": 0.4,
+   "reflect_fade": 0.12
+  }
+ },
+ "glow_places": [
+  {
+   "name": "Dalaran's ring",
+   "x": 59.33,
+   "y": 17.55,
+   "r": 0.8,
+   "hue": "purple",
+   "colour": [
+    0.14,
+    0.03,
+    1.0
+   ]
+  }
+ ]
+}

@@ -48,7 +48,7 @@ So a merge to `main` that touches them is a deploy. The design is
 - `src/timeline.ts` makes the website's world timeline each night at 16:00
   UTC, in a process of its own (`timeline-run.ts`): every player's Forever
   characters as nameless trails, read by `runner.lua`'s `trail` mode and
-  turned into files by `timeline-files.ts` (no server calls in it), into a
+  turned into files by `packages/map/src/timeline.ts` (no server calls in it), into a
   public bucket. `TIMELINE` is `off` by default.
 
 ## Commands (from apps/server)

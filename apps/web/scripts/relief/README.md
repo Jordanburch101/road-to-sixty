@@ -1,0 +1,57 @@
+# Relief
+
+The world map's ground drawn from the game's own data, with our own code: the terrain files' heights and water
+(`adt.py`, read from wago.tools through `../map-tiles.py`), the game's minimap art for colour, and our own fill for
+land outside every zone (`playable.py`, from the addon's ZoneMasks), where the game left only placeholder paint.
+
+| File | Role |
+|---|---|
+| adt.py | reads root ADTs: heights, water, liquid kinds |
+| tilesrc.py | a tile's or block's heights, water, kinds and minimap |
+| bounds.py | made-up land beyond the tiles; placeholder and seam detection; sea floor as sea |
+| playable.py | where land is playable: the union of the zone masks |
+| engine.py | unplayable land: the mask (`wild_mask`), the fill, and tiles drawn with it |
+| synth.py | the terrain engine: noise, erosion, our grown land (`grow`), its colour (`paint_unified`) |
+| look.py, look3.py, model2.json | the painted look in numpy (the older renderer) |
+| quilt.py | the older placeholder mask |
+| blend_prep.py, blend_render.py, blend_compare.py, blend_block.py, preset.json | the Blender renderer |
+| wmowater.py | water the game keeps inside its buildings (a WMO group's MLIQ: Stormwind's canals) added to the block's own water |
+| fine.py | the game's full terrain detail (all 145 heights a chunk) where the land is the game's |
+| hires.py | colour at high resolution from wow.export's baked ground textures |
+| glow.py | ground that gives out light (Dalaran's purple ring), found by colour in the places preset.json's `glow_places` lists, as a mask and a string of lights for blend_render.py |
+| wmo.py | our own reader of buildings (WMO) and their placements; wow.export's models are used instead when given |
+| finish.py | after Blender: a light soft focus and a warm grade |
+| unfinished.py | places the game left unfinished inside a building's model (the shell behind Stormwind Keep): solid, paved ground raised under them, its steep sides stone walls (stone_mask.png); blend_render's restyle_groups gives the pieces stone and paving; its open-topped towers (TOWER_TOPS) are measured into towers.json, and blend_render's tower_top caps each with the guard tower's finished battlements |
+| scatter.py | trees and rocks for our filled land: the game's own models, each from those the nearest game land uses; woods with glades on gentle ground, rocks on the steep; bushes and small trees on the slopes round raised ground, to hide its joins (fill_ModelPlacementInformation.csv, blend_render's extra_csv) |
+| filltex.py | our filled land painted with the neighbouring zone's own ground textures (each tile's tex0 layers): flat, a second flat, rock on the steep |
+| continent.py, viewer.html | both continents, block by block, into one tile pyramid (each block rendered as its own continent, the sea between them made up; `--relay` lays finished blocks in again without rendering), `RELIEF_DETAIL=1` draws what stands in buildings and on ships too, as the close-ups do, `RELIEF_TREES=1` the game's own trees (`bushes`: only its bushes, ferns, cactus, crops and the like, no trees); `--share 1-0-2991` lets several runs take blocks from one list, and a map begun as a copy of a coarser one keeps it round the blocks done so far (the viewer's New map, `sharp/`); the viewer pans and zooms it and fills in as blocks finish |
+| deepsea.py | the open sea made deeper as finished blocks are laid, without rendering: `RELIEF_SEA=r,g,b` with `continent.py ... --relay`, into `deep/` in the map's folder to try it (the viewer shows `sharp/` if there is one, else `deep/`, else the map's own). `--cities` with city.py's work folder gives the uncut close-ups the same sea, after the map is laid or a city rendered. Also turns the flat grey sea of older blocks into it |
+| islesea.py, islemist.py | Zephras Isle, which the game hangs in empty space: a sea put under it, and the still fog on the sea all round it, laid over finished blocks |
+| islefog.py, islefog.js, islefog.html | the mist moving over that fog in the browser, drawn by a WebGL shader: pouring off the cliffs and drifting out. islefog.py makes the two small pictures it needs (the isle's height and fog, and the way mist runs down each slope); run it again when the isle's blocks change. The page (`fog/`) has its controls; viewer.html shows it on the map |
+| cont.py | which continent a step works on (`RELIEF_CONTINENT`: 0 Eastern Kingdoms, 1 Kalimdor, 2991 Zephras Isle), its export folder and grid offset; continent.py sets it for each block |
+| notes_server.py, notes.py | notes on a continent render: the server (this machine only) serves the viewer and keeps notes.json, painted areas with what needs changing; notes.py lists them, finds their blocks, crops before and after pictures and answers them |
+| notes_move.py | moves painted notes when the picture's corner moves (backing up notes.json first), as when Kalimdor joined the picture |
+| city.py, citylight.py | each city's own sharper picture for the viewer to show close up. Ironforge and the Undercity are cut away: ceilings and near walls taken out, the rest cut level over the main floor, the walls given thickness, what lies deep drawn up under its opening, lit by the light the game bakes into the model (citylight.py reads it), on a slab of rock; the other cities as the map renders them, opened (a spire, roofs, the trees over them taken off) and drawn only where something was taken, what was taken still casting its shadow, so nothing else changes on the map. `cities.js` places them |
+| water.py, seaflow.js | the viewer's moving water (Water button, W): water.py makes small tiles of how far each spot is from the shore, how deep and what liquid (`python water.py <relief_world>/water <finished blocks' folders, best first>`; a run after more blocks finish takes only what changed), seaflow.js draws waves, surf and glints from them over the map. Round Zephras Isle it runs in under islefog.js's mist, which drives it outwards (each has its own canvas; the water paints the plain sea the mist needs under it). Copy seaflow.js to `<relief_world>/water/` and viewer.html to `<relief_world>/index.html` after a change |
+| whirl.js, whirl.py | the Maelstrom in the viewer's moving water (Maelstrom button, M): seaflow.js turns its waves in towards the eye and calls whirl.js to draw the funnel after its tiles, with the same live waves wound down the throat, foam, banks of mist made as Zephras Isle's is, and lightning (`WHIRL` is its place and size, `WHIRL_LOOK` its look). `python whirl.py <relief_world>/whirl` makes its two foam pictures from the game's; copy whirl.js there too after a change |
+| redress.py | ground the game left as plain dirt because nobody walks there (the back of Teldrassil's rim, its cliffs), given patches of the finished ground beside it: bark where steep, grass and rock where gentle; the dirt, the grounds and the tiles are preset.json's `redress` |
+| far.py | the high land beyond a block whose shadow reaches into it (Teldrassil's crosses five tiles of sea), stood in the scene unseen; `--list` names the blocks such shadows reach |
+| flame_sim.py, flames/ | the fire at every campfire, brazier and torch: burning gas simulated in Blender once, drawn from the map's angle into four see-through pictures, which blend_render.py stands facing the camera with a warm light over each |
+| leafless.py | the game's trees with their leaves off (`RELIEF_TREES=bare`), for the blighted zones: their own shapes and places, bare boughs on their cards; the forests we plant keep theirs |
+| gpu.py | one Blender at a time: a lock continent.py and city.py hold while they render |
+| relief.py, relief_test.py | the one command for all of it: `relief.py status`, `add` (a block, a note's blocks, a cut-away, a join, the water, the pack), `start` a runner that outlives the terminal. Jobs run one at a time and are carried on after a crash; a block remembers what it was made from, so one whose look or notes have changed since is named by `status`. Where things are on this PC is in relief.local.json, which git ignores |
+| webpack.py | the map for the web: every tile as WebP in one PMTiles file (a browser reads it piece by piece from a plain file store) and the close-ups in pieces. It reads the viewer's map and leaves it as it is |
+| webworld.py | what the site's own map pages need to draw on the relief: the ground's heights, as the picture leans, relief.json (what there is and where), and a copy of the viewer's moving water and mist (their pictures as lossless WebP, a third smaller) and the packed close-ups. `relief.py add pack` runs both; stop the site first, which holds the tiles' file open |
+| lights.py | for the map's night: every lamp, torch, campfire and wisp the game places, in the open and in its buildings, where each stands in the leaning picture (and those inside a cut-away city, lit when it opens); chimney smoke; the waterfalls, which the renders leave out; and how the ground slopes, for the moon to fall on. webworld.py runs it |
+| floors.py | every floor that lies under the land, from the game's building models (mountain halls, cities, mines): the site tells by them whether a road went over a mountain or through it. webworld.py runs it |
+| mists.py | where mist, ash and plague haze lie over the world, in the low ground by the land's own heights, and the pattern mist and clouds are made of: how much a zone has is set by hand in it, a line a zone, the shapes are the game's. webworld.py runs it |
+| places.py | the towns and places the site names on the relief, from the game's world map marks (AreaPOI) and flight masters (TaxiNodes). webworld.py runs it |
+
+Render a piece of the map (Blender 4 or newer, Python with numpy and Pillow):
+
+```
+python blend_block.py 57 30 4 3 out/stormwind-north
+```
+
+`RELIEF_EXPORT` names a wow.export export (Maps, Export OBJ, with WMO and M2): its ground textures,
+buildings and doodads are then used (trees and bushes are left out). `RELIEF_CACHE` names the download cache (default `apps/web/.map-cache`), `RELIEF_BUILD` the game build,

@@ -127,7 +127,7 @@ export const timelineOptOuts = pgTable("timeline_opt_outs", {
 
 const bytea = customType<{ data: Uint8Array }>({ dataType: () => "bytea" });
 
-// Each character's trail for the world timeline (src/timeline-files.ts),
+// Each character's trail for the world timeline (packages/map/src/timeline.ts),
 // compressed, so a night reads only the journeys that changed. It is made
 // from the version versionId by the code of that format, isn't cut at a
 // day old yet, and so never leaves the server as it is. Goes with its

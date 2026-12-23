@@ -10,9 +10,12 @@ COPY package.json bun.lock ./
 COPY apps/addon/package.json apps/addon/
 COPY apps/server/package.json apps/server/
 COPY packages/api/package.json packages/api/
+COPY packages/map/package.json packages/map/
 COPY packages/ui/package.json packages/ui/
 RUN bun install --frozen-lockfile --production
 COPY packages/api packages/api
+# How the timeline's nightly files are written, beside the map that reads them.
+COPY packages/map packages/map
 # The link page draws its fog with the shared UI code and serves its compass and font.
 COPY packages/ui packages/ui
 COPY apps/server apps/server

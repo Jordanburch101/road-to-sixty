@@ -1,0 +1,16 @@
+---
+// A choice on a map page: a button that says what is chosen, and a menu of
+// radio buttons over it (wireMenu in src/map/controls.ts fills it in).
+type Props = { id: string; label: string; heads: [string, string] };
+const { id, label, heads } = Astro.props;
+---
+<div id={id} class="menu md:relative">
+  <button type="button" class="chip" aria-expanded="false" aria-controls={`${id}-menu`}>
+    <span class="sr-only">{label}: </span><slot /><span data-now class="tabular-nums"></span>
+    <svg viewBox="0 0 20 20" aria-hidden="true" class="arrow"><path d="M6 12l4-4 4 4" /></svg>
+  </button>
+  <fieldset id={`${id}-menu`} hidden class="panel">
+    <legend class="sr-only">{label}</legend>
+    <p aria-hidden="true"><span>{heads[0]}</span><span>{heads[1]}</span></p>
+  </fieldset>
+</div>

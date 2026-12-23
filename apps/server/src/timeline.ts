@@ -4,7 +4,7 @@ import { client, db } from "./db";
 import { readableHead } from "./heads";
 import { runTrail } from "./lua";
 import { timelineOptOuts, trails } from "./schema";
-import { FORMAT, LAUNCH, type Trail, timelineFiles, trailOf } from "./timeline-files";
+import { FORMAT, LAUNCH, type Trail, timelineFiles, trailOf } from "@road-to-sixty/map/timeline";
 
 // The world timeline on the website: each night, every player's Forever
 // characters as nameless trails, but for the players who left it (the
@@ -97,11 +97,11 @@ export async function publishTimeline(now = Date.now()): Promise<{ characters: n
   }
   if (failed > rows.length * MOST_FAILED) throw new Error(`${failed} of ${rows.length} journeys couldn't be read, so last night's timeline stays up`);
 
-  const s3 = bucket(), { light, patches } = files.done();
+  const s3 = bucket(), { light, home, patches } = files.done();
   // A name no one can guess from the date, as a removed night's files must not be found again.
   const build = `${new Date(now).toISOString().slice(0, 10)}-${crypto.randomUUID().slice(0, 8)}`;
   let bytes = 0;
-  for (const [name, text] of [["light", light] as const, ...patches]) {
+  for (const [name, text] of [["light", light] as const, ["home", home] as const, ...patches]) {
     const data = Bun.gzipSync(text);
     bytes += data.length;
     await s3.write(`${build}/${name}.json.gz`, data, { type: "application/gzip" });

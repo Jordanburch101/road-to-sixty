@@ -19,7 +19,8 @@ const pill = "h-7 items-center gap-[7px] rounded-full border border-outline bg-g
 </section>
 
 <div class="relative mt-12 h-[460px] w-full max-w-[1280px] overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,#000_12%,#000_88%,transparent_100%)]">
-  <div class="absolute left-1/2 top-0 -translate-x-1/2" style={`width:${BAND.width}px;height:${BAND.height}px`}>
+  {/* content-visibility, as the hero's fog: still while it is off the screen. */}
+  <div class="absolute left-1/2 top-0 -translate-x-1/2 [content-visibility:auto]" style={`width:${BAND.width}px;height:${BAND.height}px`}>
     <Fog width={BAND.width} height={BAND.height} step={18} roads={BAND_ROADS} colours={BAND_COLOURS} timing={BAND_TIMING} marks={BAND_MARKS} animate={9} />
     {labels.map((l) => (
       <span class={`${pill} absolute hidden xl:flex ${l.at}`}>
