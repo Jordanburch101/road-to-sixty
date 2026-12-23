@@ -323,7 +323,6 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
   if (fog) numbers(fogBase + fog.flow, drifting, shared);
   gl.activeTexture(gl.TEXTURE0);
 
-  let born = 0;                                                                 // when the Maelstrom was first there: it opens from a small one, rather than all at once
   const eddy = whirlBase !== undefined && window.seaWhirl ? seaWhirl(gl, whirlBase, SQUARES - 1, changed) : null;
 
   // the tiles: fetched as they come into view, the longest unused let go of
@@ -364,7 +363,8 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
   }
   return {
     sea: [17, 42, 60],                                                  // the open sea's colour in the tiles under it
-    canvas, eddy, get quality() { return quality; }, set quality(v) { quality = v; }, get under() { return misted === 2; },
+    canvas, eddy, risen: 1, get quality() { return quality; }, set quality(v) { quality = v; }, get under() { return misted === 2; },
+    // risen: how far the Maelstrom has opened, 0 to 1 (whirl.js), which the page moves on once it can be seen
     // Draws the view: cx, cy its centre and scale its screen pixels a picture pixel, w by h screen pixels, t seconds. False if it
     // shows no water, so the page can hide the canvas and rest
     draw(cx, cy, scale, w, h, t, now) {
@@ -387,7 +387,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
       const W = Math.max(1, Math.round(w * quality)), H = Math.max(1, Math.round(h * quality));
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       const ypp = YARD / scale, x = Math.log2(ypp * 250), k = Math.floor(x), f = x - k, T = t * SEAFLOW_LOOK.speed;
-      const sizes = [0, 1, 2, 3].map(i => 2 ** (k + i)).concat(2 ** k * .43), turning = eddy && eddy.on && eddy.ready; if (turning && !born) born = performance.now(); const wide = WHIRL.r * (.25 + .75 * smooth(0, 2600, performance.now() - born)); stir(T, turning ? sizes.concat(200) : sizes);     // (the Maelstrom's keeps one pace at any zoom)
+      const sizes = [0, 1, 2, 3].map(i => 2 ** (k + i)).concat(2 ** k * .43), turning = eddy && eddy.on && eddy.ready; const risen = this.risen, wide = WHIRL.r * smooth(0, .3, risen); stir(T, turning ? sizes.concat(200) : sizes);     // (the Maelstrom's keeps one pace at any zoom)
       gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       // where the view's middle is in each square, worked out here, where numbers are long enough for the whole world
       const X = cx * YARD, Y = cy / COS * YARD, at = [];
@@ -405,7 +405,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
         const ml = Math.max(Math.log2(48), Math.log2(ypp * 110)), mk = Math.floor(ml - Math.log2(48)) + Math.log2(48);
         gl.uniform3f(U.molten, 2 ** mk, ml - mk, arts === 4 ? 1 : 0);
         gl.uniform2f(U.worldYards, fw * YARD, fh * YARD / COS);
-        gl.uniform3f(U.whirl, ...(turning ? [WHIRL.x * YARD, WHIRL.y * YARD / COS, wide * YARD] : [0, 0, 0]));
+        gl.uniform3f(U.whirl, ...(turning && wide > 0 ? [WHIRL.x * YARD, WHIRL.y * YARD / COS, wide * YARD] : [0, 0, 0]));
         if (fog) gl.uniform2f(U.isleYards, fog.w * YARD, fog.h * YARD / COS);
         if (fog) gl.uniform4f(U.isleAt, fw / fog.w, fh / fog.h, -fog.x / fog.w, -fog.y / fog.h); else gl.uniform4f(U.isleAt, 0, 0, -1, -1); }
       gl.uniform1f(U.size, 2 ** k); gl.uniform1f(U.ypp, ypp); gl.uniform1f(U.t, T % 6283.185);
@@ -430,7 +430,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
         gl.uniform4f(U.at, (tx * side - left) * scale / w, (ty * side - top) * scale / h, side * scale / w, side * scale / h); gl.uniform4f(U.cut, u, v, n, n);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
-      if (turning) { const k = scale * W / w; eddy.sharp = W / w; eddy.draw(W, H, (WHIRL.x - left) * k, (WHIRL.y - top) * k, wide * k, wide * YARD, T, strong, this.sea); gl.useProgram(main.g); }
+      if (turning) { const k = scale * W / w; eddy.sharp = W / w; eddy.draw(W, H, (WHIRL.x - left) * k, (WHIRL.y - top) * k, WHIRL.r * k, WHIRL.r * YARD, T, strong, this.sea, risen); gl.useProgram(main.g); }
       return true;
     }
   };

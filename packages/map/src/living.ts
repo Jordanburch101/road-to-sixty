@@ -15,10 +15,11 @@ const UNIT = 512;               // the viewer's picture pixels a grid tile, whic
 const MARGIN = 64;              // pixels of all this drawn beyond the page's edges, to slide in as the map moves
 const OPENS = 110;              // milliseconds in which a city opens most of the way
 const ARRIVES = 1200;           // and a layer to come in when it is first there
+const EYE = [29300, 15700], RISES = 7000;       // the Maelstrom's place, and how long it takes to open (whirl.js has both)
 const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
 const SOON = 0.18;              // of the page's width: a city this wide is fetched before the pointer is on it
 
-type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
+type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
 type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number };
@@ -56,6 +57,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const pictures = createPictures(24, () => paint(true));
   let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
   const pace = createPace();
+  let risen = 0;                            // how far the Maelstrom has opened
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
   let misty = [0, 0];                       // where the mist's canvas lies on the page
   let drawn: View | null = null;            // the view all this was last drawn for
@@ -153,6 +155,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     const cx = x * UNIT, cy = y * UNIT, scale = (view.scale * dpr) / UNIT, seconds = still.matches || frozen ? 100 : 100 + now / 1000;
     if (water) {
       water.quality = Math.min(1, (1.5 / dpr) * fine);
+      water.risen = rise(water, Math.abs(EYE[0] - cx) < w / 2 / scale && Math.abs(EYE[1] - cy) < h / 2 / scale, since, Boolean(frozen));
       water.canvas.style.display = switches.waves && water.draw(cx, cy, scale, w, h, seconds, 0) ? "block" : "none";
     }
     const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
@@ -173,6 +176,15 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     }
     night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, from: light.now.slice(5, 8), dawn: light.now[8], sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open });
     for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
+  }
+
+  // The Maelstrom opens the first time it can be seen: not behind the loading screen, nor off the page's edge. A frame
+  // that comes late holds it up, rather than skipping some of it. Where nothing moves it is simply there.
+  function rise(sea: Water, seen: boolean, since: number, frozen: boolean): number {
+    const root = document.documentElement.classList, covered = root.contains("map-there") && !root.contains("map-shown");
+    if (still.matches || frozen) risen = 1;
+    else if (risen < 1 && seen && !covered && sea.eddy?.ready) risen = Math.min(1, risen + Math.min(since, 100) / RISES);
+    return risen;
   }
 
   // Moves what is drawn to where the view is now. False if it was drawn for one too far off, whose edge would show.

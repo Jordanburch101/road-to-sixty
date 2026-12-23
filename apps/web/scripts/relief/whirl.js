@@ -8,6 +8,19 @@
 const WHIRL = { x: 29300, y: 15700, r: 1950 };                         // the eye and the funnel's radius, in the viewer's picture pixels
 const WHIRL_LOOK = { speed: 1, depth: 1, waves: 1, foam: 1.12, storm: 1, glow: .3 };
 
+// How the Maelstrom comes to be, from calm sea (p = 0) to all of it (p = 1), over WHIRL_OPENS milliseconds: foam from far out runs in
+// along the spiral until it meets, the middle gives way, and the storm gathers over it. seen: how much of its water shows; from:
+// only the water further out than this; hue: its own colour, over the sea's; depth: the hole's; mist: how thick the storm
+// lies, which gathers where it is and is never wound in; turn: seconds its water is behind, so that it races round at first
+// and settles. All of p = 1 is the Maelstrom as it always is
+const WHIRL_OPENS = 7000, WHIRL_STRUCK = .95;                           // (and when the first lightning falls)
+function whirlOpening(p) {
+  if (p >= 1) return { seen: 1, from: -9, hue: 1, depth: 1, mist: 1, turn: 0 };
+  const on = (a, b) => { const v = Math.max(0, Math.min(1, (p - a) / (b - a))); return v * v * (3 - 2 * v); };
+  const depth = on(.44, .86) + .14 * Math.sin(Math.PI * on(.671, 1));     // (a little too deep, and back)
+  return { seen: on(0, .10), from: p < .56 ? 2.7 - 3.9 * on(0, .56) : -9, hue: on(.30, .72), depth, mist: on(.55, 1), turn: 22 * (1 - p) ** 3 };
+}
+
 // seaflow.js's textures 1 (the waves; square is the layer kept for this) and 2 (lace and cloud) are used, and 8, 9 and
 // 11 are this one's; the square's corner is attribute 0, as there
 function seaWhirl(gl, base, square, changed) {
@@ -31,7 +44,7 @@ function seaWhirl(gl, base, square, changed) {
   const FS = `#version 300 es
   precision highp float; precision highp sampler2DArray; out vec4 o;
   uniform sampler2DArray waves; uniform sampler2D foams, foam, churn, cloud; uniform vec4 sky; uniform float low;
-  uniform vec2 eye; uniform float R, high, yards, t, strong, fine, depth, steep, froth, storm, glow, flash; uniform vec3 sea; uniform vec2 bolt[9], fork[5]; uniform float line, reach, glowing;   // eye and R: on the canvas, in its pixels; yards: the funnel's radius
+  uniform vec2 eye; uniform float R, high, yards, t, strong, fine, depth, steep, froth, storm, glow, flash; uniform vec3 sea; uniform vec2 bolt[9], fork[5]; uniform float line, reach, glowing, seen, from, hue;   // eye and R: on the canvas, in its pixels; yards: the funnel's radius
   const float TAU = 6.2831853, P = .36, C = .8191520, TAN = .7002075;     // P: how fast the spirals run in
   // the water's height at r (the funnel's radius is 1): a wide bowl, then the throat
   float H(float r){ float b = max(0., 1. - r); return -depth * (.30 * b * b + .62 * exp(-r * r / .030) + .16 * exp(-r * r / .16)); }
@@ -83,20 +96,20 @@ function seaWhirl(gl, base, square, changed) {
       if (hit) for (int i = 0; i < 7; i++){ float m = (a + b) * .5; if (m <= H(length(lip + vec2(0., m * TAN)))) b = m; else a = m; }
       z = b; q = lip + vec2(0., z * TAN); if (length(q) > 1.) { z = 0.; q = flat_; }
     }
-    float r = length(q), deep = clamp(-z / max(depth, .01), 0., 1.), in_ = smoothstep(2.7, .70, r); vec2 n = q / max(r, .001);
+    float r = length(q), deep = clamp(-z / max(depth, .01), 0., 1.) * smoothstep(0., 1., depth), hole = smoothstep(0., .7, depth), in_ = smoothstep(2.7, .70, r); vec2 n = q / max(r, .001);
     vec4 all_ = vec4(0.); float sheet = 0.; vec3 lit_ = vec3(0.);           // what is laid on the map: its colour, and how much of the map it hides
     if (r < reach) {
       vec4 w = water(q); float rag = puffs(q, t * .03); vec3 big = swells(q, rag); float rough = steep * mix(1., 1.75, in_) * (1. - .55 * deep);
       float slope = dot(w.xy, vec2(.80, .60)) * rough, up = max(slope, 0.), down = max(-slope, 0.);            // the sun is in the north-west, as over the sea
       // colour: the map's own sea at the rim, teal down the bowl, near black in the throat
-      vec3 body = mix(sea, vec3(.045, .265, .320), smoothstep(2.5, .50, r + (rag - .5) * .9 - big.z * .35) * .92); body = mix(body, vec3(.006, .030, .048), smoothstep(.22, .86, deep)); body *= 1. - .16 * storm * in_;
+      vec3 body = mix(sea, vec3(.045, .265, .320), smoothstep(2.5, .50, r + (rag - .5) * .9 - big.z * .35) * .92 * hue); body = mix(body, vec3(.006, .030, .048), smoothstep(.22, .86, deep)); body *= 1. - .16 * storm * in_;
       float dH = (H(r + .01) - H(r - .01)) / .02; vec3 L = normalize(vec3(-.58, -.44, .68));
       float side = clamp(dot(normalize(vec3(-n * dH * .8, 1.)), L) / .68, .42, 1.75), sun = mix(1., side, smoothstep(1.05, .85, r)) * clamp(1. + dot(big.xy, vec2(.80, .60)) * 1.9, .45, 1.8);
       // the waves' light as seaflow.js has it, on the slope they are on
       vec3 add = vec3(.50, .68, .80) * up * up * .034 * strong + vec3(.10, .34, .32) * smoothstep(.4, 2.4, w.z * rough) * .12 * strong + vec3(.20, .42, .48) * up * .050 * in_;
       vec3 c = (body * (1. - clamp(down * mix(.085, .20, in_) * strong, 0., .75)) + add * (1. - .35 * storm * in_)) * sun;
       // foam: broad arms winding in, streaks on them that ride the waves, a churned ring about the throat, and crests that break
-      vec2 at = q + w.xy * .0030 * r * smoothstep(.15, .7, r); float wave = arms(q), ring = exp(-pow((r - .25) / .085, 2.)), f = foamy(at, 1.), g = foamy(at * mat2(.8, .6, -.6, .8), 2.);
+      vec2 at = q + w.xy * .0030 * r * smoothstep(.15, .7, r); float wave = arms(q), ring = exp(-pow((r - .25) / .085, 2.)) * hole, f = foamy(at, 1.), g = foamy(at * mat2(.8, .6, -.6, .8), 2.);
       float where = clamp((wave * 1.02 + .10) * smoothstep(2.9, .75, r) * mix(1., .55 + .7 * rag, smoothstep(.8, 1.6, r)) + big.z * .22 * smoothstep(3.4, 1.6, r) + ring * .70 + .10 * clamp(w.z * rough, -1., 1.5) * smoothstep(1.7, .9, r), 0., 1.) * froth;
       float white = smoothstep(1. - where * .90, 1.62 - where * .80, f * .95 + g * .34) + where * where * .15;
       white = max(white, ring * smoothstep(.30, .72, lum(wound(churn, at, vec2(5., 0.), t * .36, 512.).rgb)) * .55 * froth);
@@ -108,12 +121,12 @@ function seaWhirl(gl, base, square, changed) {
       c += vec3(1., .95, .84) * smoothstep(2.2, 3.4, slope + .4 * w.w) * .25 * strong * strong * sun * (1. - .6 * storm) * (1. - deep);
       // a glow from below, up the throat's walls and through the thin of the foam
       float beat = .88 + .12 * sin(t * .9), low = smoothstep(.30, 1., deep);
-      c += vec3(.10, .85, .78) * glow * beat * (low * .62 * (1. + .25 * w.z) + exp(-r * r / .10) * .22 + white * exp(-r * 2.6) * .55 + smoothstep(.45, 1., wave) * (.25 + .9 * f) * smoothstep(1.15, .30, r) * smoothstep(.35, 1., glow) * .50);
+      c += vec3(.10, .85, .78) * glow * beat * (low * .62 * (1. + .25 * w.z) + exp(-r * r / .10) * .22 * hole + white * exp(-r * 2.6) * .55 + smoothstep(.45, 1., wave) * (.25 + .9 * f) * smoothstep(1.15, .30, r) * smoothstep(.35, 1., glow) * .50);
       // spray standing over the throat
       vec2 m = flat_ + vec2(0., .07 * TAN); float mist = exp(-dot(m, m) / .085) * smoothstep(.36, .80, wound(foams, m, vec2(3., -2.), t * .34, 256.).g);
-      c = mix(c, mix(vec3(.68, .78, .81), vec3(.45, .95, .90), min(glow * .7, 1.)) * (1. - .25 * storm), mist * .32 * min(froth, 1.2));
+      c = mix(c, mix(vec3(.68, .78, .81), vec3(.45, .95, .90), min(glow * .7, 1.)) * (1. - .25 * storm), mist * .32 * min(froth, 1.2) * hole);
       // lightning on the water: a wash of it, and hard on the sides of the waves that face the bolt
-      sheet = smoothstep(3.5, 1.5, r + (rag - .5) * 1.1); float over_ = white * .88 * (1. - sheet); lit_ = c * sheet + foamLit * over_; sheet += over_;   // (past the rim only its foam lies on the sea)
+      sheet = smoothstep(3.5, 1.5, r + (rag - .5) * 1.1); float over_ = white * .88 * (1. - sheet); lit_ = c * sheet + foamLit * over_; sheet += over_; float there = seen * smoothstep(from - .7, from + .7, r + (rag - .5) * 1.4); lit_ *= there; sheet *= there;   // (past the rim only its foam lies on the sea)
       // Lightning on the water, far past the rim: all of it brightens, the sides of the waves that face the bolt most, the foam white.
       // It is light added, so it falls on the open sea and the map as well as on the funnel
       if (flash > .004) {
@@ -142,7 +155,7 @@ function seaWhirl(gl, base, square, changed) {
   // that the two are the same air. Drawn on a small picture of its own, which the sea's pass lays over the water
   const SKY = [-2.9, -3.1, 5.8, 5.9], FLAT = "#version 300 es\nin vec2 p; void main(){ gl_Position = vec4(p * 2. - 1., 0., 1.); }";       // the part of the sea it covers: corner and size, in the funnel's radii
   const CLOUD = `#version 300 es
-  precision highp float; uniform vec4 sky; uniform vec2 size, spots[3]; uniform vec3 power; uniform float t; out vec4 o;
+  precision highp float; uniform vec4 sky; uniform vec2 size, spots[3]; uniform vec3 power; uniform float t, thick; out vec4 o;
   const float TILES = 3.81;                                             // game tiles in the funnel's radius: the noise is the isle's size
   float hash(vec2 p){ p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
   float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*f*(f*(f*6.-15.)+10.); return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
@@ -169,7 +182,7 @@ function seaWhirl(gl, base, square, changed) {
     vec2 q = turned(p, t * .050); float th = atan(q.y, q.x) + log(r) * 1.55, band = .5 + .5 * cos(2. * th + .7 * sin(th + 1.));
     // broad heaps of it roll through the banks quicker than the banks go round, so they swell, thin out and part
     float swell = fbm3(turned(p, t * .045) * TILES * .55 + vec2(5., 0.), t * .06), roll = fbm3(turned(p, t * .115) * 1.5 + vec2(21., 4.), t * .07);
-    float D = 1.75 * smoothstep(.45, 1.15, r) * smoothstep(2.75, 1.15, r) * (.07 + .80 * band * band) * max(.35 + 1.10 * swell + 1.5 * (roll - .5), .08);
+    float D = 1.75 * smoothstep(.45, 1.15, r) * smoothstep(2.75, 1.15, r) * (.07 + .80 * band * band) * max(.35 + 1.10 * swell + 1.5 * (roll - .5), .08) * thick;
     if (D < .01) return;
     float n = carried(p), n_lit = carried(p - vec2(.05, .05) / TILES * 1.6);     // and a little to the north-west, for light
     float far = 1. - smoothstep(.05, .95, D), torn = clamp((n - .30 - .07 * far) / (.36 + .06 * far), 0., 1.); torn *= torn * (3. - 2. * torn) * .5 + .5;
@@ -188,14 +201,14 @@ function seaWhirl(gl, base, square, changed) {
   const bank = program(FLAT, CLOUD);
   const picture = gl.createTexture(), into = gl.createFramebuffer(); let wide = 0, tall = 0, drawn = -9, lit = false;
   // draws the storm's picture, for a funnel r canvas pixels in radius. Not twice for one moment
-  function drawSky(r, t, power, spot) {
+  function drawSky(r, t, power, spot, thick) {
     const flash = power[0] + power[1] + power[2];
     const w = Math.max(96, Math.min(1152, Math.round(r * SKY[2] / 1.7 / 32) * 32)), h = Math.round(w * SKY[3] / SKY[2]);
-    if (w === wide && Math.abs(t - drawn) < .02 && flash === 0 && !lit) return;
+    if (w === wide && Math.abs(t - drawn) < .02 && thick === 1 && flash === 0 && !lit) return;
     gl.activeTexture(gl.TEXTURE11); gl.bindTexture(gl.TEXTURE_2D, picture); gl.bindFramebuffer(gl.FRAMEBUFFER, into);
     if (w !== wide || h !== tall) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); wide = w; tall = h; }
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.useProgram(bank.g); const u = bank.u;
-    gl.uniform4f(u.sky, ...SKY); gl.uniform2f(u.size, w, h); gl.uniform2fv(u.spots, spot); gl.uniform1f(u.t, t); gl.uniform3f(u.power, ...power); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform4f(u.sky, ...SKY); gl.uniform2f(u.size, w, h); gl.uniform2fv(u.spots, spot); gl.uniform1f(u.t, t); gl.uniform1f(u.thick, thick); gl.uniform3f(u.power, ...power); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND); drawn = t; lit = flash > 0;
   }
   const g = program("#version 300 es\nin vec2 p; uniform vec4 box; void main(){ gl_Position = vec4(mix(box.xy, box.zw, p), 0., 1.); }", FS);
@@ -213,14 +226,16 @@ function seaWhirl(gl, base, square, changed) {
   // a bolt with a fork runs from there in towards the eye, strikes twice and dies away; one in three stays in the cloud. Never more
   // than two flashes in a second, and none for anyone who has asked for less movement. Gives the bolt's points, its fork's, how
   // much light falls on the water, how bright the bolt is, and the three lights in the cloud: where, and how strong
+  // While it opens the first is a bolt at its own moment, and those after follow that one: ahead is how far on their clock then is
+  const EVERY = 4.2, hash = (n, k) => { const v = Math.sin(n * 91.7 + k * 37.3) * 43758.5; return v - Math.floor(v); }; let ahead = 0;
   function lightning(t) {
-    const every = 4.2, n = Math.floor(t / every), h = k => { const v = Math.sin(n * 91.7 + k * 37.3) * 43758.5; return v - Math.floor(v); };
-    const start = (n + .14 + h(1) * .42) * every, d = t - start, inner = n % 3 === 1, pts = [], fork = [];
+    const every = EVERY, n = Math.floor((t + ahead) / every), h = k => hash(n, k);
+    const start = (n + .14 + h(1) * .42) * every - ahead, d = t - start, inner = n % 3 === 1, pts = [], fork = [];
     const a = (h(2) < .5 ? -.24 : 3.48) - 1.55 * Math.log(1.45) + start * .050 + (h(7) - .5) * .5, b = a + .5 + h(3) * .5, at = (r, th) => [Math.cos(th) * r, Math.sin(th) * r];
     for (let i = 0; i < 9; i++) { const k = i / 8, [x, y] = at(1.45 - 1.0 * k, a + (b - a) * k); pts.push(x + (h(10 + i) - .5) * .17 * (i && 1), y + (h(30 + i) - .5) * .17 * (i && 1)); }
     const out = b + (h(5) < .5 ? -.55 : .5) + Math.PI; for (let i = 0; i < 5; i++) fork.push(pts[6] + Math.cos(out) * i * .11 + (h(50 + i) - .5) * .09 * (i && 1), pts[7] + Math.sin(out) * i * .11 + (h(60 + i) - .5) * .09 * (i && 1));
     const spots = [...at(1.45, a), ...at(1.72, a - .42), ...at(1.18, a + .40)];
-    if (d < -.35 || calm.matches) return { pts, fork, flash: 0, line: 0, power: [0, 0, 0], spots };
+    if (n < 0 || d < -.35 || calm.matches) return { pts, fork, flash: 0, line: 0, power: [0, 0, 0], spots };
     // the bank glows up in the third of a second before the strike, brightens with it, and the light runs along it as it fades
     const again = .32 + h(4) * .14, fall = (at, rate) => d < at ? 0 : Math.exp(-(d - at) * rate), full = .75 + .25 * h(6), cut = v => v < .006 ? 0 : v;
     const charge = d < 0 ? .38 * ((d + .35) / .35) ** 2 : 0, strike = Math.min(1, fall(0, 6) + .85 * fall(again, 3.6)) * full, flash = cut(strike * (inner ? .45 : 1));
@@ -228,18 +243,22 @@ function seaWhirl(gl, base, square, changed) {
   }
   return {
     on: true, lightning, get ready() { return come === 2 && built(); },
-    // drawn on the canvas, W by H; x, y the eye on it and r the radius, in its pixels; yards the radius on the ground; strong as seaflow.js's
-    draw(W, H, x, y, r, yards, t, strong, sea) {
-      const L = WHIRL_LOOK, T = t * L.speed, { pts, fork, flash, line, power, spots } = lightning(T), reach = (flash + power[0]) * L.storm > 0 ? 6.5 : 3.7;
+    // drawn on the canvas, W by H; x, y the eye on it and r the radius, in its pixels; yards the radius on the ground; strong as seaflow.js's; p how far it has opened
+    draw(W, H, x, y, r, yards, t, strong, sea, p = 1) {
+      if (p <= 0) return;
+      const L = WHIRL_LOOK, T = t * L.speed, O = whirlOpening(p), storm = L.storm * Math.min(1, O.mist * 3);
+      if (p < 1) ahead = (.14 + hash(0, 1) * .42) * EVERY - T - (WHIRL_STRUCK - p) * WHIRL_OPENS / 1000 * L.speed;
+      const { pts, fork, flash, line, power, spots } = lightning(T), reach = (flash + power[0]) * L.storm > 0 ? 6.5 : 3.7;
       const x0 = Math.max(0, x - reach * r), x1 = Math.min(W, x + reach * r), y0 = Math.max(0, y - reach * .87 * r), y1 = Math.min(H, y + reach * .87 * r);
       if (!this.on || !this.ready || x1 <= x0 || y1 <= y0) return;
       // close to, the view goes down through the mist and it thins to nothing
       const near = Math.max(0, Math.min(1, (r / this.sharp / WHIRL.r - .50) / .55)), low = 1 - near * near * (3 - 2 * near);
-      if (L.storm > 0 && low > 0) { drawSky(r, T, power.map(v => v * L.storm), spots); gl.viewport(0, 0, W, H); }
+      if (storm > 0 && low > 0) { drawSky(r, T, power.map(v => v * storm), spots, O.mist); gl.viewport(0, 0, W, H); }
       gl.useProgram(g.g); gl.uniform1i(U.cloud, 11); gl.uniform4f(U.sky, ...SKY); gl.uniform1f(U.low, low); gl.uniform1i(U.waves, 1); gl.uniform1i(U.foams, 2); gl.uniform1i(U.foam, 8); gl.uniform1i(U.churn, 9);
       gl.uniform4f(U.box, x0 / W * 2 - 1, 1 - y1 / H * 2, x1 / W * 2 - 1, 1 - y0 / H * 2); gl.uniform2f(U.eye, x, y); gl.uniform1f(U.R, r); gl.uniform1f(U.high, H); gl.uniform1f(U.yards, yards);
-      gl.uniform1f(U.t, T); gl.uniform1f(U.strong, strong); gl.uniform1f(U.fine, 250 * this.sharp); gl.uniform1f(U.depth, L.depth); gl.uniform1f(U.steep, L.waves); gl.uniform1f(U.froth, L.foam);
-      gl.uniform1f(U.storm, L.storm); gl.uniform1f(U.glow, L.glow); gl.uniform1f(U.flash, flash * L.storm); gl.uniform1f(U.line, line * L.storm); gl.uniform1f(U.reach, reach); gl.uniform1f(U.glowing, Math.max(...power)); gl.uniform2fv(U.bolt, pts); gl.uniform2fv(U.fork, fork); gl.uniform3f(U.sea, ...sea.map(v => v / 255));
+      gl.uniform1f(U.seen, O.seen); gl.uniform1f(U.from, O.from); gl.uniform1f(U.hue, O.hue);
+      gl.uniform1f(U.t, T - O.turn); gl.uniform1f(U.strong, strong); gl.uniform1f(U.fine, 250 * this.sharp); gl.uniform1f(U.depth, L.depth * O.depth); gl.uniform1f(U.steep, L.waves); gl.uniform1f(U.froth, L.foam);
+      gl.uniform1f(U.storm, storm); gl.uniform1f(U.glow, L.glow); gl.uniform1f(U.flash, flash * storm); gl.uniform1f(U.line, line * storm); gl.uniform1f(U.reach, reach); gl.uniform1f(U.glowing, Math.max(...power)); gl.uniform2fv(U.bolt, pts); gl.uniform2fv(U.fork, fork); gl.uniform3f(U.sea, ...sea.map(v => v / 255));
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     sharp: 1                                                            // canvas pixels a screen pixel, set by seaflow.js
