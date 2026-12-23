@@ -4244,8 +4244,6 @@ function Map:OpenNow(keep)
     -- shown reached the level cap, the bounds again from now, and a rebuild
     -- whenever they change.
     local ok, cap = pcall(GetMaxPlayerLevel)
-    local capSnapshot = ns.view.levels and ns.view.levels[ok and type(cap) == "number" and cap >= 60 and cap or 60]
-    ns.Range:SetCap(capSnapshot and capSnapshot.t)
     -- Sessions run to now on this character; another's end at its last event.
     local events = ns.view.events or {}
     -- Never past now: a friend's journey can hold times in the future.
@@ -4258,6 +4256,9 @@ function Map:OpenNow(keep)
     ns.Range:SetJourney(tostring(entry and entry.key) .. "|" .. tostring(ns.view.journeyId or ns.view),
         ns.Range.JoinSessions(ns.GearTimeline.Sessions(events, finish), ns.db.sessionGap * 60, finish, live),
         ns.view.levels, live, events)
+    -- The cap's level up as the Levels list has it, not its snapshot's time,
+    -- which can be later (#211).
+    ns.Range:SetCap(ns.Range:LevelStart(ok and type(cap) == "number" and cap >= 60 and cap or 60))
     ns.Range:Refresh()
     ns.RangeBar:Update()
     frame.phaseButton:SetShown(ns.Range.capAt ~= nil)

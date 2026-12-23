@@ -43,6 +43,9 @@ local _, ns = ...
 --   Range:SetCap(t)         when the journey shown reached the level cap, or
 --                           nil: where levelling ends and the endgame starts.
 --                           Without it every phase is the whole journey
+--   Range:LevelStart(level) when the Levels list starts that level, or nil:
+--                           the cap's time, so "Level 60" and the Endgame
+--                           start together (#211). After SetJourney
 --   Range:SetPhase(key, now)  one of the PHASES keys
 --   Range:Refresh(now)      the bounds again, as the latest entry moves on
 --   Range:Has(t)            whether time t is inside
@@ -283,6 +286,12 @@ end
 
 function Range:SetCap(t)
     self.capAt = t
+end
+
+function Range:LevelStart(level)
+    for _, entry in ipairs(self.lists.level or {}) do
+        if entry[5] == level then return entry[1] end
+    end
 end
 
 function Range:SetPhase(key, now)

@@ -343,6 +343,21 @@ check(Range.from == midnight and Range.to == midnight - DAY and not Range:Has(cl
 Range:SetPhase("end", clock)
 check(Range.from == midnight and Range.to == clock, "the endgame today is today")
 check(Range:Key() == "date:latest-latest|end" and Range:PhaseLabel() == "Endgame", "the key and the label")
+-- The cap is cut where the Levels list starts the cap level, at its level
+-- up, not at a snapshot taken later (#211): "Level 60" and "Endgame" agree.
+Range:SetJourney("cap", joined, { [59] = { t = 1000 }, [60] = { t = 5030 } }, false,
+    { { 1000, "lvl", 0, 0, 0, 59 }, { 5000, "lvl", 0, 0, 0, 60 } })
+check(Range:LevelStart(61) == nil, "a level not reached has no start")
+Range:SetCap(Range:LevelStart(60))
+Range:Set("all", 9000)
+check(Range.capAt == 5000, "the cap is reached at the level up to 60, got " .. tostring(Range.capAt))
+Range:SetPhase("end", 9000)
+check(Range.from == 5001, "the endgame starts the second after the level up, got " .. tostring(Range.from))
+Range:Set("level", 9000)
+Range:SetPhase("lvl", 9000)
+check(Range.from == 5000 and Range.to == 5000, "level 60 in levelling is the level up's second, got "
+    .. tostring(Range.from) .. " to " .. tostring(Range.to))
+Range:SetJourney("me", joined, levels)
 -- The map's open cache: a range ending now keeps its key as the clock
 -- runs; one with a fixed end does not share it.
 Range:SetPhase("all", clock)
