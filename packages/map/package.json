@@ -8,6 +8,7 @@
     "./timeline": "./src/timeline.ts",
     "./sky": "./src/sky.ts",
     "./night": "./src/night.ts",
+    "./columns": "./src/columns.ts",
     "./files": "./src/files.ts",
     "./ground": "./src/ground.ts",
     "./font": "./src/font.ts",
@@ -20,8 +21,5 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit -p ."
-  },
-  "dependencies": {
-    "pmtiles": "4.5.0"
   }
 }

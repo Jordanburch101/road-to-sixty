@@ -3,7 +3,7 @@ import { census, decode, idleAt, levelAt, placeAt, type Saved } from "./crowd";
 import { TILE_YARDS, type World } from "./journey";
 import { BLOCK, boxesOf, outside } from "./worn";
 
-const world: World = { size: 512, depth: 7, continents: { 0: { dx: 0, dy: 0 } }, ground: { sea: "", tiles: {}, pack: "", living: "" }, zones: [] };
+const world: World = { size: 512, depth: 7, continents: { 0: { dx: 0, dy: 0 } }, ground: { sea: "", tiles: "", first: 0, side: 4, have: [], living: "" }, zones: [] };
 const saved = (characters: Saved["characters"]): Saved => ({ launch: 0, until: 1000, tick: 10, step: TILE_YARDS, simulated: 0, characters });
 // Walks a tile north, jumps, then stands a tile west of where it began.
 const one: Saved["characters"][number] = { k: "MAGE", l: [[0, 1], [20, 2]], o: [[0, 10], [30, 40]], p: [{ c: 0, t: 0, x: 0, y: 0, d: "10,1,0" }, { c: 0, t: 30, x: 0, y: 1, d: "" }] };

@@ -3,30 +3,47 @@
 import { readHeights, type Lean, type World } from "./journey";
 import { readFloors } from "./under";
 
+// A file whole, asked for once more if it breaks off: the map can't be without these. Never through a blob: Chrome fails
+// one made from a file the page asked for early (a preload) that is still on its way.
+async function whole(src: string): Promise<ArrayBuffer> {
+  for (let tries = 0; ; tries++) {
+    try {
+      const answer = await fetch(src);
+      if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
+      return await answer.arrayBuffer();
+    } catch (e) {
+      if (tries > 0) throw e;
+    }
+  }
+}
+const json = async (src: string) => JSON.parse(new TextDecoder().decode(await whole(src)));
+
 export async function openWorld(base: string): Promise<World> {
-  const answer = await fetch(`${base}/relief.json`);
-  if (!answer.ok) throw new Error(`relief.json: ${answer.status}`);
-  const world = (await answer.json()) as World;
-  if (world.lean) await Promise.all([
-    loadHeights(world.lean, `${base}/${world.lean.heights}`),
-    // (without them every road is over the land, as it was)
-    loadFloors(world.lean, `${base}/${world.ground.living}`).catch((e) => console.warn("No floors under the ground:", e)),
-  ]);
+  const { world, lifted } = await openLand(base);
+  await lifted;
   return world;
 }
 
+// The land alone, to be shown at once. lifted: when its heights are there too, before which no place, road or name may be put on it.
+export async function openLand(base: string): Promise<{ world: World; lifted: Promise<unknown> }> {
+  const world = (await json(`${base}/relief.json`)) as World, { lean } = world;
+  const lifted = lean ? Promise.all([
+    loadHeights(lean, `${base}/${lean.heights}`),
+    // (without them every road is over the land, as it was)
+    loadFloors(lean, `${base}/${world.ground.living}`).catch((e) => console.warn("No floors under the ground:", e)),
+  ]) : Promise.resolve();
+  lifted.catch(() => {});       // (met by whoever waits for it)
+  return { world, lifted };
+}
+
 async function loadFloors(lean: Lean, folder: string) {
-  const [table, file] = await Promise.all([fetch(`${folder}/floors.json`), fetch(`${folder}/floors.bin`)]);
-  if (!table.ok || !file.ok) throw new Error(`${folder}/floors: ${table.status}, ${file.status}`);
-  const zipped = await file.blob();
-  lean.floors = readFloors(await new Response(zipped.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), await table.json());
+  const [table, zipped] = await Promise.all([json(`${folder}/floors.json`), whole(`${folder}/floors.bin`)]);
+  lean.floors = readFloors(await new Response(new Response(zipped).body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), table);
 }
 
 async function loadHeights(lean: Lean, src: string) {
-  const answer = await fetch(src);
-  if (!answer.ok) throw new Error(`${src}: ${answer.status}`);
   // The pixels as they were saved: a browser may otherwise fit them to the screen's colours.
-  const picture = await createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const picture = await createImageBitmap(new Blob([await whole(src)]), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   const canvas = new OffscreenCanvas(picture.width, picture.height), pen = canvas.getContext("2d", { willReadFrequently: true })!;
   pen.drawImage(picture, 0, 0);
   readHeights(lean, picture.width, picture.height, pen.getImageData(0, 0, picture.width, picture.height).data);

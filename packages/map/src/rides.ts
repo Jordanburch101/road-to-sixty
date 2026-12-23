@@ -37,7 +37,7 @@ export function ridden(lean: Lean, x: ArrayLike<number>, y: ArrayLike<number>, z
     from = to + 1;
   }
   function step(i: number) {
-    return Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]) * YARDS;
+    return Math.sqrt((x[i] - x[i - 1]) ** 2 + (y[i] - y[i - 1]) ** 2) * YARDS;
   }
   // Whether the road goes on from a point as fast, over the land: on (1) or back (-1).
   function flies(from: number, way: 1 | -1) {

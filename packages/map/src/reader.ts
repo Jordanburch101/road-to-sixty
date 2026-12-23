@@ -5,7 +5,7 @@ import type { Tonight } from "./files";
 import type { World } from "./journey";
 import type { Told } from "./reader.worker";
 
-export type Read = { saved: Omit<Saved, "characters">; all: Character[] };
+export type Read = { saved: Omit<Saved, "characters" | "steps">; all: Character[] };
 
 // from: the address of the nightly files. Starts at once; the world is given once it is there.
 export function createReader(from: string, tell: (part: "file" | "read", share: number) => void) {
@@ -37,8 +37,8 @@ export function createReader(from: string, tell: (part: "file" | "read", share: 
         return await reading;
       } catch (e) {
         console.warn("The journeys are read on the page:", e);
-        const { characters, ...saved } = await night.file<Saved>("light", (share) => tell("file", share));
-        return { saved, all: await decodeInPieces(world, { ...saved, characters }, pause, (share) => tell("read", share)) };
+        const { characters, steps, ...saved } = await night.file<Saved>("light", (share) => tell("file", share));
+        return { saved, all: await decodeInPieces(world, { ...saved, characters, steps }, pause, (share) => tell("read", share)) };
       } finally {
         worker?.terminate();
       }

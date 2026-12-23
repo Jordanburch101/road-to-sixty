@@ -30,6 +30,7 @@ export type Floors = {
   close: Uint32Array;           // a bit for every two by two cells: whether a floor counts as under a place there
   pairs: number;                // of those across
   homes: [number, number, number, number][];     // where people live under the ground: x0, y0, x1, y1 on the grid
+  known: Map<number, number[]>; // the heights under a cell, once looked up: roads run over the same ones again and again
 };
 
 export function readFloors(buffer: ArrayBuffer, { width, cells, homes = [] }: { width: number; cells: number; homes?: Floors["homes"] }): Floors {
@@ -52,12 +53,14 @@ export function readFloors(buffer: ArrayBuffer, { width, cells, homes = [] }: { 
       close[bit >> 5] |= 1 << (bit & 31);
     }
   }
-  return { width, cells, at, z, rows, near, across, close, pairs, homes };
+  return { width, cells, at, z, rows, near, across, close, pairs, homes, known: new Map() };
 }
 
 // The heights under a place, one for each floor over another; the nearest cell's of each.
 function under(f: Floors, x: number, y: number): number[] {
-  const c = Math.floor(x * f.cells), r = Math.floor(y * f.cells), found: [number, number][] = [];
+  const c = Math.floor(x * f.cells), r = Math.floor(y * f.cells), known = f.known.get(r * f.width + c);
+  if (known) return known;
+  const found: [number, number][] = [];
   for (let row = Math.max(0, r - NEAR); row <= r + NEAR && row + 1 < f.rows.length; row++) {
     const from = row * f.width + c - NEAR, to = from + 2 * NEAR;
     let lo = f.rows[row], hi = f.rows[row + 1];
@@ -74,85 +77,119 @@ function under(f: Floors, x: number, y: number): number[] {
   if (found.length > 1) found.sort((a, b) => a[0] - b[0]);
   const out: number[] = [];
   for (const [, z] of found) if (!out.some((o) => Math.abs(o - z) < 5)) out.push(z);
+  f.known.set(r * f.width + c, out);
   return out;
 }
 
-type State = { z: number; floor: boolean; cost: number; from: number };
+// The states a road could have been in, point after point, in columns: millions of small objects took most of the time.
+// from: the state of the point before that the cheapest way to this one came by.
+type States = { z: Float64Array; cost: Float64Array; floor: Uint8Array; from: Int32Array };
+const states = (n: number): States => ({ z: new Float64Array(n), cost: new Float64Array(n), floor: new Uint8Array(n), from: new Int32Array(n) });
+let s = states(4096);           // (one for all roads: there are tens of thousands, most of them short)
 
 // The height of each point of a road, and whether it is under the land there. x and y are its places on the grid seen
 // from straight above, t when; starts marks the points it jumped to; flying, if known, those in the air.
 export function levels(lean: Lean, f: Floors | undefined, x: ArrayLike<number>, y: ArrayLike<number>, t: ArrayLike<number>, starts: ArrayLike<number>, flying?: ArrayLike<number>) {
   const n = x.length, z = new Float32Array(n), inside = new Uint8Array(n), step = 1 / lean.steps;
-  const near = (i: number) => {
-    const at = f!.near[Math.floor((y[i] * f!.cells) / COARSE) * f!.across + Math.floor((x[i] * f!.cells) / COARSE)];
-    return at === 1;
-  };
-  let way: State[][] = [], first = 0;
-  // The likeliest way through what has been gathered, from its last point back.
-  const settle = () => {
-    if (way.length === 0) return;
-    let k = way[way.length - 1].reduce((best, s, j, all) => (s.cost < all[best].cost ? j : best), 0);
-    for (let i = way.length - 1; i >= 0; i--) {
-      const s = way[i][k];
-      z[first + i] = s.z;
-      inside[first + i] = s.floor ? 1 : 0;
-      k = s.from;
+  // What has been gathered of a way: its states, where each point's begin, and the point it starts at.
+  let many = 0, first = 0;
+  const begins: number[] = [];
+  // The likeliest way through it, from its last point back.
+  function settle() {
+    if (begins.length === 0) return;
+    const last = begins.length - 1;
+    let k = begins[last];
+    for (let j = k + 1; j < many; j++) if (s.cost[j] < s.cost[k]) k = j;
+    for (let i = last; i >= 0; i--) {
+      z[first + i] = s.z[k];
+      inside[first + i] = s.floor[k];
+      k = s.from[k];
     }
-    way = [];
-  };
+    begins.length = many = 0;
+  }
+  // One more state of point i, its last yet, with the cheapest way to it from those of the point before: a to b.
+  function add(height: number, floor: 0 | 1, cost: number, i: number, a: number, b: number) {
+    if (many === s.cost.length) {
+      const more = states(many * 2);
+      more.z.set(s.z);
+      more.cost.set(s.cost);
+      more.floor.set(s.floor);
+      more.from.set(s.from);
+      s = more;
+    }
+    let best = b > a ? Infinity : 0, from = a;
+    if (b > a) {
+      const free = 8 + far(i) * 1.2;
+      for (let j = a; j < b; j++) {
+        const climb = height - s.z[j], over = Math.max(0, Math.abs(climb) - free) * (climb < 0 ? 0.5 : 1);
+        const way = s.cost[j] + (floor || s.floor[j] ? Math.min(LIFT, over * COST.climb) : 0);
+        if (way < best) {
+          best = way;
+          from = j;
+        }
+      }
+    }
+    s.z[many] = height;
+    s.floor[many] = floor;
+    s.cost[many] = cost + best;
+    s.from[many++] = from;
+  }
+  // (by hand: Math.hypot is many times slower)
+  const far = (i: number) => Math.sqrt((x[i] - x[i - 1]) ** 2 + (y[i] - y[i - 1]) ** 2) * YARDS;
   for (let i = 0; i < n; i++) {
     const land = heightAt(lean, x[i], y[i]);
     z[i] = land;
     if (!f) continue;
     if (starts[i]) settle();
-    if (!near(i)) {
+    const before = begins.length > 0 ? begins[begins.length - 1] : 0, end = many;       // the states of the point before
+    if (f.near[Math.floor((y[i] * f.cells) / COARSE) * f.across + Math.floor((x[i] * f.cells) / COARSE)] !== 1) {
       // Out on open land, which is where the way before it must have come out.
-      if (way.length > 0) {
-        way.push([joined(way[way.length - 1], { z: land, floor: false, cost: 0, from: 0 }, i)]);
+      if (begins.length > 0) {
+        begins.push(many);
+        add(land, 0, 0, i, before, end);
         settle();
       }
       continue;
     }
     const bit = (Math.floor(y[i] * f.cells) >> 1) * f.pairs + (Math.floor(x[i] * f.cells) >> 1);
-    const floors = (f.close[bit >> 5] >>> (bit & 31)) & 1 ? under(f, x[i], y[i]) : NONE, was = way[way.length - 1];
+    const floors = (f.close[bit >> 5] >>> (bit & 31)) & 1 ? under(f, x[i], y[i]) : NONE;
     // No floor just here, and it was on none: it is on the land, whatever lies near.
-    if (floors.length === 0 && !was?.some((s) => s.floor)) {
-      if (way.length > 0) settle();
-      continue;
+    if (floors.length === 0) {
+      let some = false;
+      for (let j = before; j < end && !some; j++) some = s.floor[j] === 1;
+      if (!some) {
+        settle();
+        continue;
+      }
     }
-    if (way.length === 0) {
+    let a = before, b = end;
+    if (begins.length === 0) {
       first = i;
       if (i > 0 && !starts[i]) {
         first = i - 1;
-        way.push([{ z: z[i - 1], floor: false, cost: 0, from: 0 }]);
+        begins.push(0);
+        add(z[i - 1], 0, 0, i - 1, 0, 0);
+        [a, b] = [0, 1];
       }
     }
-    const before = way[way.length - 1], far = i > 0 ? Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]) * YARDS : 0, took = i > 0 ? t[i] - t[i - 1] : 0;
-    const air = flying ? flying[i] === 1 : far > 40 && took > 0 && far / took > 16;
-    const rise = Math.hypot(heightAt(lean, x[i] + step, y[i]) - heightAt(lean, x[i] - step, y[i]), heightAt(lean, x[i], y[i] + step) - heightAt(lean, x[i], y[i] - step)) / (2 * step * YARDS);
-    const home = f.homes.some((h) => x[i] >= h[0] && x[i] <= h[2] && y[i] >= h[1] && y[i] <= h[3]);
-    const states: State[] = [{ z: land, floor: false, cost: rise > STEEP && !air ? COST.steep : 0, from: 0 }];
-    for (const h of floors) if (h < land - 5) states.push({ z: h, floor: true, cost: (home ? COST.home : COST.floor) + (air ? COST.flying : 0), from: 0 });
+    const took = i > 0 ? t[i] - t[i - 1] : 0, gone = i > 0 ? far(i) : 0, air = flying ? flying[i] === 1 : gone > 40 && took > 0 && gone / took > 16;
+    const steep = !air && Math.sqrt((heightAt(lean, x[i] + step, y[i]) - heightAt(lean, x[i] - step, y[i])) ** 2 + (heightAt(lean, x[i], y[i] + step) - heightAt(lean, x[i], y[i] - step)) ** 2) / (2 * step * YARDS) > STEEP;
+    let home = false;
+    if (floors.length > 0) for (const h of f.homes) if (x[i] >= h[0] && x[i] <= h[2] && y[i] >= h[1] && y[i] <= h[3]) home = true;
+    const here = many;
+    begins.push(here);
+    add(land, 0, steep ? COST.steep : 0, i, a, b);
+    for (const h of floors) if (h < land - 5) add(h, 1, (home ? COST.home : COST.floor) + (air ? COST.flying : 0), i, a, b);
     // Between floors, as over a cavern's lava where its bridge is a chain: on at the height it had.
-    if (before && !air) for (const s of before) {
-      if (s.floor && s.z < land - 5 && !states.some((o) => o.floor && Math.abs(o.z - s.z) < 12)) states.push({ z: s.z, floor: true, cost: COST.between, from: 0 });
+    if (!air) for (let j = a; j < b; j++) {
+      if (!s.floor[j] || s.z[j] >= land - 5) continue;
+      let taken = false;
+      for (let k = here; k < many && !taken; k++) taken = s.floor[k] === 1 && Math.abs(s.z[k] - s.z[j]) < 12;
+      if (!taken) add(s.z[j], 1, COST.between, i, a, b);
     }
-    way.push(before ? states.map((s) => joined(before, s, i)) : states);
   }
   settle();
   return { z, inside };
-
-  // A state with the cheapest way to it from those of the point before.
-  function joined(before: State[], s: State, i: number): State {
-    const far = Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]) * YARDS, free = 8 + far * 1.2;
-    let best = Infinity, from = 0;
-    before.forEach((b, j) => {
-      const climb = s.z - b.z, over = Math.max(0, Math.abs(climb) - free) * (climb < 0 ? 0.5 : 1);
-      const cost = b.cost + (s.floor || b.floor ? Math.min(LIFT, over * COST.climb) : 0);
-      if (cost < best) [best, from] = [cost, j];
-    });
-    return { ...s, cost: s.cost + best, from };
-  }
 }
 
 // The land's height, between the four samples round a place; 0 off the table, as the sea is.

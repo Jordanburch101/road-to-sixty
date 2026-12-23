@@ -5,6 +5,7 @@
 import { createDings } from "./ding";
 import { bandOf, BANDS, lastAt, leant, toFlat, type World } from "./journey";
 import { crossed, ridden } from "./rides";
+import type { Steps } from "./columns";
 import { levels as heightsOf } from "./under";
 import { inOpened, type Layer, type Stage } from "./stage";
 import type { Line } from "./patches";
@@ -17,7 +18,8 @@ export type Saved = {
   tick: number;
   step: number;
   simulated: number;
-  characters: { k: string; s?: 1; l: [number, number][]; o: [number, number][]; p: { c: number; t: number; x: number; y: number; d: string }[] }[];
+  characters: { k: string; s?: 1; l: [number, number][]; o: [number, number][]; p: { c: number; t: number; x: number; y: number; d?: string; n?: number }[] }[];
+  steps?: Steps;                // the runs' steps, n of them each; or each has its own as text, in d
 };
 export type Character = {
   class: string;
@@ -74,13 +76,14 @@ export async function decodeInPieces(world: World, saved: Saved, pause: () => Pr
   }
 }
 export function* decoding(world: World, saved: Saved): Generator<void, Character[]> {
-  const { tick, step } = saved, out: Character[] = [];
+  const { tick, step, steps } = saved, out: Character[] = [];
+  let taken = 0;                // of the steps, by the runs before
   let id = 0;                   // counts every run in the file, as the patches name them
   for (const c of saved.characters) {
     yield;
     const runs: Character["runs"] = [], t: number[] = [], x: number[] = [], y: number[] = [], starts: number[] = [];
     for (const run of c.p) {
-      const number = id++;
+      const number = id++, from = taken, to = (taken += run.n ?? 0);
       // A run stays on one continent, so its corner and one step place every point of it.
       const corner = toFlat(world, run.c, 0, 0), one = toFlat(world, run.c, step, step);
       if (!corner || !one) continue;
@@ -95,7 +98,13 @@ export function* decoding(world: World, saved: Saved): Generator<void, Character
         starts.push(first);
       };
       put(1);
-      if (run.d) numbers(run.d, (dt, dx, dy) => {
+      if (steps) for (let i = from; i < to; i++) {
+        rt += steps.t[i];
+        rx += steps.x[i];
+        ry += steps.y[i];
+        put(0);
+      }
+      else if (run.d) numbers(run.d, (dt, dx, dy) => {
         rt += dt;
         rx += dx;
         ry += dy;
@@ -123,6 +132,8 @@ function road(world: World, levels: Character["levels"], t: number[], x: number[
   let lifted = {};
   if (world.lean) {
     const down = Float32Array.from(y), inside = new Uint8Array(y.length), over = new Array<number>(y.length);
+    // (in numbers' own arrays, of which a part is no copy)
+    const X = Float64Array.from(x), Y = Float64Array.from(y), T = Float64Array.from(t), S = Uint8Array.from(starts);
     // Run by run, as each is by itself; one with no more points than it had is as it was.
     let was = 0;
     for (let from = 0; from < y.length; ) {
@@ -130,10 +141,14 @@ function road(world: World, levels: Character["levels"], t: number[], x: number[
       while (to < y.length && !starts[to]) to++;
       if (before?.inside) while (had < before.t.length && !before.starts[had]) had++;
       if (before?.inside && had - was === to - from) {
-        for (let i = from; i < to; i++) [over[i], inside[i]] = [before.y[was + i - from], before.inside[was + i - from]];
+        for (let i = from; i < to; i++) {
+          over[i] = before.y[was + i - from];
+          inside[i] = before.inside[was + i - from];
+        }
       } else {
-        const run = heightsOf(world.lean, world.lean.floors, x.slice(from, to), y.slice(from, to), t.slice(from, to), starts.slice(from, to));
-        const rides = ridden(world.lean, x.slice(from, to), y.slice(from, to), run.z, t.slice(from, to), starts.slice(from, to), run.inside);
+        const [px, py, pt, ps] = [X.subarray(from, to), Y.subarray(from, to), T.subarray(from, to), S.subarray(from, to)];
+        const run = heightsOf(world.lean, world.lean.floors, px, py, pt, ps);
+        const rides = ridden(world.lean, px, py, run.z, pt, ps, run.inside);
         for (let i = from; i < to; i++) {
           over[i] = leant(world, x[i], y[i], run.z[i - from]);
           inside[i] = rides[i - from] ? 2 : run.inside[i - from];

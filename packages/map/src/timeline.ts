@@ -4,6 +4,8 @@
 // played and where it was, and nothing else: never a name, realm, guild,
 // GUID, stamp or account.
 
+import { packed } from "./columns";
+
 export const LAUNCH = Date.UTC(2026, 10, 4, 23) / 1000;   // Forever's, as apps/web/src/countdown.ts
 export const TICK = 2, STEP = 2;                  // the seconds and the yards of one unit in the files
 const FINE = 6, LIGHT = 30;                       // how many yards a trail's line may be from the road, in full and in the light file
@@ -121,14 +123,15 @@ export function trailOf(text: string, known: string | null): Trail | null {
 
 // home: some of the characters, for the home page, with how many there were
 // of everyone, and how many at 60, by the end of each day since launch.
-export type Files = { light: string; home: string; patches: Map<string, string> };
+// light and home are as columns.ts has them, the patches JSON.
+export type Files = { light: Uint8Array<ArrayBuffer>; home: Uint8Array<ArrayBuffer>; patches: Map<string, string> };
 
 // Puts trails together into the light file, every trail within LIGHT yards,
 // and a patch file for each part of the world with the points the light one
 // leaves out, so zooming in loads only what is in view. A trail is added
 // and let go of, so they never all need to be held at once.
-// until: the last moment shown, in Unix seconds.
-export function timelineFiles(until: number) {
+// until: the last moment shown, in Unix seconds. simulated: how many of them are made up, for trial data.
+export function timelineFiles(until: number, simulated = 0) {
   const end = tick(until), characters: Trail[] = [], patches = new Map<string, string[]>();
   const begun: number[] = [], sixty: number[] = [], home: Trail[] = [];
   let homePoints = 0;
@@ -168,11 +171,11 @@ export function timelineFiles(until: number) {
       return true;
     },
     done: (): Files => ({
-      home: JSON.stringify({
-        launch: LAUNCH, until: Math.floor((end * TICK) / HOME.tick), tick: HOME.tick, step: HOME.step, simulated: 0, characters: home,
+      home: packed({
+        launch: LAUNCH, until: Math.floor((end * TICK) / HOME.tick), tick: HOME.tick, step: HOME.step, simulated, characters: home,
         days: Array.from({ length: Math.ceil((end * TICK) / DAY) }, (_, i) => [begun, sixty].map((list) => list.filter((t) => t * TICK < (i + 1) * DAY).length)),
       }),
-      light: JSON.stringify({ launch: LAUNCH, until: end, tick: TICK, step: STEP, simulated: 0, characters }),
+      light: packed({ launch: LAUNCH, until: end, tick: TICK, step: STEP, simulated, characters }),
       patches: new Map([...patches].map(([key, lines]) => [key, `[${lines.join(",")}]`])),
     }),
     get count() {

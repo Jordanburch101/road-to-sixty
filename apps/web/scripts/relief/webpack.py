@@ -1,5 +1,5 @@
 """The relief map as the website would send it, made from the viewer's own (which stays as it is: the join and the close-ups
-read it): every tile as WebP in one PMTiles file, which a browser reads piece by piece straight from a file store, and the
+read it): every tile as WebP in one PMTiles file, which blocks.py cuts up for the browser, and the
 cities' close-ups as WebP.
 
     python webpack.py MAP OUT [--quality 82] [--cities]
@@ -97,39 +97,6 @@ def pack(src, dest, quality, workers):
     body.unlink(); new.replace(dest)               # (whole before it takes the old one's place)
     (dest.parent / "relief.json").write_text(json.dumps({k: m[k] for k in ("width", "height", "tile", "levels", "px", "tilt", "sea", "grid", "updated")}))
     return len(entries), len(seen)
-
-
-def listed(path):
-    """The tiles a packed map has, by level, as "x_y": a page asks for no tile of open sea."""
-    def numbers(b):
-        out, v, s = [], 0, 0
-        for c in b:
-            v |= (c & 127) << s; s += 7
-            if c < 128:
-                out.append(v); v = s = 0
-        return out
-    with open(path, "rb") as f:
-        head = struct.unpack("<11Q", f.read(127)[8:96])
-        def ids(at, length):
-            f.seek(at); q = numbers(gzip.decompress(f.read(length))); n = q[0]; i = 0
-            for k in range(n):
-                i += q[1 + k]; run, size, where = q[1 + n + k], q[1 + 2 * n + k], q[1 + 3 * n + k] - 1
-                if run:
-                    yield from range(i, i + run)
-                else:                                    # (a leaf's place: never follows on in what pack() writes but by the format's rule)
-                    leaves.append([where, size])
-        leaves = []; have = set(ids(head[0], head[1]))
-        for k, (where, size) in enumerate(leaves):
-            if where < 0:
-                leaves[k][0] = leaves[k - 1][0] + leaves[k - 1][1]
-        for where, size in list(leaves):
-            have |= set(ids(head[4] + where, size))
-        top = json.loads(gzip.decompress((f.seek(head[2]), f.read(head[3]))[1]))["relief"]
-    out = {}
-    for z in range(top["levels"] + 1):
-        f_ = 2 ** (top["levels"] - z) * top["tile"]
-        out[str(z)] = [f"{x}_{y}" for y in range(-(-top["height"] // f_)) for x in range(-(-top["width"] // f_)) if tile_id(z, x, y) in have]
-    return out
 
 
 PIECE = 1024

@@ -88,7 +88,7 @@ export function createWorn(all: Trail[], world: World, inside = false) {
 
   // The picture only grows as time goes on; going back starts again from the
   // last copy kept.
-  const depth = Math.max(...world.ground.tiles[world.depth].map((k) => (Math.max(...k.split("_").map(Number)) + 1) * (world.unit ?? 1)));
+  const depth = Math.max(...world.ground.have[world.depth].slice(0, 2).map(Number)) * (world.unit ?? 1);
   const picture = (width: number, height: number) => Object.assign(document.createElement("canvas"), { width, height });
   const side = inside ? 1 : depth * WORLD_SCALE, worn = picture(side, side), pen = worn.getContext("2d")!;
   const until = all.map(() => 0);

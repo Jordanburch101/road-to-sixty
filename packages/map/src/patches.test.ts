@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
+import { unpacked } from "./columns";
 import { LAUNCH, PATCH, type Trail, timelineFiles } from "./timeline";
 import { type Saved, decode } from "./crowd";
 import type { World } from "./journey";
 import { createPatches, type Line, PATCH_YARDS, patchBox } from "./patches";
 
-const world: World = { size: 512, depth: 7, continents: { 0: { dx: 0, dy: 0 }, 1: { dx: 40, dy: 0 } }, ground: { sea: "", tiles: {}, pack: "", living: "" }, zones: [] };
+const world: World = { size: 512, depth: 7, continents: { 0: { dx: 0, dy: 0 }, 1: { dx: 40, dy: 0 } }, ground: { sea: "", tiles: "", first: 0, side: 4, have: [], living: "" }, zones: [] };
 // Winding walks on two continents and one the map doesn't have, through several patches.
 const wind = (n: number, turn: number) => Array.from({ length: n }, (_, i) => `3,${Math.round(9 * Math.cos(i / turn))},${Math.round(9 * Math.sin(i / 7) + 4)}`).join(";");
 const trail = (k: string, runs: number[]): Trail => ({ k, l: [[0, 9], [900, 10]], o: [[0, 9000]], p: runs.map((c, i) => ({ c, t: i * 4000, x: -300, y: 200, d: wind(900, 30 + i) })) });
@@ -13,7 +14,7 @@ const trails = [trail("MAGE", [0, 9, 1]), trail("ROGUE", [1, 0])];
 async function loaded(x0: number, y0: number, x1: number, y1: number) {
   const files = timelineFiles(LAUNCH + 1e6);
   for (const t of trails) files.add(t);
-  const { light, patches } = files.done(), saved = JSON.parse(light) as Saved, all = decode(world, saved), asked: string[] = [];
+  const { light, patches } = files.done(), saved = unpacked<Saved>(light), all = decode(world, saved), asked: string[] = [];
   const few = all.map((c) => c.t.length);
   await new Promise<void>((done) => {
     const p = createPatches(all, world, saved, [...patches.keys()], async (name) => (asked.push(name), JSON.parse(patches.get(name)!) as Line[]), done);
@@ -29,7 +30,7 @@ test("the light file and every patch make the whole trails again, point for poin
   expect(PATCH_YARDS).toBe(PATCH);
   const { all, few, asked, saved, names } = await loaded(-1e6, -1e6, 1e6, 1e6);
   expect(asked.sort()).toEqual(names.filter((n) => !n.startsWith("9_")).sort());
-  const whole = decode(world, { ...saved, characters: trails });
+  const whole = decode(world, { ...saved, steps: undefined, characters: trails });
   all.forEach((c, n) => {
     expect(c.t.length).toBeGreaterThan(few[n]! * 2);
     for (const key of ["t", "x", "y", "starts", "bands", "boxes"] as const) expect([...c[key]]).toEqual([...whole[n]![key]]);

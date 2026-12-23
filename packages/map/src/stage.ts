@@ -7,13 +7,14 @@
 import type { World } from "./journey";
 import { createNames } from "./names";
 import { createLiving, type LightSwitches } from "./living";
-import { fromPack } from "./pack";
 import { createPictures } from "./pictures";
+import { fromBlocks } from "./tiles";
 
 const KEPT_TILES = 240;         // the most, of 512 pixels a side: of smaller ones as many more as cover the same
 const SCREENS = 5;              // and how many screens of them: a phone has little room for more
 const FADE = 220;               // milliseconds a tile takes to show over the wider one it replaces
 const ROOM = { above: 84, below: 92 };   // pixels the page's panels cover, kept clear of the whole world
+const RESTS = 250;              // milliseconds the map must lie still before the next closer tiles are fetched
 const CLOSEST = 1400;           // the deepest zoom's scale
 const SLIDES = 120;             // milliseconds the roads and names are slid along at the most before they are drawn again: they end at the page's edge
 
@@ -33,8 +34,8 @@ export type Layer = {
   // Changes whenever what is drawn has moved, for onMove.
   stamp(): string;
 };
-// room: pixels the page's panels cover, above and below.
-export type Options = { room?: { above: number; below: number } };
+// room: pixels the page's panels cover, above and below. still: nobody can move the map, so nothing is fetched for where they may go.
+export type Options = { room?: { above: number; below: number }; still?: boolean };
 export type Spot = { x: number; y: number; r: number };
 export type Opened = { x0: number; y0: number; x1: number; y1: number; share: number };
 export type Stage = {
@@ -71,7 +72,7 @@ export function inOpened(ctx: CanvasRenderingContext2D, stage: Stage, draw: (sha
   }
 }
 
-export function createStage(canvas: HTMLCanvasElement, world: World, base: string, layer: Layer, onMove: () => void, { room = ROOM }: Options = {}): Stage {
+export function createStage(canvas: HTMLCanvasElement, world: World, base: string, layer: Layer, onMove: () => void, { room = ROOM, still: fixed = false }: Options = {}): Stage {
   // The ground is on a canvas of its own under the page's: the sea and the sky
   // move all the time, and the road over them needn't be drawn again for it.
   const under = document.createElement("canvas");
@@ -95,16 +96,8 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
 
   // The camera ----------------------------------------------------------------
 
-  const bounds = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
-  const unit = world.unit ?? 1;
-  for (const key of world.ground.tiles[world.depth]) {
-    const [x, y] = key.split("_").map((n) => Number(n) * unit);
-    bounds.x0 = Math.min(bounds.x0, x);
-    bounds.y0 = Math.min(bounds.y0, y);
-    bounds.x1 = Math.max(bounds.x1, x + unit);
-    bounds.y1 = Math.max(bounds.y1, y + unit);
-  }
-  if (world.view) [bounds.x0, bounds.y0, bounds.x1, bounds.y1] = world.view;
+  const unit = world.unit ?? 1, [across, down] = world.ground.have[world.depth];
+  const [x0, y0, x1, y1] = world.view ?? [0, 0, across * unit, down * unit], bounds = { x0, y0, x1, y1 };
   const whole = () => Math.min(width / (bounds.x1 - bounds.x0), Math.max(100, height - room.above - room.below) / (bounds.y1 - bounds.y0));
   const clampScale = (s: number) => Math.min(CLOSEST, Math.max(whole() * 0.8, s));
   const toScreen = (x: number, y: number): [number, number] => [(x - camera.x) * camera.scale + width / 2, (y - camera.y) * camera.scale + height / 2];
@@ -112,16 +105,46 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
 
   // Terrain -------------------------------------------------------------------
 
-  const kept = Object.entries(world.ground.tiles).sort((a, b) => Number(a[0]) - Number(b[0])).map(([, keys]) => new Set(keys));
+  const tiles = fromBlocks(world.ground, base);
   const pictures = createPictures(() => {
     const across = (n: number) => (n * dpr) / (world.size * 0.64) + 1;       // (a tile is drawn at 0.64 of its size at the least)
     return Math.round(Math.min(KEPT_TILES * (512 / world.size) ** 2, Math.max(60, across(width) * across(height) * SCREENS)));
-  }, () => refresh(), fromPack(`${base}/${world.ground.pack}`));
+  }, () => refresh(), tiles.read);
   const tile = (z: number, x: number, y: number, load: boolean) =>
-    (kept[z].has(`${x}_${y}`) ? pictures.get(`${z}/${x}/${y}`, load) : null);
+    (tiles.has(z, x, y) ? pictures.get(`${z}/${x}/${y}`, load) : null);
+
+  const zoomFor = (scale: number) => Math.min(world.depth, Math.max(0, Math.ceil(world.depth + Math.log2((scale * dpr * unit) / world.size) - 0.35)));
+  // While the camera eases to another zoom, the tiles it will end on are asked for at once, and those it only passes aren't.
+  function ahead(z: number): boolean {
+    if (!goal || stage.follow || zoomFor(goal.scale) === z) return false;
+    const to = zoomFor(goal.scale), span = unit * 2 ** (world.depth - to), w = width / 2 / goal.scale, h = height / 2 / goal.scale;
+    const x = anchor ? anchor.gx - (anchor.px - width / 2) / goal.scale : goal.x, y = anchor ? anchor.gy - (anchor.py - height / 2) / goal.scale : goal.y;
+    for (let j = Math.floor((y - h) / span); j <= (y + h) / span; j++) for (let i = Math.floor((x - w) / span); i <= (x + w) / span; i++) tile(to, i, j, true);
+    return true;
+  }
+
+  // While the map lies still, the next closer tiles about the pointer are fetched, or about the middle: a zoom in is
+  // then sharp at once. Not for those who pay for every byte.
+  const line = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection, sparing = () => Boolean(line?.saveData || /[23]g/.test(line?.effectiveType ?? ""));
+  let over: [number, number] | null = null, restsAt = "", rests = 0;
+  canvas.addEventListener("pointermove", (e) => (over = e.pointerType === "mouse" ? [e.offsetX, e.offsetY] : null));
+  canvas.addEventListener("pointerleave", () => (over = null));
+  function warmNext() {
+    const at = `${camera.x},${camera.y},${camera.scale}`;
+    if (fixed || goal || at === restsAt) return;
+    restsAt = at;
+    clearTimeout(rests);
+    rests = window.setTimeout(() => {
+      const z = zoomFor(camera.scale) + 1;
+      if (goal || stage.resting || z > world.depth || pictures.coming().length > 0 || sparing()) return void (restsAt = "");      // (looked at again with the next drawing)
+      const span = unit * 2 ** (world.depth - z), [x, y] = toGrid(...(over ?? [width / 2, height / 2])), w = width / 4 / camera.scale, h = height / 4 / camera.scale;
+      const step = world.ground.side, from = (v: number) => Math.floor(v / span / step) * step;
+      for (let j = from(y - h); j <= (y + h) / span; j += step) for (let i = from(x - w); i <= (x + w) / span; i += step) tiles.warmBlock(z, i, j);
+    }, RESTS);
+  }
 
   function drawTerrain() {
-    const z = Math.min(world.depth, Math.max(0, Math.ceil(world.depth + Math.log2((camera.scale * dpr * unit) / world.size) - 0.35)));
+    const z = zoomFor(camera.scale), passing = ahead(z);
     const span = unit * 2 ** (world.depth - z), side = 2 ** z - 1;
     const [gx0, gy0] = toGrid(0, 0), [gx1, gy1] = toGrid(width, height);
     // Edges on whole pixels of the screen, or the seams show.
@@ -129,9 +152,9 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     const py = (y: number) => Math.round(((y * span - camera.y) * camera.scale + height / 2) * dpr);
     for (let y = Math.max(0, Math.floor(gy0 / span)); y <= Math.min(side, Math.floor(gy1 / span)); y++) {
       for (let x = Math.max(0, Math.floor(gx0 / span)); x <= Math.min(side, Math.floor(gx1 / span)); x++) {
-        if (!kept[z].has(`${x}_${y}`)) continue;
+        if (!tiles.has(z, x, y)) continue;
         const left = px(x), top = py(y), w = px(x + 1) - left, h = py(y + 1) - top;
-        const image = tile(z, x, y, true);
+        const image = tile(z, x, y, !passing);
         const fresh = image && !still.matches ? Math.min(1, pictures.age(image) / FADE) : 1;
         if (image && fresh === 1) {
           ground.drawImage(image, left, top, w, h);
@@ -156,7 +179,9 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     }
   }
 
-  const names = createNames(world, base);
+  // Made once they are to show: they need the land's heights, which may come after the land itself.
+  let lettered: ReturnType<typeof createNames> | null = null;
+  const names = () => (lettered ??= createNames(world, base));
 
   // Frames --------------------------------------------------------------------
 
@@ -196,6 +221,7 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     ground.fillRect(0, 0, under.width, under.height);
     ground.imageSmoothingQuality = "high";
     drawTerrain();
+    warmNext();
     living.view({ ...camera, width, height, dpr }, layer.within?.() ?? null);
     if (!all) return;
     const wait = living.pace.step > 0 ? Math.min(SLIDES, living.pace.level.moving) : 0, k = sheetAt ? camera.scale / sheetAt.scale : 0;
@@ -211,9 +237,9 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const spots = layer.spots?.(stage) ?? [];
-    if (stage.named && stage.switches.lands) names.wide(ctx, stage);
+    if (stage.named && stage.switches.lands) names().wide(ctx, stage);
     layer.lines(ctx, stage);
-    if (stage.named && names.near(ctx, stage, stage.switches, spots)) redraw();
+    if (stage.named && names().near(ctx, stage, stage.switches, spots)) redraw();
     layer.marks(ctx, stage);
     const place = `${camera.x},${camera.y},${camera.scale},${layer.stamp()}`;
     if (place !== moved) onMove();      // (not for a picture come in)

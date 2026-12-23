@@ -6,7 +6,7 @@ import { census, createCrowd, idleAt, levelAt, placeAt } from "@road-to-sixty/ma
 import { tonight } from "@road-to-sixty/map/files";
 import { ART, NIGHTS } from "./files";
 import { loadFriz } from "@road-to-sixty/map/font";
-import { openWorld } from "@road-to-sixty/map/ground";
+import { openLand } from "@road-to-sixty/map/ground";
 import { bandOf, BANDS, landAround } from "@road-to-sixty/map/journey";
 import { skyOver } from "@road-to-sixty/map/night";
 import { hourIn, SERVER_ZONE } from "@road-to-sixty/map/sky";
@@ -54,7 +54,7 @@ async function start() {
   finding.catch(() => {});      // (met below, with the art on its way until then)
 
   // The land first, live behind the bar; the characters join it once they are all there.
-  const world = await openWorld(ART);
+  const { world, lifted } = await openLand(ART);
   const canvas = $<HTMLCanvasElement>("map"), shown = createVeil();
   let moved = () => {};
   const stage = createStage(canvas, world, ART, shown.layer, () => moved());
@@ -69,6 +69,7 @@ async function start() {
     loader.land();
   });
 
+  await lifted;
   const night = await finding, { saved, all } = await reader.read(world, night, drawn), end = saved.until * saved.tick;
   const icons = Object.fromEntries(Object.keys(CLASSES).map((key) => {
     const icon = new Image();
