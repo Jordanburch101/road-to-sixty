@@ -87,7 +87,7 @@ async function sim(scenario: string, args: string[]): Promise<Result> {
   for (const [, kind, text] of all.matchAll(/TESTBED\|(\w+)\|(.*?)\|END/g)) said.set(`${kind}${text}`, { kind: kind!, text: text! });
   const errors = new Map<string, number>();
   for (const [, message] of all.matchAll(/Lua Error: (.*?)(?="|\n|$)/gi)) {
-    const first = message!.split("\\n")[0]!;
+    const first = message!.split("\\n")[0]!.replace(/^Lua Error: /, "");      // (the log has each twice, once with this before it)
     if (!first.includes("TESTBED|")) errors.set(first, (errors.get(first) ?? 0) + 1);
   }
   return { said: [...said.values()], errors: [...errors].map(([message, count]) => ({ message, count })), exit: await run.exited };

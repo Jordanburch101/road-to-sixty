@@ -96,27 +96,19 @@ function Drive.Drag(right, below, seconds)
     until k >= 1
     Drive.Release()
 end
--- The button that says this, wherever it is.
-function Drive.Button(text)
-    local f = EnumerateFrames()
-    while f do
-        if f:IsObjectType("Button") and f:IsVisible() and f.GetText and f:GetText() == text then return f end
-        f = EnumerateFrames(f)
-    end
-    error("no button says " .. text, 2)
-end
--- The frame with this text on it, such as a row of a list.
-function Drive.Row(text)
+-- What can be clicked and says this: a button, a tab, a row of a list.
+function Drive.Find(text)
     local f = EnumerateFrames()
     while f do
         if f:IsVisible() and f:IsMouseClickEnabled() then
+            if f:IsObjectType("Button") and f:GetText() == text then return f end
             for _, region in ipairs({ f:GetRegions() }) do
                 if region:IsObjectType("FontString") and region:IsVisible() and region:GetText() == text then return f end
             end
         end
         f = EnumerateFrames(f)
     end
-    error("nothing says " .. text, 2)
+    error("nothing to click says " .. text, 2)
 end
 function Drive.Slash(text)
     local command, rest = text:match("^/(%S+)%s*(.*)$")

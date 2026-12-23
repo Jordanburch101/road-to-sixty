@@ -68,7 +68,8 @@ do
     local Set, seen = methods.SetTexture, {}
     methods.SetTexture = function(self, file, ...)
         local ok = Set(self, file, ...)
-        if ok == false and type(file) == "string" and file ~= "" and not seen[file] then
+        if ok == false and type(file) == "string" and file ~= "" and not seen[file]
+            and not debugstack(2, 1, 0):find("Blizzard_") then      -- (its own code asks for some that aren't there)
             seen[file] = true
             Say("missing", file)
         end
