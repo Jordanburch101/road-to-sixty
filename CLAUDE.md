@@ -325,6 +325,10 @@ Verified in game; trust these over web guides, and re-check after patches.
   listfile or wago.tools). `SetTexture` returns true even for missing files,
   so only a screenshot proves a texture works. Addon TGA files load, even
   ones added while the game runs.
+- Compressed BLP files (DXT1, with or without mipmaps) and uncompressed ones
+  load from an addon's own folder, drawn the same as a TGA; a missing file
+  draws black. Seen in game 2026-12-23 (`/rts reliefprobe`, #283).
+  `apps/map-data/scripts/blp.py` writes them.
 - Zone map art has fog of war; full overlay data comes from wago.tools
   (`https://wago.tools/db2/<Table>/csv?build=<build>`; beta builds were
   listed under `wow_classic_beta`, check where launch builds land). Raw files: `https://wago.tools/api/casc/<fileID>?version=<build>`.

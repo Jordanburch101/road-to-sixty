@@ -3715,6 +3715,10 @@ end
 
 local function UpdateTerrainButton()
     terrainButton:SetText(ns.db.terrain and "Terrain: On" or "Terrain: Off")
+    --@debug@
+    -- The relief is all the ground there is: the button would only change the saved setting.
+    if ns.ReliefProbe and ns.ReliefProbe.on then terrainButton:Hide() end
+    --@end-debug@
 end
 
 local function UpdateGearButton()
@@ -4574,6 +4578,10 @@ end
 -- Content units per world yard, from the first continent on the map (they
 -- are drawn at about the same scale); nil before the world is set up.
 function Map:ContentPerYard()
+    --@debug@
+    -- (measured below over ground whose height moves places on the relief)
+    if ns.ReliefProbe and ns.ReliefProbe.on then return ns.ReliefProbe.perYard end
+    --@end-debug@
     -- (Azeroth's scale first: Outland's map is drawn at a scale of its own)
     local azeroth = state.toContent[0] or state.toContent[1]
     if azeroth then

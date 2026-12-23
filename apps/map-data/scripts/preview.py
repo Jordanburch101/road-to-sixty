@@ -2,8 +2,14 @@
 which texture goes where, and this paints it from the BLP and TGA files build-relief.py wrote, filtered as a graphics
 card does (the two nearest mipmaps mixed).
 
-  python scripts/preview.py <out.png> <map> <world x> <world y> <zoom> [flat]      (needs luajit, Pillow and numpy)
+  python scripts/preview.py <out.png> <map> <world x> <world y> <zoom> [flat]
+  python scripts/preview.py <out.png> map <download cache> <map> <world x> <world y> <zoom> [flags]
+
+The second draws the whole journey map on the relief instead (preview-map.lua, which has the flags); the renderer's
+download cache has the client's tables of maps. The game's own icons aren't here: they show as plain squares. Needs
+luajit, Pillow and numpy.
 """
+import csv
 import math
 import struct
 import subprocess
@@ -63,13 +69,13 @@ def sample(image, u, v):
     return top * (1 - fy) + (image[j1][:, i] * (1 - fx) + image[j1][:, i1] * fx) * fy
 
 
-def paint(out, box, l, t, r, b, colour=None, coords=None, name=None):
+def paint(out, box, l, t, r, b, colour=None, coords=None, name=None, alpha=1):
     x0, x1 = max(math.ceil(l - 0.5), box[0]), min(math.ceil(r - 0.5), box[2])
     y0, y1 = max(math.ceil(t - 0.5), box[1]), min(math.ceil(b - 0.5), box[3])
     if x1 <= x0 or y1 <= y0:
         return
     if colour is not None:
-        out[y0:y1, x0:x1] = np.float32(colour) * 255
+        out[y0:y1, x0:x1] = out[y0:y1, x0:x1] * (1 - alpha) + np.float32(colour) * 255 * alpha
         return
     files = mips(name)
     if files is None:
@@ -86,33 +92,70 @@ def paint(out, box, l, t, r, b, colour=None, coords=None, name=None):
     out[y0:y1, x0:x1] = im
 
 
+def maps(cache):
+    """The client's maps (name, kind, parent, and the world yards they cover) as build/maps.lua."""
+    def table(name):
+        with open(next(Path(cache).glob(f"*-{name}.csv")), encoding="utf8") as f:
+            return list(csv.DictReader(f))
+    placed = {r["UiMapID"]: r for r in reversed(table("UiMapAssignment")) if r["OrderIndex"] == "0"}
+    lines = ["return {"]
+    for m in table("UiMap"):
+        e, at = placed.get(m["ID"]), ""
+        if e and m["Type"] != "1":
+            at = (f', c = {e["MapID"]}, south = {e["Region_0"]}, east = {e["Region_1"]}, '
+                  f'north = {e["Region_3"]}, west = {e["Region_4"]}')
+        lines.append(f'    [{m["ID"]}] = {{ name = "{m["Name_lang"]}", type = {m["Type"]}, parent = {m["ParentUiMapID"]}{at} }},')
+    out = ROOT / "build" / "maps.lua"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text("\n".join(lines + ["}", ""]), encoding="utf8")
+    return str(out)
+
+
 def main():
-    rows = subprocess.run(["luajit", "scripts/preview.lua", *sys.argv[2:]], cwd=ROOT, check=True, capture_output=True,
-                          text=True).stdout.splitlines()
+    what = ["scripts/preview.lua", *sys.argv[2:]]
+    if sys.argv[2] == "map":
+        what = ["scripts/preview-map.lua", maps(sys.argv[3]), *sys.argv[4:]]
+    run = subprocess.run(["luajit", *what], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf8")
+    print("\n".join(l for l in run.stderr.splitlines() if "RoadToSixty|r" not in l))
+    if run.returncode:
+        sys.exit(1)
+    rows = run.stdout.splitlines()
     out = np.full((1080, 1920, 3), 40, np.float32)
     clip = [round(float(v)) for v in rows[0].split("\t")[1:]]
     font = ImageFont.load_default(size=14)
     shown = {}
+    pen = None          # lines and text in a row are drawn on one picture, put back before the next texture
+    def lift():
+        nonlocal pen
+        if pen:
+            whole, box = pen[0], pen[2]
+            out[box[1]:box[3], box[0]:box[2]] = np.asarray(whole)
+            pen = None
     for row in rows[1:]:
         kind, inside, *f = row.split("\t")
-        box = clip if inside.startswith("1") else (0, 0, 1920, 1080)
+        box = tuple(clip) if inside.startswith("1") else (0, 0, 1920, 1080)
         shown[kind] = shown.get(kind, 0) + 1
         if kind in ("tex", "fill"):
-            n = [float(v) for v in f[:8 if kind == "tex" else 7]]
+            lift()
+            n = [float(v) for v in f[:8]]
             if kind == "tex":
                 paint(out, box, *n[:4], coords=n[4:], name=f[8])
             else:
-                paint(out, box, *n[:4], colour=n[4:])
+                paint(out, box, *n[:4], colour=n[4:7], alpha=n[7])
             continue
-        im = Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8)).crop(box)
-        d = ImageDraw.Draw(im)
+        if not pen or pen[2] != box:
+            lift()
+            im = Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8)).crop(box)
+            pen = im, ImageDraw.Draw(im, "RGBA"), box
+        d = pen[1]
         if kind == "line":
-            x0, y0, x1, y1, width, r, g, b, _ = (float(v) for v in f)
-            d.line((x0 - box[0], y0 - box[1], x1 - box[0], y1 - box[1]), tuple(int(c * 255) for c in (r, g, b)), max(1, round(width)))
+            x0, y0, x1, y1, width, r, g, b, alpha = (float(v) for v in f)
+            d.line((x0 - box[0], y0 - box[1], x1 - box[0], y1 - box[1]),
+                   tuple(int(max(0, min(1, c)) * 255) for c in (r, g, b, alpha)), max(1, round(width)))
         else:
             d.text((float(f[0]) - box[0], float(f[1]) - box[1]), f[2].replace("\\194\\183", "-"), (255, 255, 255), font,
                    stroke_width=1, stroke_fill=(0, 0, 0))
-        out[box[1]:box[3], box[0]:box[2]] = np.asarray(im)
+    lift()
     Image.fromarray(np.clip(np.rint(out), 0, 255).astype(np.uint8)).save(sys.argv[1])
     print(sys.argv[1], shown, "textures:", sorted({r.split("\t")[-1].split("Tiles\\")[1] for r in rows if "Tiles\\" in r})[:6])
 

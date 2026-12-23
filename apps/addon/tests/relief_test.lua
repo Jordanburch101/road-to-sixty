@@ -42,10 +42,10 @@ local function ramp(fn)
     return table.concat(out)
 end
 RoadToSixtyRelief = {
-    width = 46592, height = 23906, size = 512, gutter = 2, tgaLevel = 4, samples = 4, step = 1, lowest = -400,
+    width = 46592, height = 23906, size = 512, gutter = 2, samples = 4, step = 1, lowest = -400,
     levels = {
-        [6] = { part = false, rows = { [0] = "#.#" } },
-        [7] = { part = false, rows = { [0] = "##.##", [1] = "...#." } },
+        [6] = { rows = { [0] = "#.#" } },
+        [7] = { rows = { [0] = "##.##", [1] = "...#." } },
         [8] = { part = true, rows = { [2] = ".....#" } },
     },
     maps = {
@@ -79,7 +79,7 @@ end
 check(Levels(16) == "6/nil", "far out, the coarsest level: " .. Levels(16))
 check(Levels(4) == "6/nil", "its pixels as big as the screen's: " .. Levels(4))
 check(Levels(2) == "7/nil", "closer, the next: " .. Levels(2))
-check(Levels(1) == "7/8", "closest, the region's over the world's: " .. Levels(1))
+check(Levels(1) == "7/8" and Levels(0.1) == "7/8", "closest, the sharp places over the world's: " .. Levels(0.1))
 
 local got = {}
 R:ForTextures(7, 1000, 0, 4000, 1500, function(col, row, left, top, right, bottom)
@@ -92,7 +92,6 @@ R:ForTextures(7, -5000, -5000, -10, 90000, function() count = count + 1 end)
 check(count == 0, "none beyond the picture")
 local file, from, to = R:File(7, 3, 1)
 check(file == "Interface\\AddOns\\RoadToSixty_Relief\\Tiles\\7\\3_1" and from == 2 / 512 and to == 510 / 512, "a texture's file")
-check(R:File(4, 0, 0, true) == "Interface\\AddOns\\RoadToSixty_Relief\\Tga\\4\\0_0", "a TGA's file")
 
 -- name, map, world x, y, then from Python: height, picture x, y
 -- (build-relief.py ... places)
@@ -135,7 +134,7 @@ end
 -- /rts reliefmap: the real Map.lua's SetupWorld and merge cache, with the
 -- relief on. Every map is placed on the relief at the world map's width,
 -- nothing else is set up, and no merged lines go to the saved variables.
-RoadToSixtyRelief = { width = 1000, height = 500, maps = { [0] = {}, [1] = {} },
+RoadToSixtyRelief = { width = 1000, height = 500, maps = { [0] = {}, [1] = {} }, SeaFile = function() return "sea" end,
     ToPicture = function(_, mapID, px, py) return px + mapID, py end }
 local mapFile = assert(io.open("RoadToSixty/Map.lua", "rb"))
 local source = mapFile:read("*a"):gsub("\r\n", "\n")
@@ -148,9 +147,14 @@ local T = { state = { toContent = {} }, ns = { Command = function() end, Cosmic 
 T.ns.view = { journeyId = "Player-1:1" }
 T.ns.Range = { IsAll = function() return true end }
 T.ns.Now = function() return 1 end
-C_Map = { GetMapArtLayers = function() return { { layerWidth = 100, layerHeight = 80 } } end, GetMapRectOnMap = function() end }
+C_Map = { GetMapArtLayers = function() return { { layerWidth = 100, layerHeight = 80 } } end, GetMapRectOnMap = function() end,
+    GetMapChildrenInfo = function() end, GetMapInfo = function() end, GetWorldPosFromMapPos = function() end }
 assert(loadfile("RoadToSixty/ReliefProbe.lua"))("RoadToSixty", T.ns)
-local layer = { CreateTexture = function() return { SetColorTexture = function() end } end }
+local still = setmetatable({ GetFrameLevel = function() return 1 end }, { __index = function(t) return function() return t end end })
+local layer = still
+CreateFrame = function() return still end
+CreateVector2D = function(u, v) return { x = u, y = v } end
+Enum = { UIMapType = {} }
 local SetupWorld, Cache = assert(loadstring([[
 local T = ...
 local state, ns, DETAIL = T.state, T.ns, { MERGE = 1, MERGE_VERSION = 1 }

@@ -4,6 +4,10 @@
 -- tests run this same file. Whoever draws the map loads this addon when it
 -- is wanted (C_AddOns.LoadAddOn) and uses the global RoadToSixtyRelief.
 --
+-- The textures are BLP files, DXT1. Forever loads those from an addon's own
+-- folder (seen in game 2026-12-23, /rts reliefprobe): with mipmaps and
+-- without, and uncompressed ones too. A file that isn't there draws black.
+--
 -- The picture holds both continents and Zephras Isle, leaning back LEAN
 -- degrees: north to south is squashed by cos(LEAN), and ground is drawn
 -- further up the higher it lies. Places on it are in picture units: pixels
@@ -14,11 +18,10 @@
 --   width, height     the picture, in picture units
 --   size, gutter      a texture is size pixels square, gutter of them on
 --                     each side its neighbours' (so filtering shows no seam)
---   region            the piece of the world that level 8 covers
---   tgaLevel          the one level that is there as TGA too
---   levels[level]     { part = true when only a region has it, rows = {
+--   levels[level]     { part = true when only some places have it, rows = {
 --                     [row] = "..#.": # where there is a texture } }.
---                     One missing from a whole level is open sea.
+--                     One missing from a whole level is open sea, which
+--                     SeaFile's texture has the colour of.
 --   samples           heights a game tile each way
 --   step, lowest      a height is lowest + step * its number
 --   maps[mapID]       { dx, dy: game tile to the picture's grid; sea: the
@@ -91,20 +94,17 @@ function R:Scale(level)
 end
 
 -- The levels to draw when a screen pixel covers perPixel picture units: the
--- one that covers the whole world, and a sharper one a region has, or nil.
--- Each is the coarsest whose pixels are no bigger than SOFT screen pixels.
+-- coarsest whose pixels are no bigger than SOFT screen pixels, or the
+-- sharpest there is, of those that cover the world; and where that isn't
+-- sharp enough, one some places have, to draw over it, or nil.
 local SOFT = 1.2
 function R:LevelsFor(perPixel)
     local whole, part
     for level = 0, 9 do
         local entry = self.levels[level]
         if entry then
-            local enough = whole and self:Scale(whole) <= perPixel * SOFT
-            if not entry.part then
-                if not enough then whole = level end
-            elseif not enough then
-                part = level
-            end
+            if entry.part then part = level else whole = level end
+            if self:Scale(level) <= perPixel * SOFT then break end
         end
     end
     return whole, part
@@ -129,7 +129,13 @@ end
 
 -- A texture's file, without its ending as the game takes it, and the part
 -- of it (left and right, top and bottom alike) that is its own picture.
-function R:File(level, col, row, tga)
+function R:File(level, col, row)
     local edge = self.gutter / self.size
-    return ("%s%s\\%d\\%d_%d"):format(MEDIA, tga and "Tga" or "Tiles", level, col, row), edge, 1 - edge
+    return ("%sTiles\\%d\\%d_%d"):format(MEDIA, level, col, row), edge, 1 - edge
+end
+
+-- The open sea's texture: one colour, the same shade as the sea in the
+-- others comes out at (DXT1 can't hold it exactly).
+function R:SeaFile()
+    return MEDIA .. "Tiles\\sea"
 end

@@ -55,6 +55,34 @@ def choose(blocks, c0, c1):
     return pick, np.take_along_axis(d, pick[..., None], -1)[..., 0].sum(-1)
 
 
+def steady(blocks, c0, c1):
+    """Better ends for smooth dark blocks, such as deep sea and its slow gradients. Their colours lie closer together
+    than 565's steps, so rounding each block's ends on their own left whole blocks up to three shades off, which showed
+    as squares. Each channel of each end is moved a step either way and kept where that is better, a block's mean
+    colour counting for as much as all its pixels do."""
+    def cost(a, b):
+        pick, error = choose(blocks, a, b)
+        mean = np.take_along_axis(palette(a, b), pick[..., None], 1).mean(1) - blocks.mean(1)
+        return error + 16 * (mean * mean).sum(-1)
+    best = cost(c0, c1)
+    # the pair whose mix is the block's mean colour is often the better start
+    q = np.rint(blocks.mean(1)).astype(int)
+    ends = [divmod(MIX[i][q[:, i]], 1 << (5, 6, 5)[i]) for i in range(3)]
+    n0, n1 = (ends[0][k] << 11 | ends[1][k] << 5 | ends[2][k] for k in (0, 1))
+    n = cost(n0, n1)
+    c0, c1, best = np.where(n < best, n0, c0), np.where(n < best, n1, c1), np.minimum(n, best)
+    for _ in range(2):
+        for end in (0, 1):
+            for shift, most in ((11, 31), (5, 63), (0, 31)):
+                for step in (-1, 1):
+                    tried = [c0, c1]
+                    v = (tried[end] >> shift & most) + step
+                    tried[end] = tried[end] + np.where((v >= 0) & (v <= most), step, 0) * (1 << shift)
+                    n = cost(*tried)
+                    c0, c1, best = np.where(n < best, tried[0], c0), np.where(n < best, tried[1], c1), np.minimum(n, best)
+    return c0, c1
+
+
 def dxt1(image):
     """An H x W x 3 picture (each side a power of two) as DXT1 blocks."""
     h, w = image.shape[:2]
@@ -92,8 +120,13 @@ def dxt1(image):
         better = ok & (nerror < error)
         c0, c1 = np.where(better, n0, c0), np.where(better, n1, c1)
         pick, error = np.where(better[:, None], npick, pick), np.where(better, nerror, error)
-    # blocks of one colour (all but), such as open sea
-    flat = (blocks.max(1) - blocks.min(1)).max(1) <= 2
+    spread = (blocks.max(1) - blocks.min(1)).max(1)
+    dark = (spread > 0) & (spread <= 16) & (mean[:, 0].max(1) < 90)
+    if dark.any():
+        c0[dark], c1[dark] = steady(blocks[dark], c0[dark], c1[dark])
+        pick[dark] = choose(blocks[dark], c0[dark], c1[dark])[0]
+    # blocks of one colour, such as open sea
+    flat = spread == 0
     if flat.any():
         q = np.rint(mean[flat, 0]).astype(int)
         ends = [divmod(MIX[i][q[:, i]], 1 << (5, 6, 5)[i]) for i in range(3)]

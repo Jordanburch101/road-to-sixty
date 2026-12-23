@@ -2,33 +2,45 @@
 the table its Relief.lua reads (which pictures there are, and how high the ground is).
 
   python scripts/build-relief.py <sharp folder> <relief scripts> <download cache> [pictures] [heights] [tests]
-                                 [--levels 3-7] [--region <name>] [--no-mips]
+                                 [--levels 3-9] [--mips] [--again]
 
   <sharp folder>    the finished relief pyramid: <level>/<x>_<y>.jpg, 256 px each, level 8 at 512 px a game tile
   <relief scripts>  apps/web/scripts/relief, for its terrain reader (adt.py)
   <download cache>  the renderer's cache of game files (RELIEF_CACHE). All three are only read.
 
-With no step named it does the first three:
-  pictures  RoadToSixty_Relief/Tiles/<level>/<col>_<row>.blp, and Tga/ for the coarse level TGA_LEVEL
-  heights   the ground's height all over the world, from the game's terrain files
+With no step named it does the pictures, which is what changes as renders finish. Run it again after any render: only
+textures whose own files changed are made anew (by the files' contents, as the renderer writes them all out again each
+time), and --again makes them all.
+  pictures  RoadToSixty_Relief/Tiles/<level>/<col>_<row>.blp
+  heights   the ground's height all over the world, from the game's terrain files (once, unless the game's land changes)
   tests     Test/: one picture in each format for /rts reliefprobe, each with its format's name painted on
   places    prints where known places land, worked out here from the game's full heights: the list
-            apps/addon/tests/relief_test.lua holds Relief.lua against (only when named)
+            apps/addon/tests/relief_test.lua holds Relief.lua against
 and writes RoadToSixty_Relief/ReliefData.lua from what the steps left in build/. None of it is committed: the pictures
 are made from the game's art. Needs Pillow and numpy.
 
+Level 9 is made only for the places SHARP lists, and drawn over level 8 there; with --count, nothing is built and the
+textures level 9 would take for the whole world are counted from the files themselves.
+
+The game may be running with this addon linked: new textures are made in build/new/ and put in place whole, one by one,
+once all are done, then the table, and only then are textures no longer listed taken away. /reload shows them.
+
 A texture is SIZE px with GUTTER px of its neighbours all round, so SIZE - 2 * GUTTER of picture: filtering at a
-texture's edge then reads the neighbour's true colours and no seam shows, in the first mipmap too. SIZE 512 was picked
-over 256 (four times the files and draws) and 1024 (more open sea carried along).
+texture's edge then reads the neighbour's true colours and no seam shows. SIZE 512 was picked over 256 (four times the
+files and draws) and 1024 (more open sea carried along, and four times as much to load at once as the view moves).
+There are no mipmaps: a view draws the level nearest its zoom, less than halved, so they would hardly be used, and
+they add a third to the size on disk and in memory. --mips adds them, should far out views shimmer as they move.
 
 Runs below normal priority, with WORKERS processes, as the renders share the machine.
 """
 import argparse
 import ctypes
+import hashlib
 import io
 import json
 import math
 import os
+import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -52,11 +64,12 @@ SOURCE = 256                        # px of a file of the pyramid
 WIDTH, HEIGHT = 46592, 23906        # the whole picture at level 8
 SEA = (17, 43, 60)                  # open sea, exactly, where the pyramid has no file
 SEA_SLACK = 3                       # a texture whose every pixel is this near SEA is left out
-TGA_LEVEL = 4                       # the whole world as TGA at this level, should BLP not load
-# Level 8 for one piece of the world: map ID, then the game tiles (col, row) it covers, from and to
-REGIONS = {
-    "elwynn": (0, 28, 47, 35, 52),
-    "teldrassil": (1, 27, 10, 33, 16),
+MADE_BY = 2                         # raised when a texture would come out differently from the same files (blp.py)
+
+# Level 9 (1024 px a game tile, as sharp as the renders) for a few places only: map ID, then world x north to south
+# and world y west to east, in yards.
+SHARP = {
+    "Stormwind": (0, -8250, -9200, 1400, 200),
 }
 
 YARDS = 1600 / 3                    # a game tile
@@ -80,22 +93,47 @@ def slow_down():
 
 # Pictures -------------------------------------------------------------------------------------------------------------
 
-@lru_cache(maxsize=48)
-def source(folder, level, x, y):
+@lru_cache(maxsize=160)
+def file_bytes(folder, level, x, y):
     """A file of the pyramid, or None for open sea. A render may be replacing it, so a broken read is tried again."""
     path = Path(folder) / str(level) / f"{x}_{y}.jpg"
-    for attempt in range(6):
+    for attempt in range(8):
         try:
-            return np.asarray(Image.open(io.BytesIO(path.read_bytes())).convert("RGB"))
+            data = path.read_bytes()
+            if data[-2:] == b"\xff\xd9":        # a JPEG's end: a shorter one is still being written
+                return data
         except FileNotFoundError:
             # (a file being replaced is gone for a moment: only one missing twice is sea)
             if attempt:
                 return None
-            time.sleep(0.02)
         except OSError:
-            if attempt == 5:
-                raise
-            time.sleep(0.5)
+            pass
+        time.sleep(0.02 if attempt == 0 else 0.5)
+    raise OSError(f"{path} could not be read whole")
+
+
+@lru_cache(maxsize=48)
+def source(folder, level, x, y):
+    data = file_bytes(folder, level, x, y)
+    return None if data is None else np.asarray(Image.open(io.BytesIO(data)).convert("RGB"))
+
+
+def files_of(col, row):
+    """The pyramid's files a texture is cut from: x, y of each."""
+    x0, y0 = col * INNER - GUTTER, row * INNER - GUTTER
+    return [(x, y) for y in range(y0 // SOURCE, (y0 + SIZE - 1) // SOURCE + 1)
+            for x in range(x0 // SOURCE, (x0 + SIZE - 1) // SOURCE + 1) if x >= 0 and y >= 0]
+
+
+def key_of(folder, level, col, row, mips):
+    """What a texture is made from, as a short code: the same code, the same texture. Empty when it is all missing."""
+    data = [file_bytes(folder, level, x, y) for x, y in files_of(col, row)]
+    if not any(data):
+        return ""
+    h = hashlib.sha1(f"{MADE_BY} {SIZE} {GUTTER} {mips}".encode())
+    for d in data:
+        h.update(hashlib.sha1(d or b"").digest())
+    return h.hexdigest()[:16]
 
 
 def piece(folder, level, x0, y0, w, h):
@@ -134,52 +172,115 @@ def tga(image, path):
     return path.stat().st_size
 
 
+def replace(new, path):
+    """Puts a finished file in place of the old one, in one step, waiting while the game has the old one open."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(40):
+        try:
+            return os.replace(new, path)
+        except PermissionError:
+            time.sleep(0.25)
+    raise PermissionError(f"{path} stayed in use")
+
+
 def one(job):
-    folder, level, col, row, mips = job
+    """Makes a texture in build/new/ if what it is made from changed. Returns its place, code, size (0 for open sea),
+    and whether it is new."""
+    folder, level, col, row, mips, old_key, old_size = job
+    key = key_of(folder, level, col, row, mips)
+    name = f"{level}/{col}_{row}"
+    if not key:
+        return name, "", 0, False
+    if key == old_key and (not old_size or (ADDON / "Tiles" / f"{name}.blp").exists()):
+        return name, key, old_size, False
     image = texture(folder, level, col, row)
     if is_sea(image):
-        return level, col, row, 0
-    size = write(ADDON / "Tiles" / str(level) / f"{col}_{row}.blp", blp.encode(image, mips))
-    if level == TGA_LEVEL:
-        tga(image, ADDON / "Tga" / str(level) / f"{col}_{row}.tga")
-    return level, col, row, size
+        return name, key, 0, False
+    return name, key, write(BUILD / "new" / f"{name}.blp", blp.encode(image, mips)), True
 
 
-def region_box(name):
-    """A region's textures at level 8: col, row from and to. Room is left above it, as high ground is drawn further up."""
-    dx, dy = {0: (28, -14), 1: (-17, -5)}[REGIONS[name][0]]
-    _, c0, r0, c1, r1 = REGIONS[name]
-    lean = math.cos(math.radians(35))
-    return (int((c0 + dx + 17) * 512 // INNER), int(((r0 + dy + 6) * lean - 0.3) * 512 // INNER),
-            int((c1 + dx + 17) * 512 // INNER), int((r1 + dy + 6) * lean * 512 // INNER))
-
-
-def pictures(folder, levels, region, mips):
-    boxes = {}
+def pictures(folder, levels, mips, again):
+    old = {}
+    if (BUILD / "tiles.json").exists() and not again:
+        old = json.loads((BUILD / "tiles.json").read_text())
+    jobs = []
     for level in levels:
         k = 2 ** (8 - level)
-        boxes[level] = 0, 0, math.ceil(WIDTH / k / INNER) - 1, math.ceil(HEIGHT / k / INNER) - 1
-    boxes[8] = region_box(region)
-    jobs = [(folder, level, col, row, mips) for level, (c0, r0, c1, r1) in boxes.items()
-            for row in range(r0, r1 + 1) for col in range(c0, c1 + 1)]
-    found = {level: [] for level in boxes}
-    total, started, said = 0, time.time(), time.time()
-    for sort in ("Tiles", "Tga"):       # a texture that is sea now must not stay from a run before
-        for old in (ADDON / sort).glob("*/*_*.*"):
-            old.unlink()
+        wanted = sharp_places(level) if level > 8 else ((col, row) for row in range(math.ceil(HEIGHT / k / INNER))
+                                                         for col in range(math.ceil(WIDTH / k / INNER)))
+        for col, row in sorted(wanted):
+            key, size = old.get(f"{level}/{col}_{row}", ("", 0))
+            jobs.append((folder, level, col, row, mips, key, size))
+    shutil.rmtree(BUILD / "new", ignore_errors=True)
+    tiles = {n: v for n, v in old.items() if int(n.split("/")[0]) not in levels}
+    made, total, started, said = [], 0, time.time(), time.time()
     with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:
-        for i, (level, col, row, size) in enumerate(pool.map(one, jobs, chunksize=8), 1):
-            if size:
-                found[level].append((col, row))
+        for i, (name, key, size, new) in enumerate(pool.map(one, jobs, chunksize=8), 1):
+            if key:
+                tiles[name] = key, size
+            if new:
+                made.append(name)
                 total += size
             if time.time() - said > 20 or i == len(jobs):
                 said = time.time()
-                print(f"pictures: {i} of {len(jobs)}, {total / 1e6:.0f} MB, "
+                print(f"pictures: {i} of {len(jobs)} looked at, {len(made)} made anew ({total / 1e6:.0f} MB), "
                       f"{(said - started) / i * (len(jobs) - i):.0f} s left", flush=True)
-    for level, tiles in found.items():
-        print(f"  level {level}: {len(tiles)} textures")
-    save("pictures", {"region": region, "mips": mips,
-                      "levels": {level: {"tiles": tiles, "part": level == 8} for level, tiles in found.items()}})
+    for name in made:
+        replace(BUILD / "new" / f"{name}.blp", ADDON / "Tiles" / f"{name}.blp")
+    # the open sea behind the textures, as a texture too, so the card gives it the same shade as theirs
+    write(BUILD / "new" / "sea.blp", blp.encode(np.full((64, 64, 3), SEA, np.uint8), False))
+    replace(BUILD / "new" / "sea.blp", ADDON / "Tiles" / "sea.blp")
+    save("tiles", tiles)
+    for level in sorted({int(n.split("/")[0]) for n in tiles}):
+        sizes = [v[1] for n, v in tiles.items() if n.startswith(f"{level}/") and v[1]]
+        print(f"  level {level}: {len(sizes)} textures, {sum(sizes) / 1e6:.1f} MB")
+    print(f"  all: {sum(1 for v in tiles.values() if v[1])} textures, {sum(v[1] for v in tiles.values()) / 1e6:.1f} MB")
+
+
+def sharp_places(level):
+    """The textures of a level over the places SHARP lists, high ground above them included."""
+    k, lean, rise = 2 ** (level - 8), math.cos(math.radians(35)), math.sin(math.radians(35))
+    out = set()
+    for m, north, south, west, east in SHARP.values():
+        dx, dy = {0: (28, -14), 1: (-17, -5), 2991: (10, -10)}[m]
+        x0, x1 = ((32 - y / YARDS + dx + 17) * 512 * k for y in (west, east))
+        y0, y1 = (((32 - x / YARDS + dy + 6) * lean - h * rise / YARDS) * 512 * k for x, h in ((north, 200), (south, 0)))
+        out |= {(col, row) for col in range(int(x0 // INNER), int(x1 // INNER) + 1)
+                for row in range(int(y0 // INNER), int(y1 // INNER) + 1)}
+    return out
+
+
+def land(job):
+    folder, level, col, row = job
+    return (col, row) if any(file_bytes(folder, level, x, y) for x, y in files_of(col, row)) and not is_sea(
+        texture(folder, level, col, row)) else None
+
+
+def count(folder, level):
+    """How many textures a whole level would take, and where they are (build/count<level>.json)."""
+    k = 2 ** (8 - level)
+    jobs = [(folder, level, col, row) for row in range(math.ceil(HEIGHT / k / INNER))
+            for col in range(math.ceil(WIDTH / k / INNER))]
+    found, said = [], time.time()
+    with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:
+        for i, at in enumerate(pool.map(land, jobs, chunksize=16), 1):
+            if at:
+                found.append(at)
+            if time.time() - said > 20 or i == len(jobs):
+                said = time.time()
+                print(f"count: {i} of {len(jobs)}, {len(found)} with land", flush=True)
+    save(f"count{level}", found)
+    size = blp.HEADER + SIZE * SIZE // 2
+    print(f"level {level}: {len(found)} textures of {size} bytes, {len(found) * size / 1e6:.0f} MB")
+
+
+def tidy():
+    """Takes away textures the table no longer lists."""
+    tiles = json.loads((BUILD / "tiles.json").read_text())
+    for path in (ADDON / "Tiles").glob("*/*.blp"):
+        if not tiles.get(f"{path.parent.name}/{path.stem}", ("", 0))[1]:
+            path.unlink()
+            print(f"  took away {path.parent.name}/{path.name}, open sea now")
 
 
 # Heights --------------------------------------------------------------------------------------------------------------
@@ -286,25 +387,30 @@ def places(scripts, cache):
 
 def save(name, data):
     BUILD.mkdir(exist_ok=True)
-    (BUILD / f"{name}.json").write_text(json.dumps(data))
+    (BUILD / f"{name}.new").write_text(json.dumps(data))
+    replace(BUILD / f"{name}.new", BUILD / f"{name}.json")
 
 
 def table():
     """ReliefData.lua, in the form its header gives, from both steps' results."""
-    pics = json.loads((BUILD / "pictures.json").read_text())
+    tiles = json.loads((BUILD / "tiles.json").read_text())
+    levels = {}
+    for name, (_, size) in tiles.items():
+        level, at = name.split("/")
+        if size:
+            levels.setdefault(int(level), []).append(tuple(map(int, at.split("_"))))
     high = json.loads((BUILD / "heights.json").read_text())
     lines = ["-- Generated by scripts/build-relief.py: do not edit, and do not commit. Relief.lua's header has the form.",
              "RoadToSixtyRelief = {",
-             f"    width = {WIDTH}, height = {HEIGHT}, size = {SIZE}, gutter = {GUTTER}, tgaLevel = {TGA_LEVEL},",
-             f'    region = "{pics["region"]}",',
+             f"    width = {WIDTH}, height = {HEIGHT}, size = {SIZE}, gutter = {GUTTER},",
              "    levels = {"]
-    for level, e in sorted(pics["levels"].items(), key=lambda kv: int(kv[0])):
+    for level, found in sorted(levels.items()):
         rows = {}
-        for col, row in e["tiles"]:
+        for col, row in found:
             rows.setdefault(row, set()).add(col)
-        k = 2 ** (8 - int(level))
+        k = 2 ** (8 - level)
         cols = math.ceil(WIDTH / k / INNER)
-        lines.append(f'        [{level}] = {{ part = {str(e["part"]).lower()}, rows = {{')
+        lines.append(f"        [{level}] = {{ part = {str(level > 8).lower()}, rows = {{")
         for row, have in sorted(rows.items()):
             lines.append(f'            [{row}] = "{"".join("#" if c in have else "." for c in range(cols))}",')
         lines.append("        } },")
@@ -314,7 +420,8 @@ def table():
         lines += [f'            ["{k}"] = "{v}",' for k, v in e["tiles"].items()]
         lines.append("        } },")
     lines += ["    },", "}", ""]
-    size = write(ADDON / "ReliefData.lua", "\n".join(lines).encode("ascii"))
+    size = write(BUILD / "ReliefData.new", "\n".join(lines).encode("ascii"))
+    replace(BUILD / "ReliefData.new", ADDON / "ReliefData.lua")
     print(f"ReliefData.lua: {size / 1e6:.1f} MB")
 
 
@@ -329,22 +436,26 @@ def main():
     p.add_argument("scripts")
     p.add_argument("cache")
     p.add_argument("steps", nargs="*")
-    p.add_argument("--levels", type=levels_of, default=range(3, 8))
-    p.add_argument("--region", choices=REGIONS, default="elwynn")
-    p.add_argument("--no-mips", action="store_true")
+    p.add_argument("--levels", type=levels_of, default=range(3, 10))
+    p.add_argument("--mips", action="store_true")
+    p.add_argument("--count", action="store_true")
+    p.add_argument("--again", action="store_true")
     a = p.parse_args()
     slow_down()
-    steps = a.steps or ["pictures", "heights", "tests"]
+    if a.count:
+        return count(a.sharp, 9)
+    steps = a.steps or ["pictures"]
     if "tests" in steps:
         tests(a.sharp)
     if "heights" in steps:
         heights(a.scripts, a.cache)
     if "pictures" in steps:
-        pictures(a.sharp, a.levels, a.region, not a.no_mips)
+        pictures(a.sharp, a.levels, a.mips, a.again)
     if "places" in steps:
         places(a.scripts, a.cache)
-    if a.steps != ["places"] and (BUILD / "pictures.json").exists() and (BUILD / "heights.json").exists():
+    if a.steps != ["places"] and (BUILD / "tiles.json").exists() and (BUILD / "heights.json").exists():
         table()
+        tidy()
 
 
 if __name__ == "__main__":

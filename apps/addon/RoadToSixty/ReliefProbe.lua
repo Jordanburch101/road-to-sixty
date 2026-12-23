@@ -5,11 +5,12 @@ local _, ns = ...
 -- Developer only, and it changes nothing that is saved: every switch here
 -- lasts until /reload.
 --
--- The window's top row answers whether this client loads compressed
--- textures from an addon's folder: one picture saved five ways, each with
--- its format's name painted into its pixels. SetTexture returns true for a
--- file that isn't there, so only what shows counts; the last is a file
--- that doesn't exist, to know what a failure looks like.
+-- The window's top row asked whether this client loads compressed textures
+-- from an addon's folder: one picture saved four ways, each with its format's
+-- name painted into its pixels, and a file that doesn't exist, as SetTexture
+-- returns true for one of those too and only what shows counts. Forever does
+-- (seen in game 2026-12-23): BLP as DXT1, with mipmaps and without, and
+-- uncompressed, all draw as TGA does, and the missing file draws black.
 --
 -- Under it, the relief with this character's path and position on it. Drag
 -- to pan, wheel to zoom. The line below reads out the frame time, the
@@ -20,13 +21,14 @@ local _, ns = ...
 -- this session. The map places everything through one function a continent
 -- (state.toContent), so its path, markers and replay follow the picture's
 -- lean by themselves once those functions do. The world map art, zone art,
--- islands and minimap tiles are left out, as they are drawn flat.
+-- islands and minimap tiles are left out, as they are drawn flat, and with
+-- them the terrain button; the zones' names are written here instead.
+-- apps/map-data's scripts/preview-map.lua runs all of it without the game.
 
 local ReliefProbe = { on = false }
 ns.ReliefProbe = ReliefProbe
 
 local DATA = "RoadToSixty_Relief"
-local SEA = { 16.5 / 255, 43.2 / 255, 60.3 / 255 }  -- open sea as our DXT1 files give it back, so theirs meets it
 local BASE_LEVEL = 4            -- always drawn under the rest, so a texture still loading isn't a hole
 
 -- The data addon's table, loading it the first time. Nil, with the reason
@@ -54,15 +56,15 @@ Ground.__index = Ground
 
 local function CreateGround(parent, scale, x, y)
     local sea = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
-    sea:SetColorTexture(SEA[1], SEA[2], SEA[3])
+    sea:SetTexture(RoadToSixtyRelief:SeaFile())
     return setmetatable({ parent = parent, scale = scale, x = x, y = y, sea = sea,
-        active = {}, free = {}, count = 0, snap = false, tga = false }, Ground)
+        active = {}, free = {}, count = 0, snap = false, sharp = true }, Ground)
 end
 
 function Ground:Place(key, level, col, row, left, top, right, bottom)
     local R = RoadToSixtyRelief
     local tex = table.remove(self.free) or self.parent:CreateTexture(nil, "BACKGROUND")
-    local file, near, far = R:File(level, col, row, self.tga)
+    local file, near, far = R:File(level, col, row)
     tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
     -- Snapped to the screen's pixels, neighbours can part by one and art
     -- zoomed far in draws as blocks (Map.lua's AddArt).
@@ -86,8 +88,8 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     self.sea:ClearAllPoints()
     self.sea:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x1 - (x2 - x1), -(y1 - (y2 - y1)))
     self.sea:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2 + (x2 - x1), -(y2 + (y2 - y1)))
-    local whole, part = R:LevelsFor(perPixel / s)
-    if self.tga then whole, part = R.tgaLevel, nil end
+    local best, part = R:LevelsFor(perPixel / s)
+    if not self.sharp then part = nil end
     local wanted, count = {}, 0
     local function Want(level)
         R:ForTextures(level, (x1 - self.x) / s, (y1 - self.y) / s, (x2 - self.x) / s, (y2 - self.y) / s,
@@ -97,8 +99,9 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
                 if not self.active[key] then self:Place(key, level, col, row, ...) end
             end)
     end
-    if whole > BASE_LEVEL then Want(BASE_LEVEL) end
-    Want(whole)
+    if best > BASE_LEVEL then Want(BASE_LEVEL) end
+    Want(best)
+    local before = count
     if part then Want(part) end
     for key, tex in pairs(self.active) do
         if not wanted[key] then
@@ -107,7 +110,7 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
             self.active[key] = nil
         end
     end
-    self.count, self.whole, self.part = count, whole, part
+    self.count, self.level = count, count > before and best .. " and " .. part or best
 end
 
 -- Lets go of every texture, for a switch that changes them all.
@@ -139,9 +142,10 @@ local TESTS = {
     { "no_such_file", "A missing file" },
 }
 
--- Flight masters (TaxiNodes, build 1.60.1.71427), to check the picture's
--- lean by eye: each mark should stand by its own. The last two stand
--- inside, under the ground the map shows.
+-- Flight masters (TaxiNodes, build 1.60.1.71427; Goldshire has none, so its
+-- crossroads), to check the picture's lean by eye: each mark should stand by
+-- its own, not in the middle of its town (Gadgetzan's is outside the wall).
+-- The last two stand inside, under the ground the map shows.
 local PLACES = {
     { "Goldshire", 0, -9464, 62 },
     { "Stormwind", 0, -8833, 479 },
@@ -300,8 +304,8 @@ local function OnUpdate(_, elapsed)
         end
         local a = sweep.t / SWEEP_SECONDS
         if a >= 1 then
-            ns.Print(("Relief sweep (%s): mean %.2f ms a frame (%.0f fps), worst %.1f ms, %d of %d frames over 33 ms; %d textures made, %d lines at most %d."):format(
-                ground.tga and "TGA" or "BLP", sweep.total / sweep.n, 1000 * sweep.n / sweep.total, sweep.worst,
+            ns.Print(("Relief sweep: mean %.2f ms a frame (%.0f fps), worst %.1f ms, %d of %d frames over 33 ms; %d textures made, %d lines at most %d."):format(
+                sweep.total / sweep.n, 1000 * sweep.n / sweep.total, sweep.worst,
                 sweep.slow, sweep.n, ground.count + #ground.free, shownLines, MAX_LINES))
             sweep = nil
         else
@@ -329,9 +333,8 @@ local function OnUpdate(_, elapsed)
     if t.at >= 0.5 then
         local at = c and ("map %d, world %d, %d, %.0f yards up, picture %.0f, %.0f"):format(c, wx, wy, height, px, py)
             or "no place on this map"
-        readout:SetText(("Frame %.1f ms (worst %.1f), Lua %.2f ms  \194\183  %d textures, level %d%s, %s  \194\183  %d lines of %d points (projected in %.0f ms)  \194\183  zoom %.2f\nCharacter: %s"):format(
-            t.total / t.n, t.worst, t.lua / t.n, ground.count, ground.whole or 0,
-            ground.part and (" and " .. ground.part) or "", ground.tga and "TGA" or "BLP",
+        readout:SetText(("Frame %.1f ms (worst %.1f), Lua %.2f ms  \194\183  %d textures, level %s  \194\183  %d lines of %d points (projected in %.0f ms)  \194\183  zoom %.2f\nCharacter: %s"):format(
+            t.total / t.n, t.worst, t.lua / t.n, ground.count, ground.level or 0,
             shownLines, path.n, path.ms, view.zoom, at))
         t.n, t.total, t.worst, t.lua, t.at = 0, 0, 0, 0, 0
     end
@@ -460,10 +463,9 @@ local function CreateMap()
         for _, m in ipairs(marks) do m:SetShown(show) end
         self:SetText(show and "Marks: on" or "Marks: off")
     end)
-    Button("Tiles: BLP", 100, function(self)
-        ground:Clear()
-        ground.tga = not ground.tga
-        self:SetText(ground.tga and "Tiles: TGA" or "Tiles: BLP")
+    Button("Level 9: on", 100, function(self)
+        ground.sharp = not ground.sharp
+        self:SetText(ground.sharp and "Level 9: on" or "Level 9: off")
         ApplyView()
     end)
     Button("Snapping: off", 110, function(self)
@@ -522,6 +524,39 @@ end)
 -- Journey map -------------------------------------------------------------------
 
 local mapGround
+local labels, labelFrame = {}, nil      -- zone names: { text, c, x, y (world), width (yards) }
+local LABEL_ROOM = 1.1          -- a zone's name shows once the zone is this much wider on screen than it
+local LABEL_ZOOM = 24           -- and until the map is this far in, where only one would be in view
+
+-- The zones' names, which the usual map's art has painted into it: each at
+-- the middle of its zone's map, on the ground there.
+local function CreateLabels(canvas, content)
+    labelFrame = CreateFrame("Frame", nil, canvas)
+    labelFrame:SetAllPoints()
+    -- Over the path, under the markers (Map.lua's overlay is at 12).
+    labelFrame:SetFrameLevel(content:GetFrameLevel() + 11)
+    local function Add(uiMap)
+        local info = C_Map.GetMapInfo(uiMap)
+        local c, middle = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0.5, 0.5))
+        local _, west = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0, 0.5))
+        if not (info and c and middle and west and RoadToSixtyRelief.maps[c]) then return end
+        local text = labelFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        text:SetText(info.name)
+        labels[#labels + 1] = { text, c, middle.x, middle.y, math.abs(west.y - middle.y) * 2 }
+    end
+    for _, continent in ipairs({ 1414, 1415 }) do
+        for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, Enum.UIMapType.Zone) or {}) do Add(zone.mapID) end
+    end
+    Add(2521)       -- Zephras Isle, on no continent
+end
+
+local function PlaceLabels(zoom)
+    for _, l in ipairs(labels) do
+        local show = zoom <= LABEL_ZOOM and l[5] * ReliefProbe.perYard * zoom > l[1]:GetStringWidth() * LABEL_ROOM
+        l[1]:SetShown(show)
+        if show then l[1]:SetPoint("CENTER", labelFrame, "TOPLEFT", ns.Map:WorldToCanvas(l[2], l[3], l[4])) end
+    end
+end
 
 -- In place of Map.lua's SetupWorld: every continent placed on the relief,
 -- which spans the map's width, and nothing else drawn under the path.
@@ -530,18 +565,22 @@ function ReliefProbe:Setup(state, layer)
     local scale = state.W / R.width
     local top = (state.H - R.height * scale) / 2
     mapGround = CreateGround(layer, scale, 0, top)
+    self.perYard = 512 / (1600 / 3) * scale
     for mapID in pairs(R.maps) do
         state.toContent[mapID] = function(x, y)
             local px, py = R:ToPicture(mapID, x, y)
             return px * scale, top + py * scale
         end
     end
+    local content = layer:GetParent()
+    CreateLabels(content:GetParent(), content)
     return true
 end
 
 -- As the journey map's view moves: x1, y1 to x2, y2 of its content shows.
 function ReliefProbe:Update(x1, y1, x2, y2)
     mapGround:Update(x1, y1, x2, y2, 1 / PixelsPerUnit(mapGround.parent))
+    PlaceLabels(mapGround.parent:GetParent():GetScale())
 end
 
 ns.Command("reliefmap", "open the journey map with the relief map as its ground, until /reload (developer)", function()
