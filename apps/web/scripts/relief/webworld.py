@@ -74,11 +74,11 @@ if __name__ == "__main__":
     v = np.clip(np.round((table + LOW) * FINE), 0, 65535).astype(np.uint16)
     Image.fromarray(np.dstack([v >> 8, v & 255, np.zeros_like(v)]).astype(np.uint8)).save(out / "relief-heights.webp", lossless=True, quality=100, method=6)
     (out / "relief-heights.png").unlink(missing_ok=True)
-    from webpack import listed
+    from blocks import blocks
     world = dict(build=adt.tiles.BUILD, zones=adt.tiles.zones(), size=m["tile"], depth=m["levels"], unit=m["tile"] / m["px"],
                  continents={str(c): dict(dx=adt.tiles.CONTINENTS[c][2] - gx0, dy=adt.tiles.CONTINENTS[c][3] - gy0) for c in (0, 1, cont.ISLE)},
                  lean=dict(cos=round(cos, 6), rise=round(math.tan(math.radians(m["tilt"])) / YARDS, 9), heights="relief-heights.webp", steps=STEPS, low=LOW, fine=FINE),
-                 ground=dict(sea="rgb({},{},{})".format(*m["sea"]), pack="relief.pmtiles", living="relief-live", tiles=listed(pack / "relief.pmtiles")))
+                 ground=dict(sea="rgb({},{},{})".format(*m["sea"]), living="relief-live", **blocks(pack / "relief.pmtiles", out / "relief-tiles")))
     # the whole world is where the zones are: a speck of land far out in the game's own sea moved it off the middle
     at = [((32 - z["y"] / YARDS + world["continents"][str(z["c"])]["dx"]), (32 - z["x"] / YARDS + world["continents"][str(z["c"])]["dy"]) * cos, z["w"] / YARDS) for z in world["zones"] if str(z["c"]) in world["continents"]]
     world["view"] = [round(v, 2) for v in (min(x - w / 2 for x, _, w in at), min(y - w / 2 for _, y, w in at), max(x + w / 2 for x, _, w in at), max(y + w / 3 for _, y, w in at))]
@@ -95,10 +95,4 @@ if __name__ == "__main__":
     subprocess.run([sys.executable, str(Path(__file__).with_name("mists.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live)], check=True)
     # the game's own lettering (Friz Quadrata), for the names
     (out / "fonts").mkdir(exist_ok=True); (out / "fonts" / "frizqt.ttf").write_bytes(adt.tiles.casc(615960))
-    was, now = out / "relief.pmtiles", pack / "relief.pmtiles"
-    if not was.exists() or (was.stat().st_size, int(was.stat().st_mtime)) != (now.stat().st_size, int(now.stat().st_mtime)):
-        try:
-            shutil.copy2(now, out / "relief.pmtiles.new"); (out / "relief.pmtiles.new").replace(was)
-        except PermissionError:
-            sys.exit("relief.pmtiles is in use (is the site running?): stop it and run this again")
     print("heights", table.shape, round(float(table.min())), "to", round(float(table.max())), "yd,", round((out / "relief-heights.webp").stat().st_size / 1e6, 1), "MB; relief.json", round((out / "relief.json").stat().st_size / 1e3), "kB")

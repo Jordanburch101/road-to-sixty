@@ -20,8 +20,5 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit -p ."
-  },
-  "dependencies": {
-    "pmtiles": "4.5.0"
   }
 }

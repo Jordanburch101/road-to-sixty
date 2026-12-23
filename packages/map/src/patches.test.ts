@@ -4,7 +4,7 @@ import { type Saved, decode } from "./crowd";
 import type { World } from "./journey";
 import { createPatches, type Line, PATCH_YARDS, patchBox } from "./patches";
 
-const world: World = { size: 512, depth: 7, continents: { 0: { dx: 0, dy: 0 }, 1: { dx: 40, dy: 0 } }, ground: { sea: "", tiles: {}, pack: "", living: "" }, zones: [] };
+const world: World = { size: 512, depth: 7, continents: { 0: { dx: 0, dy: 0 }, 1: { dx: 40, dy: 0 } }, ground: { sea: "", tiles: "", first: 0, side: 4, have: [], living: "" }, zones: [] };
 // Winding walks on two continents and one the map doesn't have, through several patches.
 const wind = (n: number, turn: number) => Array.from({ length: n }, (_, i) => `3,${Math.round(9 * Math.cos(i / turn))},${Math.round(9 * Math.sin(i / 7) + 4)}`).join(";");
 const trail = (k: string, runs: number[]): Trail => ({ k, l: [[0, 9], [900, 10]], o: [[0, 9000]], p: runs.map((c, i) => ({ c, t: i * 4000, x: -300, y: 200, d: wind(900, 30 + i) })) });

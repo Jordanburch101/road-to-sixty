@@ -12,11 +12,13 @@ import { type Floors, heightAt, levels } from "./under";
 
 export const TILE_YARDS = 1600 / 3;
 
-// The ground: its tiles by zoom, and the sea's colour around them.
+// The ground: its tiles (tiles.ts), and the sea's colour around them.
 export type Ground = {
   sea: string;
-  tiles: Record<string, string[]>;
-  pack: string;                 // the PMTiles file the tiles are in
+  tiles: string;                // the folder they are in
+  first: number;                // the last zoom of those all in one file
+  side: number;                 // and how many tiles a side the others' files have
+  have: [number, number, string][];     // which there are, for each zoom: how many across and down, and a bit for each, row by row
   living: string;               // the folder of what moves on it (living.ts)
 };
 // The ground is drawn leaning (scripts/relief/): north to south

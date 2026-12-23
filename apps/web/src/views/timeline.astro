@@ -10,9 +10,17 @@ import MapControls from "../components/MapControls.astro";
 import MapLoader from "../components/MapLoader.astro";
 import MapMenu from "../components/MapMenu.astro";
 import Layout from "../layouts/Layout.astro";
+import { ART } from "../map/files";
+
+// Asked for with the page, not once its code has run: the land shows as soon as the first two are there.
+const FIRST = ["relief.json", "relief-tiles/first.bin"], THEN = ["relief-heights.webp", "relief-live/floors.bin", "relief-live/floors.json"];
 
 ---
 <Layout title="World timeline · Road to Sixty" description="Every character on the road to 60 in WoW Forever, from launch day until now." footer={false}>
+  <Fragment slot="head">
+    {FIRST.map((f) => <link rel="preload" as="fetch" crossorigin href={`${ART}/${f}`} fetchpriority="high" />)}
+    {THEN.map((f) => <link rel="preload" as="fetch" crossorigin href={`${ART}/${f}`} fetchpriority="low" />)}
+  </Fragment>
   <main class="map-page relative h-[calc(100dvh-4rem)] min-h-[420px] overflow-hidden">
     <div class="ground"><canvas id="map" tabindex="0" aria-label="Map of every character. Arrow keys move it, plus and minus zoom."></canvas></div>
     <MapLoader />

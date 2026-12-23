@@ -22,7 +22,7 @@ export async function playWorld(root: HTMLElement) {
     return [key, icon];
   }));
   const { layer, crowd } = createCrowd(all, world, ART, icons, Object.fromEntries(Object.entries(CLASSES).map(([key, c]) => [key, c.colour])));
-  const stage = createStage(canvas, world, ART, layer, () => {}, { room: { above: 24, below: 24 } });
+  const stage = createStage(canvas, world, ART, layer, () => {}, { room: { above: 24, below: 24 }, still: true });
   if (import.meta.env.DEV) window.mapStage = stage;
   // The roads are the show here, so no levels are announced over them; and clouds would hide what there is to see.
   crowd.levels = false;

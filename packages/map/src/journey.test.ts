@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { bandOf, build, duration, landAround, lastAt, readHeights, type Saved, thin, TILE_YARDS, toGrid, type World } from "./journey";
 
-const world: World = { size: 512, depth: 6, continents: { 0: { dx: 10, dy: 0 }, 1: { dx: 0, dy: 0 } }, ground: { sea: "", tiles: {}, pack: "", living: "" }, zones: [] };
+const world: World = { size: 512, depth: 6, continents: { 0: { dx: 10, dy: 0 }, 1: { dx: 0, dy: 0 } }, ground: { sea: "", tiles: "", first: 0, side: 4, have: [], living: "" }, zones: [] };
 const saved = (over: Partial<Saved>): Saved => ({ name: "Ann", class: "MAGE", level: 10, played: 0, segments: [], events: [], ...over });
 
 test("north is up and west is left", () => {
