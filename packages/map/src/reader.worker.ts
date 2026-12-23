@@ -6,7 +6,7 @@ import { decoding, type Character, type Saved } from "./crowd";
 import { tonight } from "./files";
 import type { World } from "./journey";
 
-export type Told = { file: number } | { read: number } | { saved: Omit<Saved, "characters">; all: Character[] } | { failed: string };
+export type Told = { file: number } | { read: number } | { saved: Omit<Saved, "characters" | "steps">; all: Character[] } | { failed: string };
 
 const say = (told: Told, give: Transferable[] = []) => (self as unknown as Worker).postMessage(told, give);
 let from!: (address: string) => void, given!: (world: World) => void;
@@ -22,7 +22,7 @@ async function read() {
   for (let n = 1; ; n++) {
     const { done, value } = work.next();
     if (done) {
-      const { characters: _, ...rest } = saved;
+      const { characters: _, steps: __, ...rest } = saved;
       say({ saved: rest, all: value }, value.flatMap((c) => [c.t, c.x, c.y, c.starts, c.bands, c.boxes, c.down, c.inside].flatMap((a) => (a ? [a.buffer as ArrayBuffer] : []))));
       return;
     }

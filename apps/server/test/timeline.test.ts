@@ -7,16 +7,17 @@ import * as lua from "../src/lua";
 import { timelineOptOuts, trails } from "../src/schema";
 import * as storage from "../src/storage";
 import { type Latest, publishTimeline, untilNext } from "../src/timeline";
+import { asText, unpacked } from "@road-to-sixty/map/columns";
 import { LAUNCH, STEP, TICK, type Trail, timelineFiles, trailOf } from "@road-to-sixty/map/timeline";
 import { call, journey, newDevice, reset, savedFile, session, upload, workAll } from "./helpers";
 
 const s3 = new Bun.S3Client(config.timeline.s3);
 const names = async () => ((await s3.list()).contents ?? []).map((o) => o.key).sort();
-const unzip = async (key: string) => JSON.parse(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await s3.file(key).arrayBuffer()))));
+const unzip = async (key: string) => asText(unpacked(Bun.gunzipSync(new Uint8Array(await s3.file(key).arrayBuffer()))));
 type Light = { until: number; characters: Trail[] };
 async function published() {
   const latest = (await s3.file("latest.json").json()) as Latest;
-  return { latest, light: (await unzip(`${latest.build}/light.json.gz`)) as Light };
+  return { latest, light: (await unzip(`${latest.build}/light.bin.gz`)) as Light };
 }
 
 beforeEach(async () => {
@@ -53,7 +54,7 @@ test("a night's files hold each character's road, and nothing that names anyone"
   let all = await s3.file("latest.json").text();
   for (const key of await names()) if (key.endsWith(".gz")) all += JSON.stringify(await unzip(key));
   for (const secret of ["Ann", "Hidden", "Secret", "Realm", "player-one", "Player-", "0ABC", "Bob", "Quiet", "1411", "Desk"]) expect(all).not.toContain(secret);
-  expect(await names()).toEqual(expect.arrayContaining(["latest.json", `${latest.build}/light.json.gz`]));
+  expect(await names()).toEqual(expect.arrayContaining(["latest.json", `${latest.build}/light.bin.gz`]));
 });
 
 test("a player who leaves is in no file after the next night, and comes back when they say so", async () => {
@@ -150,7 +151,7 @@ test("a trail keeps near the road, and the patches hold what the light file leav
   expect(files.add({ ...t, o: [[10 * DAY, 10 * DAY + 5]] })).toBe(false);      // all of it too new: uses no run's number
   files.add({ ...t, k: "ROGUE" });
   const { light, patches } = files.done(), count = (d: string) => (d ? d.split(";").length + 1 : 1);
-  const few = count((JSON.parse(light) as Light).characters[0]!.p[0]!.d), all = count(t.p[0]!.d);
+  const few = count((asText(unpacked(light)) as Light).characters[0]!.p[0]!.d), all = count(t.p[0]!.d);
   const lines = [...patches.values()].flatMap((p) => JSON.parse(p) as [number, number, number, number, string][]);
   expect(few).toBeLessThan(all / 3);
   expect(lines.filter(([run]) => run === 0).reduce((n, l) => n + count(l[4]), 0)).toBe(all - few);
@@ -181,7 +182,7 @@ test("the home page's copy is smaller, and counts everyone by day", () => {
     trailOf(`class ${k}\nlevel ${LAUNCH + at + 5000} ${level}\nfrom ${LAUNCH + at}\nto ${LAUNCH + at + 10000}\nrun 0 ${LAUNCH + at} 0 0 ${steps}`, null)!;
   const files = timelineFiles(LAUNCH + 3 * DAY);
   for (const t of [walker("MAGE", 0, 60), walker("ROGUE", DAY, 12), walker("DRUID", 2 * DAY, 60)]) files.add(t);
-  const { light, home } = files.done(), small = JSON.parse(home) as Light & { tick: number; step: number; days: number[][] };
+  const { light, home } = files.done(), small = asText(unpacked(home)) as Light & { tick: number; step: number; days: number[][] };
   expect(small.days).toEqual([[1, 1], [2, 1], [3, 2]]);
   expect(small.characters.map((c) => c.k)).toEqual(["MAGE", "ROGUE", "DRUID"]);
   expect([small.tick, small.step, small.until]).toEqual([60, 30, 3 * 24 * 60]);

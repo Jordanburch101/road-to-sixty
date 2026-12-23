@@ -77,7 +77,7 @@ async function trail(h: Head): Promise<Trail | null> {
 // What latest.json says: where this night's files are, and which patches
 // of the world there are. The website reads it first, and nothing is
 // listed in it before it is there.
-export type Latest = { build: string; made: string; patches: string[] };
+export type Latest = { build: string; made: string; patches: string[]; columns: string[] };     // columns: those of its files that aren't JSON
 
 const bucket = () => new Bun.S3Client(config.timeline.s3);
 const FOLDER = /^\d{4}-\d\d-\d\d-[0-9a-f]+\//;
@@ -104,10 +104,10 @@ export async function publishTimeline(now = Date.now()): Promise<{ characters: n
   for (const [name, text] of [["light", light] as const, ["home", home] as const, ...patches]) {
     const data = Bun.gzipSync(text);
     bytes += data.length;
-    await s3.write(`${build}/${name}.json.gz`, data, { type: "application/gzip" });
+    await s3.write(`${build}/${name}.${typeof text === "string" ? "json" : "bin"}.gz`, data, { type: "application/gzip" });
   }
   // Last, so the website never finds it naming files still on their way.
-  const latest: Latest = { build, made: new Date(now).toISOString(), patches: [...patches.keys()].sort() };
+  const latest: Latest = { build, made: new Date(now).toISOString(), patches: [...patches.keys()].sort(), columns: ["light", "home"] };
   await s3.write("latest.json", JSON.stringify(latest), { type: "application/json" });
   // Every other night's go at once: they hold players who have left since.
   await removeOthers(s3, build);

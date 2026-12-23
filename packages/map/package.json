@@ -8,6 +8,7 @@
     "./timeline": "./src/timeline.ts",
     "./sky": "./src/sky.ts",
     "./night": "./src/night.ts",
+    "./columns": "./src/columns.ts",
     "./files": "./src/files.ts",
     "./ground": "./src/ground.ts",
     "./font": "./src/font.ts",

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { unpacked } from "./columns";
 import { LAUNCH, PATCH, type Trail, timelineFiles } from "./timeline";
 import { type Saved, decode } from "./crowd";
 import type { World } from "./journey";
@@ -13,7 +14,7 @@ const trails = [trail("MAGE", [0, 9, 1]), trail("ROGUE", [1, 0])];
 async function loaded(x0: number, y0: number, x1: number, y1: number) {
   const files = timelineFiles(LAUNCH + 1e6);
   for (const t of trails) files.add(t);
-  const { light, patches } = files.done(), saved = JSON.parse(light) as Saved, all = decode(world, saved), asked: string[] = [];
+  const { light, patches } = files.done(), saved = unpacked<Saved>(light), all = decode(world, saved), asked: string[] = [];
   const few = all.map((c) => c.t.length);
   await new Promise<void>((done) => {
     const p = createPatches(all, world, saved, [...patches.keys()], async (name) => (asked.push(name), JSON.parse(patches.get(name)!) as Line[]), done);
