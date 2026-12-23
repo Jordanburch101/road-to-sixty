@@ -92,88 +92,6 @@ def continent(job):
     return out
 
 
-FALLS = re.compile(r"^(?!frozen|.*(sand|ripple|splash|mist|lava|_set\d)).*(waterfall|_falls)")
-
-
-STRAY = [(80.0, 35.14)]          # falls the land hides all but a corner of, by eye: x and y on the leaning page
-
-
-def sheet(path):
-    """A waterfall model's sheet: its triangles' corners (yards, z up) and where each is on it, across and down, 0 to 1."""
-    v, vt, f = [], [], []
-    for line in open(path):
-        p = line.split()
-        if not p:
-            continue
-        if p[0] == "v":
-            v.append((float(p[1]), -float(p[3]), float(p[2])))
-        elif p[0] == "vt":
-            vt.append((float(p[1]), float(p[2])))
-        elif p[0] == "f":
-            c = [tuple(int(q) - 1 for q in w.split("/")[:2]) for w in p[1:]]
-            f += [(c[0], c[k], c[k + 1]) for k in range(1, len(c) - 1)]
-    if not f or not vt:
-        return None
-    P, T = np.array(v)[[[q[0] for q in t] for t in f]], np.array(vt)[[[q[1] for q in t] for t in f]]
-    # each piece of it by itself, as its picture runs over several: a piece fades at its own edges
-    of = list(range(len(v)))
-    def root(k):
-        while of[k] != k:
-            of[k] = of[of[k]]; k = of[k]
-        return k
-    spot = {}
-    for k, p in enumerate(v):                          # (corners in one spot are one: the file splits them where the picture is cut)
-        of[k] = spot.setdefault(tuple(round(w, 2) for w in p), k)
-    for t in f:
-        for q in t[1:]:
-            of[root(q[0])] = root(t[0][0])
-    piece = np.array([root(t[0][0]) for t in f])
-    for k in np.unique(piece):
-        m = piece == k; a, b = T[m].min((0, 1)), T[m].max((0, 1)); T[m] = (T[m] - a) / np.maximum(b - a, 1e-6)
-    # down is the way the water goes: whichever of the picture's two ways its height follows
-    z = P[..., 2].ravel(); along = max((0, 1), key=lambda k: abs(np.corrcoef(T[..., k].ravel(), z)[0, 1]) if T[..., k].std() > 0 else 0)
-    down = T[..., along]; down = 1 - down if np.corrcoef(down.ravel(), z)[0, 1] > 0 else down
-    return P, np.stack([T[..., 1 - along], down], -1)
-
-
-def falling(export, table, lean, continents, grown=()):
-    """The waterfalls (the renders leave them out, as the game makes them of moving pictures): triangles in the leaning
-    picture, [x, y, across, down] a corner, those a hill hides left out; whether it is fel; and where each one's foot is."""
-    n, out, feet, models = lean["steps"], [], [], {}
-    def up(x, y):
-        return table[np.clip((y * n).astype(int), 0, table.shape[0] - 1), np.clip((x * n).astype(int), 0, table.shape[1] - 1)]
-    for c, folder in {"0": "azeroth", "1": "kalimdor", "2991": "2991"}.items():
-        seen = set()
-        for path in glob.glob(f"{export}/maps/{folder}/adt_*_ModelPlacementInformation.csv"):
-            for r in rows(path):
-                name = os.path.basename(r["ModelFile"].replace("\\", "/")).lower()
-                if r["Type"] != "m2" or r["ModelId"] in seen or not FALLS.search(name):
-                    continue
-                seen.add(r["ModelId"]); model = os.path.normpath(os.path.join(os.path.dirname(path), r["ModelFile"].replace("\\", "/")))
-                if model not in models:
-                    models[model] = sheet(model) if os.path.exists(model) else None
-                if models[model] is None:
-                    continue
-                P, T = models[model]; s = float(r["ScaleFactor"] or 1)
-                M = HALF @ turned(math.radians(float(r["RotationZ"])), math.radians(float(r["RotationX"])), math.radians(90 + float(r["RotationY"]))) * s
-                q = P @ M.T + np.array([float(r["PositionX"]), -float(r["PositionZ"]), float(r["PositionY"])])
-                x, y, z = q[..., 0] / TILE + continents[c]["dx"], -q[..., 1] / TILE + continents[c]["dy"], q[..., 2]
-                # hidden: on the way from it to the eye, south and up, the ground is higher
-                far = np.arange(1, 90) * 6.0; seen_ = np.ones(x.shape, bool)
-                for d in far:
-                    seen_ &= up(x, y + d / TILE) < z + 12 + d / math.tan(math.acos(lean["cos"]))
-                # (a scrap of one between the rocks is no waterfall: mostly in sight, or not at all; nor one our own forest grew over)
-                if seen_.mean() < .6 or np.ptp(z) < 8 or any((x.mean() - a) ** 2 + (v0 - b) ** 2 < .01 for a, b in STRAY for v0 in [((y - z * lean["rise"]) * lean["cos"]).mean()]) or any((x.mean() - gx) ** 2 + (y.mean() - gy) ** 2 < (gr + .03) ** 2 for gx, gy, gr in grown):
-                    continue
-                keep = np.ones(len(x), bool)
-                v = (y - z * lean["rise"]) * lean["cos"]; fel = int("felwood" in name)
-                for i in np.flatnonzero(keep):
-                    out.append([fel] + [round(float(w), 5) for k in range(3) for w in (x[i, k], v[i, k], T[i, k, 0], T[i, k, 1])])
-                low = z[keep] < z[keep].min() + 3; feet.append([round(float(x[keep][low].mean()), 4), round(float(v[keep][low].mean()), 4), round(float(np.ptp(x[keep]) * TILE), 1), 1])
-    print("waterfalls:", len(feet), "in sight,", len(out), "triangles")
-    return out, feet
-
-
 def slopes(table, lean, path):
     """How the ground slopes at each spot of the leaning picture (not of the plan: a hill hides what is behind it), for the
     moon and the lamps to fall on: red, how it rises to the east, green, to the north, about 128, a third of a yard a yard
@@ -224,12 +142,12 @@ def covered(out, folder, cities):
         if c["name"] not in PITS: continue
         at = opened(folder, c)
         for kind, rows_ in out.items():
-            if kind in ("inside", "gone", "falls", "spray", "smoke"): continue
+            if kind in ("inside", "gone", "smoke"): continue
             gone.setdefault(c["name"], []).extend([kind, *q] for q in rows_ if at(q[0], q[1]) > 0.5); out[kind] = [q for q in rows_ if at(q[0], q[1]) <= 0.5]
     return gone
 
 
-def gathered(export, table, lean, continents, cities=(), grown=()):
+def gathered(export, table, lean, continents, cities=()):
     """Every light in the picture: {kind: [[x, y, reach, strength], ...]}, x and y in grid tiles down the leaning page; and
     under "inside", for each cut-away city, those under the ground that show when it is open, with their kind first."""
     inside = {}
@@ -265,7 +183,7 @@ def gathered(export, table, lean, continents, cities=(), grown=()):
             else:
                 o[2] = max(o[2], q[2]); o[3] = round(min(1.2, max(o[3], q[3]) + .1), 2)
         out[kind] = sorted(kept.values())
-    out["inside"] = inside; out["falls"], out["spray"] = falling(export, table, lean, continents, grown)
+    out["inside"] = inside
     print("inside:", {k: len(v) for k, v in inside.items()}); print("lights:", {k: len(v) for k, v in out.items()}, "; left out under the ground:", under)
     return out
 
@@ -277,9 +195,7 @@ def heights(path, lean):
 
 if __name__ == "__main__":
     w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities.json"
-    # our own forests (notes.py's forest.json, in the map's grid; ours here starts at the picture's corner)
-    f = Path(os.environ.get("RELIEF_FOREST", "")); grown = [(c["x"] + 17, c["y"] + 6, c["r"]) for c in json.loads(f.read_text()) if not c.get("erase") and not c.get("clear")] if f.is_file() else ()
     slopes(up, w["lean"], to.parent / "slopes.webp")
     cities_ = json.loads(there.read_text()) if there.exists() else ()
-    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, grown); all_["gone"] = covered(all_, to.parent, cities_)
+    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_); all_["gone"] = covered(all_, to.parent, cities_)
     print("gone with the ground:", {k: len(v) for k, v in all_["gone"].items()}); to.write_text(json.dumps(all_, separators=(",", ":")))

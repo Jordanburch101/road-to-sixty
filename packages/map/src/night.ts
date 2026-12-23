@@ -59,7 +59,7 @@ export function lightFrom(hour: number): [number, number, number] {
 export const dawnAt = (hour: number) => Math.max(0, 1 - Math.abs(hour - 6.5) / 2.5);
 
 type Light = [x: number, y: number, reach: number, strength: number];
-export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]>; falls?: number[][]; spray?: Light[] };
+export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]> };
 export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
 
 const HEAD = "#version 300 es\nprecision highp float;\n";
@@ -131,28 +131,6 @@ const SMOKE_V = `${HEAD}${LIGHT_IN}
 const SMOKE_F = `${HEAD}in vec2 q; in float a; flat in float turn; uniform vec3 sky; out vec4 o;
   void main(){ float d = 1. - length(q); if (d <= 0.) discard; float w = .75 + .25 * sin(q.x * 5. + turn) * sin(q.y * 4. + turn * 2.); float k = a * smoothstep(0., .7, d) * w; o = vec4(sky * vec3(.8, .79, .78) * k, k); }`;
 
-// Falling water: its sheets as the game shapes them, streaks running down them, and white spray over the foot.
-const FALL_V = `${HEAD}layout(location=0) in vec2 at; layout(location=1) in vec2 on; layout(location=2) in float fel; uniform vec4 view; uniform vec2 res; out vec2 q; out float f;
-  void main(){ q = on; f = fel; vec2 px = (at - view.xy) * view.z; gl_Position = vec4(px.x / res.x * 2. - 1., 1. - px.y / res.y * 2., 0., 1.); }`;
-const FALL_F = `${HEAD}in vec2 q; in float f; uniform vec3 sky; uniform float t; out vec4 o;
-  float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-  float n(vec2 p){ vec2 i = floor(p), k = fract(p); k = k * k * (3. - 2. * k); return mix(mix(h(i), h(i + vec2(1, 0)), k.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), k.x), k.y); }
-  void main(){
-    float fast = t * 1.5, a = n(vec2(q.x * 22., q.y * 5. - fast * 2.2)), b = n(vec2(q.x * 47. + 9., q.y * 9. - fast * 3.6)), w = .55 * a + .45 * b;
-    float edge = smoothstep(0., .16, q.x) * smoothstep(1., .84, q.x) * smoothstep(0., .06, q.y) * smoothstep(1., .9, q.y);
-    float k = edge * (.3 + .5 * smoothstep(.35, .8, w)); vec3 c = mix(vec3(.36, .53, .6), vec3(.86, .93, .96), smoothstep(.35, .9, w + q.y * .15));
-    c = mix(c * sky, mix(vec3(.2, .62, .06), vec3(.75, 1., .35), w), f); o = vec4(c * k, k);
-  }`;
-const SPRAYS = 10;
-const SPRAY_V = `${HEAD}${LIGHT_IN}
-  out vec2 q; out float a; flat out float turn;
-  void main(){
-    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, life = fract(t * .42 + float(k) / ${SPRAYS}. + rnd(float(k) + seed)), yard = view.z / ${YARDS.toFixed(3)}, wide = min(size.x, 60.) * .4;
-    vec2 p = (at - view.xy) * view.z + vec2((rnd(float(k) * 3. + seed) - .5) * 2. * wide, -life * 4.) * yard;
-    a = smoothstep(0., .15, life) * (1. - life) * smoothstep(.12, .35, yard) * .34; turn = float(k);
-    gl_Position = place(p + q * (1.5 + life * 3.5 + wide * .08) * yard * (a > 0. ? 1. : 0.));
-  }`;
-
 type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
 type Batch = { vao: WebGLVertexArrayObject; count: number };
 
@@ -212,20 +190,6 @@ function packed(rows: [string, ...Light][]): Float32Array {
   return out;
 }
 
-// The waterfalls' triangles, each corner its place, its spot on the sheet and whether it is fel.
-function sheetsOf(gl: WebGL2RenderingContext, sheets: number[][]): Batch {
-  const vao = gl.createVertexArray(), data = new Float32Array(sheets.flatMap(([fel, ...at]) => [0, 4, 8].flatMap((i) => [...at.slice(i, i + 4), fel])));
-  gl.bindVertexArray(vao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-  [[2, 0], [2, 8], [1, 16]].forEach(([n, from], i) => {
-    gl.enableVertexAttribArray(i);
-    gl.vertexAttribPointer(i, n, gl.FLOAT, false, 20, from);
-  });
-  gl.bindVertexArray(null);
-  return { vao, count: data.length / 5 };
-}
-
 // The night's canvases, made before any shader on the page is being built, which a new one would wait for.
 export async function nightCanvases(breath: () => Promise<void>, size: [number, number]) {
   const half = size.map((v) => Math.max(1, Math.round(v / 2))), under = context(false, half);
@@ -239,9 +203,9 @@ export async function nightCanvases(breath: () => Promise<void>, size: [number, 
 
 export function createNight(folder: string, changed: () => void, { under, over, air, half }: NonNullable<Awaited<ReturnType<typeof nightCanvases>>>) {
   under.canvas.style.mixBlendMode = "multiply";
-  const pool = under.program(POOL_V, POOL_F), shade = under.program(SHADE_V, SHADE_F), flame = over.program(FLAME_V, FLAME_F), smoke = over.program(SMOKE_V, SMOKE_F), fall = over.program(FALL_V, FALL_F), spray = over.program(SPRAY_V, SMOKE_F);
+  const pool = under.program(POOL_V, POOL_F), shade = under.program(SHADE_V, SHADE_F), flame = over.program(FLAME_V, FLAME_F), smoke = over.program(SMOKE_V, SMOKE_F);
   type Set = { pools: Batch; flames: Batch };
-  let all: Set | null = null, smokes: Batch | null = null, sprays: Batch | null = null, falls: Batch | null = null, ready = 0;
+  let all: Set | null = null, smokes: Batch | null = null, ready = 0;
   // Those that show as a place opens, and those on the ground that opens with it, which go out.
   const inside = new Map<string, Set>(), gone = new Map<string, Set>();
   const set = (rows: [string, ...Light][]): Set => ({ pools: under.batch(packed(rows)), flames: over.batch(packed(rows)) });
@@ -329,13 +293,11 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   }
   async function load() {
     const [lights] = await Promise.all([fetch(`${folder}/lights.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
-    const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], falls: sheets = [], spray: feet = [], ...kinds } = lights;
+    const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], ...kinds } = lights;
     all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
     for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
     for (const [name, rows] of Object.entries(above)) gone.set(name, set(rows));
     smokes = over!.batch(packed(chimneys.map((l): [string, ...Light] => ["lamp", ...l])));
-    sprays = over!.batch(packed(feet.map((l): [string, ...Light] => ["lamp", ...l])));
-    falls = sheetsOf(over!.gl, sheets);
     ready = 1;
     changed();
   }
@@ -433,20 +395,10 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (smoky && falls && falls.count > 0) {
-      gl.useProgram(fall.p);
-      gl.uniform4f(fall.u("view"), v.left, v.top, v.tile, 0);
-      gl.uniform2f(fall.u("res"), v.w, v.h);
-      gl.uniform1f(fall.u("t"), v.seconds % 600);
-      gl.uniform3f(fall.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
-      gl.bindVertexArray(falls.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, falls.count);
-    }
-    if (smoky) for (const [program, puffs, n] of [[spray, sprays, SPRAYS], [smoke, smokes, PUFFS]] as const) {
-      if (!puffs) continue;
-      gl.useProgram(program.p);
-      gl.uniform3f(program.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
-      lights(gl, program, puffs, v, v.w, v.h, 1, 6 * n);
+    if (smoky && smokes) {
+      gl.useProgram(smoke.p);
+      gl.uniform3f(smoke.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
+      lights(gl, smoke, smokes, v, v.w, v.h, 1, 6 * PUFFS);
     }
     if (dark === 0) return;
     const corners = full.tile > 300 ? 6 * (1 + SPARKS) : 6;

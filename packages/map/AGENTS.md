@@ -33,11 +33,11 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `living.ts` lays what moves over the ground: the relief viewer's own sea,
   Maelstrom and mist, loaded as they are, and the cities that open under
   the pointer. `night.ts` is the light over all of it: the sky by the hour,
-  the moon on the slopes, and the game's own lamps, fires, chimney smoke
-  and waterfalls. The light has no jump at any hour (tested), and `easing.ts`
+  the moon on the slopes, and the game's own lamps, fires and
+  chimney smoke. The light has no jump at any hour (tested), and `easing.ts`
   brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that
-  have it, and clouds as thin as it. There is no rain, snow or storm, by
-  choice.
+  have it, and clouds as thin as it. There is no rain, snow or storm, and
+  no waterfall drawn by a shader, by choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the
   game's painted maps are: spaced capitals in dark ink with a glow. The
   font is the game's, Friz Quadrata (`font.ts`): its file is with the art
