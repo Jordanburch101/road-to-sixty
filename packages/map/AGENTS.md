@@ -1,0 +1,83 @@
+# The map (packages/map)
+
+The world map in the browser and all that is worked out for it: where a
+place in the game lies on it, how journeys are decoded and drawn, the
+ground, the moving sea, mist and light, and how the world timeline's files
+are written and read. The website uses it, the server writes the nightly
+files with it (`./timeline`), and any page that wants the map can. The
+modules others may use are the `exports` in `package.json`.
+
+It knows nothing of who shows it: no build settings, no page's elements by
+name, nothing from the address bar. A page gives it a canvas, the address
+of the art (`base`) and, for the timeline, of the nightly files. Text,
+buttons and panels are the page's own (`apps/web/src/map/`).
+
+## Layout
+
+- Plain functions, tested, with no drawing: `journey.ts` (one saved
+  journey, and `toGrid`, `toFlat` and `leant`: where a place lies),
+  `crowd.ts`'s top (the timeline's trails decoded), `timeline.ts` (those
+  files written; the server and the trial data's scripts use it),
+  `patches.ts` (the detail, loaded for what is in view once zoomed in),
+  `rides.ts`, `under.ts`, `sky.ts` (the servers' clock, US time for every
+  realm) and `pace.ts`.
+- `ground.ts` opens the world: our own relief, whose files
+  `apps/web/scripts/relief/` makes (`webpack.py`, `webworld.py`). `pack.ts`
+  reads its tiles out of one PMTiles file, `pictures.ts` keeps them.
+- `stage.ts` is the world on screen (camera, ground, names, what moves) and
+  draws a `Layer`: `view.ts` for one journey, `crowd.ts` for everyone (with
+  `worn.ts` for the roads worn so far, a world picture and a sharp sheet
+  close up, and `ding.ts` for the level-ups). `veil.ts` holds a layer back
+  until it is all there, then fades it in. A picture the map can draw
+  without a zoom belongs in `prepare()`, or it pops in.
+- `living.ts` lays what moves over the ground: the relief viewer's own sea,
+  Maelstrom and mist, loaded as they are, and the cities that open under
+  the pointer. `night.ts` is the light over all of it: the sky by the hour,
+  the moon on the slopes, and the game's own lamps, fires and
+  chimney smoke. The light has no jump at any hour (tested), and `easing.ts`
+  brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that
+  have it, and clouds as thin as it. There is no rain, snow or storm, and
+  no waterfall drawn by a shader, by choice.
+- `names.ts` letters it (lands and seas, zones, towns, places), as the
+  game's painted maps are: spaced capitals in dark ink with a glow. The
+  font is the game's, Friz Quadrata (`font.ts`): its file is with the art
+  and never in the repo.
+- `files.ts` reads the timeline's nightly files, and `reader.ts` does it in
+  a worker.
+
+## Rules that bite
+
+- The ground leans, so a place's spot depends on its height: `toGrid` gives
+  it, `toFlat` the spot seen from straight above. Place nothing on the map
+  any other way.
+- A journey has no heights, so `under.ts` works out where a road ran under
+  the land (through Blackrock Mountain, in Ironforge, down a mine) from the
+  floors the game's buildings have there. It is drawn at that depth,
+  faintly, and in full where the city is open: under the pointer, at a tap,
+  or by itself while a replay is inside it (`Layer.within`).
+- `rides.ts` tells by the pace what was ridden on a boat or a zeppelin,
+  which has no line on any map.
+- `timeline.ts` holds what the public may see of a journey: a class,
+  levels, times and places. Add nothing else to a trail. Raise `FORMAT`
+  when what it makes changes, and every trail is made again.
+- Draw pictures through `pictures.ts`. Drawn straight from an `<img>` or an
+  ImageBitmap, Chrome took 8 ms a picture, against 0.05 ms from a canvas.
+  The ground is on a canvas of its own so that the sea and sky can move
+  without the roads being drawn again.
+- `pace.ts` keeps it smooth: it times the frames and draws the moving
+  layers coarser, then less often, then not at all, on a computer that
+  can't keep up; between paintings they are slid along with the map.
+- Opening a page must not hold it up: `warm.worker.ts` waits for the
+  browser's graphics to start, every canvas is made before the first shader
+  is built, shaders are built in the background and asked for each frame
+  (one waited for holds the page up for seconds), and pictures go to the
+  card only once the shaders that use them are ready.
+- `timeline.ts` is checked twice, here and by the server, whose types are
+  stricter about lists: keep its `!`s.
+
+## Commands (from packages/map)
+
+```
+bun test
+bun run typecheck
+```

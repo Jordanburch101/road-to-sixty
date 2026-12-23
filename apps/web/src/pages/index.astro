@@ -4,6 +4,8 @@ import Facts from "../components/Facts.astro";
 import Hero from "../components/Hero.astro";
 import Journey from "../components/Journey.astro";
 import Launch from "../components/Launch.astro";
+import World from "../components/World.astro";
+import { TIMELINE } from "../config";
 import OneRoad from "../components/OneRoad.astro";
 import Layout from "../layouts/Layout.astro";
 ---
@@ -13,6 +15,7 @@ import Layout from "../layouts/Layout.astro";
     <AppPicture />
     <OneRoad />
     <Journey />
+    {TIMELINE && <World />}
     <Facts />
     <Launch />
   </main>

@@ -1,4 +1,4 @@
-// The world timeline's files (src/timeline.ts makes them each night), as
+// The world timeline's files (apps/server/src/timeline.ts makes them each night), as
 // plain functions: a journey as a nameless trail, and every trail as what
 // the website loads. A trail holds a class, its level ups, when it was
 // played and where it was, and nothing else: never a name, realm, guild,
@@ -8,6 +8,10 @@ export const LAUNCH = Date.UTC(2026, 10, 4, 23) / 1000;   // Forever's, as apps/
 export const TICK = 2, STEP = 2;                  // the seconds and the yards of one unit in the files
 const FINE = 6, LIGHT = 30;                       // how many yards a trail's line may be from the road, in full and in the light file
 const PACE = 300;                                 // seconds: a point at least this often, so it moves as it was played
+// The home page's small copy: coarser units, lines and pace, as it shows the whole world at once, and only so many
+// points, so it stays small however many play. Trails are added in any order, so those it has are any.
+const HOME = { tick: 60, step: 30, yards: 100, pace: 1800, points: 450_000 };
+const DAY = 24 * 3600;
 export const PATCH = 4 * (1600 / 3);              // the yards of a patch's side: 4 of the game's map tiles
 // What the cached trails are made by. Raise it when trailOf or a number above changes, and every one is made again.
 export const FORMAT = 1;
@@ -18,8 +22,8 @@ type Point = [t: number, north: number, west: number];    // in TICKs since laun
 type Run = { c: number; t: number; x: number; y: number; d: string };
 export type Trail = { k: string; l: [number, number][]; o: [number, number][]; p: Run[] };
 
-// The points needed for a line never further than `yards` from the road, and one each PACE.
-function thinned(p: Point[], yards: number): Point[] {
+// The points needed for a line never further than `yards` from the road, and one each `pace` seconds.
+function thinned(p: Point[], yards: number, pace = PACE): Point[] {
   const keep = new Uint8Array(p.length), most = (yards / STEP) ** 2;
   keep[0] = keep[p.length - 1] = 1;
   const todo: [number, number][] = [[0, p.length - 1]];
@@ -37,7 +41,7 @@ function thinned(p: Point[], yards: number): Point[] {
     }
   }
   let last = -Infinity;
-  return p.filter((q, i) => (keep[i] || q[0] - last > PACE / TICK) && ((last = q[0]), true));
+  return p.filter((q, i) => (keep[i] || q[0] - last > pace / TICK) && ((last = q[0]), true));
 }
 
 const steps = (p: Point[]) => p.slice(1).map((q, i) => q.map((v, n) => v - p[i]![n]!).join(",")).join(";");
@@ -50,6 +54,24 @@ function pointsOf(r: Run): Point[] {
     out.push([(t += dt), (x += dx), (y += dy)]);
   }
   return out;
+}
+
+// A trail for the home page: its walks that go on where the last ended made one, and all in HOME's units.
+function small(trail: Trail): { trail: Trail; points: number } {
+  const coarse = (t: number) => Math.round((t * TICK) / HOME.tick), walks: { c: number; p: Point[] }[] = [];
+  for (const r of trail.p) {
+    const p = pointsOf(r), last = walks.at(-1), [, x, y] = last?.p.at(-1) ?? [0, Infinity, Infinity];
+    if (last?.c === r.c && Math.hypot(p[0]![1] - x, p[0]![2] - y) * STEP < HOME.yards) last.p.push(...p);
+    else walks.push({ c: r.c, p });
+  }
+  let points = 0;
+  const p = walks.map((w) => {
+    const all = thinned(w.p, HOME.yards, HOME.pace).map(([t, x, y]): Point => [coarse(t), Math.round((x * STEP) / HOME.step), Math.round((y * STEP) / HOME.step)]);
+    const few = all.filter(([t], i) => i === 0 || t > all[i - 1]![0]);
+    points += few.length;
+    return runOf(w.c, few);
+  });
+  return { trail: { k: trail.k, l: trail.l.map(([t, l]) => [coarse(t), l]), o: trail.o.map(([a, b]) => [coarse(a), coarse(b)]), p }, points };
 }
 
 const tick = (t: number) => Math.round((t - LAUNCH) / TICK);
@@ -97,7 +119,9 @@ export function trailOf(text: string, known: string | null): Trail | null {
   return { k, l: l.length > 0 ? l : [[o[0]![0], 1]], o, p };
 }
 
-export type Files = { light: string; patches: Map<string, string> };
+// home: some of the characters, for the home page, with how many there were
+// of everyone, and how many at 60, by the end of each day since launch.
+export type Files = { light: string; home: string; patches: Map<string, string> };
 
 // Puts trails together into the light file, every trail within LIGHT yards,
 // and a patch file for each part of the world with the points the light one
@@ -106,6 +130,8 @@ export type Files = { light: string; patches: Map<string, string> };
 // until: the last moment shown, in Unix seconds.
 export function timelineFiles(until: number) {
   const end = tick(until), characters: Trail[] = [], patches = new Map<string, string[]>();
+  const begun: number[] = [], sixty: number[] = [], home: Trail[] = [];
+  let homePoints = 0;
   let run = 0;                          // counts the light file's runs in order, which is how a patch names them
   return {
     add(trail: Trail): boolean {
@@ -129,10 +155,23 @@ export function timelineFiles(until: number) {
         }
         run++;
       }
-      characters.push({ k: trail.k, l: trail.l.filter(([t], i) => i === 0 || t <= end), o, p });
+      const shown: Trail = { k: trail.k, l: trail.l.filter(([t], i) => i === 0 || t <= end), o, p };
+      characters.push(shown);
+      begun.push(o[0]![0]);
+      const reached = shown.l.find(([, level]) => level === 60);
+      if (reached) sixty.push(reached[0]);
+      if (homePoints < HOME.points) {
+        const s = small(shown);
+        home.push(s.trail);
+        homePoints += s.points;
+      }
       return true;
     },
     done: (): Files => ({
+      home: JSON.stringify({
+        launch: LAUNCH, until: Math.floor((end * TICK) / HOME.tick), tick: HOME.tick, step: HOME.step, simulated: 0, characters: home,
+        days: Array.from({ length: Math.ceil((end * TICK) / DAY) }, (_, i) => [begun, sixty].map((list) => list.filter((t) => t * TICK < (i + 1) * DAY).length)),
+      }),
       light: JSON.stringify({ launch: LAUNCH, until: end, tick: TICK, step: STEP, simulated: 0, characters }),
       patches: new Map([...patches].map(([key, lines]) => [key, `[${lines.join(",")}]`])),
     }),

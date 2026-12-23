@@ -1,0 +1,284 @@
+// What moves on the relief, over its ground and under the roads: the sea with
+// the Maelstrom in it, the lava and fel, the mist round Zephras Isle, and the
+// cities that open under the pointer. The water and the mist are the relief
+// viewer's own (scripts/relief/seaflow.js, whirl.js, islefog.js), plain
+// scripts that webworld.py puts beside their pictures, loaded once the page
+// has its first view: without them the ground is still, not broken.
+import type { World } from "./journey";
+import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky } from "./night";
+import { easing } from "./easing";
+import { warmed } from "./warm";
+import { createPace } from "./pace";
+import { createPictures } from "./pictures";
+
+const UNIT = 512;               // the viewer's picture pixels a grid tile, which those scripts count in
+const MARGIN = 64;              // pixels of all this drawn beyond the page's edges, to slide in as the map moves
+const OPENS = 110;              // milliseconds in which a city opens most of the way
+const ARRIVES = 1200;           // and a layer to come in when it is first there
+const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
+const SOON = 0.18;              // of the page's width: a city this wide is fetched before the pointer is on it
+
+type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
+type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
+type Box = { x: number; y: number; w: number; h: number };
+type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number };
+type Scripts = {
+  RELIEF_WATER?: object;
+  RELIEF_FOG?: Box;
+  seaFlow?: (meta: object, base: string, changed: () => void, fog: Box | undefined, fogBase: string, whirlBase: string) => Water | null;
+  isleFog?: (meta: Box, base: string, ready: () => void) => Mist | null;
+};
+export type LightSwitches = {
+  night: boolean;
+  hour: number | null;          // the hour of the day the sky shows, in place of night
+  depth: number;                // how much of that hour's light it takes, 0 to 1
+  clouds: boolean;
+  mists: boolean;
+  waves: boolean;
+  lands: boolean;               // the names (names.ts)
+  towns: boolean;
+};
+export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
+
+export function createLiving(world: World, folder: string, page: HTMLCanvasElement, resting: () => boolean, turned: () => void) {
+  const holder = document.createElement("div"), top = document.createElement("canvas"), pen = top.getContext("2d")!;
+  holder.setAttribute("aria-hidden", "true");
+  holder.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
+  const whole = `position:absolute;left:${-MARGIN}px;top:${-MARGIN}px;width:calc(100% + ${MARGIN * 2}px);height:calc(100% + ${MARGIN * 2}px)`;
+  top.style.cssText = whole;
+  holder.append(top);
+  page.before(holder);
+  const still = matchMedia("(prefers-reduced-motion: reduce)"), sea = (world.ground.sea.match(/\d+/g) ?? []).map(Number);
+  let night: ReturnType<typeof createNight> | null = null;
+  const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true };
+  const light = easing(9);      // the sky's five numbers, the three of where its light comes from, and the morning's mist
+  let sky: Sky = NOON, skyWas = 0, told = 0, toldDark = 0;
+  const pictures = createPictures(24, () => paint(true));
+  let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
+  const pace = createPace();
+  let judged = Infinity;                    // from when: a page still loading stutters on any computer
+  let misty = [0, 0];                       // where the mist's canvas lies on the page
+  let drawn: View | null = null;            // the view all this was last drawn for
+  let within: [number, number] | null = null;
+  let view: View | null = null, pointer: [number, number] | null = null, last = 0, waiting = 0;
+
+  const script = (src: string) => new Promise<void>((done, failed) => {
+    const tag = document.createElement("script");
+    tag.src = `${folder}/${src}`;
+    tag.onload = () => done();
+    tag.onerror = () => failed(new Error(tag.src));
+    document.head.append(tag);
+  });
+  const breath = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+  async function load() {
+    try {
+      await fill();
+    } finally {
+      judged = performance.now() + 1500;
+    }
+  }
+  async function fill() {
+    const ready = warmed();
+    await breath();       // (the land first)
+    const found = fetch(`${folder}/cities.json`).then((r) => r.json()).then((list: City[]) => (cities = list.map((c) => ({ ...c, open: 0 }))));
+    found.catch(() => {});
+    await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js", "fog/isle.js", "fog/islefog.js"].map(script));
+    await ready;
+    const canvases = await nightCanvases(breath, layerSize());
+    const all = window as unknown as Scripts, again = () => paint(true);
+    if (all.RELIEF_WATER && all.seaFlow) water = all.seaFlow(all.RELIEF_WATER, `${folder}/water/`, again, all.RELIEF_FOG, `${folder}/`, `${folder}/whirl/`);
+    await breath();
+    if (all.RELIEF_FOG && all.isleFog) mist = all.isleFog(all.RELIEF_FOG, `${folder}/`, again);
+    if (water) {
+      water.sea = sea;
+      water.canvas.style.cssText = whole;
+      holder.prepend(water.canvas);
+    }
+    if (mist) {
+      mist.sea = sea;
+      mist.canvas.style.position = "absolute";
+      top.after(mist.canvas);         // (under the night)
+    }
+    paint(true);
+    await breath();
+    if (canvases) night = createNight(folder, () => paint(true), canvases);
+    if (night) for (const canvas of [night.shade, night.air, night.glow]) {
+      if (!canvas) continue;
+      canvas.style.cssText += `;${whole}`;
+      holder.append(canvas);
+    }
+    paint(true);
+    await night?.loading.catch(() => {});
+  }
+
+  page.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    pointer = [e.offsetX, e.offsetY];
+    if (!waiting) next();
+  });
+  page.addEventListener("pointerleave", () => (pointer = null));
+  // A finger doesn't hover: a tap opens the city under it, and one elsewhere closes it. Kept as a place, as the map goes on being moved.
+  let tapped: [number, number] | null = null, down: [number, number] | null = null;
+  page.addEventListener("pointerdown", (e) => (down = e.pointerType === "mouse" || !e.isPrimary ? null : [e.offsetX, e.offsetY]));
+  page.addEventListener("pointerup", (e) => {
+    if (!down || !view || Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) > 8) return;
+    tapped = [view.x * UNIT + ((e.offsetX - view.width / 2) * UNIT) / view.scale, view.y * UNIT + ((e.offsetY - view.height / 2) * UNIT) / view.scale];
+    down = null;
+    if (!waiting) next();
+  });
+  // Shown at last, a layer comes in softly rather than at once.
+  const come = new Set<HTMLCanvasElement>();
+  function appear(canvas: HTMLCanvasElement | null | undefined) {
+    if (!canvas || come.has(canvas) || canvas.style.display === "none") return;
+    come.add(canvas);
+    if (!still.matches) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ARRIVES, easing: "ease-out" });
+  }
+
+  // The pixels of a layer at its finest, its margin counted. (As paint() has it, or it would be made again at once.)
+  function layerSize(): [number, number] {
+    const { width, height, dpr } = view!, f = Math.min(1, (1.5 / dpr) * pace.level.fine);
+    return [Math.round(Math.round((width + MARGIN * 2) * dpr) * f), Math.round(Math.round((height + MARGIN * 2) * dpr) * f)];
+  }
+
+  // moved: the view or a picture in it has changed, so nothing waits its turn.
+  // Painting it for each frame of a moving map would cost a fast screen's computer dear: in between it is slid along.
+  function paint(moved: boolean) {
+    if (!view) return;
+    const now = performance.now(), since = now - last, { fine, moving, resting: calm, frozen } = pace.level;
+    if (since < (moved ? moving : calm) && slid()) return;
+    last = now;
+    drawn = view;
+    for (const part of holder.children) (part as HTMLElement).style.transform = "";
+    const { x, y, dpr } = view, w = Math.round((view.width + MARGIN * 2) * dpr), h = Math.round((view.height + MARGIN * 2) * dpr);
+    const cx = x * UNIT, cy = y * UNIT, scale = (view.scale * dpr) / UNIT, seconds = still.matches || frozen ? 100 : 100 + now / 1000;
+    if (water) {
+      water.quality = Math.min(1, (1.5 / dpr) * fine);
+      water.canvas.style.display = switches.waves && water.draw(cx, cy, scale, w, h, seconds, 0) ? "block" : "none";
+    }
+    const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
+    openCities(x0, y0, scale, w, h, dpr, since);
+    if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
+    turnSky(now);
+    // (the names are lit by it)
+    if (Math.abs(sky[3] - toldDark) > 0.03 || (sky[3] !== toldDark && (sky[3] === 0 || sky[3] === 1))) {
+      toldDark = sky[3];
+      turned();
+    }
+    const open = cities.filter((c) => c.open > 0).map((c) => ({ name: c.name, share: c.open }));
+    // (the roads in it show as it opens)
+    const most = Math.max(0, ...open.map((o) => o.share));
+    if (Math.abs(most - told) > 0.02 || (most === 0) !== (told === 0)) {
+      told = most;
+      turned();
+    }
+    night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, from: light.now.slice(5, 8), dawn: light.now[8], sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open });
+    for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
+  }
+
+  // Moves what is drawn to where the view is now. False if it was drawn for one too far off, whose edge would show.
+  function slid(): boolean {
+    if (!view || !drawn || view.width !== drawn.width || view.height !== drawn.height || view.dpr !== drawn.dpr) return false;
+    const k = view.scale / drawn.scale, dx = (drawn.x - view.x) * view.scale, dy = (drawn.y - view.y) * view.scale;
+    const room = (MARGIN + view.width / 2) * k - view.width / 2, tall = (MARGIN + view.height / 2) * k - view.height / 2;
+    if (Math.abs(dx) > room || Math.abs(dy) > tall || k > 1.25) return false;
+    const by = k === 1 && dx === 0 && dy === 0 ? "" : `translate(${dx}px, ${dy}px) scale(${k})`;
+    for (const part of holder.children) {
+      const { style } = part as HTMLElement, [left, up] = part === mist?.canvas ? misty : [-MARGIN, -MARGIN];
+      // about the middle of the page, wherever the part itself lies
+      if (by) style.transformOrigin = `${view.width / 2 - left}px ${view.height / 2 - up}px`;
+      style.transform = by;
+    }
+    return true;
+  }
+
+  // The sky, where its light comes from and the morning's mist, all of a piece after what they should be.
+  function turnSky(now: number) {
+    const { night: chosen, hour, depth } = switches, at = hour ?? (chosen ? 22.5 : 12), over = skyOver(at);
+    const to = [...over.map((v, i) => NOON[i] + (v - NOON[i]) * (hour === null ? 1 : depth)), ...lightFrom(at), dawnAt(at)];
+    const since = still.matches || skyWas === 0 ? Infinity : Math.min(pace.level.frozen ? 1 : 0.1, (now - skyWas) / 1000);
+    skyWas = now;
+    light.go(to, since / (hour === null ? DUSK : HOURLY));
+    sky = light.now.slice(0, 5);
+  }
+
+  function drawMist(m: Mist, x0: number, y0: number, x1: number, y1: number, scale: number, dpr: number, seconds: number, fine: number) {
+    const box = (window as unknown as Scripts).RELIEF_FOG!;
+    const a = Math.max(box.x, x0), b = Math.max(box.y, y0), c = Math.min(box.x + box.w, x1), d = Math.min(box.y + box.h, y1), s = m.canvas.style;
+    const show = m.ready && c > a && d > b && m.seen(a, b, c, d);
+    s.display = show ? "block" : "none";
+    if (!show) return;
+    const w = (c - a) * scale, h = (d - b) * scale;
+    misty = [((a - x0) * scale) / dpr - MARGIN, ((b - y0) * scale) / dpr - MARGIN];
+    s.left = `${misty[0]}px`;
+    s.top = `${misty[1]}px`;
+    s.width = `${w / dpr}px`;
+    s.height = `${h / dpr}px`;
+    m.apart = Boolean(water?.under);
+    // (to sizes a good step apart: a canvas is made anew for each, and at the page's edge it is another every frame)
+    const step = (v: number) => Math.max(64, Math.ceil((v * fine) / 1.5 / 128) * 128);
+    m.draw(a, b, c, d, step(w), step(h), seconds);
+  }
+
+  function openCities(x0: number, y0: number, scale: number, w: number, h: number, dpr: number, since: number) {
+    const some = cities.some((c) => c.open > 0), opens = still.matches || pace.level.frozen ? 1 : 1 - Math.exp(-Math.min(since, 100) / OPENS);
+    if (top.width !== w || top.height !== h) Object.assign(top, { width: w, height: h });
+    else if (some) pen.clearRect(0, 0, w, h);
+    const at = pointer && [x0 + ((pointer[0] + MARGIN) * dpr) / scale, y0 + ((pointer[1] + MARGIN) * dpr) / scale];
+    const under = (p: number[] | null) => p && cities.find((c) => p[0] >= c.x && p[0] <= c.x + c.w && p[1] >= c.y && p[1] <= c.y + c.h);
+    const over = under(at ?? tapped), entered = under(within);
+    for (const c of cities) {
+      const left = (c.x - x0) * scale, up = (c.y - y0) * scale, wide = c.w * scale;
+      const inView = left < w && up < h && left + wide > 0 && up + c.h * scale > 0;
+      const wanted = (c === over || c === entered) && wide > w * 0.05;          // (from far off a city is a speck, and the pointer is always on one)
+      if (!inView || (!wanted && c.open === 0 && wide < w * SOON)) {
+        c.open = 0;
+        continue;
+      }
+      const parts = c.pieces.map(([i, j]) => ({ i, j, picture: pictures.get(`${folder}/${c.folder}/${i}_${j}.webp`) }));
+      if (parts.some((p) => !p.picture)) continue;           // it opens whole, once all of it is there
+      c.open += ((wanted ? 1 : 0) - c.open) * opens;
+      if (c.open < 0.01) c.open = 0;
+      if (c.open === 0) continue;
+      pen.globalAlpha = Math.min(1, c.open);
+      const k = wide / c.pixels[0];
+      for (const { i, j, picture } of parts) {
+        // edges on whole pixels, or the joins show
+        const a = Math.round(left + i * c.piece * k), b = Math.round(up + j * c.piece * k);
+        const right = Math.round(left + Math.min(c.pixels[0], (i + 1) * c.piece) * k), low = Math.round(up + Math.min(c.pixels[1], (j + 1) * c.piece) * k);
+        pen.drawImage(picture!, a, b, right - a, low - b);
+      }
+      pen.globalAlpha = 1;
+    }
+  }
+
+  // On by itself while it is on the screen. With less movement asked for, only until nothing is opening or closing.
+  function next() {
+    waiting = requestAnimationFrame((now) => {
+      waiting = 0;
+      if (resting()) return;
+      // (the timeline's own loading goes on after the land is there)
+      const root = document.documentElement.classList;
+      if (root.contains("map-there") && !root.contains("map-shown")) judged = Math.max(judged, now + 1500);
+      if (now > judged) pace.tick(now);
+      paint(false);
+      if (!still.matches || pointer || drawn !== view) next();
+    });
+  }
+  return {
+    switches,
+    pace,
+    dark: () => sky[3],
+    // What is open just now, on the grid, and how far.
+    opened: () => cities.filter((c) => c.open > 0).map((c) => ({ x0: c.x / UNIT, y0: c.y / UNIT, x1: (c.x + c.w) / UNIT, y1: (c.y + c.h) / UNIT, share: c.open })),
+    // Told of every view the ground is drawn for, in the same frame.
+    // inside: where a replay's road is under the land just now, which opens over it.
+    view(v: View, inside: { x: number; y: number } | null = null) {
+      const first = !view;
+      view = v;
+      within = inside && [inside.x * UNIT, inside.y * UNIT];
+      if (first) load().catch((e) => console.warn("The relief's water and mist did not load:", e));
+      paint(true);
+      if (!waiting) next();
+    },
+  };
+}

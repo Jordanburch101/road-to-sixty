@@ -1,0 +1,27 @@
+{
+  "name": "@road-to-sixty/map",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./journey": "./src/journey.ts",
+    "./crowd": "./src/crowd.ts",
+    "./timeline": "./src/timeline.ts",
+    "./sky": "./src/sky.ts",
+    "./night": "./src/night.ts",
+    "./files": "./src/files.ts",
+    "./ground": "./src/ground.ts",
+    "./font": "./src/font.ts",
+    "./stage": "./src/stage.ts",
+    "./view": "./src/view.ts",
+    "./veil": "./src/veil.ts",
+    "./patches": "./src/patches.ts",
+    "./reader": "./src/reader.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "pmtiles": "4.5.0"
+  }
+}

@@ -108,6 +108,9 @@ and React), styled from `packages/ui`, the look the website shares. App
 releases come from `app-v*` tags: CI uploads them to the public R2 bucket
 `road-to-sixty-downloads` (`https://dl.roadtosixty.online/app/`), with
 `latest.json` for the updater.
+`packages/map/` is the browser's world map (#274): where the game's places lie on
+it, the drawing, and how the world timeline's nightly files are written and
+read. The website shows it and the server writes the files with it.
 `packages/api/` holds the request and response types the server, website
 and app share.
 `apps/web/` is the website (Astro, static, served by nginx on our server

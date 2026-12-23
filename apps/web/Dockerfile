@@ -12,6 +12,7 @@ COPY apps/desktop/package.json apps/desktop/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY packages/api/package.json packages/api/
+COPY packages/map/package.json packages/map/
 COPY packages/ui/package.json packages/ui/
 RUN bun install --frozen-lockfile --filter @road-to-sixty/web
 COPY tsconfig.base.json ./
@@ -20,7 +21,10 @@ COPY apps/web apps/web
 ARG PUBLIC_SITE_URL
 ARG PUBLIC_DOWNLOADS
 ARG PUBLIC_ADDON_URL
-ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL PUBLIC_DOWNLOADS=$PUBLIC_DOWNLOADS PUBLIC_ADDON_URL=$PUBLIC_ADDON_URL
+ARG PUBLIC_TIMELINE
+ARG PUBLIC_MAP_ART
+ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL PUBLIC_DOWNLOADS=$PUBLIC_DOWNLOADS PUBLIC_ADDON_URL=$PUBLIC_ADDON_URL \
+    PUBLIC_TIMELINE=$PUBLIC_TIMELINE PUBLIC_MAP_ART=$PUBLIC_MAP_ART
 RUN cd apps/web && bun run build
 
 FROM nginx:1.28.3-alpine

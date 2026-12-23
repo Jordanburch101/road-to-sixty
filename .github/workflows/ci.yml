@@ -65,7 +65,7 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Tests and types
-        run: cd packages/ui && bun test && cd ../../apps/web && bun test && bun run typecheck
+        run: cd packages/ui && bun test && cd ../map && bun test && bun run typecheck && cd ../../apps/web && bun test && bun run typecheck
       - name: Build
         working-directory: apps/web
         env:

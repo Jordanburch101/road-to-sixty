@@ -1,8 +1,9 @@
 ---
+import { TIMELINE } from "../config";
 const facts = [
   { title: "Earlier versions kept", text: "Your last 100 versions, then one a week. The newer one stays, so you can switch back." },
   { title: "Works without the app", text: "The addon records and replays on its own. The app is for keeping it safe and on every PC." },
-  { title: "Yours", text: "Download each character's latest journey, or delete it all, from the app. Nothing public, nothing sold." },
+  { title: "Yours", text: "Download each character's latest journey, or delete it all, from the app. " + (TIMELINE ? "Nothing with your name on it is public, and nothing is sold." : "Nothing public, nothing sold.") },
 ];
 ---
 <section data-reveal class="mt-28 grid w-full max-w-[1040px] grid-cols-1 gap-8 px-4 md:mt-[140px] md:grid-cols-3 md:gap-10">

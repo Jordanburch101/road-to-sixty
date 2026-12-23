@@ -25,7 +25,7 @@
 -- (Merge.SameJourney), after both are prepared and tidied:
 --   same yes|no
 -- trail: <head> is a stored journey; writes to <out> the little the world
--- timeline shows of it (src/timeline-files.ts), a line each, and prints
+-- timeline shows of it (packages/map/src/timeline.ts), a line each, and prints
 -- "trail". Never a name, a place's name or anyone else:
 --   class <class>    level <time> <level>    from <time>    to <time>
 --   run <continent> <time> <x> <y> <steps>

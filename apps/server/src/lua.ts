@@ -107,7 +107,7 @@ export async function runWindows(old: Uint8Array, kept: Uint8Array, limits: Limi
 }
 
 // What the world timeline shows of a stored journey, as runner.lua's
-// "trail" lines (src/timeline-files.ts reads them). Under the same limits.
+// "trail" lines (packages/map/src/timeline.ts reads them). Under the same limits.
 export async function runTrail(head: Uint8Array, limits: Limits = LIMITS, runner = `${import.meta.dir}/runner.lua`): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "rts-trail-"));
   try {

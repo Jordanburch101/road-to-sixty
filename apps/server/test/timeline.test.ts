@@ -7,7 +7,7 @@ import * as lua from "../src/lua";
 import { timelineOptOuts, trails } from "../src/schema";
 import * as storage from "../src/storage";
 import { type Latest, publishTimeline, untilNext } from "../src/timeline";
-import { LAUNCH, STEP, TICK, type Trail, timelineFiles, trailOf } from "../src/timeline-files";
+import { LAUNCH, STEP, TICK, type Trail, timelineFiles, trailOf } from "@road-to-sixty/map/timeline";
 import { call, journey, newDevice, reset, savedFile, session, upload, workAll } from "./helpers";
 
 const s3 = new Bun.S3Client(config.timeline.s3);
@@ -173,4 +173,18 @@ test("it is off unless told otherwise, and runs at 16:00 UTC", () => {
   expect(() => timelineMode("yes")).toThrow("TIMELINE");
   const hour = 3600 * 1000, day = Date.UTC(2026, 11, 16);
   expect([15, 16, 17].map((h) => untilNext(day + h * hour) / hour)).toEqual([1, 24, 23]);
+});
+
+test("the home page's copy is smaller, and counts everyone by day", () => {
+  const steps = Array.from({ length: 2000 }, (_, i) => `5,${Math.round(30 * Math.cos(i / 9))},${Math.round(30 * Math.sin(i / 9) + 6)}`).join(";");
+  const walker = (k: string, at: number, level: number) =>
+    trailOf(`class ${k}\nlevel ${LAUNCH + at + 5000} ${level}\nfrom ${LAUNCH + at}\nto ${LAUNCH + at + 10000}\nrun 0 ${LAUNCH + at} 0 0 ${steps}`, null)!;
+  const files = timelineFiles(LAUNCH + 3 * DAY);
+  for (const t of [walker("MAGE", 0, 60), walker("ROGUE", DAY, 12), walker("DRUID", 2 * DAY, 60)]) files.add(t);
+  const { light, home } = files.done(), small = JSON.parse(home) as Light & { tick: number; step: number; days: number[][] };
+  expect(small.days).toEqual([[1, 1], [2, 1], [3, 2]]);
+  expect(small.characters.map((c) => c.k)).toEqual(["MAGE", "ROGUE", "DRUID"]);
+  expect([small.tick, small.step, small.until]).toEqual([60, 30, 3 * 24 * 60]);
+  expect(small.characters[0]!.o).toEqual([[0, 167]]);
+  expect(home.length).toBeLessThan(light.length / 2);
 });

@@ -1,0 +1,46 @@
+---
+// What every map page has over its map (src/map/controls.ts wires it): zoom,
+// a panel of options: day and night, and a switch for
+// each thing drawn. A page can put its own choice of light in it, more
+// switches, and something beside its button. The look is src/styles/map.css.
+import "@fontsource/marcellus/400.css";
+import "../styles/map.css";
+// Keys of LightSwitches in packages/map/src/living.ts.
+const SHOWN = [["clouds", "Clouds"], ["mists", "Mist"], ["waves", "Waves"], ["lands", "Land names"], ["towns", "Town names"]];
+---
+<div role="group" aria-label="Zoom" class="panel absolute right-3 top-3 flex flex-col md:right-5 md:top-5">
+  <button id="in" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" /></svg></button>
+  <button id="out" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20"><path d="M4 10h12" /></svg></button>
+  <button id="fit" type="button" aria-label="Show the whole world" title="Show the whole world"><svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" /></svg></button>
+</div>
+
+<div class="above-bar absolute right-3 flex flex-col items-end gap-1.5 md:bottom-24 md:right-5">
+  <div class="flex items-center gap-1.5">
+    <slot name="status" />
+    <div id="options" class="menu panel p-1">
+      <button type="button" class="chip" aria-expanded="false" aria-controls="options-menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3l7 3.8-7 3.8-7-3.8zM3.6 10.4L10 13.8l6.4-3.4M3.6 13.8L10 17.2l6.4-3.4" /></svg>
+        Map options
+        <svg viewBox="0 0 20 20" aria-hidden="true" class="arrow"><path d="M6 12l4-4 4 4" /></svg>
+      </button>
+      <div id="options-menu" hidden role="group" aria-label="Map options" class="panel">
+        <section role="group" aria-labelledby="light-head">
+          <h2 id="light-head">Day and night</h2>
+          <slot name="light">
+            <div class="pick">
+              <button type="button" data-night="false" aria-pressed="true">Day</button>
+              <button type="button" data-night="true" aria-pressed="false">Night</button>
+            </div>
+          </slot>
+        </section>
+        <section role="group" aria-labelledby="show-head">
+          <h2 id="show-head">Show</h2>
+          <div class="switches">
+            {SHOWN.map(([key, name]) => <label><input type="checkbox" role="switch" checked autocomplete="off" data-switch={key} />{name}</label>)}
+            <slot name="switches" />{/* (autocomplete off, or Firefox brings a switch back as it was left, and not what it switches) */}
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>

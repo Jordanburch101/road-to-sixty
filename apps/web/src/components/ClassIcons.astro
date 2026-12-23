@@ -1,0 +1,14 @@
+---
+// The class icons as data attributes, data-mage and so on, for the map's
+// scripts to find: their addresses are only known to the build.
+import { getImage } from "astro:assets";
+import { CLASS_ICONS } from "@road-to-sixty/ui/classes";
+
+const icons = Object.fromEntries(
+  await Promise.all(Object.entries(CLASS_ICONS).map(async ([name, icon]) => {
+    const image = icon as unknown as string | ImageMetadata;
+    return [`data-${name.toLowerCase()}`, typeof image === "string" ? image : (await getImage({ src: image, width: 64, format: "webp" })).src];
+  })),
+);
+---
+<span id="icons" hidden {...icons}></span>

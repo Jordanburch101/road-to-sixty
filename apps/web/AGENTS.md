@@ -27,6 +27,35 @@ behind Cloudflare (#173). The design is
   holds the moving pieces they share: crossfades, rolling numbers and
   folding steps. The keyframes are in `src/styles/site.css`. The cursor art
   is in `src/assets/demo/`.
+- `src/map/` is what the map's pages add to the map, which is
+  `packages/map` (its AGENTS.md has how it works): `timeline.ts`,
+  `page.ts` and `home.ts` run the pages, `files.ts` says where the map's
+  files are (the package knows no build settings), and `loader.ts` (with
+  `MapLoader.astro`) is the timeline's loading screen. `MapControls.astro`
+  (zoom and the Map options panel, a switch for each key of the package's
+  `LightSwitches`) with `MapMenu.astro`, `controls.ts` and
+  `styles/map.css` are the controls both pages have. The pages are in
+  `src/views/` as `astro.config.mjs` decides whether a build has them.
+  `timeline.astro` is the one it is for: every saved character from launch
+  day on, without names, only in a build with `PUBLIC_TIMELINE` set.
+  `map.astro` is one character's journey, only under `bun run dev`.
+  `home.ts` plays a small copy of the timeline on the home page
+  (`World.astro`).
+  The dev server doesn't watch `public/map/` (tens of thousands of files):
+  restart it after adding files there.
+- `scripts/` makes the map's files into `public/map/`, which git ignores:
+  `relief/` the ground and all on it, `map-game.py` the game's level-up light
+  and loading bar, `map-tiles.py` downloads the game's files and says where the
+  continents lie for both, `map-journey.lua` makes one character's journey
+  without other players' names, and `map-roster.lua` then `map-crowd.ts`
+  the timeline's trial data: this PC's own characters and simulated ones,
+  which the page says, written by `timeline-folder.ts` as a night of the
+  server's. The real data, every player's without names, is made each night
+  by `apps/server/src/timeline.ts`. Usage is in each one's header.
+- `scripts/relief/` is our own renderer for the map's ground:
+  the game's heights, water and minimap art, unplayable land (outside
+  every zone) filled with our own grown terrain, rendered in Blender on
+  the GPU. Its README has the files and usage.
 - `src/roads.ts` holds the fog's roads. The fog itself, the theme, the
   setup header's road and the class names and colours come from
   `packages/ui`.
@@ -38,7 +67,7 @@ behind Cloudflare (#173). The design is
 
 ```
 bun test
-bun run typecheck   # tsc over src/**/*.ts(x): astro check refuses TypeScript 7
+bun run typecheck   # tsc over src/**/*.ts(x): astro check refuses TypeScript 7; src/map has its own tsconfig.map.json
 bun run dev         # with .env copied from .env.example
 bun run build
 ```
@@ -59,6 +88,13 @@ bun run build
   under a character, a folder's path, notes), the site uses `text-muted`,
   which is easier to read on the page. Dimmed parts such as waiting step
   numbers stay `text-faint`.
+- The home page's timeline section, the hero's link to it and the links in
+  the header and footer are all behind `TIMELINE` (`src/config.ts`), so a
+  build without it is the site as it was. Its script and files load only
+  once the section is near the screen, and it stops drawing off it
+  (`stage.resting`).
+- The fogs move a thousand dots each, which slowed the whole page even from
+  off the screen: keep `content-visibility: auto` on what holds one.
 - Content rises into place as it reaches the screen: each child of a
   `[data-reveal]` element that isn't `[data-reveal]` itself. `<body>` has
   it, so a new section rises as one block; give it `data-reveal` to bring
@@ -68,6 +104,17 @@ bun run build
   while it rises.
 - The screenshots show only Jordan's own characters. Blur any other
   player's name before adding one.
+- The map's ground is rendered from Blizzard's files, and its journeys are
+  real players': none of `public/map/` is ever committed. A live site loads the art from
+  `PUBLIC_MAP_ART`, a folder of the timeline's public bucket that
+  `scripts/map-upload.ts` fills by hand. It sends only the art it names:
+  never add a folder with journeys to it. No other addon's art or code goes
+  in the map.
+- The Privacy page describes the world timeline and the app's switch to
+  stay out of it (and `Facts.astro` says "nothing public") by the same
+  `PUBLIC_TIMELINE`. Set it only once the app with the switch is released,
+  and before the server's `TIMELINE` is on: the page must never be behind
+  what is shown.
 - No cookies, no analytics, and no fonts or scripts from other sites. The
   Privacy page says the site counts no visits; change it in the same
   commit if that ever changes.

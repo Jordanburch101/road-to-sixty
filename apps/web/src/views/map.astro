@@ -1,0 +1,67 @@
+---
+// The journey map in the browser: a prototype, linked from nowhere. Its
+// tiles and journey are made by scripts/map-tiles.py and
+// scripts/map-journey.lua into public/map/, which is not committed.
+import { getImage } from "astro:assets";
+import { CLASS_ICONS } from "@road-to-sixty/ui/classes";
+import MapControls from "../components/MapControls.astro";
+import Layout from "../layouts/Layout.astro";
+
+// Every class's icon's address, as data attributes the page picks from.
+const icons = Object.fromEntries(
+  await Promise.all(Object.entries(CLASS_ICONS).map(async ([name, icon]) => {
+    const image = icon as unknown as string | ImageMetadata;
+    return [`data-${name.toLowerCase()}`, typeof image === "string" ? image : (await getImage({ src: image, width: 80, format: "webp" })).src];
+  })),
+);
+const LAYERS = [["lvl", "Levels"], ["die", "Deaths"], ["in", "Dungeons"]];
+---
+<Layout title="Journey map · Road to Sixty" description="A WoW Forever character's road from level 1, on a map you can zoom and replay." footer={false}>
+  <main class="map-page relative h-[calc(100dvh-4rem)] min-h-[420px] overflow-hidden">
+    <h1 class="sr-only">Journey map</h1>
+    <canvas id="map" tabindex="0" aria-label="Map of the journey. Arrow keys move it, plus and minus zoom."></canvas>
+    <p id="loading" role="status" class="pointer-events-none absolute inset-0 grid place-items-center px-6 text-center text-sm text-muted">Unrolling the map…</p>
+
+    <div id="panels" hidden>
+      <section aria-label="Character" class="panel absolute left-3 top-3 flex items-center gap-3 py-2.5 pl-2.5 pr-4 md:left-5 md:top-5">
+        <img id="class" alt="" width="40" height="40" class="size-10" {...icons} />
+        <div>
+          <p id="name" class="text-[15px] font-semibold leading-tight"></p>
+          <p id="about" class="text-[13px] text-muted"></p>
+        </div>
+        <dl class="ml-2 hidden gap-5 border-l border-outline pl-5 sm:flex">
+          <div><dt>Played</dt><dd id="played"></dd></div>
+          <div><dt>Deaths</dt><dd id="deaths"></dd></div>
+          <div><dt>Dungeons</dt><dd id="dungeons"></dd></div>
+        </dl>
+      </section>
+
+      <MapControls />
+
+      <section aria-label="Replay" class="panel absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 md:inset-x-5 md:bottom-5">
+        <button id="play" type="button" aria-label="Play the journey" class="play"><svg viewBox="0 0 20 20"><path class="go" d="M6 3.5v13l11-6.5z" /><path class="stop" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z" /></svg></button>
+        <div class="w-36 leading-tight">
+          <p id="level" class="text-sm font-semibold tabular-nums"></p>
+          <p id="date" class="text-xs tabular-nums text-muted"></p>
+        </div>
+        <input id="time" type="range" min="0" value="0" step="any" aria-label="When in the journey" class="order-last w-full md:order-none md:w-auto md:flex-1" />
+        <div class="ml-auto flex items-center gap-1 md:ml-0">
+          <button id="speed" type="button" class="chip w-11 tabular-nums" title="Replay speed">1×</button>
+          <button id="follow" type="button" class="chip" aria-pressed="false">Follow</button>
+          <span class="mx-1 hidden h-5 w-px bg-outline sm:block"></span>
+          {LAYERS.map(([key, label]) => <button type="button" class="chip layer" data-layer={key} aria-pressed="true">{label}</button>)}
+        </div>
+      </section>
+    </div>
+
+    <div id="tip" role="status" hidden class="panel pointer-events-none absolute left-0 top-0 max-w-64 px-3 py-2">
+      <p id="tip-title" class="text-[13px] font-semibold"></p>
+      <p id="tip-detail" class="text-xs text-muted"></p>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import "../map/page";
+</script>
+
