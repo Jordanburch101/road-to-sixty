@@ -59,7 +59,7 @@ export function lightFrom(hour: number): [number, number, number] {
 export const dawnAt = (hour: number) => Math.max(0, 1 - Math.abs(hour - 6.5) / 2.5);
 
 type Light = [x: number, y: number, reach: number, strength: number];
-export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; falls?: number[][]; spray?: Light[] };
+export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]>; falls?: number[][]; spray?: Light[] };
 export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
 
 const HEAD = "#version 300 es\nprecision highp float;\n";
@@ -242,7 +242,8 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   const pool = under.program(POOL_V, POOL_F), shade = under.program(SHADE_V, SHADE_F), flame = over.program(FLAME_V, FLAME_F), smoke = over.program(SMOKE_V, SMOKE_F), fall = over.program(FALL_V, FALL_F), spray = over.program(SPRAY_V, SMOKE_F);
   type Set = { pools: Batch; flames: Batch };
   let all: Set | null = null, smokes: Batch | null = null, sprays: Batch | null = null, falls: Batch | null = null, ready = 0;
-  const inside = new Map<string, Set>();
+  // Those that show as a place opens, and those on the ground that opens with it, which go out.
+  const inside = new Map<string, Set>(), gone = new Map<string, Set>();
   const set = (rows: [string, ...Light][]): Set => ({ pools: under.batch(packed(rows)), flames: over.batch(packed(rows)) });
 
   // The mists' own canvas, over the shade and under the lamps.
@@ -328,9 +329,10 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   }
   async function load() {
     const [lights] = await Promise.all([fetch(`${folder}/lights.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
-    const { inside: rooms = {}, smoke: chimneys = [], falls: sheets = [], spray: feet = [], ...kinds } = lights;
+    const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], falls: sheets = [], spray: feet = [], ...kinds } = lights;
     all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
     for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
+    for (const [name, rows] of Object.entries(above)) gone.set(name, set(rows));
     smokes = over!.batch(packed(chimneys.map((l): [string, ...Light] => ["lamp", ...l])));
     sprays = over!.batch(packed(feet.map((l): [string, ...Light] => ["lamp", ...l])));
     falls = sheetsOf(over!.gl, sheets);
@@ -371,6 +373,9 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     return true;
   };
 
+  // How much is still there of what goes with the ground when a place opens.
+  const left = (v: NightView, name: string) => 1 - (v.open.find((o) => o.name === name)?.share ?? 0);
+
   function drawShade(v: NightView) {
     const [r, gr, b, dark, side] = v.sky, on = dark > 0 || side > 0;
     under!.canvas.style.display = on ? "block" : "none";
@@ -392,6 +397,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_COLOR);       // two lamps together are brighter than one, never white
       lights(g, pool, all!.pools, v, w, h, dark, 6);
       for (const o of v.open) if (inside.has(o.name)) lights(g, pool, inside.get(o.name)!.pools, v, w, h, dark * o.share, 6);
+      for (const [name, one] of gone) if (left(v, name) > 0) lights(g, pool, one.pools, v, w, h, dark * left(v, name), 6);
       g.disable(g.BLEND);
     }
     g.bindFramebuffer(g.FRAMEBUFFER, null);
@@ -446,6 +452,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     const corners = full.tile > 300 ? 6 * (1 + SPARKS) : 6;
     lights(gl, flame, all!.flames, v, v.w, v.h, dark, corners);
     for (const o of v.open) if (inside.has(o.name)) lights(gl, flame, inside.get(o.name)!.flames, v, v.w, v.h, dark * o.share, corners);
+    for (const [name, one] of gone) if (left(v, name) > 0) lights(gl, flame, one.flames, v, v.w, v.h, dark * left(v, name), corners);
   }
 
   return {

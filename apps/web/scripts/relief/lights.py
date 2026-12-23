@@ -195,6 +195,35 @@ def slopes(table, lean, path):
     return tall
 
 
+# close-ups that open the ground itself: what stood on it there is gone while they show, and its lights with it
+PITS = ("underpit",)
+
+
+def opened(folder, city):
+    """How solid a close-up's picture is at a spot of the map, 0 to 1, from its packed pieces."""
+    from PIL import Image
+    piece, scale = city["piece"], city["pixels"][0] / city["w"]; got = {}
+    def at(x, y):
+        x, y = (x * 512 - city["x"]) * scale, (y * 512 - city["y"]) * scale; k = (int(x // piece), int(y // piece))
+        if list(k) not in city["pieces"]: return 0.0
+        if k not in got: got[k] = Image.open(folder / city["folder"] / f"{k[0]}_{k[1]}.webp").convert("RGBA").getchannel("A")
+        x, y = int(x - k[0] * piece), int(y - k[1] * piece)
+        return got[k].getpixel((x, y)) / 255 if x < got[k].width and y < got[k].height else 0.0
+    return at
+
+
+def covered(out, folder, cities):
+    """Takes the lights that go with the ground of each pit out of the lists: {pit: [[kind, x, y, reach, strength], ...]}."""
+    gone = {}
+    for c in cities:
+        if c["name"] not in PITS: continue
+        at = opened(folder, c)
+        for kind, rows_ in out.items():
+            if kind in ("inside", "gone", "falls", "spray", "smoke"): continue
+            gone.setdefault(c["name"], []).extend([kind, *q] for q in rows_ if at(q[0], q[1]) > 0.5); out[kind] = [q for q in rows_ if at(q[0], q[1]) <= 0.5]
+    return gone
+
+
 def gathered(export, table, lean, continents, cities=(), grown=()):
     """Every light in the picture: {kind: [[x, y, reach, strength], ...]}, x and y in grid tiles down the leaning page; and
     under "inside", for each cut-away city, those under the ground that show when it is open, with their kind first."""
@@ -243,4 +272,6 @@ if __name__ == "__main__":
     # our own forests (notes.py's forest.json, in the map's grid; ours here starts at the picture's corner)
     f = Path(os.environ.get("RELIEF_FOREST", "")); grown = [(c["x"] + 17, c["y"] + 6, c["r"]) for c in json.loads(f.read_text()) if not c.get("erase") and not c.get("clear")] if f.is_file() else ()
     slopes(up, w["lean"], to.parent / "slopes.webp")
-    to.write_text(json.dumps(gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], json.loads(there.read_text()) if there.exists() else (), grown), separators=(",", ":")))
+    cities_ = json.loads(there.read_text()) if there.exists() else ()
+    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, grown); all_["gone"] = covered(all_, to.parent, cities_)
+    print("gone with the ground:", {k: len(v) for k, v in all_["gone"].items()}); to.write_text(json.dumps(all_, separators=(",", ":")))

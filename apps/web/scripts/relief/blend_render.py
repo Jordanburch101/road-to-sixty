@@ -531,7 +531,7 @@ if S.get("wowexport"):
     restyled = set()
     _fm = {}
     def finished_material(spec):
-        key = (spec["wall"], spec["top"])
+        key = (spec["wall"], spec["top"], spec.get("broken"))
         if key in _fm: return _fm[key]
         m = bpy.data.materials.new("finished"); m.use_nodes = True
         t = m.node_tree; b = t.nodes["Principled BSDF"]
@@ -558,7 +558,22 @@ if S.get("wowexport"):
         mix = t.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
         t.links.new(lawn.outputs[0], mix.inputs["Factor"])
         t.links.new(wall.outputs["Color"], mix.inputs[6]); t.links.new(hsv.outputs["Color"], mix.inputs[7])
-        t.links.new(mix.outputs[2], b.inputs["Base Color"])
+        out = mix.outputs[2]
+        if spec.get("broken"):
+            # a wide wall of one rock: its pattern showed as tiles. A second copy, turned and of another size, takes its place in
+            # patches, and the whole is lighter and darker over many yards
+            other = boxed(spec["wall"], spec["wall_size"] * 1.63); turn = other.inputs["Vector"].links[0].from_node
+            turn.inputs["Rotation"].default_value = (0.5, 0.9, 2.1); turn.inputs["Location"].default_value = (0.37, 0.61, 0.13)
+            def patches(yards, low, high, a, z):
+                n = t.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = 1 / yards; n.inputs["Detail"].default_value = 3.0
+                t.links.new(tc.outputs["Object"], n.inputs["Vector"]); r = t.nodes.new("ShaderNodeMapRange")
+                for k, v in (("From Min", low), ("From Max", high), ("To Min", a), ("To Max", z)): r.inputs[k].default_value = v
+                t.links.new(n.outputs["Fac"], r.inputs["Value"]); return r.outputs["Result"]
+            two = t.nodes.new("ShaderNodeMix"); two.data_type = "RGBA"
+            t.links.new(patches(spec["wall_size"] * 0.8, 0.44, 0.56, 0.0, 1.0), two.inputs["Factor"]); t.links.new(out, two.inputs[6]); t.links.new(other.outputs["Color"], two.inputs[7])
+            tone = t.nodes.new("ShaderNodeHueSaturation"); tone.inputs["Saturation"].default_value = 0.9
+            t.links.new(patches(110.0, 0.35, 0.65, 0.62, 1.12), tone.inputs["Value"]); t.links.new(two.outputs[2], tone.inputs["Color"]); out = tone.outputs["Color"]
+        t.links.new(out, b.inputs["Base Color"])
         b.inputs["Roughness"].default_value = 0.85
         _fm[key] = m; return m
     _gw = []
@@ -1461,7 +1476,7 @@ if CITY.get("open") and CITY_AT:
                 steep_ = low_v[f4].all(1) & (np.abs(nn4[:, 2]) < 0.35 * np.maximum(np.linalg.norm(nn4, axis=1), 1e-9))
                 if z_.get("rock_all"): steep_ |= low_v[f4].any(1)      # (a pit is rock all through)
                 steep_ |= shelf_v[f4].all(1)                    # (and what was put back is rock, not the paint of the slope that was over it)
-                gm_.materials.append(finished_material(dict(wall=z_["rock"], top=z_["rock"], wall_size=22.0, top_size=22.0)))
+                gm_.materials.append(finished_material(dict(wall=z_["rock"], top=z_["rock"], wall_size=float(z_.get("rock_size", 22.0)), top_size=float(z_.get("rock_size", 22.0)), broken=bool(z_.get("rock_all")))))
                 mi_ = np.empty(len(gm_.polygons), np.int32); gm_.polygons.foreach_get("material_index", mi_); mi_[steep_] = len(gm_.materials) - 1
                 gm_.polygons.foreach_set("material_index", mi_); gm_.update(); print("open: rock on", int(steep_.sum()), "faces")
             for o in [o for o in scene.objects if o.type == "MESH" and o.get("tower")]:
