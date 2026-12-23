@@ -32,6 +32,14 @@ python scripts/preview.py out.png map <download cache> 0 -9464 62 8 battles   # 
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
 
+## Sizes (measured 2026-12-23, DXT1 without mipmaps)
+
+Levels 3 to 7 take 64 MB, level 8 (512 px a game tile) 151 MB for the whole
+world. Level 9 (1024 px, as sharp as the website's closest) would be 558 MB
+for the world, 103 MB for 250 yards round every town and flight master and
+the six cities, 16 MB for the cities alone; `SHARP` in build-relief.py lists
+where it is made, now only Stormwind (4 MB).
+
 ## Rules that bite
 
 - `Relief.lua` makes no game calls, so the tests and the preview run the

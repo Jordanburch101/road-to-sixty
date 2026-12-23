@@ -57,7 +57,7 @@ import blp
 ROOT = Path(__file__).resolve().parent.parent
 ADDON = ROOT / "RoadToSixty_Relief"
 BUILD = ROOT / "build"
-WORKERS = 3
+WORKERS = 2
 SIZE, GUTTER = 512, 2
 INNER = SIZE - 2 * GUTTER
 SOURCE = 256                        # px of a file of the pyramid
