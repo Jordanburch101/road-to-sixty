@@ -22,7 +22,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
   game's models), `fleet_render.py` (Blender, 32 headings of each),
-  `fleet_icons.py` (turned to our headings, and the stops' icons) and
+  `fleet_icons.py` (turned to our headings, and the wake) and
   `fleet.py` (the courses: the game's `TaxiPathNode` near land, and a way
   found over open sea between the continents).
 - To see it without the game, run the test bed's `relief` scenario with both

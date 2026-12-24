@@ -16,7 +16,7 @@ so each part is baked and then moved, blended and masked by the game:
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
   slopes Living/slopes/<east, west, north, south, steep>.blp: how much the ground faces each way, over the whole picture
-  fleet  Living/fleet/<ship, elf, zeppelin, wake>_<pixels>.blp: each in 32 headings, in several sizes; and dock_<boat, zeppelin>, the piers' icons.
+  fleet  Living/fleet/<ship, elf, zeppelin, wake>_<pixels>.blp: each in 32 headings, in several sizes.
          fleet.py (their courses) and fleet_render.py (their pictures) come first
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
@@ -395,8 +395,6 @@ def fleet(folder):
                     sheet.paste(one, (i % across * cell, i // across * cell))
                 name = f"{kind}_{cell}" + (f"_{first}" if each == 1 else "")
                 size += write(LIVING / "fleet" / f"{name}.blp", blp.encode_cover(np.asarray(sheet)))
-    for name in ("boat", "zeppelin"):
-        size += write(LIVING / "fleet" / f"dock_{name}.blp", blp.encode_cover(np.asarray(Image.open(BUILD / "fleet" / f"dock_{name}.png").convert("RGBA"))))
     print(f"fleet: {size / 1e6:.1f} MB")
 
 

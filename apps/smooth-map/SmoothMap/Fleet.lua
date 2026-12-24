@@ -28,20 +28,20 @@ local FROM_FAR = 45             -- picture units a screen pixel covers, from whi
 local SAME = 260                -- picture units within which stops are one place
 local DOT = 13                  -- screen pixels between the dots of a course
 
--- By the game's number for each path: what goes there, and its stops in order.
+-- By the game's number for each path: what goes there, for whom, and its stops in order.
 local ROUTES = {
-    [241] = { "ship", "Ratchet", "Booty Bay" },
-    [292] = { "ship", "Menethil Harbor", "Theramore" },
-    [293] = { "elf", "Rut'theran Village", "Auberdine" },
-    [303] = { "elf", "Feathermoon Stronghold", "The Forgotten Coast", "Feathermoon Stronghold" },
-    [11167] = { "ship", "Menethil Harbor", "Southshore", "Auberdine" },
-    [11391] = { "ship", "Gadgetzan", "Powderfuse Port" },
-    [11616] = { "ship", "Auberdine", "Stormwind Harbor" },
-    [285] = { "zeppelin", "Grom'gol", "Orgrimmar" },
-    [301] = { "zeppelin", "Grom'gol", "Undercity" },
-    [302] = { "zeppelin", "Orgrimmar", "Undercity" },
-    [11398] = { "zeppelin", "Dalaran", "Valanaar Skydocks" },
-    [11457] = { "zeppelin", "Thunder Bluff", "Valanaar" },
+    [241] = { "ship", "Neutral", "Ratchet", "Booty Bay" },
+    [292] = { "ship", "Alliance", "Menethil Harbor", "Theramore" },
+    [293] = { "elf", "Alliance", "Rut'theran Village", "Auberdine" },
+    [303] = { "elf", "Alliance", "Feathermoon Stronghold", "The Forgotten Coast", "Feathermoon Stronghold" },
+    [11167] = { "ship", "Alliance", "Menethil Harbor", "Southshore", "Auberdine" },
+    [11391] = { "ship", "Neutral", "Gadgetzan", "Powderfuse Port" },
+    [11616] = { "ship", "Alliance", "Auberdine", "Stormwind Harbor" },
+    [285] = { "zeppelin", "Horde", "Grom'gol", "Orgrimmar" },
+    [301] = { "zeppelin", "Horde", "Grom'gol", "Undercity" },
+    [302] = { "zeppelin", "Horde", "Orgrimmar", "Undercity" },
+    [11398] = { "zeppelin", "Alliance", "Dalaran", "Valanaar Skydocks" },
+    [11457] = { "zeppelin", "Horde", "Thunder Bluff", "Valanaar" },
 }
 
 local routes, places = {}, {}
@@ -53,7 +53,7 @@ local view, ToCanvas
 
 local function Read(path, kind)
     local data = SmoothMapAssets.living.fleet[path]
-    local r = { kind = kind[1], x = {}, y = {}, far = { 0 }, stops = data.stops, names = {} }
+    local r = { kind = kind[1], side = kind[2], x = {}, y = {}, far = { 0 }, stops = data.stops, names = {} }
     for x, y in data.points:gmatch("(-?%d+),(-?%d+)") do
         r.x[#r.x + 1], r.y[#r.y + 1] = tonumber(x), tonumber(y)
     end
@@ -63,7 +63,7 @@ local function Read(path, kind)
         r.far[i + 1] = r.far[i] + math.sqrt((r.x[i + 1] - r.x[i]) ^ 2 + ((r.y[i + 1] - r.y[i]) / LEAN) ^ 2) * YARD
     end
     r.long = r.far[n + 1]
-    for i = 1, #r.stops do r.names[i] = kind[i + 1] end
+    for i = 1, #r.stops do r.names[i] = kind[i + 2] end
     r.round = r.long / SPEED + STOP * #r.stops
     r.first = (path * 37) % r.round         -- (not all from their piers at once)
     return r
@@ -252,20 +252,21 @@ local function Place(r, stop)
             return
         end
     end
-    places[#places + 1] = { name = name, x = x, y = y, flies = r.kind == "zeppelin", stops = { { route = r, stop = stop } } }
+    places[#places + 1] = { name = name, x = x, y = y, side = r.side, stops = { { route = r, stop = stop } } }
 end
 
 local function CreateStop(p)
     local button = CreateFrame("Button", nil, docks)
     button.place = p
-    button:SetSize(30, 30)
+    button:SetSize(32, 32)
     button:Hide()
     local art = button:CreateTexture(nil, "ARTWORK")
     art:SetAllPoints()
-    art:SetTexture(MEDIA .. (p.flies and "dock_zeppelin" or "dock_boat"), nil, nil, "TRILINEAR")
+    -- (the game's own sign for a way to another land, in the colour of whose it is)
+    art:SetAtlas("TaxiNode_Continent_" .. p.side)
     local over = button:CreateTexture(nil, "HIGHLIGHT")
     over:SetAllPoints()
-    over:SetTexture(MEDIA .. (p.flies and "dock_zeppelin" or "dock_boat"), nil, nil, "TRILINEAR")
+    over:SetAtlas("TaxiNode_Continent_" .. p.side)
     over:SetBlendMode("ADD")
     over:SetAlpha(0.35)
     button:SetScript("OnEnter", StopTip)
