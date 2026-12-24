@@ -412,12 +412,13 @@ def fleet(folder):
 
 def lights_of(folder):
     """[x, y (picture units), reach (yards), strength, red, green, blue, flame (yards)] of every light that stands, and
-    those a city has once it is open. What stands over an open city goes out as it opens (gone)."""
-    data = json.loads((Path(folder) / "lights.json").read_text())
+    those a city has once it is open. What stands over an open city goes out as it opens (gone). One whose flame is out of
+    sight, under a roof, has a last 0 in the list, and no flame here: only the light it lets out."""
+    data = json.loads((Path(folder) / "lamps.json").read_text())
 
     def rows(of):
-        return np.float32([[x * 512, y * 512, reach, strength, *KINDS[kind][0], KINDS[kind][1]]
-                           for kind, x, y, reach, strength in of if kind in KINDS]).reshape(-1, 8)
+        return np.float32([[x * 512, y * 512, reach, strength, *KINDS[kind][0], 0 if hid else KINDS[kind][1]]
+                           for kind, x, y, reach, strength, *hid in of if kind in KINDS]).reshape(-1, 8)
     stands = [(kind, *one) for kind in KINDS for one in data.get(kind, [])]
     gone = [one for of in data["gone"].values() for one in of]
     return rows(stands + gone), {city: rows(of) for city, of in data["inside"].items()}, rows(stands)
@@ -455,6 +456,8 @@ def lit(folder, lights, level, col, row, ground):
     for px, py, r, (_, _, _, strength, *colour, flame) in zip(x[near], y[near], reach[near], lights[near]):
         colour = np.float32(colour) * strength
         for size, tall, on in ((r, 0.84, light), (flame * YARD / k, 1.0, flames)):
+            if not size:
+                continue
             grown = max(1.0, 1.6 / size)                    # from far off it is never less than a speck
             size *= grown
             l, t = max(int(px - size), 0), max(int(py - size), 0)
@@ -519,11 +522,13 @@ def night(folder):
 def by_place(folder):
     """The flames and the chimneys, by squares of a game tile: "x,y,colour,flame,strength;..." in picture units from the
     square's corner, the flame in picture units too; for a chimney "x,y;..."."""
-    data = json.loads((Path(folder) / "lights.json").read_text())
+    data = json.loads((Path(folder) / "lamps.json").read_text())
     kinds = list(KINDS)
     flames, smoke = {}, {}
     stands = [(k, *one) for k in kinds for one in data.get(k, [])] + [tuple(one) for of in data["gone"].values() for one in of if one[0] in KINDS]
-    for kind, x, y, _, strength in stands:
+    for kind, x, y, _, strength, *hid in stands:
+        if hid:
+            continue
         at = int(x), int(y)
         flames.setdefault(at, []).append(f"{(x % 1) * 512:.1f},{(y % 1) * 512:.1f},{kinds.index(kind) + 1},{KINDS[kind][1] * YARD:.1f},{strength:.2f}")
     for x, y, *_ in data["smoke"]:
