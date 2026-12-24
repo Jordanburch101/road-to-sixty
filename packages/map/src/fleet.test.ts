@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { along, placesOf, readCourses, waysFrom, whereabouts, type Courses } from "./fleet";
+import { along, middle, placesOf, readCourses, waysFrom, whereabouts, type Courses } from "./fleet";
 
 // Two made-up courses under real numbers: a straight way there and back, and one of three stops.
 const courses: Courses = {
@@ -38,4 +38,12 @@ test("a stop says where each way from it leads", () => {
   expect(places.map((p) => p.name)).toEqual(["Ratchet", "Booty Bay", "Menethil Harbor", "Southshore", "Auberdine"]);
   expect(waysFrom(places[0]!)).toEqual(["Boat to Booty Bay"]);
   expect(waysFrom(places[2]!)).toEqual(["Boat to Southshore, then Auberdine"]);
+});
+
+test("a ship lies on its course by its own middle, not its picture's", () => {
+  // The ship's is behind the picture's middle, and as deep as the water: the picture is ahead of it, and above.
+  const [ahead, above] = middle("ship", 0, 150.56);
+  expect(ahead).toBeCloseTo(7.07, 1);
+  expect(above).toBeCloseTo(-26.01 * Math.sin((35 * Math.PI) / 180) + 0.62 * Math.cos((35 * Math.PI) / 180), 1);
+  expect(middle("ship", 16, 150.56)[0]).toBeCloseTo(-7.07, 1);
 });

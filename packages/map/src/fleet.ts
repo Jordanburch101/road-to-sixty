@@ -10,8 +10,11 @@ const YARD = 1600 / 3 / 512;            // yards a unit of the picture (living.t
 const LEAN = Math.cos((35 * Math.PI) / 180);
 const SPEED = 30, STOP = 60;            // yards a second, and seconds at a pier
 const TURNS = 32, ACROSS = 8, SMALL = 128, FOAM = 256;    // headings, how many side by side on a sheet, and its pixels for each
-const LEAST = { ship: 54, elf: 54, zeppelin: 46 };        // pixels of the page a picture is wide at least
-const WIDE = { ship: 206, elf: 206, zeppelin: 150 };      // and units close by: over its true size, or none would be found
+// From the game's models (fleet_render.py says them): the yards each picture is wide, and where its middle is from the
+// model's own, which is what goes along the course: forward of it by -x, to its right by y, and up.
+const WIDE = { ship: 150.56, elf: 135.57, zeppelin: 93.41 };
+const MIDDLE = { ship: [-7.07, 0.62, 26.01], elf: [-1.11, -3.94, 24.03], zeppelin: [-7.65, -7.78, 1.24] };
+const LEAST = 0.4;                      // pixels of the page a yard of them is at least: from far off they are over their true size
 const WAKE = { ship: 2, elf: 2.2, zeppelin: 0 };          // how many times as wide the wake's picture is
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
 const SAME = 260;                       // units within which stops are one place
@@ -78,6 +81,13 @@ export function along(r: Route, far: number): { x: number; y: number; turn: numb
   return { x: x0 + (x1 - x0) * part, y: y0 + (y1 - y0) * part, turn: (turn + TURNS) % TURNS };
 }
 
+// How far from its place the middle of its picture is, for a picture that wide, right and down.
+export function middle(kind: Kind, turn: number, size: number): [number, number] {
+  const [x, y, up] = MIDDLE[kind] as [number, number, number], k = size / WIDE[kind], round = (2 * Math.PI * turn) / TURNS + Math.PI;    // (their bows are at -x)
+  const east = x * Math.cos(round) - y * Math.sin(round), north = x * Math.sin(round) + y * Math.cos(round);
+  return [east * k, -(north * LEAN + up * Math.sqrt(1 - LEAN * LEAN)) * k];
+}
+
 export function placesOf(routes: Route[]): Place[] {
   const places: Place[] = [];
   for (const route of routes) route.stops.forEach((at, stop) => {
@@ -142,7 +152,7 @@ export function createFleet(folder: string, unit: number, again: () => void) {
     }
     return one;
   }
-  const sizeOf = (r: Route, per: number) => Math.max(LEAST[r.kind], WIDE[r.kind] / per);      // pixels of the page
+  const sizeOf = (r: Route, per: number) => WIDE[r.kind] * Math.max(LEAST, 1 / YARD / per);     // pixels of the page
   function cell(pen: CanvasRenderingContext2D, from: HTMLCanvasElement, side: number, turn: number, x: number, y: number, size: number) {
     pen.drawImage(from, (turn % ACROSS) * side, Math.floor(turn / ACROSS) * side, side, side, x - size / 2, y - size / 2, size, size);
   }
@@ -154,7 +164,7 @@ export function createFleet(folder: string, unit: number, again: () => void) {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return false;
       const time = now(), seen = routes.flatMap((r, i) => {
-        const at = whereabouts(r, time), { x, y, turn } = along(r, at.far), size = sizeOf(r, per) * dpr, left = (x - x0) * k, top = (y - y0) * k;
+        const at = whereabouts(r, time), { x, y, turn } = along(r, at.far), size = sizeOf(r, per) * dpr, [right, down] = middle(r.kind, turn, size), left = (x - x0) * k + right, top = (y - y0) * k + down;
         return left > -size * 2 && top > -size * 2 && left < w + size * 2 && top < h + size * 2 ? [{ r, i, at, turn, size, left, top }] : [];
       });
       if (seen.length === 0) return false;
@@ -219,7 +229,7 @@ export function createFleet(folder: string, unit: number, again: () => void) {
             return { x: gx / unit, y: gy / unit };
           } };
         } else if (boats()) for (const r of routes) {
-          const is = whereabouts(r, now()), here = along(r, is.far), [a, b] = to(here.x, here.y), size = sizeOf(r, per);
+          const is = whereabouts(r, now()), here = along(r, is.far), [left, top] = to(here.x, here.y), size = sizeOf(r, per), [right, down] = middle(r.kind, here.turn, size), a = left + right, b = top + down;
           if (Math.abs(a - px) > size * 0.3 || Math.abs(b - py) > size * 0.2) continue;
           found = { x: a, y: b, r: size * 0.25, title: goes(r), lines: [is.at === null ? `On its way to ${r.names[is.to]}` : `At ${r.names[is.at]}, next to ${r.names[is.to]}`, "Its real course, but not its real place just now"], sign: false };
           break;
