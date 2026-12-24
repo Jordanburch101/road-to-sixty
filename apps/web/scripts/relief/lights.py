@@ -112,11 +112,12 @@ STREETS = {"stormwind": (1.6, 2.0)}
 
 def roofed(lists, lean, cities, buried):
     """The lamps a building hides from the map, by continent: {lamp: (where its light comes out and how much, or None, the
-    close-up that opens its room and how far down it must come to be in it, or None)}. Those buried are not asked about."""
+    close-up that opens its room and how far down it must come to be in it, or None)}. Those buried are not asked about,
+    but for what a close-up might open. And of these the ones no model hides: {lamp: the close-up}."""
     from opened import CITIES
     zones = {}
     for c in CITIES:                                     # (the two pits' lamps lie under the ground, and are told by that)
-        if c.get("open") and any(k["name"] == c["name"] for k in cities) and c["name"] not in ("ironhill", "underpit"):
+        if c.get("open") and any(k["name"] == c["name"] for k in cities) and c["name"] not in DUG:
             for m in {z["model"] for z in c["open"] if z.get("model")} or {c["model"]}:
                 zones[m.lower()] = (c["name"], c["open"])
     jobs = {}
@@ -124,7 +125,7 @@ def roofed(lists, lean, cities, buried):
         P = np.array([q[7] for q in found]); lamps = np.array([q[0] not in ("smoke", "storm") for q in found]) & ~buried[c]
         for model, M, at in built:
             jobs.setdefault(model, []).append((c, M, at, P, lamps))
-    todo = []; under = {c: {} for c in lists}; order = sorted(jobs, key=lambda m: -os.path.getsize(m))
+    todo = []; under = {c: {} for c in lists}; clear = {c: {} for c in lists}; order = sorted(jobs, key=lambda m: -os.path.getsize(m))
     with ProcessPoolExecutor(8) as pool:
         for model, (lo, hi) in zip(order, pool.map(roofs.box, order, chunksize=1)):
             name, mine = os.path.basename(model).lower(), []
@@ -136,8 +137,10 @@ def roofed(lists, lean, cities, buried):
                 todo += [(model, mine[k::many], math.acos(lean["cos"]), zones.get(name, (None, []))) for k in range(many)]
         for got in pool.map(roofs.hidden, todo, chunksize=1):
             for c, i, out, shows in got:                 # (under two models at once, neither lets its light out)
+                if out == "clear":
+                    clear[c][i] = shows[0]; continue
                 was = under[c].get(i); under[c][i] = (None if was else out, was[1] if was and was[1] else shows)
-    return under
+    return under, clear
 
 
 def slopes(table, lean, path):
@@ -166,6 +169,8 @@ def slopes(table, lean, path):
 
 # close-ups that open the ground itself: what stood on it there is gone while they show, and its lights with it
 PITS = ("underpit",)
+# and those whose mountain or ground is dug out down to the city: all its lamps show
+DUG = ("ironhill", "underpit")
 # where a way out of such a city climbs to the surface: x, y, x, y on the grid. Its lamps are the city's however near the top
 WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
@@ -213,7 +218,11 @@ def gathered(export, table, lean, continents, cities, folder):
                 on = min(1, max(0, (WAYS["underpit"][2] - x) * TILE / 150)); z = -53 + (z + 53) * on * on * (3 - 2 * on)
             on_map = 0 <= i < table.shape[1] and 0 <= j < table.shape[0]
             here.append((x, y, z, on_map, on_map and (way or z < table[max(0, j - 1):j + 2, max(0, i - 1):i + 2].min() - 14)))
-    roof = roofed(lists, lean, cities, {c: np.array([not q[3] or bool(q[4]) for q in here]) for c, here in placed.items()}); solid = {k["name"]: opened(folder, k) for k in cities}
+    # (under the land of a city that is opened, not dug out as the pits are, a lamp shows only if its own room is: Blackrock's other
+    # halls lie under the rock beside its cavern, and all their lamps shone on it)
+    rooms_only = [c_ for c_ in cities if c_["name"] not in DUG]
+    within = lambda c_, x, y, z: c_["x"] < x * 512 < c_["x"] + c_["w"] and c_["y"] < (y - z * lean["rise"]) * lean["cos"] * 512 < c_["y"] + c_["h"]
+    roof, clear = roofed(lists, lean, cities, {c: np.array([not q[3] or bool(q[4]) and not any(within(c_, *q[:3]) for c_ in rooms_only) for q in here]) for c, here in placed.items()}); solid = {k["name"]: opened(folder, k) for k in cities}
     for c, (found, _) in lists.items():
         dx, dy = continents[c]["dx"], continents[c]["dy"]
         for n, ((kind, *_, reach, strong, indoors, _), (x, y, z, on_map, buried)) in enumerate(zip(found, placed[c])):
@@ -222,8 +231,11 @@ def gathered(export, table, lean, continents, cities, folder):
             if buried:
                 v = (y - z * lean["rise"]) * lean["cos"]; under += 1
                 for c_ in cities:                        # (in 512 px a tile, as cities.json has them)
-                    if c_["x"] < x * 512 < c_["x"] + c_["w"] and c_["y"] < v * 512 < c_["y"] + c_["h"]:
-                        inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), reach, strong])
+                    if not within(c_, x, y, z): continue
+                    if c_["name"] not in DUG:
+                        own = clear[c].get(n) or ((roof[c].get(n) or (0, 0))[1] or (0, 1))
+                        if not (own == c_["name"] or own == (c_["name"], 0)) or solid[c_["name"]](x, v) <= .5: continue
+                    inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), reach, strong])
                 continue
             # one that is part of a building stands by its walls: over a smaller yard
             row = [round(x, 4), round((y - z * lean["rise"]) * lean["cos"], 4), round(reach * (.7 if indoors else 1), 1), round(strong * (.6 if indoors else 1), 2)]
