@@ -51,7 +51,7 @@ land outside every zone (`playable.py`, from the addon's ZoneMasks), where the g
 | mists.py | where mist, ash and plague haze lie over the world, in the low ground by the land's own heights, and the pattern mist and clouds are made of: how much a zone has is set by hand in it, a line a zone, the shapes are the game's. webworld.py runs it |
 | places.py | the towns and places the site names on the relief, from the game's world map marks (AreaPOI) and flight masters (TaxiNodes). webworld.py runs it |
 | fleet.py | the boats and zeppelins of the site's map: their courses and their pictures in 32 headings, from what Smooth Map Assets' scripts make (#295). Run by hand, again after a webworld.py that emptied relief-live |
-| flyers.py | the gryphons, wyverns, hippogryphs and bats on the site's map: the game's own flight paths, with where a roof or a hill hides them, and each creature as it flaps and glides, point by point, for the graphics card to draw. `python flyers.py TAXI relief-heights.webp relief.json relief-live/flyers`, with TaxiNodes, TaxiPath and TaxiPathNode.csv from wago.tools in TAXI and RELIEF_EXPORT set. Run by hand, as fleet.py is |
+| flyers.py | the gryphons, wyverns, hippogryphs and bats on the site's map: the game's own flight paths, with where a roof or a hill hides them, and each creature as it flaps and glides, point by point, for the graphics card to draw; and Onyxia, round and round her lair (`ROUNDS`, a path of ours). `python flyers.py TAXI relief-heights.webp relief.json relief-live/flyers`, with TaxiNodes, TaxiPath and TaxiPathNode.csv from wago.tools in TAXI and RELIEF_EXPORT set. Run by hand, as fleet.py is |
 
 Render a piece of the map (Blender 4 or newer, Python with numpy and Pillow):
 

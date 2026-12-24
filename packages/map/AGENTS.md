@@ -43,7 +43,8 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   game's flight paths: its creatures in WebGL 2, on a canvas over the
   boats', at every frame while the map rests (the sea is drawn half as
   often). They go by a timetable of ours, and by `scripts/relief/flyers.py`
-  go behind roofs and hills. The Ships and flights switch is theirs too
+  go behind roofs and hills. Onyxia flies round her lair the same way
+  (`rounds.json`). The Ships and flights switch is theirs too
 - `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
   timetable of ours, as the game tells nobody where one is, with
   what a page says of them (`stage.fleet.at`). The signs where they stop are
