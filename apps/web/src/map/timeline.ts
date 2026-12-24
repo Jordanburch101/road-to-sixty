@@ -262,7 +262,7 @@ async function start() {
     // A port's sign first, then a character, then a boat.
     const near: { who: ReturnType<typeof crowd.nearest> } = { who: null };
     const nobody = () => pointer !== null && !(near.who = crowd.nearest(pointer.x, pointer.y));
-    const port = stage.switches.fleet ? stage.fleet.at(pointer?.x, pointer?.y, nobody) : (nobody(), null), found = near.who;
+    const port = pointer && stage.switches.fleet ? stage.fleet.at(pointer.x, pointer.y, nobody) : (nobody(), null), found = near.who;
     if (!found && !port) return hideTip();
     const { x, y, r } = (port ?? found)!;
     if (port) {

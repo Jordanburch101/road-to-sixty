@@ -16,7 +16,6 @@ const WAKE = { ship: 2, elf: 2.2, zeppelin: 0 };          // how many times as w
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
 const SAME = 260;                       // units within which stops are one place
 const SIGN = 28;                        // pixels
-const DOT = 11;                         // pixels between the dots of a course
 
 type Kind = keyof typeof WIDE;
 type Side = "alliance" | "horde" | "neutral";
@@ -108,11 +107,10 @@ export type Found = { x: number; y: number; r: number; title: string; lines: str
 // The page: its middle in units, how many a pixel covers, and its size.
 type Sight = { x: number; y: number; per: number; width: number; height: number };
 
-// again: something has come, or what is pointed at has changed, and all is to be drawn anew.
+// again: something has come, and all is to be drawn anew.
 export function createFleet(folder: string, unit: number, again: () => void) {
   const pictures = createPictures(48, again), still = matchMedia("(prefers-reduced-motion: reduce)");
   let routes: Route[] = [], places: Place[] = [], asked = false, sight: Sight | null = null;
-  let lit: Route[] = [];                // whose courses show
   const went = new Map<Place, number>();
   const opened = Date.now() / 1000, now = () => (still.matches ? opened : Date.now() / 1000) % 1000000;
   const strength = (per: number) => Math.min(1, Math.max(0, (SHOWS[1]! - per) / (SHOWS[1]! - SHOWS[0]!)));
@@ -149,28 +147,6 @@ export function createFleet(folder: string, unit: number, again: () => void) {
     pen.drawImage(from, (turn % ACROSS) * side, Math.floor(turn / ACROSS) * side, side, side, x - size / 2, y - size / 2, size, size);
   }
 
-  // The course of what is pointed at, as dots, on the boats' canvas and under them.
-  function course(pen: CanvasRenderingContext2D, r: Route, x0: number, y0: number, k: number, dpr: number, w: number, h: number) {
-    const step = DOT * dpr, wide = 2 * dpr;
-    pen.fillStyle = r.kind === "zeppelin" ? "#ff9e5c" : "#ffeda8";
-    pen.strokeStyle = "rgb(10 20 30 / 0.55)";
-    pen.lineWidth = dpr;
-    pen.beginPath();
-    let left = 0;
-    for (let i = 1; i < r.points.length; i++) {
-      const [xa, ya] = r.points[i - 1]!, [xb, yb] = r.points[i]!, long = Math.hypot(xb - xa, yb - ya) * k;
-      for (; left <= long && long > 0; left += step) {
-        const x = (xa + ((xb - xa) * left) / long - x0) * k, y = (ya + ((yb - ya) * left) / long - y0) * k;
-        if (x < -wide || y < -wide || x > w + wide || y > h + wide) continue;
-        pen.moveTo(x + wide, y);
-        pen.arc(x, y, wide, 0, Math.PI * 2);
-      }
-      left -= long;
-    }
-    pen.stroke();
-    pen.fill();
-  }
-
   return {
     // The boats and zeppelins, on a canvas whose left top corner is at x0, y0, with k of its pixels a unit and dpr one of the page's.
     // False when there are none in it, and nothing was drawn.
@@ -181,13 +157,11 @@ export function createFleet(folder: string, unit: number, again: () => void) {
         const at = whereabouts(r, time), { x, y, turn } = along(r, at.far), size = sizeOf(r, per) * dpr, left = (x - x0) * k, top = (y - y0) * k;
         return left > -size * 2 && top > -size * 2 && left < w + size * 2 && top < h + size * 2 ? [{ r, i, at, turn, size, left, top }] : [];
       });
-      if (seen.length === 0 && lit.length === 0) return false;
+      if (seen.length === 0) return false;
       const pen = canvas.getContext("2d")!;
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
       else pen.clearRect(0, 0, w, h);
       pen.imageSmoothingQuality = "high";
-      pen.globalAlpha = shown * 0.9;
-      for (const r of lit) course(pen, r, x0, y0, k, dpr, w, h);
       for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(a.r.kind === "zeppelin") - Number(b.r.kind === "zeppelin"))) {
         const flies = r.kind === "zeppelin", foam = flies ? null : sheet("wake");
         if (foam) {
@@ -228,16 +202,14 @@ export function createFleet(folder: string, unit: number, again: () => void) {
       if (strength(at.per) === 0) return [];
       return places.map((p) => ({ x: (p.x - at.x) / at.per + at.width / 2, y: (p.y - at.y) / at.per + at.height / 2, r: SIGN / 2 }));
     },
-    // What is at a place of the page: a stop's sign, or else a boat if boats() lets it be. Its course shows until this is
-    // asked of another place, or of none.
-    at(px = -1e4, py = -1e4, boats = () => true): Found | null {
-      let found: Found | null = null, of: Route[] = [];
+    // What is at a place of the page: a stop's sign, or else a boat if boats() lets it be.
+    at(px: number, py: number, boats = () => true): Found | null {
+      let found: Found | null = null;
       if (sight && strength(sight.per) > 0.3) {
         const { x, y, per, width, height } = sight, to = (a: number, b: number): [number, number] => [(a - x) / per + width / 2, (b - y) / per + height / 2];
         const place = places.find((p) => Math.hypot(to(p.x, p.y)[0] - px, to(p.x, p.y)[1] - py) < SIGN / 2 + 2);
         if (place) {
           const [a, b] = to(place.x, place.y);
-          of = place.stops.map((s) => s.route);
           found = { x: a, y: b, r: SIGN / 2, title: place.name, lines: [...waysFrom(place), "Click to go to the other end"], sign: true, go: () => {
             // (from a place with several, to each in turn)
             const n = went.get(place) ?? 0, { route, stop } = place.stops[n % place.stops.length]!;
@@ -249,14 +221,9 @@ export function createFleet(folder: string, unit: number, again: () => void) {
         } else if (boats()) for (const r of routes) {
           const is = whereabouts(r, now()), here = along(r, is.far), [a, b] = to(here.x, here.y), size = sizeOf(r, per);
           if (Math.abs(a - px) > size * 0.3 || Math.abs(b - py) > size * 0.2) continue;
-          of = [r];
           found = { x: a, y: b, r: size * 0.25, title: goes(r), lines: [is.at === null ? `On its way to ${r.names[is.to]}` : `At ${r.names[is.at]}, next to ${r.names[is.to]}`, "Its real course, but not its real place just now"], sign: false };
           break;
         }
-      }
-      if (of.length !== lit.length || of.some((r, i) => r !== lit[i])) {
-        lit = of;
-        again();
       }
       return found;
     },
