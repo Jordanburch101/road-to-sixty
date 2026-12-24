@@ -58,7 +58,8 @@ export function lightFrom(hour: number): [number, number, number] {
 // How much of the morning's mist there is.
 export const dawnAt = (hour: number) => Math.max(0, 1 - Math.abs(hour - 6.5) / 2.5);
 
-type Light = [x: number, y: number, reach: number, strength: number];
+// A last 0 is a light whose flame is out of sight: what comes out by a door, from under a roof.
+type Light = [x: number, y: number, reach: number, strength: number, flame?: 0];
 export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]> };
 export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
 
@@ -208,7 +209,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   let all: Set | null = null, smokes: Batch | null = null, ready = 0;
   // Those that show as a place opens, and those on the ground that opens with it, which go out.
   const inside = new Map<string, Set>(), gone = new Map<string, Set>();
-  const set = (rows: [string, ...Light][]): Set => ({ pools: under.batch(packed(rows)), flames: over.batch(packed(rows)) });
+  const set = (rows: [string, ...Light][]): Set => ({ pools: under.batch(packed(rows)), flames: over.batch(packed(rows.filter((r) => r[5] !== 0))) });
 
   // The mists' own canvas, over the shade and under the lamps.
   const clouded = air?.program(SHADE_V, MISTS), corner = air?.gl.createVertexArray();
@@ -292,7 +293,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     pictures[name] = { texture, size: [image.width, image.height] };
   }
   async function load() {
-    const [lights] = await Promise.all([fetch(`${folder}/lights.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
+    const [lights] = await Promise.all([fetch(`${folder}/lamps.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
     const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], ...kinds } = lights;
     all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
     for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
