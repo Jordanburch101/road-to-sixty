@@ -17,6 +17,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night, the open city |
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
+| Fleet.lua | the boats and zeppelins on their courses, an icon at each place they stop, their tooltips; a click leads to the other end |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
@@ -61,6 +62,13 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   in over them, or what is under them would show through halfway.
 - Patterns keep their size on the screen (`Sky.Octaves`), or they shimmer
   from far off and show as squares close by.
+- Boats and zeppelins keep to the game's own courses and speed, but to a
+  timetable of ours: the client doesn't tell where they are, and the tooltip
+  says so. Titanview, which gave the idea, allows no copying: its code, art
+  and data stay out of here.
+- New land and the rest of the view's work don't go into one frame
+  (`Apply`'s `late`), nor are the twelve courses made in one: either was a
+  hitch the test bed's `smooth` and `fleet` caught.
 - Jordan's taste (from the website's map): mist pale and thin, clouds very
   light, no rain or snow, changes of light always gradual.
 
@@ -68,7 +76,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 
 ```
 luajit tests/sky_test.lua               # from here
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; and `run fleet` for the boats
 ```
 
 `run addons` and `run routes` (with the game's own HandyNotes, QuestieDB and

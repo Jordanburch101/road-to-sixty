@@ -1,6 +1,6 @@
 """What makes the map live, for Smooth Map: water, mist and the night's lights, as textures beside the map's own.
 
-  python scripts/living.py <live folder> [waves] [water] [surf] [lava] [molten] [covers] [mist] [slopes] [whirl] [night]
+  python scripts/living.py <live folder> [waves] [water] [surf] [lava] [molten] [covers] [mist] [slopes] [fleet] [whirl] [night]
 
 <live folder> is the website's (apps/web/public/map/relief-live), whose data this is made from. An addon can't have shaders,
 so each part is baked and then moved, blended and masked by the game:
@@ -16,6 +16,8 @@ so each part is baked and then moved, blended and masked by the game:
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
   slopes Living/slopes/<east, west, north, south, steep>.blp: how much the ground faces each way, over the whole picture
+  fleet  Living/fleet/<ship, elf, zeppelin>.blp: each in 32 headings; and dock_<boat, zeppelin>, the piers' icons.
+         fleet.py (their courses) and fleet_render.py (their pictures) come first
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
   night  Living/night/<level>/<col>_<row>.blp, and Living/night/open/<city>/...: the land as its lamps, fires and lava light it,
@@ -365,6 +367,22 @@ def whirl(folder):
     print(f"whirl: {size / 1e6:.1f} MB")
 
 
+# Boats and zeppelins --------------------------------------------------------------------------------------------------
+
+def fleet(folder):
+    """fleet_render.py's pictures (build/fleet/<kind>_<heading>.png) as one sheet for each kind, eight across and four
+    down from heading 0, east, round to the north; and a zeppelin's shadow, which is any one's."""
+    size = 0
+    for kind in ("ship", "elf", "zeppelin"):
+        sheet = Image.new("RGBA", (1024, 512))
+        for n in range(32):
+            sheet.paste(Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBA").resize((128, 128), Image.LANCZOS), (n % 8 * 128, n // 8 * 128))
+        size += write(LIVING / "fleet" / f"{kind}.blp", blp.encode_cover(np.asarray(sheet)))
+    for name in ("boat", "zeppelin"):
+        size += write(LIVING / "fleet" / f"dock_{name}.blp", blp.encode_cover(np.asarray(Image.open(BUILD / "fleet" / f"dock_{name}.png").convert("RGBA"))))
+    print(f"fleet: {size / 1e6:.1f} MB")
+
+
 # Night ----------------------------------------------------------------------------------------------------------------
 
 def lights_of(folder):
@@ -510,6 +528,10 @@ def table():
     lines += [f"    surf = {{ phases = {sea.PHASES}, cell = {sea.CELL}, rim = {sea.RIM},"]
     for level, rows in read("surf").items():
         lines += [f"        [{level}] = {{ upto = {SURF[int(level)][1]}, spacing = {SURF[int(level)][0]}, levels = {{"] + grids({level: rows}, "            ") + ["        } },"]
+    # The boats' and zeppelins' courses (fleet.py): by the game's own number, its stops as which point, and points "x,y;x,y;..."
+    lines += ["    },", "    fleet = {"]
+    for path, one in read("fleet").items():
+        lines.append(f'        [{path}] = {{ boat = {str(one["boat"]).lower()}, stops = {{ {", ".join(str(n + 1) for n in one["stops"])} }}, points = "{";".join(f"{x},{y}" for x, y in one["points"])}" }},')
     lines += ["    },", "    whirl = { "+ ", ".join(f"{shot} = {{ {w * k / 2:g}, {h * k / 2:g} }}" for shot, (w, h, k, _) in SHOTS.items()) + " },"]
     for name, rows in read("lava").items():
         lines += [f"    {name} = {{"] + grids({6: rows}, "        ") + ["    },"]
@@ -528,9 +550,9 @@ def table():
 
 if __name__ == "__main__":
     slow_down()
-    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "surf", "lava", "molten", "covers", "mist", "slopes", "whirl", "night"]
+    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "surf", "lava", "molten", "covers", "mist", "slopes", "fleet", "whirl", "night"]
     for step in steps:
         started = time.time()
-        {"waves": waves, "water": lambda: water(source), "surf": lambda: surf(source), "lava": lambda: lava(source), "molten": lambda: molten(source), "covers": covers, "mist": lambda: mist(source), "slopes": lambda: slopes(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
+        {"waves": waves, "water": lambda: water(source), "surf": lambda: surf(source), "lava": lambda: lava(source), "molten": lambda: molten(source), "covers": covers, "mist": lambda: mist(source), "slopes": lambda: slopes(source), "fleet": lambda: fleet(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
         print(f"  {step}: {time.time() - started:.0f} s", flush=True)
     table()

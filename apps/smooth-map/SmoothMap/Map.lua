@@ -131,6 +131,7 @@ local function Unscale()
     if math.abs(canvas:GetScale() - scale) > 0.0001 then canvas:SetScale(scale) end
 end
 
+local late = 3                  -- for how many frames what lives on the land has waited to be put where the view is now
 local function Apply()
     Unscale()
     local w, h = canvas:GetSize()
@@ -145,8 +146,11 @@ local function Apply()
     content:ClearAllPoints()
     content:SetPoint("TOPLEFT", canvas, "TOPLEFT", -x1, y1)
     local perPixel = PerPixel()
+    local began = debugprofilestop()
     ns.Ground:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
-    ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
+    -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
+    late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
+    if late == 0 then ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel) end
     -- The largest zones first, and none over another's name.
     local taken = {}
     for _, n in ipairs(names) do
@@ -279,7 +283,7 @@ local function Step(_, elapsed)
             view.x, view.y, view.zoom, fly = fly[1], fly[2], fly[3], nil
         end
     end
-    if ns.Living:Step(elapsed) or moved or resized then
+    if ns.Living:Step(elapsed) or moved or resized or late > 0 then
         resized = nil
         Apply()
     end
@@ -331,6 +335,11 @@ function Map:FindMe()
     local x, y = Character()
     if not x then return ns.Print("The map has no place for where you are.") end
     drag, glide, zoomTo, fly = nil, nil, nil, { x, y, math.max(view.zoom, 0.6) }
+end
+
+-- To a place on the picture, no further off than a zone is looked at from.
+function Map:GoTo(x, y)
+    drag, glide, zoomTo, fly = nil, nil, nil, { x, y, Clamp(view.zoom, 0.12, 0.6) }
 end
 
 function Map:Refresh()
@@ -432,7 +441,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map = Map                -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet = Map, ns.Fleet        -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -442,7 +451,7 @@ local function Create()
     content = CreateFrame("Frame", nil, canvas)
     content:SetSize(ns.Relief.width, ns.Relief.height)
     content:SetPoint("TOPLEFT")
-    for i, name in ipairs({ "land", "water", "city", "air" }) do
+    for i, name in ipairs({ "land", "water", "city", "boats", "air", "sky" }) do
         local layer = CreateFrame("Frame", nil, content)
         layer:SetAllPoints()
         layer:SetFrameLevel(canvas:GetFrameLevel() + 1 + i)
@@ -463,6 +472,10 @@ local function Create()
 
     ns.Ground:Create(layers.land, layers.city)
     ns.Living:Create(layers.water, layers.air)
+    local stops = CreateFrame("Frame", nil, canvas)
+    stops:SetAllPoints()
+    stops:SetFrameLevel(canvas:GetFrameLevel() + 14)
+    ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
     CreateNames()
     ns.Markers:Create(world, canvas, content)
 

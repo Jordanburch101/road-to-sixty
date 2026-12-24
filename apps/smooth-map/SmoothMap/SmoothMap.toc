@@ -14,6 +14,7 @@ Ground.lua
 Whirl.lua
 Flames.lua
 Living.lua
+Fleet.lua
 Markers.lua
 Map.lua
 Settings.lua

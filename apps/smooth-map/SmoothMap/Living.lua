@@ -495,6 +495,7 @@ function Living:Update(...)
     air:Update(...)
     ns.Whirl:Update(...)
     ns.Flames:Update(...)
+    ns.Fleet:Update(...)
 end
 
 -- Every frame the map is shown. True when the view has to be drawn again.
@@ -531,6 +532,7 @@ function Living:Step(elapsed)
     molten:Draw(now)
     air:Draw(now, light[1], light[2], light[3], light[5], light[4], light[4] * deep)
     ns.Whirl:Draw(now, elapsed, light[1], light[2], light[3])
+    ns.Fleet:Draw(now, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
     return ns.Flames:Again() or again
 end

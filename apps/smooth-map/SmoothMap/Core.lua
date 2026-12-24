@@ -15,12 +15,13 @@ local _, ns = ...
 --              them, 0 to 1
 --   night      how dark the night is, 0 to 1
 --   names      zones' names shown
+--   fleet      the boats and zeppelins shown, and where they stop
 --   look       LOOK: which looks those strengths were chosen for
 
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

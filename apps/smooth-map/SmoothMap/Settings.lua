@@ -15,6 +15,8 @@ local SLIDERS = {
     { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "Sun and moon on slopes", "slopes" }, { "How dark nights are", "night" },
 }
 
+local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" } }
+
 local function Button(text, width, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     button:SetSize(width, 22)
@@ -54,7 +56,7 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 536)
+    panel:SetSize(250, 562)
     panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, 32)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)
@@ -87,17 +89,20 @@ local function CreatePanel(parent, canvas)
         Slider(-168 - (i - 1) * 42, 1, 0.05, function() return ns.db[s[2]] end, function(v) ns.db[s[2]] = v end,
             function(v) return ("%s: %s"):format(s[1], v == 0 and "off" or ("%d%%"):format(v * 100 + 0.5)) end)
     end
-    local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    check:SetSize(26, 26)
-    check:SetPoint("TOPLEFT", 12, -466)
-    local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-    label:SetText("Zones' names")
-    check:SetScript("OnClick", function(self)
-        ns.db.names = self:GetChecked() and true or false
-        ns.Map:Refresh()
-    end)
-    parts[#parts + 1] = function() check:SetChecked(ns.db.names) end
+    for i, c in ipairs(CHECKS) do
+        local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+        check:SetSize(26, 26)
+        check:SetPoint("TOPLEFT", 12, -466 - (i - 1) * 26)
+        local label = check:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        label:SetPoint("LEFT", check, "RIGHT", 4, 0)
+        label:SetText(c[1])
+        check:SetHitRectInsets(0, -4 - label:GetStringWidth(), 0, 0)      -- (a click on the words counts too)
+        check:SetScript("OnClick", function(self)
+            ns.db[c[2]] = self:GetChecked() and true or false
+            ns.Map:Refresh()
+        end)
+        parts[#parts + 1] = function() check:SetChecked(ns.db[c[2]]) end
+    end
     Button("Defaults", 90, function()
         for key, value in pairs(ns.defaults) do ns.db[key] = value end
         Settings:Refresh()
