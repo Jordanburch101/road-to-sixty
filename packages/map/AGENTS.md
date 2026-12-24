@@ -61,6 +61,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - The ground leans, so a place's spot depends on its height: `toGrid` gives
   it, `toFlat` the spot seen from straight above. Place nothing on the map
   any other way.
+- Stormwind and Orgrimmar stand on floors of their own, some 40 yards over the
+  land: `streets.json` has their heights, laid over the land's when it loads,
+  and no floor under a street counts as under the land.
 - A journey has no heights, so `under.ts` works out where a road ran under
   the land (through Blackrock Mountain, in Ironforge, down a mine) from the
   floors the game's buildings have there. It is drawn at that depth,

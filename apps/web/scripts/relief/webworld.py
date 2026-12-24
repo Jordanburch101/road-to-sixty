@@ -92,6 +92,7 @@ if __name__ == "__main__":
     shutil.copytree(pack / "cities", live / "cities", dirs_exist_ok=True); shutil.copy2(pack / "cities.json", live / "cities.json")
     subprocess.run([sys.executable, str(Path(__file__).with_name("lights.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live / "lights.json")], check=True)
     subprocess.run([sys.executable, str(Path(__file__).with_name("floors.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live / "floors.bin")], check=True)
+    subprocess.run([sys.executable, str(Path(__file__).with_name("streets.py")), str(out / "relief.json"), str(live / "streets.json")], check=True)
     subprocess.run([sys.executable, str(Path(__file__).with_name("mists.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live)], check=True)
     # the game's own lettering (Friz Quadrata), for the names
     (out / "fonts").mkdir(exist_ok=True); (out / "fonts" / "frizqt.ttf").write_bytes(adt.tiles.casc(615960))
