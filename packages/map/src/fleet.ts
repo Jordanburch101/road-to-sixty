@@ -135,8 +135,9 @@ export function stirs(r: Route, seconds: number, size: number): Stirs {
   const ground = (p: { x: number; y: number }) => [(p.x - x) * YARD, ((p.y - y) * YARD) / LEAN] as const;
   const was = ground(back(150)), lies = is.at !== null;
   // (it gathers way over some seconds, and what it stirred up dies down after it has stopped)
+  const last = is.at === null ? 0 : r.far[r.stops[(is.at + r.stops.length - 1) % r.stops.length]!]!, leg = (is.far - last + long) % long || long;      // (all the way it has come to where it lies)
   const going = lies ? Math.exp(-is.since / 4) : 1 - Math.exp(-is.since / 3);
-  return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: (lies ? 400 : 20 + (is.since * SPEED) / size) };
+  return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: 20 + (lies ? leg : is.since * SPEED) / size };
 }
 
 const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : "Boat");
