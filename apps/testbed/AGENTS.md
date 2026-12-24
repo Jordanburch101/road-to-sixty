@@ -29,6 +29,12 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - A rule goes into `Rules.lua` only when it was seen in game, and gets a
   row in `Checks.lua` and `client.json`. `checks` must pass before a
   scenario's result means anything.
+- The simulator's 0.1.42 draws a `Line` without its frame's scale or
+  clipping, so the journey's path lies in the wrong place in its pictures
+  (`run lines` shows it: six lines, the third to fifth cut short). With a
+  build that has it right, set `TESTBED_SIM` to its folder.
+- It is made for one build of the game. The installed game's own enums are
+  added to it at each run (`Enums.lua`, never committed).
 - After a game patch: `setup`, then `checks`, then `/rtschecks` in game and
   compare.
 - The simulator stops a frame's handler after 200 ms, by its own guess at
