@@ -13,16 +13,18 @@ const SPEED = 30, STOP = 60;            // yards a second, and seconds at a pier
 const TURNS = 32, ACROSS = 8, SMALL = 128, FOAM = 256;    // headings, how many side by side on a sheet, and its pixels for each
 // From the game's models (fleet_render.py says them): the yards each picture is wide, and where its middle is from the
 // model's own, which is what goes along the course: forward of it by -x, to its right by y, and up.
-const WIDE = { ship: 150.56, elf: 135.57, zeppelin: 93.41 };
-const MIDDLE = { ship: [-7.07, 0.62, 26.01], elf: [-1.11, -3.94, 24.03], zeppelin: [-7.65, -7.78, 1.24] };
+const WIDE = { ship: 150.56, elf: 135.57, zeppelin: 93.41, skyblue: 105.24, skywhite: 105.24 };
+const MIDDLE = { ship: [-7.07, 0.62, 26.01], elf: [-1.11, -3.94, 24.03], zeppelin: [-7.65, -7.78, 1.24], skyblue: [-4.1, 0, 14.82], skywhite: [-4.1, 0, 14.82] };
 const LEAST = 0.4;                      // pixels of the page a yard of them is at least: from far off they are over their true size
-const WAKE = { ship: 2, elf: 2.2, zeppelin: 0 };          // how many times as wide the wake's picture is
+const WAKE = { ship: 2, elf: 2.2, zeppelin: 0, skyblue: 0, skywhite: 0 };          // how many times as wide the wake's picture is
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
 const STEP = 15, SWING = 3;             // yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
 const ROUNDS = 24;                      // yards to each side by which a corner of its course is rounded off
 const FADES = 260;                      // milliseconds one heading's picture takes to pass into the next's
 
 type Kind = keyof typeof WIDE;
+// What goes through the air: the goblins' zeppelins, and the skyships of Zephras Isle, with blue sails or white.
+const flying = (kind: Kind) => kind === "zeppelin" || kind === "skyblue" || kind === "skywhite";
 // By the game's number for each path: what goes there, and its stops in order.
 const ROUTES: Record<number, [Kind, ...string[]]> = {
   241: ["ship", "Ratchet", "Booty Bay"],
@@ -35,8 +37,8 @@ const ROUTES: Record<number, [Kind, ...string[]]> = {
   285: ["zeppelin", "Grom'gol", "Orgrimmar"],
   301: ["zeppelin", "Grom'gol", "Undercity"],
   302: ["zeppelin", "Orgrimmar", "Undercity"],
-  11398: ["zeppelin", "Dalaran", "Valanaar Skydocks"],
-  11457: ["zeppelin", "Thunder Bluff", "Valanaar"],
+  11398: ["skyblue", "Dalaran", "Valanaar Skydocks"],
+  11457: ["skywhite", "Thunder Bluff", "Valanaar"],
 };
 
 // The file: by path, its stops (which of the points) and its points, in the picture's units.
@@ -143,9 +145,9 @@ export function stirs(r: Route, seconds: number, size: number): Stirs {
 
 // The light its lamps throw round it by night, for night.ts: what kind, how far in yards, how strong, and how far under its
 // picture's middle (in parts of that): a zeppelin's hang on its gondola, under the balloon.
-const LAMPS: Record<Kind, [string, number, number, number]> = { ship: ["lamp", 62, 0.5, 0.08], elf: ["moon", 58, 0.42, 0.08], zeppelin: ["lamp", 42, 0.34, 0.16] };
+const LAMPS: Record<Kind, [string, number, number, number]> = { ship: ["lamp", 62, 0.5, 0.08], elf: ["moon", 58, 0.42, 0.08], zeppelin: ["lamp", 42, 0.34, 0.16], skyblue: ["moon", 44, 0.36, 0.05], skywhite: ["moon", 44, 0.36, 0.05] };
 
-const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : "Boat");
+const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : flying(r.kind) ? "Skyship" : "Boat");
 // What is under the pointer: where on the page, how large, and what to say of it.
 export type Found = { x: number; y: number; r: number; title: string; lines: string[] };
 // The page: its middle in units, how many a pixel covers, and its size.
@@ -169,7 +171,7 @@ export function createFleet(folder: string, again: () => void) {
     }
     return routes.length > 0;
   }
-  const sheet = (name: string, load = true) => pictures.get(`${folder}/fleet/${name}.webp`, load);
+  const sheet = (name: string, load = true) => pictures.get(`${folder}/fleet/${name}.webp${name.startsWith("elf") ? "?sail" : ""}`, load);        // (its sail was drawn anew)
   // A picture all in black, for a shadow, made once.
   const blacks = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
   function black(of: HTMLCanvasElement) {
@@ -225,8 +227,8 @@ export function createFleet(folder: string, again: () => void) {
         return pen;
       };
       const pen = clean(canvas), glow = dark > 0 ? clean(lit) : null;
-      for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(a.r.kind === "zeppelin") - Number(b.r.kind === "zeppelin"))) {
-        const flies = r.kind === "zeppelin", foam = flies || stirred ? null : sheet("wake");
+      for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(flying(a.r.kind)) - Number(flying(b.r.kind)))) {
+        const flies = flying(r.kind), foam = flies || stirred ? null : sheet("wake");
         if (foam) {
           // (it comes as the boat gets under way, and dies down at the pier)
           pen.globalAlpha = shown * 0.8 * (at.at === null ? 1 - Math.exp(-0.7 * at.since) : Math.exp(-0.7 * at.since));
@@ -267,7 +269,7 @@ export function createFleet(folder: string, again: () => void) {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return [];
       const size = Math.max(1, LEAST * per * YARD), room = (420 * size) / YARD, time = now();
-      return routes.filter((r) => r.kind !== "zeppelin").map((r) => stirs(r, time, size))
+      return routes.filter((r) => !flying(r.kind)).map((r) => stirs(r, time, size))
         .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room)
         .map((b) => ({ ...b, going: b.going * shown }));
     },
