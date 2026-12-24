@@ -118,4 +118,8 @@ Seen only in the test bed so far. To check in game: repeating textures under
 a mask (DXT5), a picture faded into its next without a flicker (the sea,
 the Maelstrom's 2048 px ones above all), speed with Questie's icons over a continent, opening the map and
 clicking pins in combat, whether anything is reported blocked, quest areas'
-place (`QuestBlobPinTemplate`), and the group's dots.
+place (`QuestBlobPinTemplate`), the group's dots, and what the
+speed work could break: a flash of sea or coarse land as a drag begins
+(`Ground:Rest`), the street lamps by night (frames and a mask of their own),
+straight edges where water, lava or mist stops, and ships far off moving in
+small steps.
