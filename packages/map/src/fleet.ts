@@ -157,7 +157,7 @@ export function createFleet(folder: string, again: () => void) {
   function ready(): boolean {
     if (!asked) {
       asked = true;
-      void fetch(`${folder}/fleet/courses.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((courses: Courses) => {
+      void fetch(`${folder}/fleet/courses.json?storm`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((courses: Courses) => {
         routes = readCourses(courses);
         again();
       }).catch((e) => console.warn("The boats did not load:", e));
