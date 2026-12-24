@@ -173,7 +173,7 @@ export function createNames(world: World, base: string) {
   };
 
   return {
-    // Under the roads.
+    // The lands' and seas', over the roads.
     wide(ctx: CanvasRenderingContext2D, stage: Stage) {
       dark = stage.dark;
       const zoom = stage.zoom, strength = 1 - ramp(zoom, LAND_OUT[0], LAND_OUT[1]);
@@ -193,7 +193,7 @@ export function createNames(world: World, base: string) {
       }
       end(ctx);
     },
-    // Over them. True while one is still on its way, so there is more to draw.
+    // The zones' and towns', over those. True while one is still on its way, so there is more to draw.
     near(ctx: CanvasRenderingContext2D, stage: Stage, show: { lands?: boolean; towns?: boolean }, spots: Spot[]): boolean {
       gliding = false;
       taken = [];
