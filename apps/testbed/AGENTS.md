@@ -33,6 +33,9 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
   clipping, so the journey's path lies in the wrong place in its pictures
   (`run lines` shows it: six lines, the third to fifth cut short). With a
   build that has it right, set `TESTBED_SIM` to its folder.
+- In its window (`open`) 0.1.42 also draws all artwork too dark, though not
+  lines or text: its shader (`modulate_texture` in `quad.wgsl`) leaves the
+  art in linear light when the window doesn't encode it. Its pictures are right.
 - It is made for one build of the game. The installed game's own enums are
   added to it at each run (`Enums.lua`, never committed).
 - After a game patch: `setup`, then `checks`, then `/rtschecks` in game and
@@ -40,6 +43,11 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - The simulator stops a frame's handler after 200 ms, by its own guess at
   the client's limit and in a slower Lua. What `Drive` calls isn't stopped,
   but is said when it is slow.
+- `open` is for using the addon by hand: the scenario plays, then the mouse
+  is yours. There (`Testbed.byHand`) the addon's own heavy handlers go
+  through a timer, a frame late, so that 200 ms limit doesn't cut them;
+  a scenario under `run` keeps it. Window messages sent to it do nothing:
+  a test of it by script has to move the real mouse.
 - `print` goes to the chat window. `Testbed.Say(kind, ...)` reaches the
   terminal. The last run's whole log is `last.log` in the test bed's folder.
 

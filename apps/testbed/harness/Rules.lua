@@ -61,6 +61,34 @@ function ReloadUI(...)
     return Reload(...)
 end
 
+-- By hand only (testbed.ts open): the simulator stops a frame's handler after 200 ms, by its guess at the client's limit
+-- and in a slower Lua, which left the map half drawn and stuck. What a timer calls isn't stopped, so the tested
+-- addon's heavy handlers go through one, a frame late. A scenario's run keeps the limit.
+if Testbed.byHand then
+    local LATER = { OnUpdate = true, OnClick = true, OnMouseDown = true, OnMouseUp = true, OnMouseWheel = true, OnDragStart = true, OnDragStop = true }
+    local own = "AddOns/" .. Testbed.addon .. "/"
+    local function Later(Set)
+        return function(self, script, fn)
+            if not (LATER[script] and type(fn) == "function") then return Set(self, script, fn) end
+            return Set(self, script, function(frame, ...)
+                local n, args = select("#", ...), { ... }
+                C_Timer.After(0, function()
+                    if frame:IsVisible() then fn(frame, unpack(args, 1, n)) end
+                end)
+            end)
+        end
+    end
+    -- On the addon's own frames alone: Blizzard's code breaks when a method all frames share is another.
+    local Create = CreateFrame
+    function CreateFrame(...)
+        local frame = Create(...)
+        if debugstack(2, 1, 0):find(own, 1, true) then
+            frame.SetScript, frame.HookScript = Later(frame.SetScript), Later(frame.HookScript)
+        end
+        return frame
+    end
+end
+
 -- SetTexture says true for a file that isn't there; the client draws it black. Said here, as a picture may not show it.
 do
     local texture = UIParent:CreateTexture()

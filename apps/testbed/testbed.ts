@@ -78,9 +78,10 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
   await cp(join(HERE, "scenarios", `${scenario}.lua`), join(own, "Scenario.lua"));
   const text = await Bun.file(join(own, "Scenario.lua")).text();
   await writeFile(join(own, "Scenario.lua"), text.replace(/^return function/m, "Testbed.Scenario = function"));
-  await writeFile(join(own, "Run.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.World.Stand(0, -8914, -133, 0)\nTestbed.Drive.Start(${JSON.stringify(scenario)}, Testbed.Scenario)\n`);
+  await writeFile(join(own, "Mode.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.byHand = ${command === "open"}\n`);
+  await writeFile(join(own, "Run.lua"), `Testbed.World.Stand(0, -8914, -133, 0)\nTestbed.Drive.Start(${JSON.stringify(scenario)}, Testbed.Scenario)\n`);
   await writeFile(join(own, "Enums.lua"), await enums());
-  await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Enums", "Maps", "World", "Rules", "Drive", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
+  await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Mode", "Enums", "Maps", "World", "Rules", "Drive", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
   for (const from of [join(HERE, "RoadToSixty_Checks"), ...wanted]) {
     if (!(await Bun.file(join(from, `${basename(from)}.toc`)).exists())) throw new Error(`${from} is not an addon's folder`);
     await symlink(from, join(folder, basename(from)), "junction");
@@ -94,11 +95,14 @@ async function sim(scenario: string, args: string[]): Promise<Result> {
   await rm(wtf, { recursive: true, force: true });
   await mkdir(wtf, { recursive: true });
   // --no-saved-vars: it would read the real character's from the game's folder, which name other players.
+  // Its log goes to files, so it can be read while its window is still open.
+  const logs = [join(HOME, "last.log"), join(HOME, "last-out.log")] as const;
+  for (const log of logs) await writeFile(log, "");
   const run = Bun.spawn([join(BIN, "wow-sim.exe"), "--allow-ui-version-mismatch", "--no-saved-vars", "--addons-path", folder, "--session-wtf-path", wtf, ...args], {
-    stdout: "pipe", stderr: "pipe", env: { ...process.env, WOW_SIM_NO_SOUND: "1" },
+    stdout: Bun.file(logs[1]), stderr: Bun.file(logs[0]), env: { ...process.env, WOW_SIM_NO_SOUND: "1" },
   });
-  const [out, err] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text()]), all = `${out}\n${err}`;
-  await Bun.write(join(HOME, "last.log"), all);
+  for (const signal of ["SIGINT", "SIGTERM", "SIGBREAK"] as const) process.on(signal, () => (run.kill(), process.exit(1)));
+  const exit = await run.exited, all = (await Promise.all(logs.map((log) => Bun.file(log).text()))).join("\n");
   const said = new Map<string, { kind: string; text: string }>();
   for (const [, kind, text] of all.matchAll(/TESTBED\|(\w+)\|(.*?)\|END/g)) said.set(`${kind}${text}`, { kind: kind!, text: text! });
   const errors = new Map<string, number>();
@@ -106,7 +110,7 @@ async function sim(scenario: string, args: string[]): Promise<Result> {
     const first = message!.split("\\n")[0]!.replace(/^Lua Error: /, "");      // (the log has each twice, once with this before it)
     if (!first.includes("TESTBED|")) errors.set(first, (errors.get(first) ?? 0) + 1);
   }
-  return { said: [...said.values()], errors: [...errors].map(([message, count]) => ({ message, count })), exit: await run.exited };
+  return { said: [...said.values()], errors: [...errors].map(([message, count]) => ({ message, count })), exit };
 }
 
 const secondsOf = async (scenario: string) => {
@@ -152,6 +156,8 @@ try {
   else if (command === "checks") process.exitCode = (await checks()) ? 0 : 1;
   else if (command === "run" && name) process.exitCode = (await run(name)) ? 0 : 1;
   else if (command === "open") {
+    await secondsOf(name ?? "map");      // (says so if there is no such scenario)
+    console.log("Starting: the window takes about half a minute to be ready. It is yours once the scenario has played; close it to end.");
     const r = await sim(name ?? "map", options.size ? ["--window-size", options.size[0]!] : []);
     for (const { message, count } of r.errors) console.log(`error (${count}): ${message}`);
   } else throw new Error("say what to do: setup, checks, run <scenario> or open [scenario]");
