@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 import adt
 import gpu
 import finish
-from opened import BLUFF, CITIES
+from opened import CITIES
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
@@ -59,7 +59,7 @@ def run(cmd, env):
     r = subprocess.run(cmd, cwd=HERE, env=env, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(f"{Path(cmd[1]).name} failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
-    return r.stdout
+    return r.stdout + (r.stderr if "Traceback" in r.stderr else "")           # (Blender ends without an error of its own when its script fails)
 
 
 def locate(c):
@@ -205,7 +205,7 @@ def render(c):
     v = (vx_ - fx, vy_ - fy, vw_, vh_)
     r = dict(R)
     r.update(px=px, name="city", wowexport=ex, block=[fx, fy], map=folder_, min_size=4.0 if "--try" in sys.argv and not c.get("cut") else 2.0, building_props=1,
-             city=dict(model=c.get("model", ""), models=sorted({z["model"] for z in BLUFF}) if c["name"] == "thunderbluff" else [], cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
+             city=dict(model=c.get("model", ""), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
     if c.get("cut"):
         r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5))
     else:
@@ -304,9 +304,9 @@ def render(c):
             if halo: on = glowing(on, px, halo)
             at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
             ca = Image.new("L", rgb.size, 0); ca.paste(ci.getchannel("A"), at)
-            if c.get("clip"):               # ("edge": only its edge)
+            if c.get("clip"):               # ("edge": only its edge; "line": the same, with nothing standing north of it)
                 # what runs on past the pit's walls is under the ground there (the Undercity's sewer lay over the hill)
-                if c["clip"] != "edge":
+                if c["clip"] not in ("edge", "line"):
                     r_ = 2 * int(16 * px / 1024) + 1
                     pit = Image.fromarray(alpha).point(lambda q: 255 if q > 128 else 0).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.GaussianBlur(px / 1024))
                     ca = Image.fromarray(np.minimum(np.asarray(ca), np.asarray(pit)))
@@ -320,18 +320,20 @@ def render(c):
                     if (grown == here).all(): break
                     here = grown
                 even = Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(17 * px / 1024))
-                even = np.clip((np.asarray(even).astype(np.float32) / 255 - 0.46) / 0.08, 0, 1)
+                even = np.clip((np.asarray(even).astype(np.float32) / 255 - (0.66 if c["clip"] == "line" else 0.46)) / 0.08, 0, 1)      # (a line is drawn inside the steps of the rock's own cells)
                 even = (np.asarray(Image.fromarray((even * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5 * px / 1024)))).astype(np.uint8)
                 # (north of the city stand the ruins, taken off tower by tower: there by their own outlines, or their tops were left behind)
                 north = ca.getbbox()[1]; own = np.where(np.asarray(Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.NEAREST).filter(ImageFilter.MaxFilter(2 * k_ + 1))) > 0, alpha, 0)
-                alpha = np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
+                alpha = even if c["clip"] == "line" else np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
             shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
             warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them
             warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)
             rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
             rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
-        box = (0, 0, W_, H_)
+        # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
+        box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
+        pic = pic.crop(box)
     if "--try" in sys.argv:                 # only to look at: into the work folder, nothing on the map changes
         on = Image.new("RGB", pic.size, (30, 62, 82)); on.paste(pic, (0, 0), pic); on.save(d / f"try_{variant or 'plain'}.png"); pic.save(d / f"over_{variant or 'plain'}.png")
         (d / f"over_{variant or 'plain'}.json").write_text(json.dumps([(v[0] + fx + DX - gx0) * map_px + box[0] * map_px / px, (v[1] + fy + DY - gy0) * map_px * cos_t + box[1] * map_px / px]))

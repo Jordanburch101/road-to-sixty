@@ -168,10 +168,11 @@ def slopes(table, lean, path):
 
 
 # close-ups that open the ground itself: what stood on it there is gone while they show, and its lights with it
-PITS = ("underpit",)
+PITS = ("underpit", "gnomepit")
 # and those whose mountain or ground is dug out down to the city: all its lamps show
-DUG = ("ironhill", "underpit")
+DUG = ("ironhill", "underpit", "gnomepit")
 # where a way out of such a city climbs to the surface: x, y, x, y on the grid. Its lamps are the city's however near the top
+LIFT = 330                      # the height Gnomeregan is dug out down from: what is over it is the lift's own hall, left as it is
 WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
 
@@ -235,7 +236,11 @@ def gathered(export, table, lean, continents, cities, folder):
                     if c_["name"] not in DUG:
                         own = clear[c].get(n) or ((roof[c].get(n) or (0, 0))[1] or (0, 1))
                         if not (own == c_["name"] or own == (c_["name"], 0)) or solid[c_["name"]](x, v) <= .5: continue
-                    inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), reach, strong])
+                    far, much = reach, strong
+                    if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it, and the lift's over it; its few lamps light it all)
+                        if z > LIFT or solid["gnomepit"](x, v) <= .5: continue
+                        far, much = reach * 2, 1.1
+                    inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), far, much])
                 continue
             # one that is part of a building stands by its walls: over a smaller yard
             row = [round(x, 4), round((y - z * lean["rise"]) * lean["cos"], 4), round(reach * (.7 if indoors else 1), 1), round(strong * (.6 if indoors else 1), 2)]

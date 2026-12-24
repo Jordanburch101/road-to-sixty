@@ -44,6 +44,16 @@ BLUFF = [*tents(10.5, "longhouse|longhouseint", "lowermesab", "midmesaa", "upper
          *tents(6.5, "longhouse|longhouseint", "midmesad"), *tents(9.0, "bigext|bigint", "midmesad", "uppermesaa"),
          *tents(8.0, "bankext|miningint", "lowermesac", "uppermesae", "warriormesaa"), *tents(8.0, "alchemistext|alchemistint", "midmesab"),
          *tents(9.0, "warriorext|intwarrior", "taurenhuntertent"), *tents(9.0, "shamantent", "shamanmesa"), *tents(9.0, "druid", "taurendruidtent_set1")]
+# Farholde, a town of many models round its keep, each cut in its own yards about a storey over its ground floor: the keep's
+# lies at 20 under the war room, the cathedral's at 1 under its library, and the inn is cut over its rooms upstairs. The
+# keep's outer walls and the tents and stalls stand. The keep and the smithy have hollows with no room in them, given a floor
+def hold(plane, groups, model, power=130, **more):
+    return dict(model=model, groups=groups, plane=plane, lit=r"(^|_)(?!ext|walls)[a-z]+\d*$", ground=True, power=power, cap=(0.50, 0.46, 0.40), wide=0.8, **more)
+def flagged(fill, name):
+    return dict(fill=fill, floor=(Path(os.environ["RELIEF_EXPORT"]) / f"dungeons/textures/floor/{name}.png").as_posix())
+FARHOLDE = [hold(27.5, r"(^|_)(exterior005|war_room|left_|entry|rearstorage|righthall|lefthall|generalarea|stagingarea|cellar)", "20959_set1.obj", 55, **flagged(17.7, "mm_duskwood_stonefloor_01")),
+            hold(8.0, r".", "20805_set1.obj", 200, **flagged(0.8, "mm_abbey_floor_02")), hold(8.5, r".", "20517_set6.obj"), hold(8.5, r".", "20427_set0.obj", **flagged(1.3, "mm_wf_blcksmth_floor_01")), hold(10.5, r".", "21141_set4.obj"),
+            hold(8.5, r".", "20516_set1.obj"), hold(9.0, r".", "20428_set1.obj"), hold(9.5, r".", "20429_set6.obj"), hold(9.5, r".", "20429_set8.obj")]
 # Hyjal's great tree, its crown over a thousand yards up and as wide as a small zone: cut across the trunk under its lowest
 # leaves, so what stands at its foot shows (note 58)
 CROWN = [dict(groups=r".", plane=225.0, cap=(0.34, 0.22, 0.12), wide=2.0, fill=225.4, rings=True)]
@@ -72,6 +82,11 @@ HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2
 # the lake gone where they lay over it and standing round the edge
 PIT = [dict(groups=r".", without=r"ffroute|sewerent", way=True, below=-20.0, plane=-108.0, ground=True, slice=8, rise=5.0, bare=True, rock_all=True, rock_size=66.0, cap=(0.2, 0.18, 0.16),
             rock=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/rock/jlo_udercity_rock.png").as_posix())]
+# Gnomeregan's way in, under the snow west of Dun Morogh: a pit as the Undercity's, down to the halls before the instance. The
+# lift's own hall, over it all at the mountain's foot, stays as it is
+GNOMES = [dict(groups=r".", below=-80.0, plane=-135.0, ground=True, slice=8, rise=5.0, bare=True, rock_all=True, rock_size=66.0, cap=(0.2, 0.18, 0.16),
+               rock=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/rock/jlo_udercity_rock.png").as_posix())]
+PORTAL = [(1, -1, 439), (1, 0, 330)]       # what the game sets out past its portal, for a backdrop: over both lines (x, y, how far), left out
 CITIES = [
     # torchlit (Jordan's pick of three): its lanterns up and the even light down. It is not on the map by itself: ironhill, which
     # must be drawn after it, sets it into its mountain
@@ -85,12 +100,18 @@ CITIES = [
     dict(name="underpit", continent=0, model="20736_set0.obj", rect=(30.2, 28.0, 2.2, 2.1), height=62, north=0.25, high=500, px=2048, open=PIT, set_in="undercity",
          clip="edge", halo=(0.22, 0.5, 0.06),         # (its glow at half: down in the pit it lit everything green)
          wet=False, look=dict(roof_shade=0), render=dict(holes=0)),
+    dict(name="gnomeregan", continent=0, model="kz_gnomeragon_set0.obj", cut=True, part=True,      # (set into its pit, as the Undercity is)
+         look=dict(level=261.0, past=PORTAL, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="gnomepit", continent=0, model="kz_gnomeragon_set0.obj", rect=(30.0, 40.8, 1.35, 1.35), height=395, north=0.3, high=500, px=2048, open=GNOMES, set_in="gnomeregan",
+         clip="line", wet=False, look=dict(roof_shade=0, past=PORTAL), render=dict(holes=0)),
     dict(name="stormwind", continent=0, model="21138_set0.obj", rect=(29.2, 46.8, 2.55, 2.35), height=102,     # harbour to gate
          open=[KEEP, STREETS], px=2048, wet=False, look=dict(roof_shade=0),      # (so many roofs off: their shade would lie on every street)
          variants=dict(plain=[], keep=[KEEP], all=[KEEP, MAGES, SHOPS])),
     dict(name="dalaran", continent=0, model="18950_set0.obj", north=0.5, open=[CITADEL]),
     dict(name="darnassus", continent=1, model="darnassis_set0.obj", open=MOON, wet=False, look=dict(roof_shade=0)),
     dict(name="thunderbluff", continent=1, rect=(31.12, 33.75, 1.68, 1.05), height=180, open=BLUFF),   # game tiles: x, y, w, h
+    dict(name="farholde", continent=0, rect=(40.9, 48.72, 0.8, 0.85), height=50, px=2048, open=FARHOLDE, wet=False, look=dict(roof_shade=0),
+         render=dict(fire_power=1.6)),       # (the keep has forty torches and braziers in one hall: at their full light it was all white)
     dict(name="greattree", continent=1, model="20543_set0.obj", north=1.7, high=1400, open=CROWN, wet=False, look=dict(roof_shade=0)),
     dict(name="elwynntree", continent=0, model="21076_set0.obj", north=0.45, high=450, open=BOUGHS, shade_too=True, wet=False, look=dict(roof_shade=0)),
     dict(name="oracletree", continent=1, model="nightelfabbey_set1.obj", north=0.45, high=450, open=ORACLE, wet=False, look=dict(roof_shade=0)),
