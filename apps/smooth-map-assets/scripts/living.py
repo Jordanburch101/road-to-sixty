@@ -13,7 +13,8 @@ so each part is baked and then moved, blended and masked by the game:
   lava   Living/<lava, fel>/6/<col>_<row>.blp: where those lie, on level 6's grid
   molten Living/molten/<lava, fel><1, 2>.blp: what lies there, the game's own, two sheets of each to lay on each other
   covers Living/cover/<city>.blp: the shape of each open city, over its box, so the water round it goes on moving
-  mist   Living/mist/<mist, ash, haze>.blp: how thick each lies, over the whole picture; and cloud1 and cloud2, which repeat
+  mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
+         low and clouds: what they are made of, which repeats; and puff, for chimney smoke
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
   night  Living/night/<level>/<col>_<row>.blp, and Living/night/open/<city>/...: the land as its lamps, fires and lava light it,
@@ -260,37 +261,52 @@ def covers():
             write(LIVING / "cover" / f"{c['name']}.blp", blp.encode_cover(cover(np.asarray(a).astype(np.float32) / 255)))
 
 
+AIR = 80 / 3                       # game tiles
+
+
 # Mist -----------------------------------------------------------------------------------------------------------------
 
 def mist(folder):
-    lies = Image.open(Path(folder) / "mists.webp").convert("RGB")
+    """The website's (packages/map's mists.ts), whose cover goes by its billows and by how thick it lies. A mask can only
+    multiply, so there are two sheets, as it is where it lies thick and where thin, and a mask for each that passes from the
+    one to the other; and both again without the wisps, for far off. Its billows here repeat every AIR tiles."""
+    shutil.rmtree(LIVING / "mist", ignore_errors=True)
+    lies = np.asarray(Image.open(Path(folder) / "mists.webp").convert("RGB").resize((2048, 1024), Image.BICUBIC)).astype(np.float32) / 255
+    k = np.minimum(lies[..., 0], 0.82)
+    thick = np.clip((k - 0.3) / 0.5, 0, 1)
+    there = (0.25 + 0.75 * k) * smooth(0.05, 0.22, lies[..., 0])
     size = 0
-    for i, name in enumerate(("mist", "ash", "haze")):
-        k = np.asarray(lies.getchannel(i).resize((2048, 1024), Image.BICUBIC).filter(ImageFilter.GaussianBlur(3))).astype(np.float32) / 255
-        k = np.where(k < 0.05, 0, k)                    # (a trace of it is none: over the open sea it was a pattern)
-        size += write(LIVING / "mist" / f"{name}.blp", blp.encode_cover(cover(smooth(0.04, 0.75, k))))
-    drift = np.asarray(Image.open(Path(folder) / "drift.webp").convert("RGB")).astype(np.float32) / 255
+    for name, image in (("thick", there * thick), ("thin", there * (1 - thick)), ("ash", lies[..., 1]), ("haze", lies[..., 2])):
+        size += write(LIVING / "mist" / f"{name}.blp", blp.encode_cover(cover(np.where(image < 0.01, 0, image))))
+    drift = np.asarray(Image.open(Path(folder) / "drift.webp").convert("RGB")).astype(np.float32)[..., 0] / 255
+    n = 1024
+    y, x = np.mgrid[0:n, 0:n] / n
 
-    def billows(fine, low, high):
-        """The site's drifting noise, bent and laid over itself, still without a seam: whole turns of it only."""
-        n = 512
-        y, x = np.mgrid[0:n, 0:n] / n
+    def at(u, v):
+        u, v = (u % 1) * 256, (v % 1) * 256
+        i, j = u.astype(int) % 256, v.astype(int) % 256
+        fu, fv = u - np.floor(u), v - np.floor(v)
+        return (drift[j, i] * (1 - fu) + drift[j, (i + 1) % 256] * fu) * (1 - fv) + (drift[(j + 1) % 256, i] * (1 - fu) + drift[(j + 1) % 256, (i + 1) % 256] * fu) * fv
+    bend = at(x + 0.1, y) - 0.5, at(x + 0.6, y + 0.4) - 0.5
+    banks = at(2 * x + y + bend[0] * 0.22, 2 * y - x + bend[1] * 0.22)          # (turned, and still whole turns of it)
+    wisps = at(6 * x + bend[0] * 0.5 + 0.37, 8 * y + bend[1] * 0.5 + 0.37)
 
-        def at(u, v, c=0):
-            u, v = (u % 1) * 256, (v % 1) * 256
-            i, j = u.astype(int), v.astype(int)
-            fu, fv = u - i, v - j
-            d = drift[..., c]
-            return (d[j % 256, i % 256] * (1 - fu) + d[j % 256, (i + 1) % 256] * fu) * (1 - fv) + (d[(j + 1) % 256, i % 256] * (1 - fu) + d[(j + 1) % 256, (i + 1) % 256] * fu) * fv
-        bend = at(x, y, 1) - 0.5, at(x + 0.6, y + 0.4, 1) - 0.5
-        banks = at(x + bend[0] * 0.12, y + bend[1] * 0.12)
-        wisps = at(2 * x + bend[0] * 0.3 + 0.37, 3 * y + bend[1] * 0.3 + 0.37)
-        v = banks * (1 - fine) + wisps * fine
-        lit = np.clip((v - np.roll(v, (14, 14), (0, 1))) * 2.2, -1, 1) * 22
-        rgb = np.clip(np.float32([214, 224, 232]) + lit[..., None], 0, 255)
-        return np.dstack([rgb, 255 * smooth(low, high, v)]).astype(np.uint8)
-    size += write(LIVING / "mist" / "cloud1.blp", blp.encode_cover(billows(0.35, 0.28, 0.85)))
-    size += write(LIVING / "mist" / "cloud2.blp", blp.encode_cover(billows(0.5, 0.42, 0.95)))
+    def sheet(v, low, high, shade, by):
+        step = max(1, round(by * n / AIR))
+        lit = np.clip((v - np.roll(v, (step, step), (0, 1))) * 2.2, -1, 1) * shade
+        a = smooth(low, high, v)
+        return np.dstack([np.clip(np.float32([0.81, 0.85, 0.88]) + (0.06 * a + lit)[..., None], 0, 1), a]) * 255
+    fine = 0.6 * banks + 0.4 * wisps
+    for name, v in (("fine", fine), ("far", banks)):
+        size += write(LIVING / "mist" / f"thick_{name}.blp", blp.encode_cover(np.rint(sheet(v, 0.196, 0.744, 0.07, 0.06)).astype(np.uint8)))
+        size += write(LIVING / "mist" / f"thin_{name}.blp", blp.encode_cover(np.rint(sheet(v, 0.386, 0.854, 0.07, 0.06)).astype(np.uint8)))
+    size += write(LIVING / "mist" / "low.blp", blp.encode_cover(cover(smooth(0.32, 0.85, fine))))
+    # the clouds: the same, larger (the addon lays it so), and only here and there
+    where = at(x + 0.7, y + 0.7)
+    veils = banks + (fine - banks) * 0.4
+    clouds = sheet(veils + (where - 0.5) * 0.9, 0.44, 0.92, 0.06, 0.07)
+    clouds[..., :3] += np.float32([0.09, 0.08, 0.08]) * 255
+    size += write(LIVING / "mist" / "clouds.blp", blp.encode_cover(np.clip(np.rint(clouds), 0, 255).astype(np.uint8)))
     y, x = (np.mgrid[0:64, 0:64] + 0.5) / 32 - 1            # one puff of smoke
     d = np.clip(1 - np.hypot(x, y), 0, 1)
     ragged = 0.7 + 0.3 * np.sin(x * 5 + 1) * np.sin(y * 4 + 2)

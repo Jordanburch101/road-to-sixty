@@ -20,7 +20,7 @@ local parent
 local flames, chimneys = { n = 0 }, { n = 0 }
 
 local function Texture(file, blend)
-    local tex = parent:CreateTexture(nil, "BACKGROUND")
+    local tex = parent:CreateTexture(nil, "OVERLAY")
     tex:SetTexture(file)
     tex:SetSnapToPixelGrid(false)
     tex:SetTexelSnappingBias(0)

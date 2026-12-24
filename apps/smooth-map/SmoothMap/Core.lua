@@ -13,10 +13,12 @@ local _, ns = ...
 --              is, 0 (off) to 1
 --   night      how dark the night is, 0 to 1
 --   names      zones' names shown
+--   look       LOOK: which looks those strengths were chosen for
 
+local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 0.7, clouds = 0.5, lights = 1, night = 0.85, whirl = 1, names = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, names = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
@@ -32,6 +34,11 @@ loader:SetScript("OnEvent", function(self, _, name)
     self:UnregisterAllEvents()
     SmoothMapDB = type(SmoothMapDB) == "table" and SmoothMapDB or {}
     ns.db = SmoothMapDB
+    -- (before LOOK 2 full strength wasn't the website's look, so what was chosen then means something else)
+    if ns.db.look ~= LOOK then
+        for _, key in ipairs({ "water", "mist", "clouds", "lights", "night", "whirl" }) do ns.db[key] = nil end
+        ns.db.look = LOOK
+    end
     for key, value in pairs(DEFAULTS) do
         if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
     end

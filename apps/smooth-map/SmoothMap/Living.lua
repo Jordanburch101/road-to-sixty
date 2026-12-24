@@ -7,10 +7,11 @@ local _, ns = ...
 --           over every stretch of water in view
 --   surf    small squares along the shores, each with a wave's way in as
 --           moments side by side, one passing into the next
---   mist    two sizes of one cloud over the view, under the picture's own map
---           of where mist, ash and the plague's haze lie; clouds have none
--- Each pattern keeps its size on the screen (Sky.Octaves), so it costs the
--- same at any zoom: two sizes are drawn, one passing into the other.
+--   mist    the website's, whose banks have their own size on the land, under
+--           the picture's own map of where mist, ash and the plague's haze
+--           lie; clouds, larger, have none
+-- The sea's pattern keeps its size on the screen (Sky.Octaves), so it costs
+-- the same at any zoom: two sizes are drawn, one passing into the other.
 
 local Living = {}
 ns.Living = Living
@@ -389,77 +390,88 @@ end
 
 -- Mist ---------------------------------------------------------------------------
 
--- Each kind: where it lies, its pattern and colour, its strength, how wide
--- its pattern is on the screen, and how fast it goes (patterns a second).
+-- Each kind: where it lies, what it is made of, its colour, how strong it is,
+-- how many game tiles its pattern is wide, and how many it goes in a second.
+-- (Mist is two sheets, as it is where it lies thick and where thin, and both
+-- again without their wisps for far off: living.py's mist.)
+local TILE = 512
 local AIR = {
-    { mask = "mist", cloud = "cloud1", colour = { 1, 1, 1 }, much = 0.85, size = 900, x = 0.0045, y = 0.0016, of = "mist" },
-    { mask = "ash", cloud = "cloud1", colour = { 0.40, 0.35, 0.33 }, much = 0.55, size = 800, x = 0.006, y = 0.002, of = "mist" },
-    { mask = "haze", cloud = "cloud1", colour = { 0.82, 0.68, 0.46 }, much = 0.45, size = 800, x = 0.004, y = 0.0015, of = "mist" },
-    { cloud = "cloud2", colour = { 0.84, 0.92, 1 }, much = 0.17, size = 1300, x = 0.009, y = 0.003, of = "clouds" },
+    { mask = "thick", sheet = "thick_far", kind = "far" },
+    { mask = "thin", sheet = "thin_far", kind = "far" },
+    { mask = "thick", sheet = "thick_fine", kind = "fine" },
+    { mask = "thin", sheet = "thin_fine", kind = "fine" },
+    { mask = "ash", sheet = "low", kind = "ash", colour = { 0.36, 0.31, 0.29 }, much = 0.42 },
+    { mask = "haze", sheet = "low", kind = "haze", colour = { 0.72, 0.60, 0.42 }, much = 0.34 },
+    { sheet = "clouds", kind = "clouds", much = 0.20, wide = 200 / 3, x = 0.050, y = 0.016 },
 }
+local WIDE, GO_X, GO_Y = 80 / 3, 0.0135, 0.0045
 local air = {}
 
 local function CreateAir(parent)
     air.parent = parent
+    local masks = {}
     for n, kind in ipairs(AIR) do
-        local mask
-        if kind.mask then
+        local mask = kind.mask and masks[kind.mask]
+        if kind.mask and not mask then
             mask = parent:CreateMaskTexture()
             mask:SetTexture(MEDIA .. "mist\\" .. kind.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
             mask:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
             mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", ns.Relief.width, -ns.Relief.height)
+            masks[kind.mask] = mask
         end
-        air[n] = {}
-        for i = 1, 2 do
-            local tex = parent:CreateTexture(nil, "ARTWORK", nil, n)
-            tex:SetTexture(MEDIA .. "mist\\" .. kind.cloud, "REPEAT", "REPEAT", "TRILINEAR")
-            tex:SetSnapToPixelGrid(false)
-            tex:SetTexelSnappingBias(0)
-            if mask then tex:AddMaskTexture(mask) end
-            air[n][i] = tex
-        end
+        local tex = parent:CreateTexture(nil, "ARTWORK", nil, n - 4)
+        tex:SetTexture(MEDIA .. "mist\\" .. kind.sheet, "REPEAT", "REPEAT", "TRILINEAR")
+        tex:SetSnapToPixelGrid(false)
+        tex:SetTexelSnappingBias(0)
+        if mask then tex:AddMaskTexture(mask) end
+        air[n] = tex
     end
+    -- A thin blue veil over the night: by the moon there is little colour to see, and darkening alone keeps it all.
+    air.veil = parent:CreateTexture(nil, "ARTWORK", nil, 4)
+    air.veil:SetColorTexture(0.14, 0.225, 0.425)
+    air.veil:Hide()
 end
 
 function air:Update(x1, y1, x2, y2, perPixel)
     self.view = { x1, y1, x2, y2 }
     self.perPixel = perPixel
-    for n = 1, #AIR do
-        for i = 1, 2 do
-            local tex = self[n][i]
-            tex:ClearAllPoints()
-            tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x1, -y1)
-            tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2, -y2)
-        end
+    for n = 1, #AIR + 1 do
+        local tex = self[n] or self.veil
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x1, -y1)
+        tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2, -y2)
     end
 end
 
-function air:Draw(now, r, g, b, dawn)
+-- night: the share of it, for the colour; dark: how much of it is wanted.
+function air:Draw(now, r, g, b, dawn, night, dark)
     if not self.view then return end
+    self.veil:SetShown(dark > 0.004)
+    self.veil:SetAlpha(0.2 * dark)
     local x1, y1, x2, y2 = unpack(self.view)
-    local tile = 512 / self.perPixel            -- screen pixels a game tile
+    local tile = TILE / self.perPixel           -- screen pixels a game tile
+    local fine = Between(18, 90, tile)
+    -- Thicker of a morning and by night, and thinner close by, where one looks at the ground.
+    local mist = ns.db.mist * (0.76 + 0.20 * (dawn + 0.5 * night)) * (1 - 0.4 * Between(120, 420, tile))
     for n, kind in ipairs(AIR) do
-        local much = kind.much * ns.db[kind.of]
-        if kind.mask then
-            -- Thicker of a morning, and thinner close by, where one looks at the ground.
-            much = much * (0.76 + 0.24 * dawn) * (1 - 0.4 * Between(120, 420, tile))
-        else
+        local much = kind.kind == "fine" and mist * fine or kind.kind == "far" and mist * (1 - fine) or kind.much * ns.db.mist
+        if kind.kind == "clouds" then
             -- Clouds are high up: gone close by, and from so far off that they would only be a pattern.
-            much = much * (1 - Between(80, 300, tile)) * Between(9, 45, tile)
+            much = kind.much * ns.db.clouds * (1 - Between(80, 300, tile)) * Between(3, 15, tile)
         end
-        local small, large, share = ns.Sky.Octaves(self.perPixel, kind.size)
-        for i, size in ipairs({ small, large }) do
-            local tex, on = self[n][i], much * (i == 1 and 1 - share or share)
-            tex:SetShown(on > 0.005)
-            if on > 0.005 then
-                -- (the larger goes its own way a little, so the two never move as one sheet)
-                local u = x1 / size - now * kind.x * (i == 1 and 1 or 0.7) + n * 0.37
-                local v = y1 / size - now * kind.y * (i == 1 and 1 or 1.3) + n * 0.61
-                u, v = u - math.floor(u), v - math.floor(v)
-                tex:SetTexCoord(u, u + (x2 - x1) / size, v, v + (y2 - y1) / size)
-                tex:SetVertexColor(kind.colour[1] * r, kind.colour[2] * g, kind.colour[3] * b)
-                tex:SetAlpha(on)
-            end
+        local tex = self[n]
+        tex:SetShown(much > 0.004)
+        if much > 0.004 then
+            local size = (kind.wide or WIDE) * TILE
+            local u = (x1 / TILE - now * (kind.x or GO_X)) * TILE / size
+            local v = (y1 / TILE - now * (kind.y or GO_Y)) * TILE / size
+            u, v = u - math.floor(u), v - math.floor(v)
+            tex:SetTexCoord(u, u + (x2 - x1) / size, v, v + (y2 - y1) / size)
+            local c = kind.colour
+            local white = kind.kind == "ash" and 0.2 or 0           -- (ash takes less of the sky's colour)
+            tex:SetVertexColor(math.min(1, (c and c[1] or 1) * (r * 1.02 * (1 - white) + white)),
+                math.min(1, (c and c[2] or 1) * (g * 1.02 * (1 - white) + white)), math.min(1, (c and c[3] or 1) * (b * 1.02 * (1 - white) + white)))
+            tex:SetAlpha(math.min(1, much))
         end
     end
 end
@@ -514,7 +526,7 @@ function Living:Step(elapsed)
     water:Draw(now, light[1], light[2], light[3], lit)
     surf:Draw(now, light[1], light[2], light[3], lit)
     molten:Draw(now)
-    air:Draw(now, light[1], light[2], light[3], light[5])
+    air:Draw(now, light[1], light[2], light[3], light[5], light[4], light[4] * deep)
     ns.Whirl:Draw(now, elapsed, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
     return ns.Flames:Again() or again
