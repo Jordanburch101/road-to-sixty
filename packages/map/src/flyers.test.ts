@@ -35,3 +35,20 @@ test("it faces the way it goes, and leans into its turn", () => {
   expect(turned(0, 0, 0.5)[5]).toBeLessThan(0);
   expect(turned(0, 0.5, 0)[2]).toBeGreaterThan(0);
 });
+
+test("one that flies round goes on for ever, without a step where it began", () => {
+  const n = 80, at = (i: number) => [2 * (2000 + Math.round(300 * Math.cos((2 * Math.PI * i) / n))), 2 * (2000 - Math.round(300 * Math.sin((2 * Math.PI * i) / n))), 400, 100, 1];
+  const rows = Array.from({ length: n + 1 }, (_, i) => at(i)), [ring] = readPaths([{ id: 9, kind: "onyxia", round: true, seconds: 60, at: rows.flatMap((row, i) => (i === 0 ? row : row.map((v, k) => v - rows[i - 1]![k]!))) }]);
+  let was: number[] | null = null, faced = 0;
+  for (let t = 0; t < 180; t += 0.25) {
+    const [one, ...more] = flown(ring!, t), here = spot(ring!, one!.far), { yaw, roll } = poise(ring!, one!.far);
+    expect(more.length).toBe(0);
+    if (was) {
+      expect(Math.hypot(here[0] - was[0]!, here[1] - was[1]!)).toBeLessThan(10);
+      expect(Math.abs(Math.atan2(Math.sin(yaw - faced), Math.cos(yaw - faced)))).toBeLessThan(0.1);
+      expect(roll).toBeGreaterThan(0.1);
+    }
+    was = here;
+    faced = yaw;
+  }
+});

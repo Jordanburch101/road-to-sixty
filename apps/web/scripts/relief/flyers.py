@@ -9,12 +9,13 @@ TAXI is a folder with TaxiNodes.csv, TaxiPath.csv and TaxiPathNode.csv from wago
                size, wide, triangles}, then for every picture and point its place (int16 x, y, z: 32767 is size yards) and which
                way it faces (int8 x, y, z), then the points' places on the skin (uint16 u, v), then the triangles (uint16)
   <kind>.webp  its skin, its two sheets side by side
+  rounds.json  the same for those that fly round and round one place (ROUNDS), whose last point is their first
   paths.json   every path: which kind, how long (seconds), and each STEP yards its place [x, y on the grid, height, the
                ground's height, how much of it the eye can see], all in one row of whole numbers, each less the one before
 
 How a creature flies is the model's own animation (Fly, and its second kind where it glides), worked out here point by point:
 its bones turn, and each point goes with up to four of them."""
-import csv, gzip, json, math, os, struct, sys
+import csv, gzip, io, json, math, os, struct, sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -26,8 +27,11 @@ KINDS = {
     "gryphon": (124290, "gryphon/gryphon_skin01", "gryphon/gryphon_skin02"), "wyvern": (126530, "wyvern/wyvernskin01", "wyvern/wyvernskin02"),
     "hippogryph": (124387, "hippogryph/hippogryphskin01", "hippogryph/hippogryphskin02"), "bat": (123830, "felbat/batskin01", "felbat/batskin02"),
 }
+# and one that is nobody's to ride, whose skins are the game's own files: what she flies by is numbered otherwise, and she is larger than her model
+WILD = {"onyxia": (123465, 123466, 123467, 123468)}
+FLIES, GROWN = {"onyxia": 234}, {"onyxia": 1.8}
 RIDDEN = {541: "gryphon", 308: "gryphon", 2224: "wyvern", 3837: "hippogryph", 3574: "bat"}
-FLY, FRAMES, SKIN = 135, 20, 256
+FLY, FRAMES = 135, 20
 STEP, SPEED = 18.0, 32.0             # yards between a path's points, and a second
 
 
@@ -71,7 +75,7 @@ def soft(v, wide):
 
 def creature(name, out):
     import adt
-    casc = adt.tiles.casc; file, *skins = KINDS[name]; d = casc(file); chunks, at = {}, 0
+    casc = adt.tiles.casc; file, *skins = (KINDS | WILD)[name]; d = casc(file); chunks, at = {}, 0
     while at + 8 <= len(d):
         size = struct.unpack_from("<I", d, at + 4)[0]; chunks[d[at:at + 4]] = (at + 8, size); at += 8 + size
     base = chunks[b"MD21"][0]; array = lambda o: struct.unpack_from("<2I", d, base + o)
@@ -85,21 +89,21 @@ def creature(name, out):
     for k in range(batches):
         b = struct.unpack_from("<2B11H", skin, batch + k * 24)
         if b[3] in seen: continue
-        seen.add(b[3]); p = struct.unpack_from("<6H", skin, parts + b[3] * 48); start = p[4] + (p[1] << 16); t = corners[start:start + p[5]].reshape(-1, 3)
+        p = struct.unpack_from("<6H", skin, parts + b[3] * 48); start = p[4] + (p[1] << 16); t = corners[start:start + p[5]].reshape(-1, 3)
         if p[0] % 100 > 1: continue                         # (other shapes of the same part)
-        slot = lookup[b[9]] if b[9] < len(lookup) else 0; half = {11: 0, 12: 1, 0: slot}.get(types[slot], 2)
-        if half > 1: continue                               # (glows and the like)
-        tris.append(t); of.append(np.full(len(t), half))
+        slot = lookup[b[9]] if b[9] < len(lookup) else 0; half = {11: 0, 12: 1, 13: 2, 0: 9 if 11 in types else slot}.get(types[slot], 9)
+        if half >= len(skins): continue                     # (glows and the like)
+        seen.add(b[3]); tris.append(t); of.append(np.full(len(t), half))
     tris, of = np.concatenate(tris).astype(int), np.concatenate(of)
     # a point is of one skin: its place goes to that half of the sheet
     keys = np.stack([tris.reshape(-1), np.repeat(of, 3)], 1); kept, tris = np.unique(keys, axis=0, return_inverse=True); tris = tris.reshape(-1, 3)
-    place, share, bone, faces, uv = (a[kept[:, 0]] for a in (place, share, bone, faces, uv)); uv = np.clip(uv, 0, 1); uv[:, 0] = (uv[:, 0] + kept[:, 1]) / 2
+    place, share, bone, faces, uv = (a[kept[:, 0]] for a in (place, share, bone, faces, uv)); uv = np.clip(uv, 0, 1); uv[:, 0] = (uv[:, 0] + kept[:, 1]) / len(skins)
     # the bones, and the two ways it flies
     nb, ob = array(0x2C); ns, os_ = array(0x1C); ways = [(i, struct.unpack_from("<HHI", d, base + os_ + i * 64)) for i in range(ns)]
     def own(i):                                             # (one can be the same as another, and have nothing itself)
         while struct.unpack_from("<I", d, base + os_ + i * 64 + 12)[0] & 0x40 and struct.unpack_from("<H", d, base + os_ + i * 64 + 62)[0] != i: i = struct.unpack_from("<H", d, base + os_ + i * 64 + 62)[0]
         return i
-    ways = [(own(i), s[2]) for i, s in ways if s[0] == FLY][:2]; ways = ways * 2 if len(ways) == 1 else ways
+    ways = [(own(i), s[2]) for i, s in ways if s[0] == FLIES.get(name, FLY)][:2]; ways = ways * 2 if len(ways) == 1 else ways
     def posed(seq, t):
         M = []
         for k in range(nb):
@@ -111,14 +115,14 @@ def creature(name, out):
         p = (W[:, :3, :3] @ place[..., None])[..., 0] + W[:, :3, 3]; q = (W[:, :3, :3] @ faces[..., None])[..., 0]
         return p, q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-6)
     pictures = [posed(seq, long * f / FRAMES) for seq, long in ways for f in range(FRAMES)]
-    P, N = np.array([p for p, _ in pictures]), np.array([q for _, q in pictures]); mid = (P.min((0, 1)) + P.max((0, 1))) / 2; P -= mid; size = float(np.abs(P).max())
+    P, N = np.array([p for p, _ in pictures]), np.array([q for _, q in pictures]); mid = (P.min((0, 1)) + P.max((0, 1))) / 2; P = (P - mid) * GROWN.get(name, 1); size = float(np.abs(P).max())
     head = json.dumps(dict(points=len(uv), flap=FRAMES, glide=FRAMES, seconds=[round(long / 1000, 3) for _, long in ways], size=round(size, 4), wide=round(float(np.ptp(P[..., 1])), 2), triangles=len(tris))).encode()
     body = b"".join([struct.pack("<I", len(head)), head, np.round(P / size * 32767).astype(np.int16).tobytes(), np.round(N * 127).astype(np.int8).tobytes(), np.round(uv * 65535).astype(np.uint16).tobytes(), tris.astype(np.uint16).tobytes()])
     (out / f"{name}.bin").write_bytes(gzip.compress(body, 9, mtime=0))
     # its skin, clear between the feathers; what is clear takes the colour next to it, or the edges would show the sheet's ground
-    sheet = Image.new("RGBA", (SKIN * 2, SKIN))
+    SKIN = 512 if name in WILD else 256; sheet = Image.new("RGBA", (SKIN * len(skins), SKIN))
     for k, s in enumerate(skins):
-        im = Image.open(EXPORT / "creature" / f"{s}.png").convert("RGBA"); im = im.resize((SKIN, SKIN), Image.LANCZOS); a = np.asarray(im).astype(np.float32); c = a[..., 3:] / 255; near = a[..., :3] * c; full = c.copy()
+        im = Image.open(EXPORT / "creature" / f"{s}.png" if isinstance(s, str) else io.BytesIO(casc(s))).convert("RGBA"); im = im.resize((SKIN, SKIN), Image.LANCZOS); a = np.asarray(im).astype(np.float32); c = a[..., 3:] / 255; near = a[..., :3] * c; full = c.copy()
         for wide in (2, 4, 8, 16, 32, 64):
             n_, f_ = soft(near, wide), soft(full, wide); near, full = np.where(full > .5, near, n_), np.where(full > .5, full, f_)
         sheet.paste(Image.fromarray(np.dstack([np.clip(near / np.maximum(full, 1e-3), 0, 255), a[..., 3]]).astype(np.uint8), "RGBA"), (k * SKIN, 0))
@@ -198,9 +202,37 @@ def paths(taxi, table, world, out):
     print("paths:", len(out_), Counter(f["kind"] for f in found), "points", sum(len(f["P"]) for f in found), "hidden", sum(int((~f["free"]).sum()) for f in found), round((out / "paths.json").stat().st_size / 1e3), "kB")
 
 
+def onyxias(n=48):
+    """Two unlike rounds of Onyxia over her lair in Dustwallow Marsh: out wide over the hills, and low past its mouth. (world x, y and height)"""
+    out = []
+    for k in range(n):
+        a = 4 * math.pi * k / n; wide = 1 + .24 * math.sin(a / 2 + .6) + .10 * math.sin(a * 1.5)
+        out.append((-4872 + 200 * wide * math.cos(a), -3755 + 212 * wide * math.sin(a), 178 + 40 * math.sin(a / 2 + 1.9) + 28 * math.sin(a + .4) - 22 * math.cos(1.5 * a)))
+    return out + out[:1]
+
+
+ROUNDS = {"onyxia": ("1", onyxias, 27.0)}               # the continent, the way round, and yards a second
+
+
+def rounds(table, world, out):
+    import lights
+    T, n, made = lights.TILE, world["lean"]["steps"], []
+    for i, (name, (c, way, speed)) in enumerate(ROUNDS.items()):
+        # (its ends run on into each other: drawn out both ways, and cut again)
+        W = [(-y, x, z) for x, y, z in way()]; m = len(W) - 1; F, _ = smooth(W[-6:-1] + W + W[1:6]); near = lambda q: int(np.linalg.norm(F - np.array(q), axis=1).argmin())
+        half_ = len(F) // 2; a = int(np.linalg.norm(F[:half_] - np.array(W[0]), axis=1).argmin()); b = half_ + int(np.linalg.norm(F[half_:] - np.array(W[0]), axis=1).argmin()); P = np.vstack([F[a:b], F[a:a + 1]])
+        X, Y = P[:, 0] / T + 32 + world["continents"][c]["dx"], 32 - P[:, 1] / T + world["continents"][c]["dy"]; g = table[(Y * n).astype(int), (X * n).astype(int)]
+        # (over a hill it climbs, in good time)
+        turn = lambda v, k: np.stack([np.roll(v[:-1], j) for j in range(-k, k + 1)]); ring = lambda v: np.append(v, v[0]); over = ring(turn(g, 6).max(0) + 38); over = ring(turn(over, 5).mean(0)); P[:, 2] = np.maximum(P[:, 2], over); P[:, 2] = ring(turn(P[:, 2], 4).mean(0))
+        print(name, len(P), "points; least over the ground", round(float((P[:, 2] - g).min())), "yards")
+        V = np.round(np.stack([X * T * 2, Y * T * 2, P[:, 2] * 2, g * 2, np.ones(len(P))], 1)).astype(int)
+        made.append(dict(id=9000 + i, kind=name, round=True, seconds=round(float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum()) / speed, 1), at=np.vstack([V[:1], np.diff(V, axis=0)]).reshape(-1).tolist()))
+    (out / "rounds.json").write_text(json.dumps(made, separators=(",", ":")))
+
+
 if __name__ == "__main__":
     import lights
     taxi, high, world, out = sys.argv[1], sys.argv[2], json.loads(Path(sys.argv[3]).read_text()), Path(sys.argv[4]); out.mkdir(parents=True, exist_ok=True); sys.argv = sys.argv[:1]
-    for name in KINDS:
+    for name in (*KINDS, *WILD):
         print(*creature(name, out))
-    paths(taxi, lights.heights(high, world["lean"]), world, out)
+    up = lights.heights(high, world["lean"]); paths(taxi, up, world, out); rounds(up, world, out)
