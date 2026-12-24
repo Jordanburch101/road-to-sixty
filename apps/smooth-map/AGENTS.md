@@ -70,6 +70,9 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   have no mipmaps: the ships come in four sizes (`CELLS`). The simulator
   holds only four textures over 512 px and shrinks the rest, so judge no
   sharpness by those there.
+- Ships have 32 headings' pictures and turn through all ways between: the
+  picture is turned as the leaning ground is (`Turn`), and the next loads
+  unseen, then fades in (`Show`). `fleet.ts` does the same: change both.
 - A boat's waves are pictures of what the website's shader makes of one, for
   each heading. Unlike there they don't bend after a turn, don't end at a
   shore, and there are none round a boat at its pier.

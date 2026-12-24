@@ -25,7 +25,9 @@ local CELLS = { 64, 128, 256, 512 }     -- pixels each heading has on the sheets
 local WIDE = { ship = 150.56, elf = 135.57, zeppelin = 93.41 }
 local MIDDLE = { ship = { -7.07, 0.62, 26.01 }, elf = { -1.11, -3.94, 24.03 }, zeppelin = { -7.65, -7.78, 1.24 } }
 local LEAST = 0.4               -- screen pixels a yard of them is at least: from far off they are over their true size
-local UNSEEN, LOAD = 0.004, 0.3   -- so faint a picture is loaded but not seen; and the seconds it gets for that
+local STEP, SWING = 15, 3       -- yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
+local ROUNDS = 24               -- yards to each side by which a corner of its course is rounded off
+local UNSEEN, LOAD, FADES = 0.004, 0.2, 0.25    -- so faint a picture is loaded but not seen; the seconds it gets for that, and those it then takes to pass into the next
 local WAKE = 400                -- yards the wakes' pictures are wide, the boat's own middle at theirs (fleet_wake.mjs)
 local STIRS = 2.6               -- seconds one of a wake's two pictures takes to pass into the other and back
 local FROM_FAR = 45             -- picture units a screen pixel covers, from which on none show
@@ -54,6 +56,52 @@ local view, ToCanvas
 
 -- Courses --------------------------------------------------------------------------
 
+-- How far one heading is from another, to the left or (below 0) the right.
+local function Apart(to, from)
+    return (to - from + TURNS / 2) % TURNS - TURNS / 2
+end
+
+-- The point of its course that far along.
+local function Point(r, far)
+    far = far % r.long
+    local low, high = 1, #r.far - 1
+    while low < high do
+        local middle = math.floor((low + high + 1) / 2)
+        if r.far[middle] <= far then low = middle else high = middle - 1 end
+    end
+    local part = (far - r.far[low]) / math.max(r.far[low + 1] - r.far[low], 0.001)
+    return r.x[low] + (r.x[low + 1] - r.x[low]) * part, r.y[low] + (r.y[low + 1] - r.y[low]) * part
+end
+
+-- Which way one faces along its course, in headings and parts of one (0 is east, and they go round to the north), going on
+-- past a whole round where it turns so far: from each step to the next, evened out over the steps about it. So it swings
+-- even where it goes back the way it came. (The website's map does the same: packages/map's fleet.ts.)
+local function Headings(r)
+    local n = math.max(1, math.floor(r.long / STEP + 0.5))
+    local turns, last = {}, 0
+    local x0, y0 = Point(r, 0)
+    for i = 1, n do
+        local x1, y1 = Point(r, i * r.long / n)
+        if (x1 - x0) ^ 2 + (y1 - y0) ^ 2 >= 1 then
+            last = last + Apart(math.atan2(-(y1 - y0) / LEAN, x1 - x0) / (2 * math.pi) * TURNS, last)
+        end
+        turns[i], x0, y0 = last, x1, y1
+    end
+    local whole = turns[n] + Apart(turns[1], turns[n]) - turns[1]      -- (all it has turned by the time it is back)
+    for _ = 1, 2 do
+        local from, sum = turns, 0
+        local function At(i) return from[(i - 1) % n + 1] + math.floor((i - 1) / n) * whole end
+        turns = {}
+        for i = 1 - SWING, 1 + SWING do sum = sum + At(i) end
+        for i = 1, n do
+            turns[i] = sum / (SWING * 2 + 1)
+            sum = sum + At(i + SWING + 1) - At(i - SWING)
+        end
+    end
+    turns[n + 1] = turns[1] + whole
+    return turns
+end
+
 local function Read(path, kind)
     local data = SmoothMapAssets.living.fleet[path]
     local r = { kind = kind[1], side = kind[2], x = {}, y = {}, far = { 0 }, stops = data.stops, names = {} }
@@ -69,6 +117,7 @@ local function Read(path, kind)
     for i = 1, #r.stops do r.names[i] = kind[i + 2] end
     r.round = r.long / SPEED + STOP * #r.stops
     r.first = (path * 37) % r.round         -- (not all from their piers at once)
+    r.turns = Headings(r)
     return r
 end
 
@@ -87,16 +136,24 @@ local function Whereabouts(r, now)
     return from, 1, #r.stops > 1 and 2 or 1
 end
 
--- The place that far along, and the way one faces there.
+-- Where one is that far along, and which way it faces. A course is straight lines with corners: it swings round them, a
+-- little inside each, but keeps to its piers.
 local function Along(r, far)
-    local low, high = 1, #r.far - 1
-    while low < high do
-        local middle = math.floor((low + high + 1) / 2)
-        if r.far[middle] <= far then low = middle else high = middle - 1 end
+    local by = ROUNDS
+    for _, stop in ipairs(r.stops) do
+        by = math.min(by, math.abs((far - r.far[stop] + r.long / 2) % r.long - r.long / 2))
     end
-    local part = (far - r.far[low]) / math.max(r.far[low + 1] - r.far[low], 0.001)
-    local dx, dy = r.x[low + 1] - r.x[low], (r.y[low + 1] - r.y[low]) / LEAN
-    return r.x[low] + dx * part, r.y[low] + dy * LEAN * part, math.floor(math.atan2(-dy, dx) / (2 * math.pi) * TURNS + 0.5) % TURNS
+    local x, y = Point(r, far)
+    if by > 0 then
+        local xa, ya = Point(r, far - by)
+        local xb, yb = Point(r, far + by)
+        x, y = (xa + 2 * x + xb) / 4, (ya + 2 * y + yb) / 4
+    end
+    -- (each heading is that of the middle of its step)
+    local n = #r.turns - 1
+    local at = (far / r.long * n - 0.5) % n
+    local i = math.floor(at)
+    return x, y, (r.turns[i + 1] + (r.turns[i + 2] - r.turns[i + 1]) * (at - i)) % TURNS
 end
 
 -- How far from its place the middle of its picture is, for a picture that wide, right and down.
@@ -177,9 +234,12 @@ local function CreateShip(r)
     end
     ship.art = Picture(ship, "ARTWORK")
     ship.art:SetPoint("CENTER")
+    -- (over that: the two take turns to show, each with another heading)
     ship.next = Picture(ship, "ARTWORK")
+    ship.next:SetDrawLayer("ARTWORK", 1)
     ship.next:SetPoint("CENTER")
     ship.next:SetAlpha(UNSEEN)
+    ship.over = ship.next
     ship:SetMouseMotionEnabled(true)
     ship:SetMouseClickEnabled(false)
     ship:SetScript("OnEnter", ShipTip)
@@ -188,18 +248,32 @@ local function CreateShip(r)
     r.ship = ship
 end
 
--- The heading's picture, from the sheet of that size.
-local function Turn(tex, kind, cell, turn)
-    local across, down, file = 8, 4, MEDIA .. kind .. "_" .. cell
-    if cell == 512 then
-        across, down, file, turn = 1, 1, file .. "_" .. turn, 0
-    end
+-- One heading's picture, from the sheet of that size.
+local function Take(tex, kind, cell, turn)
+    local file = MEDIA .. kind .. "_" .. cell
+    if cell == 512 then file = file .. "_" .. turn end
+    tex.cell, tex.turn, tex.way = cell, turn, nil
     if tex.file ~= file then
         tex.file = file
         tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
     end
-    local u, v = turn % across / across, math.floor(turn / across) / down
-    tex:SetTexCoord(u, u + 1 / across, v, v + 1 / down)
+end
+
+-- Shows that as if it had the heading it has now: turned as the ground is, which leans. (What of the sheet is at each corner
+-- is turned the other way. That is off the picture's own part, but nothing is drawn so far out in any of them.)
+local function Turn(tex, way)
+    if tex.way and math.abs(tex.way - way) < 0.01 then return end
+    tex.way = way
+    local across, down, turn = 8, 4, tex.turn
+    if tex.cell == 512 then across, down, turn = 1, 1, 0 end
+    local u, v = (turn % across + 0.5) / across, (math.floor(turn / across) + 0.5) / down
+    local by = Apart(way, tex.turn) / TURNS * 2 * math.pi
+    local c, s = math.cos(by) / 2, math.sin(by) / 2
+    local a, b = s / LEAN, s * LEAN
+    -- (from the picture's middle, right and down: x * cos - y * sin / LEAN, x * sin * LEAN + y * cos)
+    tex:SetTexCoord(
+        u + (-c + a) / across, v + (-b - c) / down, u + (-c - a) / across, v + (-b + c) / down,
+        u + (c + a) / across, v + (b - c) / down, u + (c - a) / across, v + (b + c) / down)
 end
 
 -- The waves a boat makes, as the website's sea works them out: they keep their shape as it goes on. Two pictures of them
@@ -210,13 +284,47 @@ local function Wake(ship, now, turn, yard, right, down, r, g, b)
     cell = cell > 280 and 512 or cell > 90 and 256 or 64
     for n, tex in ipairs(ship.wakes) do
         local share = 0.5 + 0.5 * math.cos((now / STIRS + n / 2) * 2 * math.pi)
-        if share < 0.02 or not tex.file then Turn(tex, "wake" .. n, cell, turn) end
+        if share < 0.02 or not tex.file then Take(tex, "wake" .. n, cell, math.floor(turn + 0.5) % TURNS) end
+        Turn(tex, turn)
         if tex.wide ~= wide or tex.right ~= right or tex.down ~= down then
             tex.wide, tex.right, tex.down = wide, right, down
             tex:SetSize(wide, wide)
             tex:SetPoint("CENTER", -right, down)
         end
         tex:SetVertexColor(r, g, b, ship.foam * math.max(share, 0.004))
+    end
+end
+
+-- The ship itself: turned through all the ways between two headings, and from one's picture into the next's. That is taken a
+-- little early and loads unseen first, or the ship would blink.
+local function Show(ship, route, far, turn, now)
+    local art, next = ship.art, ship.next
+    if ship.ready then
+        local come = math.min(1, (now - ship.ready) / FADES)
+        if come == 1 then
+            ship.art, ship.next, ship.ready = next, art, nil
+            next:SetAlpha(1)
+            art:SetAlpha(UNSEEN)
+            art, next = next, art
+        elseif come > 0 then
+            -- (the one that lies under is there whole, or the sea would show through both)
+            if next == ship.over then next:SetAlpha(come) else next:SetAlpha(1) art:SetAlpha(1 - come) end
+        end
+    else
+        local _, _, soon = Along(route, far + SPEED * 0.4)
+        -- (at first, and where it has turned while out of sight, there is nothing to pass from)
+        if not art.file or math.abs(Apart(soon, art.turn)) > 4 then
+            Take(art, route.kind, route.cell, math.floor(turn + 0.5) % TURNS)
+        elseif math.abs(Apart(soon, art.turn)) > 0.6 or route.cell ~= art.cell then
+            Take(next, route.kind, route.cell, math.floor(soon + 0.5) % TURNS)
+            ship.ready = now + LOAD
+        end
+    end
+    Turn(art, turn)
+    if ship.ready then Turn(next, turn) end
+    if ship.shadow then
+        if ship.shadow.file ~= art.file or ship.shadow.turn ~= art.turn then Take(ship.shadow, route.kind, art.cell, art.turn) end
+        Turn(ship.shadow, turn)
     end
 end
 
@@ -293,8 +401,8 @@ end
 -- For the test: where one is that many seconds into its round, and the stop it is at, if any.
 function Fleet:Where(r, t)
     local far, at = Whereabouts(r, t - r.first)
-    local x, y = Along(r, far)
-    return x, y, at
+    local x, y, turn = Along(r, far)
+    return x, y, at, turn
 end
 
 function Fleet:Update(x1, y1, x2, y2, perPixel)
@@ -345,19 +453,7 @@ function Fleet:Draw(now, elapsed, r, g, b)
                     ship.shadow:SetPoint("CENTER", room * 0.22, -room * 0.42)
                 end
             end
-            if ship.ready and now >= ship.ready then
-                ship.art, ship.next, ship.ready = ship.next, ship.art, nil
-                ship.art:SetAlpha(1)
-                ship.next:SetAlpha(UNSEEN)
-            end
-            if not ship.ready and (turn ~= ship.turn or route.cell ~= ship.cell) then
-                -- (its next picture loads unseen before it takes the place of the last, or the ship would blink)
-                if ship.turn then ship.ready = now + LOAD end
-                ship.turn, ship.cell = turn, route.cell
-                Turn(ship.turned and ship.next or ship.art, route.kind, route.cell, turn)
-                ship.turned = true
-                if ship.shadow then Turn(ship.shadow, route.kind, route.cell, turn) end
-            end
+            Show(ship, route, far, turn, now)
             ship.art:SetVertexColor(r, g, b)
             ship.next:SetVertexColor(r, g, b)
             if ship.wakes then

@@ -26,6 +26,17 @@ return function(Drive, World)
         assert(math.abs(waited - 60 * #r.stops) <= 10 * #r.stops, "it waits " .. waited .. " seconds in all")
     end
 
+    -- It swings round, and never jumps from one heading to another.
+    for _, r in ipairs(fleet.routes) do
+        local last
+        for t = 0, r.round, 0.5 do
+            local _, _, _, turn = fleet:Where(r, t)
+            local by = last and math.abs((turn - last + 16) % 32 - 16) or 0
+            assert(by < 3, ("%s turns %.0f degrees in half a second"):format(r.names[1], by * 11.25))
+            last = turn
+        end
+    end
+
     local function Stop(name)
         for _, p in ipairs(fleet.places) do if p.name == name then return p end end
         error("no stop at " .. name)
