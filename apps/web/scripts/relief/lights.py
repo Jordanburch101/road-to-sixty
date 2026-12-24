@@ -172,7 +172,6 @@ PITS = ("underpit", "gnomepit")
 # and those whose mountain or ground is dug out down to the city: all its lamps show
 DUG = ("ironhill", "underpit", "gnomepit")
 # where a way out of such a city climbs to the surface: x, y, x, y on the grid. Its lamps are the city's however near the top
-LIFT = 330                      # the height Gnomeregan is dug out down from: what is over it is the lift's own hall, left as it is
 WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
 
@@ -237,8 +236,8 @@ def gathered(export, table, lean, continents, cities, folder):
                         own = clear[c].get(n) or ((roof[c].get(n) or (0, 0))[1] or (0, 1))
                         if not (own == c_["name"] or own == (c_["name"], 0)) or solid[c_["name"]](x, v) <= .5: continue
                     far, much = reach, strong
-                    if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it, and the lift's over it; its few lamps light it all)
-                        if z > LIFT or solid["gnomepit"](x, v) <= .5: continue
+                    if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it; its few lamps light it all)
+                        if solid["gnomepit"](x, v) <= .5: continue
                         far, much = reach * 2, 1.1
                     inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), far, much])
                 continue

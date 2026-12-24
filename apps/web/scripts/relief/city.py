@@ -18,7 +18,7 @@ import contextlib
 import csv, glob, json, math, os, shutil, subprocess, sys, time
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 Image.MAX_IMAGE_PIXELS = None
 HERE = Path(__file__).resolve().parent
@@ -297,23 +297,32 @@ def render(c):
             alpha = np.maximum(alpha, np.asarray(wide))
         if c.get("set_in"):
             # a city cut away by itself, seen by the same camera, laid in its place in the mountain, with a little shade round it
-            e = work / c["set_in"]; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
-            ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
-            on = Image.new("RGBA", ci.size, (44, 40, 37, 255)); on.alpha_composite(ci)
-            halo = c.get("halo") or next(q for q in CITIES if q["name"] == c["set_in"]).get("halo")
-            if halo: on = glowing(on, px, halo)
-            at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
-            ca = Image.new("L", rgb.size, 0); ca.paste(ci.getchannel("A"), at)
+            # (several, one over another: Gnomeregan's way down over its halls)
+            layers, ca = [], Image.new("L", rgb.size, 0)
+            for name_ in [c["set_in"]] if isinstance(c["set_in"], str) else c["set_in"]:
+                e = work / name_; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
+                ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
+                on = Image.new("RGBA", ci.size, (44, 40, 37, 255)); on.alpha_composite(ci)
+                halo = c.get("halo") or next(q for q in CITIES if q["name"] == name_).get("halo")
+                if halo: on = glowing(on, px, halo)
+                at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
+                one = Image.new("L", rgb.size, 0); one.paste(ci.getchannel("A"), at); ca = ImageChops.lighter(ca, one); layers.append((ci, on, at, one))
+            # (what stays as the map has it: a box the pit does not go into, and one that nothing set in goes into either)
+            stands = []
+            for x0, y0, x1, y1 in c.get("stands", []):
+                one = Image.new("L", rgb.size, 0); stands.append(one)
+                ImageDraw.Draw(one).rectangle([(x0 + gx0 - v[0] - fx - DX) * px, (y0 + (gy0 - v[1] - fy - DY) * cos_t) * px, (x1 + gx0 - v[0] - fx - DX) * px, (y1 + (gy0 - v[1] - fy - DY) * cos_t) * px], fill=255)
             if c.get("clip"):               # ("edge": only its edge; "line": the same, with nothing standing north of it)
                 # what runs on past the pit's walls is under the ground there (the Undercity's sewer lay over the hill)
                 if c["clip"] not in ("edge", "line"):
                     r_ = 2 * int(16 * px / 1024) + 1
                     pit = Image.fromarray(alpha).point(lambda q: 255 if q > 128 else 0).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.GaussianBlur(px / 1024))
                     ca = Image.fromarray(np.minimum(np.asarray(ca), np.asarray(pit)))
-                    ci.putalpha(ca.crop((*at, at[0] + ci.width, at[1] + ci.height)))
+                    for ci, _, at, one in layers: ci.putalpha(ImageChops.darker(one, ca).crop((*at, at[0] + ci.width, at[1] + ci.height)))
                 # the pit's edge in one line: it went by the ground's cells, in steps, with scraps of what stood by it. Only the
                 # largest piece, evened over a few yards, soft at the very edge
                 k_ = 8; whole = np.asarray(Image.fromarray(np.maximum(alpha, np.asarray(ca))).resize((W_ // k_, H_ // k_), Image.BOX)) > 100
+                if stands: whole &= np.asarray(stands[0].resize((W_ // k_, H_ // k_), Image.BOX)) < 128
                 here = np.zeros_like(whole); mid = np.argwhere(whole); mid = mid[np.abs(mid - mid.mean(0)).sum(1).argmin()]; here[tuple(mid)] = True
                 while True:
                     grown = (np.asarray(Image.fromarray((here * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0) & whole
@@ -325,11 +334,13 @@ def render(c):
                 # (north of the city stand the ruins, taken off tower by tower: there by their own outlines, or their tops were left behind)
                 north = ca.getbbox()[1]; own = np.where(np.asarray(Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.NEAREST).filter(ImageFilter.MaxFilter(2 * k_ + 1))) > 0, alpha, 0)
                 alpha = even if c["clip"] == "line" else np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
-            shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
-            warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them
-            warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)
-            rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
-            rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
+            for ci, on, at, ca in layers:
+                shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
+                warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them
+                warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)
+                rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
+                rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
+            if stands: alpha = np.where(np.asarray(stands[1]) > 0, 0, alpha).astype(np.uint8)
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)

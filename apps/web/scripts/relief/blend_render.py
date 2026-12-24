@@ -755,6 +755,16 @@ if S.get("wowexport"):
                 gone = [o for o in made_ if o.type == "MESH" and group_of(o.name.lower()) in outdoor]
                 for o in gone: bpy.data.objects.remove(o, do_unlink=True)
                 made_ = [o for o in made_ if o not in gone]
+                if CITY.get("only"):
+                    # one level of a city by itself: these groups, and of them what lies over a height in the model's yards
+                    import bmesh
+                    gone += (off_ := [o for o in made_ if o.type == "MESH" and not re.search(CITY["only"], group_of(o.name.lower()))])
+                    for o in off_: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
+                    for o in [o for o in made_ if o.type == "MESH"]:
+                        bm = bmesh.new(); bm.from_mesh(o.data); low_ = [f for f in bm.faces if max((o.matrix_world @ v.co).z for v in f.verts) < CITY["over"]]
+                        if low_: bmesh.ops.delete(bm, geom=low_, context="FACES"); bm.to_mesh(o.data)
+                        bm.free()
+                    for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
                 print("city cut away:", len(gone), "outdoor pieces left out of", os.path.basename(path), outdoor[:8])
             if CITY.get("past") and os.path.basename(path).lower() == CITY["model"].lower():
                 # what the game sets out of reach past a portal, for a backdrop: every face that goes over all the lines
@@ -1573,6 +1583,9 @@ if CITY.get("cut"):
         bpy.data.objects.remove(o, do_unlink=True)
     for o in [o for o in scene.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(o, do_unlink=True)
+    if CITY.get("only"):                       # (and what stands in the levels under it)
+        low_ = float((np.array(CITY_AT[0]) @ np.array([0, 0, CITY["over"], 1]))[2])
+        for o in [o for o in keep if o.get("city") == 1 and max((o.matrix_world @ Vector(b)).z for b in o.bound_box) < low_]: keep.remove(o); bpy.data.objects.remove(o, do_unlink=True)
     clip = float(CITY.get("clip", 14.0)); squeeze = float(CITY.get("squeeze", 0.25)); shallow = float(CITY.get("shallow", 12.0))
     tilt_ = math.radians(S["tilt"])
     to_cam = np.array([0.0, -math.sin(tilt_), math.cos(tilt_)])
@@ -1648,7 +1661,8 @@ if CITY.get("cut"):
     # opened, it is put back where it was (CITY["back"]): it climbs in the picture as it does in the game, up to its mouth
     back_ = bool(CITY.get("back")) and bool(climbs_)
     def lifted(P):
-        """How far up it goes back: from nothing where it leaves the city (there it would lie over the halls) to all of it 150 yards on."""
+        """How far up it goes back: from nothing where it leaves the city (there it would lie over the halls) to all of it 150 yards on ("whole": all of it everywhere)."""
+        if CITY["back"] == "whole": return let_down(P)
         on_ = np.clip((steps[:, 0].max() - P[:, 0]) / 150.0, 0, 1); return let_down(P) * on_ * on_ * (3 - 2 * on_)
 
     # the baked light, by place: each corner takes its own (corners shared by faces lit apart, their mean); eased so the
