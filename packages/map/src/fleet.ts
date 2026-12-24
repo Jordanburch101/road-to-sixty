@@ -19,6 +19,9 @@ const WAKE = { ship: 2, elf: 2.2, zeppelin: 0 };          // how many times as w
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
 const SAME = 260;                       // units within which stops are one place
 const SIGN = 28;                        // pixels
+const STEP = 15, SWING = 3;             // yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
+const ROUNDS = 24;                      // yards to each side by which a corner of its course is rounded off
+const FADES = 260;                      // milliseconds one heading's picture takes to pass into the next's
 
 type Kind = keyof typeof WIDE;
 type Side = "alliance" | "horde" | "neutral";
@@ -40,8 +43,8 @@ const ROUTES: Record<number, [Kind, Side, ...string[]]> = {
 
 // The file: by path, its stops (which of the points) and its points, in the picture's units.
 export type Courses = Record<string, { stops: number[]; points: [number, number][] }>;
-// far: yards from the first point to each; round: seconds it takes in all; first: how far into it one is at 0.
-export type Route = { kind: Kind; side: Side; names: string[]; stops: number[]; points: [number, number][]; far: number[]; round: number; first: number };
+// far: yards from the first point to each; turns: which way it faces at each STEP or so; round: seconds it takes in all; first: how far into it one is at 0.
+export type Route = { kind: Kind; side: Side; names: string[]; stops: number[]; points: [number, number][]; far: number[]; round: number; first: number; turns: number[] };
 export type Place = { name: string; side: Side; x: number; y: number; stops: { route: Route; stop: number }[] };
 
 export function readCourses(courses: Courses): Route[] {
@@ -49,7 +52,9 @@ export function readCourses(courses: Courses): Route[] {
     const [kind, side, ...names] = ROUTES[Number(path)]!, ring = [...points, points[0]!], far = [0];
     for (let i = 1; i < ring.length; i++) far.push(far[i - 1]! + Math.hypot(ring[i]![0] - ring[i - 1]![0], (ring[i]![1] - ring[i - 1]![1]) / LEAN) * YARD);
     const round = far.at(-1)! / SPEED + STOP * stops.length;
-    return { kind, side, names, stops, points: ring, far, round, first: (Number(path) * 37) % round };
+    const r: Route = { kind, side, names, stops, points: ring, far, round, first: (Number(path) * 37) % round, turns: [] };
+    r.turns = headings(r);
+    return r;
   });
 }
 
@@ -68,8 +73,10 @@ export function whereabouts(r: Route, seconds: number): { far: number; at: numbe
   return { far: r.far[r.stops[0]!]!, at: 0, to: 1 % r.stops.length, since: 0 };
 }
 
-// The place that far along, and which of the headings it has there: 0 is east, and they go round to the north.
-export function along(r: Route, far: number): { x: number; y: number; turn: number } {
+// The point of its course that far along.
+function point(r: Route, far: number): [number, number] {
+  const long = r.far.at(-1)!;
+  far = ((far % long) + long) % long;
   let low = 0, high = r.far.length - 2;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
@@ -77,8 +84,42 @@ export function along(r: Route, far: number): { x: number; y: number; turn: numb
     else high = middle - 1;
   }
   const [x0, y0] = r.points[low]!, [x1, y1] = r.points[low + 1]!, part = (far - r.far[low]!) / Math.max(r.far[low + 1]! - r.far[low]!, 0.001);
-  const turn = Math.round((Math.atan2(-(y1 - y0) / LEAN, x1 - x0) / (2 * Math.PI)) * TURNS);
-  return { x: x0 + (x1 - x0) * part, y: y0 + (y1 - y0) * part, turn: (turn + TURNS) % TURNS };
+  return [x0 + (x1 - x0) * part, y0 + (y1 - y0) * part];
+}
+
+// Which way one faces along its course, in headings and parts of one, going on past a whole round where it turns so far: from
+// each step to the next, evened out over the steps about it. So it swings even where it goes back the way it came.
+function headings(r: Route): number[] {
+  const long = r.far.at(-1)!, n = Math.max(1, Math.round(long / STEP)), raw: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const [x0, y0] = point(r, (i * long) / n), [x1, y1] = point(r, ((i + 1) * long) / n), last = raw.at(-1) ?? 0;
+    raw.push(Math.hypot(x1 - x0, y1 - y0) < 1 ? last : last + apart((Math.atan2(-(y1 - y0) / LEAN, x1 - x0) / (2 * Math.PI)) * TURNS, last));
+  }
+  const whole = raw[n - 1]! + apart(raw[0]!, raw[n - 1]!) - raw[0]!;         // (all it has turned by the time it is back)
+  let turns = raw;
+  for (let pass = 0; pass < 2; pass++) {
+    const from = turns;
+    turns = from.map((_, i) => {
+      let sum = 0;
+      for (let j = i - SWING; j <= i + SWING; j++) sum += from[((j % n) + n) % n]! + Math.floor(j / n) * whole;
+      return sum / (SWING * 2 + 1);
+    });
+  }
+  return [...turns, turns[0]! + whole];
+}
+
+// Where one is that far along, and which way it faces, in headings and parts of one: 0 is east, and they go round to the
+// north. A course is straight lines with corners: it swings round them, a little inside each, but keeps to its piers.
+export function along(r: Route, far: number): { x: number; y: number; turn: number } {
+  const long = r.far.at(-1)!, pier = Math.min(...r.stops.map((s) => Math.abs(((far - r.far[s]! + long * 1.5) % long) - long / 2))), by = Math.min(ROUNDS, pier);
+  const [x, y] = point(r, far), [xa, ya] = point(r, far - by), [xb, yb] = point(r, far + by);
+  // (each heading is that of the middle of its step)
+  const n = r.turns.length - 1, at = (((far / long) * n - 0.5) % n + n) % n, i = Math.floor(at), turn = (((r.turns[i]! + (r.turns[i + 1]! - r.turns[i]!) * (at - i)) % TURNS) + TURNS) % TURNS;
+  return { x: (xa + 2 * x + xb) / 4, y: (ya + 2 * y + yb) / 4, turn: (turn + TURNS) % TURNS };
+}
+// How far one heading is from another, to the left or (below 0) the right.
+export function apart(to: number, from: number): number {
+  return ((((to - from) % TURNS) + TURNS * 1.5) % TURNS) - TURNS / 2;
 }
 
 // How far from its place the middle of its picture is, for a picture that wide, right and down.
@@ -94,9 +135,8 @@ export function middle(kind: Kind, turn: number, size: number): [number, number]
 export type Stirs = { x: number; y: number; on: [number, number]; size: number; going: number; bend: number; come: number };
 export function stirs(r: Route, seconds: number, size: number): Stirs {
   const is = whereabouts(r, seconds), long = r.far.at(-1)!, back = (yards: number) => along(r, (is.far - yards * size + long * 2) % long);
-  const { x, y } = along(r, is.far), ground = (p: { x: number; y: number }) => [(p.x - x) * YARD, ((p.y - y) * YARD) / LEAN] as const;
-  // (over some yards, as the points of a course are corners)
-  const a = ground(back(-12)), b = ground(back(12)), wide = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, on: [number, number] = [(a[0] - b[0]) / wide, (a[1] - b[1]) / wide];
+  const { x, y, turn } = along(r, is.far), way = (2 * Math.PI * turn) / TURNS, on: [number, number] = [Math.cos(way), -Math.sin(way)];
+  const ground = (p: { x: number; y: number }) => [(p.x - x) * YARD, ((p.y - y) * YARD) / LEAN] as const;
   const was = ground(back(150)), lies = is.at !== null;
   // (it gathers way over some seconds, and what it stirred up dies down after it has stopped)
   const going = lies ? Math.exp(-is.since / 4) : 1 - Math.exp(-is.since / 3);
@@ -167,6 +207,22 @@ export function createFleet(folder: string, unit: number, again: () => void) {
     }
     return one;
   }
+  // Which heading's picture each shows, and the one it had before while that goes. The next is taken a little early, once it has come.
+  const shows = new Map<Route, { turn: number; was: number | null; since: number }>();
+  function showing(r: Route, far: number, ready: (turn: number) => boolean) {
+    const soon = Math.round(along(r, far + SPEED * 0.3).turn) % TURNS, time = performance.now();
+    let one = shows.get(r);
+    // (out of sight meanwhile, it is not seen to turn)
+    if (!one || Math.abs(apart(soon, one.turn)) > 4) shows.set(r, (one = { turn: soon, was: null, since: 0 }));
+    if (one.was !== null && time - one.since > FADES) one.was = null;
+    if (one.was === null && Math.abs(apart(along(r, far + SPEED * 0.3).turn, one.turn)) > 0.6 && ready(soon)) Object.assign(one, { was: one.turn, turn: soon, since: time });
+    return { ...one, come: one.was === null ? 1 : (time - one.since) / FADES };
+  }
+  // Lays a picture of one heading as if it had another: turned as the ground is, which leans.
+  function turned(pen: CanvasRenderingContext2D, by: number) {
+    const a = (2 * Math.PI * by) / TURNS;
+    pen.transform(Math.cos(a), -LEAN * Math.sin(a), Math.sin(a) / LEAN, Math.cos(a), 0, 0);
+  }
   const sizeOf = (r: Route, per: number) => WIDE[r.kind] * Math.max(LEAST, 1 / YARD / per);     // pixels of the page
   function cell(pen: CanvasRenderingContext2D, from: HTMLCanvasElement, side: number, turn: number, x: number, y: number, size: number) {
     pen.drawImage(from, (turn % ACROSS) * side, Math.floor(turn / ACROSS) * side, side, side, x - size / 2, y - size / 2, size, size);
@@ -193,25 +249,28 @@ export function createFleet(folder: string, unit: number, again: () => void) {
         if (foam) {
           // (it comes as the boat gets under way, and dies down at the pier)
           pen.globalAlpha = shown * 0.8 * (at.at === null ? 1 - Math.exp(-0.7 * at.since) : Math.exp(-0.7 * at.since));
-          cell(pen, foam, FOAM, turn, left, top, size * WAKE[r.kind]);
+          cell(pen, foam, FOAM, Math.round(turn) % TURNS, left, top, size * WAKE[r.kind]);
         }
         // (the small one until the large one has come, so none is ever missing)
-        const near = size > SMALL * 1.1 ? sheet(`${r.kind}_${turn}`) : null, small = near ? null : sheet(r.kind);
-        const picture = near ?? small;
-        if (!picture) continue;
-        const lay = (from: HTMLCanvasElement, x: number, y: number, wide: number) => (near ? pen.drawImage(from, x - wide / 2, y - wide / 2, wide, wide) : cell(pen, from, SMALL, turn, x, y, wide));
-        if (flies) {
-          pen.globalAlpha = shown * 0.25;
-          lay(black(picture), left + size * 0.22, top + size * 0.42, size * 0.8);
-        }
-        pen.globalAlpha = shown;
+        const large = size > SMALL * 1.1, small = sheet(r.kind), is = showing(r, at.far, (n) => (large ? sheet(`${r.kind}_${n}`) : small) !== null);
         // A zeppelin hangs in the wind; a boat rides the swell, a little up and down and from side to side.
         const up = still.matches ? 0 : flies ? 0.02 * Math.sin(time * 1.1 + i) : 0.004 * Math.sin(time * 0.9 + i * 2), lean = still.matches || flies ? 0 : 0.014 * Math.sin(time * 0.7 + i) + 0.006 * Math.sin(time * 1.7 + i * 3);
-        pen.save();
-        pen.translate(left, top + size * up);
-        pen.rotate(lean);
-        lay(picture, 0, 0, size);
-        pen.restore();
+        const lay = (n: number, x: number, y: number, wide: number, strong: number, shade: boolean) => {
+          const near = large ? sheet(`${r.kind}_${n}`) : null, from = near ?? small;
+          if (!from || strong <= 0) return;
+          const picture = shade ? black(from) : from;
+          pen.save();
+          pen.globalAlpha = strong;
+          pen.translate(x, y);
+          pen.rotate(shade ? 0 : lean);
+          turned(pen, apart(turn, n));
+          if (near) pen.drawImage(picture, -wide / 2, -wide / 2, wide, wide);
+          else cell(pen, picture, SMALL, n, 0, 0, wide);
+          pen.restore();
+        };
+        if (flies) lay(is.turn, left + size * 0.22, top + size * 0.42, size * 0.8, shown * 0.25, true);
+        if (is.was !== null) lay(is.was, left, top + size * up, size, shown * Math.min(1, 3 - 3 * is.come), false);
+        lay(is.turn, left, top + size * up, size, shown * is.come, false);
       }
       pen.globalAlpha = 1;
       return true;
