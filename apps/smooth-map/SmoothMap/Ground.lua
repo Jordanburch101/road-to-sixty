@@ -92,6 +92,7 @@ end
 -- land is added to itself under them, so it keeps its own colour.
 
 local FACING = 0.4
+local AT_ONCE = 6             -- textures of the bright side placed in a frame
 local SLOPES = LIVING .. "slopes\\"
 local function OverAll(region, parent)
     region:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
@@ -123,9 +124,9 @@ end
 -- has to be drawn again.
 function Ground:Slant(side, east, north)
     local slant = self.slant
-    if slant[1] == side and slant[2] == east and slant[3] == north then return false end
+    if slant[1] == side and slant[2] == east and slant[3] == north then return self.more end
     slant[1], slant[2], slant[3] = side, east, north
-    local again = false
+    local again = self.more
     for i, much in ipairs({ math.max(0, east), math.max(0, -east), math.max(0, -north) }) do
         local pool = self.shine[i]
         much = much > 0.03 and math.min(1, much) or 0
@@ -175,11 +176,18 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     Want(best)
     self.land:Keep(wanted)
     self.count, self.level = count, best
+    -- (some at a time: they are as many again as the land's own, and all at once would hold a frame up)
+    local room = AT_ONCE
+    self.more = false
     for _, pool in ipairs(self.shine) do
         if pool.alpha > 0 then
-            R:ForTextures(best, x1, y1, x2, y2, function(col, row, ...)
+            R:ForTextures(best, x1 + w * AHEAD, y1 + h * AHEAD, x2 - w * AHEAD, y2 - h * AHEAD, function(col, row, ...)
                 local key = best .. ":" .. col .. ":" .. row
-                if not pool.active[key] then
+                if pool.active[key] then return end
+                room = room - 1
+                if room < 0 then
+                    self.more = true
+                else
                     local file, near, far = R:File(best, col, row)
                     pool:Place(key, file, near, far, 0, ...)
                 end
