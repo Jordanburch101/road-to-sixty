@@ -41,12 +41,13 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   no waterfall drawn by a shader, by choice.
 - `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
   timetable of ours, as the game tells nobody where one is; and the game's
-  signs where they stop. The sea has their waves in its own shader
-  (`seaflow.js`'s `stirred`, told of each boat before it draws); the wake's
-  picture is only for a browser that draws no sea. With what a page says of them (`stage.fleet.at`)
+  signs where they stop, with what a page says of them (`stage.fleet.at`)
   and where a click on one leads. The Smooth Map addon's `Fleet.lua` (#295)
-  keeps the same timetable: change both. They don't show from far off, nor
-  on the home page, and their courses are never drawn as lines, by choice.
+  keeps the same timetable: change both. The sea has their waves in its own
+  shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
+  wake's picture is only for where no sea is drawn. They don't show from far
+  off, nor on the home page, and their courses are never drawn as lines, by
+  choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the
   game's painted maps are: spaced capitals in dark ink with a glow. The
   font is the game's, Friz Quadrata (`font.ts`): its file is with the art
