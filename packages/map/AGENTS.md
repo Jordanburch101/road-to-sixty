@@ -52,7 +52,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   for the addon's map only, by choice. The Smooth Map addon's `Fleet.lua` (#295)
   keeps the same timetable: change both. The sea has their waves in its own
   shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
-  wake's picture is only for where no sea is drawn. They don't show from far
+  wake's picture is only for where no sea is drawn. By night their lamps and
+  windows are a second picture (`<kind>_<heading>_lit.webp`) on a canvas over the
+  night, and `lamps()` gives `night.ts` the light they throw round them. They don't show from far
   off, nor on the home page, and their courses are never drawn as lines, by
   choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the
