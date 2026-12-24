@@ -1,7 +1,7 @@
 // The world timeline's page: every character from the day the game launched,
 // the clock that plays them, and what the panels say of the moment.
 import { CLASSES } from "@road-to-sixty/ui/classColours";
-import { visitPort, wireMenu, wirePick, wireWorld } from "./controls";
+import { wireMenu, wirePick, wireWorld } from "./controls";
 import { census, createCrowd, idleAt, levelAt, placeAt } from "@road-to-sixty/map/crowd";
 import { tonight } from "@road-to-sixty/map/files";
 import { ART, NIGHTS } from "./files";
@@ -259,10 +259,8 @@ async function start() {
   }
   let pointer: { x: number; y: number } | null = null;
   function point() {
-    // A port's sign first, then a character, then a boat.
-    const near: { who: ReturnType<typeof crowd.nearest> } = { who: null };
-    const nobody = () => pointer !== null && !(near.who = crowd.nearest(pointer.x, pointer.y));
-    const port = pointer && stage.switches.fleet ? stage.fleet.at(pointer.x, pointer.y, nobody) : (nobody(), null), found = near.who;
+    // A character first, then a boat.
+    const found = pointer && crowd.nearest(pointer.x, pointer.y), port = pointer && !found && stage.switches.fleet ? stage.fleet.at(pointer.x, pointer.y) : null;
     if (!found && !port) return hideTip();
     const { x, y, r } = (port ?? found)!;
     if (port) {
@@ -290,7 +288,6 @@ async function start() {
   canvas.addEventListener("pointerdown", (e) => (down = { x: e.offsetX, y: e.offsetY }));
   canvas.addEventListener("pointerup", (e) => {
     if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > (e.pointerType === "mouse" ? 4 : 10)) return;
-    if (visitPort(stage, e)) return unfollow();
     const found = crowd.nearest(e.offsetX, e.offsetY, e.pointerType === "mouse" ? undefined : 22);
     if (!found) return;
     crowd.followed = found.c;

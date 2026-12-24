@@ -27,16 +27,6 @@ export function wireWorld(stage: Stage) {
   // The canvas doesn't wait for a font: drawn again once the towns' has come.
   Promise.all([loadFriz(ART), document.fonts.load("16px Marcellus")]).then(() => stage.redraw()).catch(() => {});
 }
-// A click on the sign of a place where boats or zeppelins stop goes to where they lead. False if there is none there.
-export function visitPort(stage: Stage, e: PointerEvent): boolean {
-  const go = stage.switches.fleet && stage.fleet.at(e.offsetX, e.offsetY, () => false)?.go;
-  if (!go) return false;
-  const { x, y } = go();
-  stage.follow = false;
-  stage.moveTo(x, y);
-  return true;
-}
-
 // A button that opens what is over it, and puts the keyboard on the first of
 // `first` there. Escape or a press anywhere else closes it.
 function wirePanel(id: string, first: string) {

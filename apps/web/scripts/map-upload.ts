@@ -23,7 +23,7 @@ const ART = [
   { type: "image/webp", what: ["relief-heights.webp", "relief-live/**/*.webp", "game/*.webp"] },
   { type: "image/jpeg", what: ["relief-live/**/*.jpg"] },
   { type: "text/javascript", what: ["relief-live/**/*.js"] },
-  { type: "application/octet-stream", what: ["relief-tiles/**/*.bin", "relief-live/*.bin"] },
+  { type: "application/octet-stream", what: ["relief-tiles/**/*.bin", "relief-live/*.bin", "relief-live/flyers/*.bin"] },
   { type: "font/ttf", what: ["fonts/*.ttf"] },
   { type: "application/json", what: ["relief-live/**/*.json", "relief.json"] },
 ];
