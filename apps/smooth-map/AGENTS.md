@@ -1,7 +1,9 @@
 # Smooth Map (apps/smooth-map)
 
-A map addon of its own: the painted relief map in a window (`/sm`), with
-moving water, mist, the Maelstrom, and day and night by the server's clock.
+A map addon of its own: the painted relief map in place of the art of the
+game's world map (M), with moving water, mist, the Maelstrom, and day and
+night by the server's clock. The window, the quest log and all pins stay the
+game's and other addons' own; `/sm off` shows the flat map again.
 Forever only, not released yet. Its pictures are Smooth Map Assets'
 (`apps/smooth-map-assets`), loaded when the map is first opened.
 
@@ -16,11 +18,26 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Whirl.lua | the Maelstrom |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Living.lua | the clock, the water, lava and fel, mist and clouds, and each frame's work |
-| Map.lua | the window, panning and zooming, names, the character |
+| Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
+| Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Settings.lua | the settings panel |
 
 ## Rules that bite
 
+- The game's map window is never called to change it, nor written to: that
+  taints it, and it then fails in combat. The map is changed with
+  `C_Map.OpenWorldMap` (refused in combat), placing is watched with
+  `hooksecurefunc`. Handing on a click with a key held is the one exception.
+- Our picture lies on the flat map's canvas, as the pins do. As a sibling of
+  that canvas it covered them; so did it Questie's icons until their layer
+  was raised over it.
+- Only the zone (or continent) the game's map shows has pins, so that
+  follows the view once it rests. Outside the picture (dungeons,
+  battlegrounds) the flat map shows and every marker gets its old point back.
+- A flat map's position doesn't fit the picture by stretching: always go
+  through the world position and the ground's height (`Markers:Spot`).
+- Known not to work: Questie's "Cursor" coordinates in the title are the flat
+  map's (ours are at the bottom), and its routes don't light up when hovered.
 - An addon has no shaders. What moves is a baked picture slid, turned or
   swapped under a mask (`living.py` in the assets makes them). Not possible:
   the low sun or the moon lighting slopes from one side, waves that bend
@@ -41,6 +58,12 @@ luajit tests/sky_test.lua               # from here
 bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed
 ```
 
+`run addons` and `run routes` (with the game's own HandyNotes, QuestieDB and
+Questie as further `--addon`s) and `run guide` (RXPGuides) measure each
+marker against its true place on the land.
+
 Seen only in the test bed so far. To check in game: repeating textures under
 a mask (DXT5), eight-corner texture coordinates on a masked texture (the
-Maelstrom), and speed.
+Maelstrom), speed with Questie's icons over a continent, opening the map and
+clicking pins in combat, whether anything is reported blocked, quest areas'
+place (`QuestBlobPinTemplate`), and the group's dots.

@@ -9,6 +9,7 @@
 //   --addon <folder>   an addon to load (again for more; Road to Sixty if none is named)
 //   --size 1920x1080   the picture's or the window's
 //   --out <file.png>   where the picture goes
+//   --lane <name>      a folder of its own for the run, so that several can go at once
 //
 // The simulator (github.com/Osso/wow-ui-sim, GPL-3.0) is a program of its own, fetched and checked, never part of this
 // repo; nor is anything it takes from the game. TESTBED_HOME says where they are kept, and TESTBED_SIM names a folder
@@ -32,6 +33,7 @@ for (let i = 2; i < Bun.argv.length; i++) {
   else words.push(word);
 }
 const [command, name] = words;
+const RUN = options.lane ? join(HOME, "lanes", basename(options.lane[0]!)) : HOME;
 
 async function setup() {
   await mkdir(join(HOME, "sim"), { recursive: true });
@@ -70,7 +72,7 @@ async function enums(): Promise<string> {
 
 // The addons of one run: ours first ("!" sorts before letters), then those asked for, as links to their own folders.
 async function addons(scenario: string): Promise<{ folder: string; names: string[] }> {
-  const folder = join(HOME, "addons");
+  const folder = join(RUN, "addons");
   await rm(folder, { recursive: true, force: true });          // (links go, not what they point at)
   const own = join(folder, "!Testbed");
   await cp(join(HERE, "harness"), own, { recursive: true });
@@ -81,9 +83,10 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
   await writeFile(join(own, "Mode.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.byHand = ${command === "open"}\n`);
   await writeFile(join(own, "Run.lua"), `Testbed.World.Stand(0, -8914, -133, 0)\nTestbed.Drive.Start(${JSON.stringify(scenario)}, Testbed.Scenario)\n`);
   await writeFile(join(own, "Enums.lua"), await enums());
-  await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Mode", "Enums", "Maps", "World", "Rules", "Drive", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
+  await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Mode", "Enums", "Maps", "World", "Rules", "Drive", "Land", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
   for (const from of [join(HERE, "RoadToSixty_Checks"), ...wanted]) {
-    if (!(await Bun.file(join(from, `${basename(from)}.toc`)).exists())) throw new Error(`${from} is not an addon's folder`);
+    const tocs = ["", "_Forever"].map((client) => Bun.file(join(from, `${basename(from)}${client}.toc`)).exists());
+    if (!(await Promise.all(tocs)).includes(true)) throw new Error(`${from} is not an addon's folder`);
     await symlink(from, join(folder, basename(from)), "junction");
   }
   return { folder, names };
@@ -91,14 +94,14 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
 
 type Result = { said: { kind: string; text: string }[]; errors: { message: string; count: number }[]; exit: number };
 async function sim(scenario: string, args: string[]): Promise<Result> {
-  const { folder, names } = await addons(scenario), wtf = join(HOME, "wtf");
+  const { folder, names } = await addons(scenario), wtf = join(RUN, "wtf");
   await rm(wtf, { recursive: true, force: true });
   await mkdir(wtf, { recursive: true });
   // (on, whatever the game's own list for the character says: it remembers one switched off long ago)
   await writeFile(join(wtf, "AddOns.txt"), ["!Testbed", "RoadToSixty_Checks", ...names].map((n) => `${n}: enabled\n`).join(""));
   // --no-saved-vars: it would read the real character's from the game's folder, which name other players.
   // Its log goes to files, so it can be read while its window is still open.
-  const logs = [join(HOME, "last.log"), join(HOME, "last-out.log")] as const;
+  const logs = [join(RUN, "last.log"), join(RUN, "last-out.log")] as const;
   for (const log of logs) await writeFile(log, "");
   const run = Bun.spawn([join(BIN, "wow-sim.exe"), "--allow-ui-version-mismatch", "--no-saved-vars", "--addons-path", folder, "--session-wtf-path", wtf, ...args], {
     stdout: Bun.file(logs[1]), stderr: Bun.file(logs[0]), env: { ...process.env, WOW_SIM_NO_SOUND: "1" },

@@ -1,7 +1,7 @@
 local _, ns = ...
 
--- The settings: a cog in the window's corner opens a panel over the map's
--- right side. The hour comes from the server's clock, or is set by hand.
+-- The settings: a button in the map's corner opens a panel over its right
+-- side. The hour comes from the server's clock, or is set by hand.
 
 local Settings = {}
 ns.Settings = Settings
@@ -55,7 +55,7 @@ end
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
     panel:SetSize(250, 494)
-    panel:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -8, -8)
+    panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, 32)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)
     panel:Hide()
@@ -104,15 +104,16 @@ local function CreatePanel(parent, canvas)
     end):SetPoint("BOTTOMLEFT", 12, 12)
 end
 
-function Settings:Create(parent, canvas)
-    CreatePanel(parent, canvas)
-    local cog = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    cog:SetSize(80, 22)
-    cog:SetText("Settings")
-    cog:SetPoint("BOTTOMRIGHT", -30, 8)
-    cog:SetScript("OnClick", function()
+-- The panel over parent, and the button for it, on a bar.
+function Settings:Create(parent, bar)
+    CreatePanel(parent, parent)
+    local button = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+    button:SetSize(76, 22)
+    button:SetText("Settings")
+    button:SetScript("OnClick", function()
         panel:SetShown(not panel:IsShown())
         self:Refresh()
     end)
     self:Refresh()
+    return button
 end

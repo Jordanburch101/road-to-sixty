@@ -1,5 +1,0 @@
-<Bindings>
-    <Binding name="SMOOTHMAP_TOGGLE" header="SMOOTHMAP" category="ADDONS">
-        SmoothMap_Toggle()
-    </Binding>
-</Bindings>

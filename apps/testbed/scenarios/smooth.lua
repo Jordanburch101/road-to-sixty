@@ -5,8 +5,8 @@ return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
     Drive.Slash("/sm")
     Drive.Wait(1)
-    local frame = assert(SmoothMapFrame, "the map did not open")
-    assert(frame:IsShown(), "the map is not shown")
+    local frame = assert(SmoothMapCanvas, "the map did not open")
+    assert(WorldMapFrame:IsShown() and frame:IsVisible(), "the map is not shown")
 
     -- How many textures show whose file has this in its name.
     local function Shown(what)

@@ -105,3 +105,7 @@ do
     end
     texture:Hide()
 end
+
+-- The client gives each addon 800 ms a second. The simulator takes all of them for one, the test's own frames too, and in a
+-- slower Lua, so that Questie's start alone was over.
+SetCVar("luaScriptBucketThrottleEnabled", "0")

@@ -14,7 +14,8 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
   it sets right is right for them. `Rules.lua` has what the real client
   does and the simulator doesn't; `World.lua` the client's true maps and
   where the character stands (the simulator's world yards are made up);
-  `Drive.lua` the cursor, clicks, drags, wheel and slash commands. `Maps.lua`
+  `Drive.lua` the cursor, clicks, drags, wheel and slash commands;
+  `Land.lua` where a place truly is on Smooth Map's picture. `Maps.lua`
   is generated (`scripts/maps.py`).
 - **`RoadToSixty_Checks/`** asks a client what it does. The same file runs in
   the game and here. `client.json` has what the game was seen to answer.
@@ -46,6 +47,11 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - The simulator stops a frame's handler after 200 ms, by its own guess at
   the client's limit and in a slower Lua. What `Drive` calls isn't stopped,
   but is said when it is slow.
+- `--lane <name>` gives a run a folder of its own, so two or three can go at
+  once. (`last.log` is then in `lanes/<name>`.)
+- With Questie loaded there is always one error of the simulator's own,
+  "string at argument 2 is not valid UTF-8", with or without our addons, so
+  such a run ends in FAILED: read what it said.
 - `open` is for using the addon by hand: the scenario plays, then the mouse
   is yours. There (`Testbed.byHand`) the addon's own heavy handlers go
   through a timer, a frame late, so that 200 ms limit doesn't cut them;
@@ -57,6 +63,7 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 ## What it can't tell
 
 How fast anything is in the game (another Lua, other drawing), hitches as
-large textures load, memory on the card, how other addons get along with
-ours, what the server does. Zones are rectangles here, so a place by a
+large textures load, memory on the card, what taint and combat do, what the
+server does. (Other addons can be loaded beside ours and their frames
+measured, scenarios `addons`, `routes` and `guide`.) Zones are rectangles here, so a place by a
 border may be named as its neighbour. Those still need the game.
