@@ -40,7 +40,7 @@ export type LightSwitches = {
   waves: boolean;
   lands: boolean;               // the names (names.ts)
   towns: boolean;
-  fleet: boolean;               // boats, zeppelins, and where they stop (fleet.ts), and what flies the flight paths (flyers.ts)
+  fleet: boolean;               // boats and zeppelins (fleet.ts), and what flies the flight paths (flyers.ts)
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
@@ -60,7 +60,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const pictures = createPictures(24, () => paint(true));
   let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
   // Under the mist and the night, as the ground is.
-  const boats = document.createElement("canvas"), fleet = createFleet(folder, UNIT, () => {
+  const boats = document.createElement("canvas"), fleet = createFleet(folder, () => {
     paint(true);
     turned();
   });

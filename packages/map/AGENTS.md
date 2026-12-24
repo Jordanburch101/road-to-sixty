@@ -45,9 +45,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   often). They go by a timetable of ours, and by `scripts/relief/flyers.py`
   go behind roofs and hills. The Ships and flights switch is theirs too
 - `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
-  timetable of ours, as the game tells nobody where one is; and the game's
-  signs where they stop, with what a page says of them (`stage.fleet.at`)
-  and where a click on one leads. The Smooth Map addon's `Fleet.lua` (#295)
+  timetable of ours, as the game tells nobody where one is, with
+  what a page says of them (`stage.fleet.at`). The signs where they stop are
+  for the addon's map only, by choice. The Smooth Map addon's `Fleet.lua` (#295)
   keeps the same timetable: change both. The sea has their waves in its own
   shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
   wake's picture is only for where no sea is drawn. They don't show from far
