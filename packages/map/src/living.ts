@@ -8,6 +8,7 @@ import type { World } from "./journey";
 import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky } from "./night";
 import { easing } from "./easing";
 import { createFleet, type Stirs } from "./fleet";
+import { createFlyers } from "./flyers";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
 import { createPictures } from "./pictures";
@@ -39,7 +40,7 @@ export type LightSwitches = {
   waves: boolean;
   lands: boolean;               // the names (names.ts)
   towns: boolean;
-  fleet: boolean;               // boats, zeppelins, and where they stop (fleet.ts)
+  fleet: boolean;               // boats, zeppelins, and where they stop (fleet.ts), and what flies the flight paths (flyers.ts)
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
@@ -65,6 +66,9 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   });
   boats.style.cssText = `${whole};display:none`;
   top.after(boats);
+  const flyers = createFlyers(folder, () => paint(true));
+  flyers.canvas.style.cssText = `${whole};display:none`;
+  boats.after(flyers.canvas);
   const pace = createPace();
   let risen = 0;                            // how far the Maelstrom has opened
   let shown = "";                           // which of the switches it was last drawn with
@@ -110,7 +114,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     if (mist) {
       mist.sea = sea;
       mist.canvas.style.position = "absolute";
-      boats.after(mist.canvas);       // (under the night)
+      flyers.canvas.after(mist.canvas);       // (under the night)
     }
     paint(true);
     await breath();
@@ -158,7 +162,11 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   function paint(moved: boolean) {
     if (!view) return;
     const now = performance.now(), since = now - last, { fine, moving, resting: calm, frozen } = pace.level;
-    if (since < (moved ? moving : calm) && slid()) return;
+    if (since < (moved ? moving : calm) && slid()) {
+      // (they are few and light to draw, and what flies is seen to jump long before the sea is: so at every chance)
+      if (!moved && fine === 1 && drawn === view && flew) fly();
+      return;
+    }
     last = now;
     drawn = view;
     for (const part of holder.children) (part as HTMLElement).style.transform = "";
@@ -176,6 +184,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
     openCities(x0, y0, scale, w, h, dpr, since);
     boats.style.display = switches.fleet && fleet.draw(boats, w, h, x0, y0, scale, dpr, stirred) ? "block" : "none";
+    fly();
     if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
     turnSky(now);
     // (the names are lit by it)
@@ -192,6 +201,15 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     }
     night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, from: light.now.slice(5, 8), dawn: light.now[8], sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open });
     for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
+  }
+
+  // The creatures on the flight paths, for the view the rest was last drawn for.
+  let flew = false;
+  function fly() {
+    if (!drawn) return;
+    const { x, y, dpr } = drawn, w = Math.round((drawn.width + MARGIN * 2) * dpr), h = Math.round((drawn.height + MARGIN * 2) * dpr), scale = (drawn.scale * dpr) / UNIT;
+    flew = switches.fleet && flyers.draw(w, h, x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, dpr, cities.filter((c) => c.open > 0));
+    flyers.canvas.style.display = flew ? "block" : "none";
   }
 
   // The Maelstrom opens the first time it can be seen: not behind the loading screen, nor off the page's edge. A frame
