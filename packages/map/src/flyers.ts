@@ -3,7 +3,8 @@
 // in at Ironforge's gate, where the mountain hides them. They are the game's
 // creatures themselves, drawn by the graphics card as they flap and glide
 // (scripts/relief/flyers.py makes the files), so they turn, bank and climb
-// without a step. Onyxia is one of them, round and round over her lair. Without WebGL 2 there are none. When each flies nobody can
+// without a step. Onyxia is one of them, round and round over her lair;
+// and Un'Goro's devilsaws, on foot. Without WebGL 2 there are none. When each flies nobody can
 // know: they keep a timetable of ours by the clock, as the boats do.
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture
 const COS = Math.cos((35 * Math.PI) / 180), SIN = Math.sin((35 * Math.PI) / 180);
@@ -16,15 +17,16 @@ const HIDES = 14;                       // yards in which one goes behind a roof
 const SUN = [-0.375, 0.375, 0.848];     // where the light on them is from: east, north, up (the relief's own)
 const PITS = ["ironhill", "underpit"];  // the cities whose mountain is taken off as they open: one flying in them shows then
 
-export type Kind = "gryphon" | "wyvern" | "hippogryph" | "bat" | "onyxia";
+export type Kind = "gryphon" | "wyvern" | "hippogryph" | "bat" | "onyxia" | "devilsaw";
 // at: x and y (half yards on the grid), its height and the ground's (half yards), and whether it can be seen, a row of whole numbers for each point, each less the row before.
-// round: it ends where it began, and one is always on it, going round.
-export type PathFile = { id: number; kind: Kind; seconds: number; round?: boolean; at: number[] }[];
-export type Path = { id: number; kind: Kind; seconds: number; long: number; n: number; at: Float32Array; round: boolean; box: [number, number, number, number]; every: number; first: number };
-type Shape = { points: number; flap: number; glide: number; seconds: [number, number]; size: number; wide: number; triangles: number };
+// round: it ends where it began, and one is always on it, going round. walks: on foot, over the ground. coat: a skin other
+// than its kind's. large: how many times its kind's size.
+export type PathFile = { id: number; kind: Kind; seconds: number; round?: boolean; walks?: boolean; coat?: string; large?: number; at: number[] }[];
+export type Path = { id: number; kind: Kind; seconds: number; long: number; n: number; at: Float32Array; round: boolean; walks: boolean; coat: string; large: number; box: [number, number, number, number]; every: number; first: number };
+type Shape = { points: number; flap: number; glide: number; seconds: [number, number]; size: number; wide: number; triangles: number; stride?: number };      // stride: yards one on foot goes in a round of its steps
 
 export function readPaths(file: PathFile): Path[] {
-  return file.map(({ id, kind, seconds, round = false, at: steps }) => {
+  return file.map(({ id, kind, seconds, round = false, walks = false, coat = kind, large = 1, at: steps }) => {
     const n = steps.length / 5, at = new Float32Array(steps.length), row = [0, 0, 0, 0, 0], box: Path["box"] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 5; k++) at[i * 5 + k] = (row[k]! += steps[i * 5 + k]!) / (k < 4 ? 2 : 1);
@@ -34,8 +36,10 @@ export function readPaths(file: PathFile): Path[] {
       box[2] = Math.max(box[2], x);
       box[3] = Math.max(box[3], y);
     }
+    let long = seconds * SPEED;
+    if (round) for (let i = 1, far = 0; i < n; i++) long = far += Math.hypot(...[0, 1, 2].map((k) => at[i * 5 + k]! - at[i * 5 - 5 + k]!));
     const every = LEAVES[0]! + ((id * 53) % (LEAVES[1]! - LEAVES[0]!));
-    return { id, kind, seconds, round, long: seconds * SPEED, n, at, box, every, first: (id * 97.3) % every };
+    return { id, kind, seconds, round, walks, coat, large, long, n, at, box, every, first: (id * 97.3) % every };
   });
 }
 // How far down the picture a place on the ground plan and at a height lies, in units.
@@ -73,6 +77,8 @@ export function poise(p: Path, far: number): { yaw: number; pitch: number; roll:
   };
   const near = p.round ? far : Math.min(Math.max(far, 22), p.long - 22), [e, n, u] = on(near - 22, near + 22), was = on(near - 60, near - 8), next = on(near + 8, near + 60);
   const turn = p.round || (near > 60 && near < p.long - 60) ? round(Math.atan2(next[1], next[0]) - Math.atan2(was[1], was[0])) : 0, climb = u / Math.max(Math.hypot(e, n), 1);
+  // (on foot it neither leans nor noses up, but for the slope)
+  if (p.walks) return { yaw: Math.atan2(n, e), pitch: Math.max(-0.3, Math.min(0.3, Math.atan(climb) * 0.6)), roll: 0, climb: 0 };
   // (it leans the way it turns: to the left its left wing goes down)
   return { yaw: Math.atan2(n, e), pitch: Math.max(-0.7, Math.min(0.6, Math.atan(climb) * 0.8)), roll: Math.max(-0.75, Math.min(0.75, turn * 0.9)), climb };
 }
@@ -108,7 +114,14 @@ type Creature = { shape: Shape; vertices: WebGLVertexArrayObject; places: WebGLT
 export function createFlyers(folder: string, again: () => void) {
   const canvas = document.createElement("canvas"), still = matchMedia("(prefers-reduced-motion: reduce)");
   let gl: WebGL2RenderingContext | null = null, program: WebGLProgram | null = null, paths: Path[] = [], asked = false;
-  const creatures = new Map<Kind, Creature | null>(), names = new Map<string, WebGLUniformLocation | null>();
+  const creatures = new Map<string, Creature | null>(), names = new Map<string, WebGLUniformLocation | null>();
+  // How far through its steps each on foot is. They go by the ground it covers, however large it is drawn, or its feet would slide.
+  const steps = new Map<number, { at: number; when: number }>();
+  function stepping(p: Path, time: number, stride: number): number {
+    const was = steps.get(p.id), at = ((was?.at ?? 0) + (was ? Math.min(Math.max(time - was.when, 0), 1) * (p.long / p.seconds / stride) : 0)) % 1;
+    steps.set(p.id, { at, when: time });
+    return at;
+  }
   const opened = Date.now() / 1000, now = () => (still.matches ? opened : Date.now() / 1000) % 1000000;
   const strength = (per: number) => Math.min(1, Math.max(0, (SHOWS[1]! - per) / (SHOWS[1]! - SHOWS[0]!)));
 
@@ -138,7 +151,7 @@ export function createFlyers(folder: string, again: () => void) {
   function ready(): boolean {
     if (!asked) {
       asked = true;
-      if (begin()) for (const name of ["paths", "rounds"]) void fetch(`${folder}/flyers/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((file: PathFile) => {
+      if (begin()) for (const name of ["paths.json", "rounds.json?devilsaws"]) void fetch(`${folder}/flyers/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((file: PathFile) => {
         paths = [...paths, ...readPaths(file)];
         again();
       }).catch((e) => console.warn("The flight paths did not load:", e));
@@ -146,23 +159,23 @@ export function createFlyers(folder: string, again: () => void) {
     return paths.length > 0;
   }
   // A creature, once one of its kind is in view; null until it is here.
-  function creature(kind: Kind): Creature | null {
-    if (!creatures.has(kind)) {
-      creatures.set(kind, null);
-      load(kind).then((c) => {
-        creatures.set(kind, c);
+  function creature(kind: Kind, coat: string): Creature | null {
+    if (!creatures.has(coat)) {
+      creatures.set(coat, null);
+      load(kind, coat).then((c) => {
+        creatures.set(coat, c);
         again();
-      }).catch((e) => console.warn(`The ${kind} did not load:`, e));
+      }).catch((e) => console.warn(`The ${coat} did not load:`, e));
     }
-    return creatures.get(kind) ?? null;
+    return creatures.get(coat) ?? null;
   }
-  async function load(kind: Kind): Promise<Creature> {
+  async function load(kind: Kind, skinned: string): Promise<Creature> {
     const get = async (file: string) => {
-      const r = await fetch(`${folder}/flyers/${kind}.${file}`);
+      const r = await fetch(`${folder}/flyers/${file}`);
       if (!r.ok) throw new Error(String(r.status));
       return r;
     };
-    const [data, image] = await Promise.all([get("bin").then((r) => new Response(r.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), get("webp").then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" }))]);
+    const [data, image] = await Promise.all([get(`${kind}.bin`).then((r) => new Response(r.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()), get(`${skinned}.webp`).then((r) => r.blob()).then((b) => createImageBitmap(b, { colorSpaceConversion: "none", premultiplyAlpha: "none" }))]);
     const g = gl!, long = new DataView(data).getUint32(0, true), shape = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, long))) as Shape;
     const all = shape.points * (shape.flap + shape.glide) * 3;
     let from = 4 + long;
@@ -212,7 +225,7 @@ export function createFlyers(folder: string, again: () => void) {
           const pit = open.find((c) => PITS.includes(c.name) && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h)?.open ?? 0;
           const free = (spot(p, is.far - HIDES)[4] + spot(p, is.far)[4] + spot(p, is.far + HIDES)[4]) / 3, there = shown * is.there * Math.max(free, pit);
           if (there < 0.01) continue;
-          const one = creature(p.kind);
+          const one = creature(p.kind, p.coat);
           if (one) seen.push({ p, one, far: is.far, own: p.id + is.nth * 7.3, x: (x - x0) * k, y: (y - y0) * k, high: Math.max(0, up - ground), there });
         }
       }
@@ -231,11 +244,12 @@ export function createFlyers(folder: string, again: () => void) {
       ["places", "faces", "coat"].forEach((name, i) => g.uniform1i(u(name), i));
       const cast = [-SUN[0]! / SUN[2]!, -SUN[1]! / SUN[2]!] as const, yard = k / YARD;           // (pixels a yard on the map)
       seen.sort((a, b) => a.y - b.y);
+      const paces = seen.map(({ p, one: { shape } }) => (shape.stride ? stepping(p, time, (shape.stride * widthAt(per, shape.wide) * p.large * per * YARD) / shape.wide) : 0));
       for (const shadow of [true, false]) seen.forEach(({ p, one, far, own, x, y, high, there }, i) => {
-        const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide) * dpr, beat = time + own * 0.37;
+        const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide) * p.large * dpr, beat = time + own * 0.37;
         // It beats its wings to climb, and by turns on the level; going down it glides.
-        const calm = Math.sin(time * 0.45 + own * 1.7) * 0.5 + 0.5, glides = smooth(0.35, 0.65, calm * 0.75 - is.climb * 2.2) * (p.round ? 1 : Math.min(1, far / 120));
-        const flap = (beat / shape.seconds[0]) % 1, glide = (beat / shape.seconds[1]) % 1, a = flap * shape.flap, b = glide * shape.glide;
+        const calm = Math.sin(time * 0.45 + own * 1.7) * 0.5 + 0.5, glides = p.walks ? 0 : smooth(0.35, 0.65, calm * 0.75 - is.climb * 2.2) * (p.round ? 1 : Math.min(1, far / 120));
+        const flap = shape.stride ? paces[i]! : (beat / shape.seconds[0]) % 1, glide = (beat / shape.seconds[1]) % 1, a = flap * shape.flap, b = glide * shape.glide;
         g.uniform4f(u("frames"), Math.floor(a) % shape.flap, (Math.floor(a) + 1) % shape.flap, shape.flap + (Math.floor(b) % shape.glide), shape.flap + ((Math.floor(b) + 1) % shape.glide));
         g.uniform3f(u("parts"), a % 1, b % 1, glides);
         g.uniformMatrix3fv(u("way"), false, turned(is.yaw, is.pitch, is.roll));
