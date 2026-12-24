@@ -331,7 +331,9 @@ def render(c):
             rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
             rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
-        box = (0, 0, W_, H_)
+        # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
+        box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
+        pic = pic.crop(box)
     if "--try" in sys.argv:                 # only to look at: into the work folder, nothing on the map changes
         on = Image.new("RGB", pic.size, (30, 62, 82)); on.paste(pic, (0, 0), pic); on.save(d / f"try_{variant or 'plain'}.png"); pic.save(d / f"over_{variant or 'plain'}.png")
         (d / f"over_{variant or 'plain'}.json").write_text(json.dumps([(v[0] + fx + DX - gx0) * map_px + box[0] * map_px / px, (v[1] + fy + DY - gy0) * map_px * cos_t + box[1] * map_px / px]))
