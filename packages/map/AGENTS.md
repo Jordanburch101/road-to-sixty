@@ -42,8 +42,10 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `flyers.ts` draws the gryphons, wyverns, hippogryphs and bats on the
   game's flight paths: its creatures in WebGL 2, on a canvas over the
   boats', at every frame while the map rests (the sea is drawn half as
-  often). They go by a timetable of ours, and by `scripts/relief/flyers.py`
-  go behind roofs and hills. Onyxia flies round her lair the same way
+  often). They go by a timetable of ours, ten to a continent (`rotas`: all its
+  flights end to end, each from where the last came down), and by
+  `scripts/relief/flyers.py` go behind roofs and hills. They are drawn larger
+  than life, but small where a path goes in at a gate or an arch (`mouths`). Onyxia flies round her lair the same way
   (`rounds.json`), and Un'Goro's devilsaws walk: their steps go by the
   ground they cover, or their feet would slide. The Ships and flights switch is theirs too
 - `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
