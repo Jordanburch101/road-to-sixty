@@ -478,10 +478,8 @@ local function SetupWorld(worldLayer)
     -- The view's limits and how far out it zooms: the world map, unless the
     -- Cosmic map holds it (Cosmic.lua).
     state.area, state.minZoom = { 0, 0, W, H }, 1
-    --@debug@
-    -- The painted relief map in place of all of it (/rts reliefmap, #283).
-    if ns.ReliefProbe and ns.ReliefProbe.on then return ns.ReliefProbe:Setup(state, worldLayer) end
-    --@end-debug@
+    -- The painted relief map in place of all of it, for who has it (#283).
+    if ns.ReliefMap:Begin(state, worldLayer) then return true end
     local cosmic = ns.Cosmic:Available(world)
     AddArt(worldLayer, world, 0, 0, W, H, cosmic and ns.Gaps.Mask(worldLayer, ns.Gaps.FEATHER, 0, 0, W, H))
 
@@ -612,10 +610,8 @@ local function BuildPoints(paths)
         previous = path
     end
     state.boats, state.seaTrips = boats, seaTrips
-    --@debug@
     -- Sea courses are drawn for the world map's art, not the relief's sea.
-    if ns.ReliefProbe and ns.ReliefProbe.on then state.seaTrips = {} end
-    --@end-debug@
+    if ns.ReliefMap.on then state.seaTrips = {} end
 
     local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
     for i = 1, n do
@@ -1015,16 +1011,13 @@ end
 -- so is an older journey of the same character (the same GUID before the
 -- stamp's start), which an erase leaves behind (Core.lua's ResetCharacter).
 DETAIL.Cache = function()
-    --@debug@
-    -- Lines merged on the relief's leaning ground must not be saved over the map's own.
-    if ns.ReliefProbe and ns.ReliefProbe.on then return nil end
-    --@end-debug@
     local id = ns.view and ns.view.journeyId
     if type(id) ~= "string" or not ns.Range:IsAll() then return nil end
     RoadToSixtyCache = type(RoadToSixtyCache) == "table" and RoadToSixtyCache or {}
     local all = type(RoadToSixtyCache.merged) == "table" and RoadToSixtyCache.merged or {}
     RoadToSixtyCache.merged = all
-    local version = "|" .. DETAIL.MERGE_VERSION
+    -- (lines merged on the relief's leaning ground are others than the world map's)
+    local version = "|" .. DETAIL.MERGE_VERSION .. (ns.ReliefMap.on and "r" .. tostring(ns.Relief.made) or "")
     local key = ("%s|%s%s"):format(id, DETAIL.MERGE, version)
     local guid = id:match("^(.*):[^:]*$")
     local keys = {}
@@ -2834,9 +2827,7 @@ local function ApplyView()
     ns.KillMarks:SetZoom(z)
     ns.Islands:SetZoom(z, ns.db.terrain and Fade(tz, TERRAIN_FADE) or 0)
     ns.Cosmic:SetZoom(z, ViewArea(0))
-    --@debug@
-    if ns.ReliefProbe and ns.ReliefProbe.on then ns.ReliefProbe:Update(ViewArea(0)) end
-    --@end-debug@
+    if ns.ReliefMap.on then ns.ReliefMap:Update(ViewArea(0)) end
     if not ns.db.terrain and z >= zoneView.FADE[1] then
         zoneView:SetZoom(z)
         zoneView:Update(ViewArea(0))
@@ -3715,10 +3706,12 @@ end
 
 local function UpdateTerrainButton()
     terrainButton:SetText(ns.db.terrain and "Terrain: On" or "Terrain: Off")
-    --@debug@
     -- The relief is all the ground there is: the button would only change the saved setting.
-    if ns.ReliefProbe and ns.ReliefProbe.on then terrainButton:Hide() end
-    --@end-debug@
+    if ns.ReliefMap.on then
+        terrainButton:Hide()
+        gearButton:ClearAllPoints()
+        gearButton:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 8, 8)
+    end
 end
 
 local function UpdateGearButton()
@@ -4251,6 +4244,7 @@ function Map:OpenNow(keep)
             frame = nil
             return
         end
+        UpdateTerrainButton()       -- (again, now the map's ground is settled)
     end
     Layout()
     frame:SetTitle(ns.Roster:ViewEntry().name .. "'s Journey")
@@ -4578,10 +4572,8 @@ end
 -- Content units per world yard, from the first continent on the map (they
 -- are drawn at about the same scale); nil before the world is set up.
 function Map:ContentPerYard()
-    --@debug@
     -- (measured below over ground whose height moves places on the relief)
-    if ns.ReliefProbe and ns.ReliefProbe.on then return ns.ReliefProbe.perYard end
-    --@end-debug@
+    if ns.ReliefMap.on then return ns.ReliefMap.perYard end
     -- (Azeroth's scale first: Outland's map is drawn at a scale of its own)
     local azeroth = state.toContent[0] or state.toContent[1]
     if azeroth then

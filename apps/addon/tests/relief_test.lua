@@ -1,13 +1,12 @@
--- Offline test of the relief map's shared code (apps/map-data,
--- RoadToSixty_Relief/Relief.lua): where a game position lands on the
+-- Offline test of the relief map's shared code (Relief.lua): where a game position lands on the
 -- picture, the height lookup, and which textures a view needs. Run with
 -- LuaJIT from apps/addon: luajit tests/relief_test.lua
 --
 -- The real table is not in the repo, so the first part uses a small one made
--- here. Where build-relief.py has made the real one, known places are held
+-- here. Where build.py has made the real one, known places are held
 -- against the same places worked out in Python from the game's full heights.
 
-local DIR = "../map-data/RoadToSixty_Relief/"
+local DATA = "../smooth-map-assets/SmoothMapAssets/Data.lua"
 
 local failures = 0
 local function check(ok, message)
@@ -22,7 +21,7 @@ end
 
 local YARDS = 1600 / 3
 
--- A height as build-relief.py packs it.
+-- A height as build.py packs it.
 local chars = {}
 for c = 32, 126 do
     if c ~= 34 and c ~= 92 then chars[#chars + 1] = string.char(c) end
@@ -41,8 +40,8 @@ local function ramp(fn)
     end
     return table.concat(out)
 end
-RoadToSixtyRelief = {
-    width = 46592, height = 23906, size = 512, gutter = 2, samples = 4, step = 1, lowest = -400,
+SmoothMapAssets = {
+    format = 1, width = 46592, height = 23906, size = 512, gutter = 2, samples = 4, step = 1, lowest = -400,
     levels = {
         [6] = { rows = { [0] = "#.#" } },
         [7] = { rows = { [0] = "##.##", [1] = "...#." } },
@@ -55,8 +54,14 @@ RoadToSixtyRelief = {
         [2991] = { dx = 10, dy = -10, sea = 250, heights = {} },
     },
 }
-assert(loadfile(DIR .. "Relief.lua"))("RoadToSixty_Relief", {})
-local R = RoadToSixtyRelief
+local function Load()
+    local ns = {}
+    assert(loadfile("RoadToSixty/Relief.lua"))("RoadToSixty", ns)
+    return ns.Relief
+end
+local R = Load()
+check(not R:Use(nil) and not R:Use({ format = 2, maps = {} }) and R.maps == nil, "no table, or one of another form, is refused")
+check(R:Use(SmoothMapAssets), "the assets' table is taken")
 
 check(near(R:Height(0, 0, 0), 0, 1e-6), "a tile's north-west corner")
 check(near(R:Height(0, -YARDS / 2, -YARDS / 2), 150, 1e-6), "a tile's middle")
@@ -91,10 +96,10 @@ local count = 0
 R:ForTextures(7, -5000, -5000, -10, 90000, function() count = count + 1 end)
 check(count == 0, "none beyond the picture")
 local file, from, to = R:File(7, 3, 1)
-check(file == "Interface\\AddOns\\RoadToSixty_Relief\\Tiles\\7\\3_1" and from == 2 / 512 and to == 510 / 512, "a texture's file")
+check(file == "Interface\\AddOns\\SmoothMapAssets\\Tiles\\7\\3_1" and from == 2 / 512 and to == 510 / 512, "a texture's file")
 
 -- name, map, world x, y, then from Python: height, picture x, y
--- (build-relief.py ... places)
+-- (build.py ... places)
 local PLACES = {
     { "Goldshire", 0, -9464, 62, 55.9, 39364.5, 17477.3 },
     { "Stormwind", 0, -8833, 479, 78.2, 38964.2, 16968.8 },
@@ -113,11 +118,11 @@ local PLACES = {
     { "Zephras Isle, south", 2991, 2000, 1200, 619.0, 29056.0, 9829.8 },
     { "the open sea", 0, -9000, 6000, 0.0, 33664.0, 17143.2 },
 }
-local data = loadfile(DIR .. "ReliefData.lua")
+local data = loadfile(DATA)
 if data then
     data()
-    assert(loadfile(DIR .. "Relief.lua"))("RoadToSixty_Relief", {})
-    R = RoadToSixtyRelief
+    R = Load()
+    check(R:Use(SmoothMapAssets), "the built table is of the form Relief.lua reads")
     local worst = 0
     for _, p in ipairs(PLACES) do
         local px, py, height = R:ToPicture(p[2], p[3], p[4])
@@ -128,14 +133,13 @@ if data then
     end
     print(("Relief: %d places within %.1f yards of the full heights."):format(#PLACES, worst))
 else
-    print("Relief: no ReliefData.lua here, so the known places were not checked.")
+    print("Relief: no Data.lua here, so the known places were not checked.")
 end
 
--- /rts reliefmap: the real Map.lua's SetupWorld and merge cache, with the
--- relief on. Every map is placed on the relief at the world map's width,
--- nothing else is set up, and no merged lines go to the saved variables.
-RoadToSixtyRelief = { width = 1000, height = 500, maps = { [0] = {}, [1] = {} }, SeaFile = function() return "sea" end,
-    ToPicture = function(_, mapID, px, py) return px + mapID, py end }
+-- The journey map: the real Map.lua's SetupWorld and merge cache. With the
+-- assets there and terrain on, every map is placed on the relief at the
+-- world map's width and nothing else is set up; in every other case, a
+-- fault in the relief included, the map is set up as it always was.
 local mapFile = assert(io.open("RoadToSixty/Map.lua", "rb"))
 local source = mapFile:read("*a"):gsub("\r\n", "\n")
 mapFile:close()
@@ -143,32 +147,66 @@ local function Slice(first, last)
     local from = assert(source:find(first, 1, true), first)
     return source:sub(from, assert(source:find(last, from, true), last) - 1)
 end
-local T = { state = { toContent = {} }, ns = { Command = function() end, Cosmic = { Available = function() end } } }
-T.ns.view = { journeyId = "Player-1:1" }
-T.ns.Range = { IsAll = function() return true end }
-T.ns.Now = function() return 1 end
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 C_Map = { GetMapArtLayers = function() return { { layerWidth = 100, layerHeight = 80 } } end, GetMapRectOnMap = function() end,
     GetMapChildrenInfo = function() end, GetMapInfo = function() end, GetWorldPosFromMapPos = function() end }
-assert(loadfile("RoadToSixty/ReliefProbe.lua"))("RoadToSixty", T.ns)
 local still = setmetatable({ GetFrameLevel = function() return 1 end }, { __index = function(t) return function() return t end end })
-local layer = still
 CreateFrame = function() return still end
 CreateVector2D = function(u, v) return { x = u, y = v } end
 Enum = { UIMapType = {} }
-local SetupWorld, Cache = assert(loadstring([[
+
+-- Sets the map up with the assets' table given (nil: not installed).
+local function Map(assets, terrain, forever, broken)
+    local T = { state = { toContent = {} }, ns = { Command = function() end, errors = 0 } }
+    local ns = T.ns
+    ns.view, ns.Forever, ns.db = { journeyId = "Player-1:1" }, forever, { terrain = terrain }
+    ns.Cosmic = { Available = function() end }
+    ns.Islands = { Add = function() end }
+    ns.Range = { IsAll = function() return true end }
+    ns.Now = function() return 1 end
+    ns.SafeShow = function(fn, ...) if not pcall(fn, ...) then ns.errors = ns.errors + 1 end end
+    SmoothMapAssets, T.loads = nil, 0
+    C_AddOns = { LoadAddOn = function()
+        T.loads = T.loads + 1
+        SmoothMapAssets = assets
+        return assets ~= nil, assets == nil and "MISSING" or nil
+    end }
+    C_Map.GetMapInfo = function() if broken then error("a fault") end end
+    C_Map.GetMapChildrenInfo = function() return broken and { { mapID = 1 } } or {} end
+    for _, file in ipairs({ "Relief", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
+    if assets then ns.Relief.ToPicture = function(_, mapID, px, py) return px + mapID, py end end
+    T.Setup, T.Cache = assert(loadstring([[
 local T = ...
 local state, ns, DETAIL = T.state, T.ns, { MERGE = 1, MERGE_VERSION = 1 }
 local function FindWorldMap() return 947 end
 local function AddArt() T.art = true end
+local function MapTransform() end
 ]] .. Slice("local function SetupWorld(worldLayer)", "-- Journey data ---") ..
-    Slice("DETAIL.Cache = function()", "DETAIL.Merge = function()") .. "\nreturn SetupWorld, DETAIL.Cache"))(T)
-T.ns.ReliefProbe.on = true
-check(SetupWorld(layer) == true and not T.art, "the relief takes the place of the world map's art")
+        Slice("DETAIL.Cache = function()", "DETAIL.Merge = function()") .. "\nreturn SetupWorld, DETAIL.Cache"))(T)
+    T.ok = T.Setup(still)
+    return T
+end
+local small = { format = 1, made = "abc", width = 1000, height = 500, maps = { [0] = {}, [1] = {} } }
+
+local T = Map(small, true, true)
+check(T.ok == true and T.ns.ReliefMap.on and not T.art, "the relief takes the place of the world map's art")
 local cx, cy = T.state.toContent[1](499, 250)
 check(near(cx, 50, 1e-9) and near(cy, 40, 1e-9), "the picture's middle is the map's: " .. cx .. ", " .. cy)
-check(Cache() == nil and RoadToSixtyCache == nil, "nothing merged on the relief is saved")
-T.ns.ReliefProbe.on = false
-check(Cache() ~= nil and RoadToSixtyCache ~= nil, "off, the cache is the map's own")
+RoadToSixtyCache = nil
+T.Cache()[1] = "relief"
+check(T.Cache()[1] == "relief", "lines merged on the relief are kept")
+
+for name, plain in pairs({
+    ["without the assets"] = Map(nil, true, true),
+    ["with assets of another form"] = Map({ format = 2, maps = {} }, true, true),
+    ["with terrain off"] = Map(small, false, true),
+    ["on another client"] = Map(small, true, false),
+    ["after a fault in the relief"] = Map(small, true, true, true),
+}) do
+    check(plain.art and not plain.ns.ReliefMap.on and next(plain.state.toContent) == nil, name .. ", the map is the usual one")
+    check(plain.Cache()[1] == nil, name .. ", its merged lines are not the relief's")
+end
+check(Map(small, false, true).loads == 0, "with terrain off, the assets are not loaded")
 
 if failures > 0 then os.exit(1) end
 print("Relief test passed.")

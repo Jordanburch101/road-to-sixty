@@ -1,6 +1,6 @@
 """Writes pictures as BLP2 files, the game's own texture format: DXT1 (four bits a pixel, no alpha), or uncompressed.
 Our own encoder in numpy, as Pillow's fits each block to its corners' colours only (about 31 dB on the relief, against
-about 33 here). Imported by build-relief.py; the format is as wowdev.wiki documents it, and the header is byte for byte
+about 33 here). Imported by build.py; the format is as wowdev.wiki documents it, and the header is byte for byte
 what the game's own DXT1 files have (`python scripts/blp.py <file.blp>...` prints a file's header and checks its blocks).
 
 A BLP2 is a 1172 byte header (type, encoding, alpha depth, alpha kind, whether it has mipmaps, size, sixteen offsets,

@@ -1,8 +1,8 @@
-"""Builds the relief map's data addon, RoadToSixty_Relief: the painted relief picture as compressed textures (BLP), and
-the table its Relief.lua reads (which pictures there are, and how high the ground is).
+"""Builds the relief map's data addon, SmoothMapAssets: the painted relief picture as compressed textures (BLP), and
+the table Road to Sixty's Relief.lua reads (which pictures there are, and how high the ground is).
 
-  python scripts/build-relief.py <sharp folder> <relief scripts> <download cache> [pictures] [heights] [tests]
-                                 [--levels 3-9] [--mips] [--again]
+  python scripts/build.py <sharp folder> <relief scripts> <download cache> [steps]
+                                 [--levels 3-9] [--only Stormwind,Teldrassil] [--mips] [--again]
 
   <sharp folder>    the finished relief pyramid: <level>/<x>_<y>.jpg, 256 px each, level 8 at 512 px a game tile
   <relief scripts>  apps/web/scripts/relief, for its terrain reader (adt.py)
@@ -11,16 +11,21 @@ the table its Relief.lua reads (which pictures there are, and how high the groun
 With no step named it does the pictures, which is what changes as renders finish. Run it again after any render: only
 textures whose own files changed are made anew (by the files' contents, as the renderer writes them all out again each
 time), and --again makes them all.
-  pictures  RoadToSixty_Relief/Tiles/<level>/<col>_<row>.blp
+  pictures  SmoothMapAssets/Tiles/<level>/<col>_<row>.blp
+            Level 9 (1024 px a game tile, as sharp as the renders) is for the whole world, and by far the largest:
+            --only makes it just for places SHARP lists, to try it while the map still changes, and keeps what is there
   heights   the ground's height all over the world, from the game's terrain files (once, unless the game's land changes)
+  floors    the floors of cities that are one great building (CITIES), from wow.export's models: --exports <folder>.
+            The terrain there is a mountain's outside (Ironforge), the ruins above (the Undercity) or a placeholder
+  flights   the heights flight paths fly at: --flights <TaxiPathNode.csv>, from
+            https://wago.tools/db2/TaxiPathNode/csv?build=<build>
   tests     Test/: one picture in each format for /rts reliefprobe, each with its format's name painted on
   places    prints where known places land, worked out here from the game's full heights: the list
             apps/addon/tests/relief_test.lua holds Relief.lua against
-and writes RoadToSixty_Relief/ReliefData.lua from what the steps left in build/. None of it is committed: the pictures
+and writes SmoothMapAssets/Data.lua from what the steps left in build/. None of it is committed: the pictures
 are made from the game's art. Needs Pillow and numpy.
 
-Level 9 is made only for the places SHARP lists, and drawn over level 8 there; with --count, nothing is built and the
-textures level 9 would take for the whole world are counted from the files themselves.
+With --count, nothing is built, and the textures level 9 takes for the whole world are counted from the files.
 
 The game may be running with this addon linked: new textures are made in build/new/ and put in place whole, one by one,
 once all are done, then the table, and only then are textures no longer listed taken away. /reload shows them.
@@ -34,6 +39,7 @@ they add a third to the size on disk and in memory. --mips adds them, should far
 Runs below normal priority, with WORKERS processes, as the renders share the machine.
 """
 import argparse
+import csv
 import ctypes
 import hashlib
 import io
@@ -55,9 +61,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blp
 
 ROOT = Path(__file__).resolve().parent.parent
-ADDON = ROOT / "RoadToSixty_Relief"
+ADDON = ROOT / "SmoothMapAssets"
 BUILD = ROOT / "build"
-WORKERS = 2
+WORKERS = 4
 SIZE, GUTTER = 512, 2
 INNER = SIZE - 2 * GUTTER
 SOURCE = 256                        # px of a file of the pyramid
@@ -66,17 +72,28 @@ SEA = (17, 43, 60)                  # open sea, exactly, where the pyramid has n
 SEA_SLACK = 3                       # a texture whose every pixel is this near SEA is left out
 MADE_BY = 2                         # raised when a texture would come out differently from the same files (blp.py)
 
-# Level 9 (1024 px a game tile, as sharp as the renders) for a few places only: map ID, then world x north to south
-# and world y west to east, in yards.
+# Places --only can make level 9 for: map ID, then world x north to south and world y west to east, in yards.
 SHARP = {
     "Stormwind": (0, -8250, -9200, 1400, 200),
+    "Ironforge": (0, -4550, -5250, -650, -1400),
+    "Undercity": (0, 1950, 1250, 650, -100),
+    "Teldrassil": (1, 10900, 8500, 2900, 600),
 }
 
+FORMAT = 1                          # the table's form: raised with FORMAT in Road to Sixty's Relief.lua
 YARDS = 1600 / 3                    # a game tile
 SAMPLES = 32                        # heights a game tile each way (16.7 yards apart; 16 was up to twice as far off)
 STEP = 0.3                          # yards a height is stored to
 LOWEST = -400                       # yards: the lowest stored; ground below it is under some sea or no ground
 CHARS = [chr(c) for c in range(32, 127) if chr(c) not in '"\\']     # 93 characters a Lua string holds as they are
+# Cities that are one model: map ID, its name in the export, the height most of its streets lie at, how far from that
+# its floors go (yards), and the uiMap whose zone it is when the ground over it is walked too (the Undercity), or None
+CITIES = {
+    "Ironforge": (0, r"ironforge\20884", 502, 45, None),
+    "Undercity": (0, r"undercity\20736", -50, 35, 1458),
+    "Orgrimmar": (1, r"orgrimmar\21142", 25, 60, None),
+    "Stormwind": (0, r"stormwindcity\21138", 95, 40, None),
+}
 MAPS = {0: 0, 1: 0, 2991: 250}      # map ID -> its sea's height in yards (Zephras Isle hangs in the air; islesea.py)
 
 
@@ -199,20 +216,31 @@ def one(job):
     return name, key, write(BUILD / "new" / f"{name}.blp", blp.encode(image, mips)), True
 
 
-def pictures(folder, levels, mips, again):
-    old = {}
-    if (BUILD / "tiles.json").exists() and not again:
-        old = json.loads((BUILD / "tiles.json").read_text())
+def built():
+    """What pictures() left: {"level/col_row": (what it is made from, size)}, and the levels made for the whole world."""
+    if not (BUILD / "tiles.json").exists():
+        return {}, set()
+    data = json.loads((BUILD / "tiles.json").read_text())
+    if "whole" not in data:         # (as first saved, when level 9 was made for Stormwind alone)
+        data = {"tiles": data, "whole": [3, 4, 5, 6, 7, 8]}
+    return data["tiles"], set(data["whole"])
+
+
+def pictures(folder, levels, mips, again, only):
+    old, whole = built()
+    codes = {} if again else old
     jobs = []
     for level in levels:
         k = 2 ** (8 - level)
-        wanted = sharp_places(level) if level > 8 else ((col, row) for row in range(math.ceil(HEIGHT / k / INNER))
+        wanted = sharp_places(level, only) if level > 8 and only else ((col, row) for row in range(math.ceil(HEIGHT / k / INNER))
                                                          for col in range(math.ceil(WIDTH / k / INNER)))
         for col, row in sorted(wanted):
-            key, size = old.get(f"{level}/{col}_{row}", ("", 0))
+            key, size = codes.get(f"{level}/{col}_{row}", ("", 0))
             jobs.append((folder, level, col, row, mips, key, size))
     shutil.rmtree(BUILD / "new", ignore_errors=True)
-    tiles = {n: v for n, v in old.items() if int(n.split("/")[0]) not in levels}
+    asked = {f"{level}/{col}_{row}" for _, level, col, row, *_ in jobs}
+    tiles = {n: v for n, v in old.items() if n not in asked}
+    whole |= {level for level in levels if level < 9 or not only}
     made, total, started, said = [], 0, time.time(), time.time()
     with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:
         for i, (name, key, size, new) in enumerate(pool.map(one, jobs, chunksize=8), 1):
@@ -230,21 +258,22 @@ def pictures(folder, levels, mips, again):
     # the open sea behind the textures, as a texture too, so the card gives it the same shade as theirs
     write(BUILD / "new" / "sea.blp", blp.encode(np.full((64, 64, 3), SEA, np.uint8), False))
     replace(BUILD / "new" / "sea.blp", ADDON / "Tiles" / "sea.blp")
-    save("tiles", tiles)
+    save("tiles", {"tiles": tiles, "whole": sorted(whole)})
     for level in sorted({int(n.split("/")[0]) for n in tiles}):
         sizes = [v[1] for n, v in tiles.items() if n.startswith(f"{level}/") and v[1]]
         print(f"  level {level}: {len(sizes)} textures, {sum(sizes) / 1e6:.1f} MB")
+    print(f"  {time.time() - started:.0f} s in all, putting them in place included")
     print(f"  all: {sum(1 for v in tiles.values() if v[1])} textures, {sum(v[1] for v in tiles.values()) / 1e6:.1f} MB")
 
 
-def sharp_places(level):
-    """The textures of a level over the places SHARP lists, high ground above them included."""
+def sharp_places(level, names):
+    """The textures of a level over some of the places SHARP lists, high ground above them included."""
     k, lean, rise = 2 ** (level - 8), math.cos(math.radians(35)), math.sin(math.radians(35))
     out = set()
-    for m, north, south, west, east in SHARP.values():
+    for m, north, south, west, east in (SHARP[n] for n in names):
         dx, dy = {0: (28, -14), 1: (-17, -5), 2991: (10, -10)}[m]
         x0, x1 = ((32 - y / YARDS + dx + 17) * 512 * k for y in (west, east))
-        y0, y1 = (((32 - x / YARDS + dy + 6) * lean - h * rise / YARDS) * 512 * k for x, h in ((north, 200), (south, 0)))
+        y0, y1 = (((32 - x / YARDS + dy + 6) * lean - h * rise / YARDS) * 512 * k for x, h in ((north, 300 if m != 1 else 1400), (south, 0)))
         out |= {(col, row) for col in range(int(x0 // INNER), int(x1 // INNER) + 1)
                 for row in range(int(y0 // INNER), int(y1 // INNER) + 1)}
     return out
@@ -276,7 +305,7 @@ def count(folder, level):
 
 def tidy():
     """Takes away textures the table no longer lists."""
-    tiles = json.loads((BUILD / "tiles.json").read_text())
+    tiles = built()[0]
     for path in (ADDON / "Tiles").glob("*/*.blp"):
         if not tiles.get(f"{path.parent.name}/{path.stem}", ("", 0))[1]:
             path.unlink()
@@ -328,6 +357,119 @@ def heights(scripts, cache):
                 print(f"heights: map {m}, {i} of {len(ids)} tiles, {len(tiles)} kept", flush=True)
         out[m] = {"dx": dx, "dy": dy, "sea": sea, "tiles": tiles}
     save("heights", out)
+
+
+def triangles(path):
+    """A model's corners and triangles, from wow.export's OBJ."""
+    points, faces = [], []
+    with open(path, encoding="utf8", errors="ignore") as f:
+        for line in f:
+            if line.startswith("v "):
+                points.append([float(a) for a in line.split()[1:4]])
+            elif line.startswith("f "):
+                faces.append([int(a.split("/")[0]) - 1 for a in line.split()[1:4]])
+    return np.array(points), np.array(faces)
+
+
+def floors(exports):
+    """The height of each city's floors on the height table's samples: of the surfaces one could stand on over a spot,
+    the one nearest the height its streets lie at."""
+    out = {}
+    for city, (m, model, level, reach, zone) in CITIES.items():
+        folder = Path(exports) / "maps" / {0: "azeroth", 1: "kalimdor"}[m]
+        place = None
+        for lists in folder.glob("adt_*_ModelPlacementInformation.csv"):
+            with open(lists, encoding="utf8") as f:
+                for row in csv.DictReader(f, delimiter=";"):
+                    if row["Type"] == "wmo" and model in row["ModelFile"]:
+                        place = lists.parent / row["ModelFile"].replace("\\", "/"), row
+            if place:
+                break
+        points, faces = triangles(place[0])
+        px, py, pz, turn = (float(place[1][k]) for k in ("PositionX", "PositionY", "PositionZ", "RotationY"))
+        a = math.radians(turn - 90)
+        # in cells: four to a sample, columns east and rows south from the world's corner, as the table's are
+        cell = YARDS / SAMPLES / 4
+        u = (points[:, 0] * math.cos(a) + points[:, 2] * math.sin(a) + px) / cell
+        v = (-points[:, 0] * math.sin(a) + points[:, 2] * math.cos(a) + pz) / cell
+        z = points[:, 1] + py
+        ax, ay, az = u[faces[:, 0]], v[faces[:, 0]], z[faces[:, 0]]
+        e1 = np.stack([u[faces[:, 1]] - ax, v[faces[:, 1]] - ay, (z[faces[:, 1]] - az) / cell], -1)
+        e2 = np.stack([u[faces[:, 2]] - ax, v[faces[:, 2]] - ay, (z[faces[:, 2]] - az) / cell], -1)
+        n = np.cross(e1, e2)
+        flat = -n[:, 2] > 0.7 * np.linalg.norm(n, axis=1)       # faces up, not too steep to stand on
+        flat &= np.abs(z[faces].mean(1) - level) < reach
+        lo_x, hi_x = np.ceil(u[faces].min(1)).astype(int), np.floor(u[faces].max(1)).astype(int)
+        lo_y, hi_y = np.ceil(v[faces].min(1)).astype(int), np.floor(v[faces].max(1)).astype(int)
+        flat &= (hi_x >= lo_x) & (hi_y >= lo_y)
+        x0, y0 = lo_x[flat].min(), lo_y[flat].min()
+        grid = np.full((hi_y[flat].max() - y0 + 1, hi_x[flat].max() - x0 + 1), np.nan)
+        for i in np.nonzero(flat)[0]:
+            gx, gy = np.meshgrid(np.arange(lo_x[i], hi_x[i] + 1), np.arange(lo_y[i], hi_y[i] + 1))
+            d = e1[i, 0] * e2[i, 1] - e2[i, 0] * e1[i, 1]
+            s = ((gx - ax[i]) * e2[i, 1] - (gy - ay[i]) * e2[i, 0]) / d
+            t = ((gy - ay[i]) * e1[i, 0] - (gx - ax[i]) * e1[i, 1]) / d
+            h = az[i] + (s * e1[i, 2] + t * e2[i, 2]) * cell
+            old = grid[gy - y0, gx - x0]
+            better = (s >= -1e-6) & (t >= -1e-6) & (s + t <= 1 + 1e-6) & ~(np.abs(old - level) <= np.abs(h - level))
+            grid[gy - y0, gx - x0] = np.where(better, h, old)
+        # each sample the middle one of the cells round it, then the walls between rooms from the samples beside them
+        found = {}
+        for j in range(math.floor(y0 / 4), math.ceil((y0 + grid.shape[0]) / 4) + 1):
+            for i in range(math.floor(x0 / 4), math.ceil((x0 + grid.shape[1]) / 4) + 1):
+                near = grid[max(j * 4 - 2 - y0, 0):max(j * 4 + 3 - y0, 0), max(i * 4 - 2 - x0, 0):max(i * 4 + 3 - x0, 0)]
+                near = near[np.isfinite(near)]
+                if near.size:
+                    found[i, j] = float(np.median(near))
+        for _ in range(2):
+            beside = {}
+            for (i, j) in found:
+                for at in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)):
+                    if at not in found:
+                        beside.setdefault(at, []).append(found[i, j])
+            found.update({at: sum(h) / len(h) for at, h in beside.items()})
+        out[city] = {"map": m, "zone": zone, "samples": [[i, j, round(h, 1)] for (i, j), h in found.items()]}
+        print(f"floors: {city}, {len(found)} samples, {min(found.values()):.0f} to {max(found.values()):.0f} yards", flush=True)
+    save("floors", out)
+
+
+def unpack_heights(text):
+    digit = {c: i for i, c in enumerate(CHARS)}
+    v = [digit[text[i]] * len(CHARS) + digit[text[i + 1]] for i in range(0, len(text), 2)]
+    return np.array(v, float).reshape(SAMPLES + 1, SAMPLES + 1) * STEP + LOWEST
+
+
+def lay_floors(tiles, city, sea, alone):
+    """Puts a city's floors into the packed heights of its map's tiles; alone, gives back only the tiles it lies on."""
+    laid = {}
+    for i, j, h in city["samples"]:
+        for col in {i // SAMPLES, (i - 1) // SAMPLES}:          # (a tile's first samples are its neighbour's last too)
+            for row in {j // SAMPLES, (j - 1) // SAMPLES}:
+                laid.setdefault((col, row), []).append((j - row * SAMPLES, i - col * SAMPLES, h))
+    out = {}
+    for (col, row), at in laid.items():
+        name = f"{col}_{row}"
+        s = unpack_heights(tiles[name]) if name in tiles else np.full((SAMPLES + 1,) * 2, float(sea))
+        for r, c, h in at:
+            s[r, c] = h
+        out[name] = pack_heights(s)
+    return out if alone else {**tiles, **out}
+
+
+def flights(source):
+    """Every flight path's points: world x, y and height, in yards, for each map."""
+    paths = {}
+    with open(source, encoding="utf8") as f:
+        for r in csv.DictReader(f):
+            if int(r["ContinentID"]) in MAPS:
+                paths.setdefault((int(r["ContinentID"]), int(r["PathID"])), []).append(
+                    (int(r["NodeIndex"]), *(round(float(r[f"Loc_{i}"])) for i in range(3))))
+    out = {}
+    for (m, _), nodes in sorted(paths.items()):
+        if len(nodes) > 1:
+            out.setdefault(m, []).append(";".join("%d,%d,%d" % n[1:] for n in sorted(nodes)))
+    save("flights", out)
+    print("flights:", ", ".join(f"map {m} {len(v)} paths" for m, v in out.items()))
 
 
 # Tests ----------------------------------------------------------------------------------------------------------------
@@ -392,16 +534,19 @@ def save(name, data):
 
 
 def table():
-    """ReliefData.lua, in the form its header gives, from both steps' results."""
-    tiles = json.loads((BUILD / "tiles.json").read_text())
+    """Data.lua, in the form its header gives, from both steps' results."""
+    tiles, whole = built()
     levels = {}
     for name, (_, size) in tiles.items():
         level, at = name.split("/")
         if size:
             levels.setdefault(int(level), []).append(tuple(map(int, at.split("_"))))
     high = json.loads((BUILD / "heights.json").read_text())
-    lines = ["-- Generated by scripts/build-relief.py: do not edit, and do not commit. Relief.lua's header has the form.",
-             "RoadToSixtyRelief = {",
+    made = hashlib.sha1((BUILD / "heights.json").read_bytes() + (
+        (BUILD / "floors.json").read_bytes() if (BUILD / "floors.json").exists() else b"")).hexdigest()[:8]
+    lines = ["-- Generated by scripts/build.py: do not edit, and do not commit. apps/addon/RoadToSixty/Relief.lua has the form.",
+             "SmoothMapAssets = {",
+             f'    format = {FORMAT}, made = "{made}",',
              f"    width = {WIDTH}, height = {HEIGHT}, size = {SIZE}, gutter = {GUTTER},",
              "    levels = {"]
     for level, found in sorted(levels.items()):
@@ -410,19 +555,32 @@ def table():
             rows.setdefault(row, set()).add(col)
         k = 2 ** (8 - level)
         cols = math.ceil(WIDTH / k / INNER)
-        lines.append(f"        [{level}] = {{ part = {str(level > 8).lower()}, rows = {{")
+        lines.append(f"        [{level}] = {{ part = {str(level not in whole).lower()}, rows = {{")
         for row, have in sorted(rows.items()):
             lines.append(f'            [{row}] = "{"".join("#" if c in have else "." for c in range(cols))}",')
         lines.append("        } },")
     lines += ["    },", f"    samples = {SAMPLES}, step = {STEP}, lowest = {LOWEST},", "    maps = {"]
+    city = json.loads((BUILD / "floors.json").read_text()) if (BUILD / "floors.json").exists() else {}
+    fly = json.loads((BUILD / "flights.json").read_text()) if (BUILD / "flights.json").exists() else {}
     for m, e in high.items():
+        for c in city.values():
+            if c["map"] == int(m) and not c["zone"]:
+                e["tiles"] = lay_floors(e["tiles"], c, e["sea"], False)
         lines.append(f'        [{m}] = {{ dx = {e["dx"]}, dy = {e["dy"]}, sea = {e["sea"]}, heights = {{')
         lines += [f'            ["{k}"] = "{v}",' for k, v in e["tiles"].items()]
+        lines.append("        }, under = {")
+        for c in city.values():
+            if c["map"] == int(m) and c["zone"]:
+                lines.append(f'            [{c["zone"]}] = {{')
+                lines += [f'                ["{k}"] = "{v}",' for k, v in lay_floors(e["tiles"], c, e["sea"], True).items()]
+                lines.append("            },")
+        lines.append("        }, flights = {")
+        lines += [f'            "{path}",' for path in fly.get(m, [])]
         lines.append("        } },")
     lines += ["    },", "}", ""]
-    size = write(BUILD / "ReliefData.new", "\n".join(lines).encode("ascii"))
-    replace(BUILD / "ReliefData.new", ADDON / "ReliefData.lua")
-    print(f"ReliefData.lua: {size / 1e6:.1f} MB")
+    size = write(BUILD / "Data.new", "\n".join(lines).encode("ascii"))
+    replace(BUILD / "Data.new", ADDON / "Data.lua")
+    print(f"Data.lua: {size / 1e6:.1f} MB")
 
 
 def levels_of(text):
@@ -431,13 +589,16 @@ def levels_of(text):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Builds RoadToSixty_Relief's pictures and table (see this file's header).")
+    p = argparse.ArgumentParser(description="Builds SmoothMapAssets's pictures and table (see this file's header).")
     p.add_argument("sharp")
     p.add_argument("scripts")
     p.add_argument("cache")
     p.add_argument("steps", nargs="*")
     p.add_argument("--levels", type=levels_of, default=range(3, 10))
     p.add_argument("--mips", action="store_true")
+    p.add_argument("--only", type=lambda v: v.split(","), default=[])
+    p.add_argument("--exports")
+    p.add_argument("--flights")
     p.add_argument("--count", action="store_true")
     p.add_argument("--again", action="store_true")
     a = p.parse_args()
@@ -450,7 +611,11 @@ def main():
     if "heights" in steps:
         heights(a.scripts, a.cache)
     if "pictures" in steps:
-        pictures(a.sharp, a.levels, a.mips, a.again)
+        pictures(a.sharp, a.levels, a.mips, a.again, a.only)
+    if "floors" in steps:
+        floors(a.exports)
+    if "flights" in steps:
+        flights(a.flights)
     if "places" in steps:
         places(a.scripts, a.cache)
     if a.steps != ["places"] and (BUILD / "tiles.json").exists() and (BUILD / "heights.json").exists():

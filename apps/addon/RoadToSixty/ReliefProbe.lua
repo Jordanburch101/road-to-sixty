@@ -1,9 +1,9 @@
 local _, ns = ...
 
--- /rts reliefprobe: the painted relief map (#283) tried out in game, from
--- the data addon RoadToSixty_Relief (apps/map-data), which this loads.
+-- /rts reliefprobe: the painted relief map (#283) tried out in a window of
+-- its own, from the addon Smooth Map Assets (apps/smooth-map-assets).
 -- Developer only, and it changes nothing that is saved: every switch here
--- lasts until /reload.
+-- lasts until /reload. The journey map's own use of it is ReliefMap.lua.
 --
 -- The window's top row asked whether this client loads compressed textures
 -- from an addon's folder: one picture saved four ways, each with its format's
@@ -16,110 +16,14 @@ local _, ns = ...
 -- to pan, wheel to zoom. The line below reads out the frame time, the
 -- textures shown and the place under the character. /rts reliefprobe sweep
 -- pans and zooms by itself for SWEEP_SECONDS and prints the frame times.
---
--- /rts reliefmap opens the journey map with the relief as its ground, for
--- this session. The map places everything through one function a continent
--- (state.toContent), so its path, markers and replay follow the picture's
--- lean by themselves once those functions do. The world map art, zone art,
--- islands and minimap tiles are left out, as they are drawn flat, and with
--- them the terrain button; the zones' names are written here instead.
--- apps/map-data's scripts/preview-map.lua runs all of it without the game.
 
-local ReliefProbe = { on = false }
-ns.ReliefProbe = ReliefProbe
+local DATA = "SmoothMapAssets"
 
-local DATA = "RoadToSixty_Relief"
-local BASE_LEVEL = 4            -- always drawn under the rest, so a texture still loading isn't a hole
-
--- The data addon's table, loading it the first time. Nil, with the reason
--- printed, when it can't be.
+-- Whether there is a relief to show; says why not.
 local function Relief()
-    if RoadToSixtyRelief then return RoadToSixtyRelief end
-    local loaded, reason = C_AddOns.LoadAddOn(DATA)
-    if RoadToSixtyRelief then return RoadToSixtyRelief end
-    ns.Print(("The relief map's data addon (%s) did not load: %s."):format(DATA,
-        loaded and "its data has not been built" or tostring(reason)))
-end
-
--- Screen pixels to one of a frame's own units (Blizzard's ConvertPixelsToUI
--- the other way round).
-local function PixelsPerUnit(frame)
-    return frame:GetEffectiveScale() * select(2, GetPhysicalScreenSize()) / 768
-end
-
--- Ground ------------------------------------------------------------------------
--- The relief's textures on a frame laid out in units of its own: ToFrame is
--- how many of those a picture unit is, and x, y where its corner goes.
-
-local Ground = {}
-Ground.__index = Ground
-
-local function CreateGround(parent, scale, x, y)
-    local sea = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
-    sea:SetTexture(RoadToSixtyRelief:SeaFile())
-    return setmetatable({ parent = parent, scale = scale, x = x, y = y, sea = sea,
-        active = {}, free = {}, count = 0, snap = false, sharp = true }, Ground)
-end
-
-function Ground:Place(key, level, col, row, left, top, right, bottom)
-    local R = RoadToSixtyRelief
-    local tex = table.remove(self.free) or self.parent:CreateTexture(nil, "BACKGROUND")
-    local file, near, far = R:File(level, col, row)
-    tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
-    -- Snapped to the screen's pixels, neighbours can part by one and art
-    -- zoomed far in draws as blocks (Map.lua's AddArt).
-    tex:SetSnapToPixelGrid(self.snap)
-    tex:SetTexelSnappingBias(self.snap and 1 or 0)
-    tex:SetTexCoord(near, far, near, far)
-    tex:SetDrawLayer("BACKGROUND", level - 6)
-    -- Both corners, not a size, so neighbours share their edges exactly.
-    local s = self.scale
-    tex:ClearAllPoints()
-    tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + left * s, -(self.y + top * s))
-    tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", self.x + right * s, -(self.y + bottom * s))
-    tex:Show()
-    self.active[key] = tex
-end
-
--- Shows the textures for x1, y1 - x2, y2 (the parent's units), with a
--- screen pixel covering perPixel of those units.
-function Ground:Update(x1, y1, x2, y2, perPixel)
-    local R, s = RoadToSixtyRelief, self.scale
-    self.sea:ClearAllPoints()
-    self.sea:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x1 - (x2 - x1), -(y1 - (y2 - y1)))
-    self.sea:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2 + (x2 - x1), -(y2 + (y2 - y1)))
-    local best, part = R:LevelsFor(perPixel / s)
-    if not self.sharp then part = nil end
-    local wanted, count = {}, 0
-    local function Want(level)
-        R:ForTextures(level, (x1 - self.x) / s, (y1 - self.y) / s, (x2 - self.x) / s, (y2 - self.y) / s,
-            function(col, row, ...)
-                local key = level .. ":" .. col .. ":" .. row
-                wanted[key], count = true, count + 1
-                if not self.active[key] then self:Place(key, level, col, row, ...) end
-            end)
-    end
-    if best > BASE_LEVEL then Want(BASE_LEVEL) end
-    Want(best)
-    local before = count
-    if part then Want(part) end
-    for key, tex in pairs(self.active) do
-        if not wanted[key] then
-            tex:Hide()
-            self.free[#self.free + 1] = tex
-            self.active[key] = nil
-        end
-    end
-    self.count, self.level = count, count > before and best .. " and " .. part or best
-end
-
--- Lets go of every texture, for a switch that changes them all.
-function Ground:Clear()
-    for key, tex in pairs(self.active) do
-        tex:Hide()
-        self.free[#self.free + 1] = tex
-        self.active[key] = nil
-    end
+    local ok, reason = ns.ReliefMap:Load()
+    if not ok then ns.Print(("The relief map (%s) did not load: %s."):format(DATA, reason)) end
+    return ok
 end
 
 -- Probe window ------------------------------------------------------------------
@@ -174,7 +78,7 @@ local times = { n = 0, total = 0, worst = 0, lua = 0, at = 0 }
 -- This character's path on the picture, from the recorder's own decoded
 -- copies, which this only reads.
 local function ProjectPath()
-    local R, started = RoadToSixtyRelief, debugprofilestop()
+    local R, started = ns.Relief, debugprofilestop()
     local p = { x = {}, y = {}, mode = {}, band = {}, starts = {}, n = 0 }
     local changes, nextChange = ns.Map.Timelines(ns.char.events), 1
     local band = ns.Style.LevelBand(changes[1] and changes[1][6] or 1)
@@ -255,7 +159,7 @@ local function ToOverlay(x, y)
 end
 
 local function ApplyView()
-    local R = RoadToSixtyRelief
+    local R = ns.Relief
     view.zoom = math.max(W / R.width, math.min(MAX_ZOOM, view.zoom))
     view.x = math.max(0, math.min(R.width, view.x))
     view.y = math.max(0, math.min(R.height, view.y))
@@ -264,7 +168,7 @@ local function ApplyView()
     local x2, y2 = x1 + W / z, y1 + H / z
     content:SetScale(z)
     content:SetPoint("TOPLEFT", canvas, "TOPLEFT", -x1, y1)
-    ground:Update(x1, y1, x2, y2, 1 / PixelsPerUnit(content))
+    ground:Update(x1, y1, x2, y2, 1 / ns.ReliefMap.PixelsPerUnit(content))
     UpdateLines(x1, y1, x2, y2)
     for _, m in ipairs(marks) do m:SetPoint("CENTER", overlay, "TOPLEFT", ToOverlay(m.x, m.y)) end
 end
@@ -274,7 +178,7 @@ end
 local function Character()
     local c, x, y = ns.Recorder:Position()
     if not c then return end
-    local px, py, height = RoadToSixtyRelief:ToPicture(c, x, y)
+    local px, py, height = ns.Relief:ToPicture(c, x, y)
     if px then return c, x, y, px, py, height end
 end
 
@@ -365,7 +269,7 @@ local function CreateMarks()
     for i, p in ipairs(PLACES) do
         local m = CreateFrame("Frame", nil, overlay)
         m:SetSize(12, 12)
-        m.x, m.y = RoadToSixtyRelief:ToPicture(p[2], p[3], p[4])
+        m.x, m.y = ns.Relief:ToPicture(p[2], p[3], p[4])
         for _, size in ipairs({ { 12, 2 }, { 2, 12 } }) do
             local bar = m:CreateTexture(nil, "ARTWORK")
             bar:SetSize(size[1], size[2])
@@ -410,8 +314,8 @@ local function CreateMap()
     canvas:EnableMouse(true)
     canvas:EnableMouseWheel(true)
     content = CreateFrame("Frame", nil, canvas)
-    content:SetSize(RoadToSixtyRelief.width, RoadToSixtyRelief.height)
-    ground = CreateGround(content, 1, 0, 0)
+    content:SetSize(ns.Relief.width, ns.Relief.height)
+    ground = ns.ReliefMap.CreateGround(content, 1, 0, 0)
     overlay = CreateFrame("Frame", nil, canvas)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(content:GetFrameLevel() + 5)
@@ -433,7 +337,7 @@ local function CreateMap()
         local s = canvas:GetEffectiveScale()
         local dx, dy = cx / s - canvas:GetLeft() - W / 2, canvas:GetTop() - cy / s - H / 2
         local old = view.zoom
-        view.zoom = math.max(W / RoadToSixtyRelief.width, math.min(MAX_ZOOM, old * (delta > 0 and 1.25 or 0.8)))
+        view.zoom = math.max(W / ns.Relief.width, math.min(MAX_ZOOM, old * (delta > 0 and 1.25 or 0.8)))
         view.x, view.y = view.x + dx / old - dx / view.zoom, view.y + dy / old - dy / view.zoom
         drag = nil
         ApplyView()
@@ -453,7 +357,7 @@ local function CreateMap()
         last = button
     end
     Button("Find me", 80, FindMe)
-    Button("Whole world", 100, function() Go(RoadToSixtyRelief.width / 2, RoadToSixtyRelief.height / 2, 0) end)
+    Button("Whole world", 100, function() Go(ns.Relief.width / 2, ns.Relief.height / 2, 0) end)
     Button("Next place", 100, function()
         place = (place or 0) % #PLACES + 1
         Go(marks[place].x, marks[place].y, 1)
@@ -490,7 +394,7 @@ local function ShowMap(arg)
     if first and Character() then
         FindMe()
     elseif first then
-        Go(RoadToSixtyRelief.width / 2, RoadToSixtyRelief.height / 2, 0)
+        Go(ns.Relief.width / 2, ns.Relief.height / 2, 0)
     else
         ApplyView()
     end
@@ -519,76 +423,4 @@ ns.Command("reliefprobe", "the relief map tried out: which texture formats load,
     else
         readout:SetText("The map needs the data addon, which did not load (see chat). The pictures above don't.")
     end
-end)
-
--- Journey map -------------------------------------------------------------------
-
-local mapGround
-local labels, labelFrame = {}, nil      -- zone names: { text, c, x, y (world), width (yards) }
-local LABEL_ROOM = 1.1          -- a zone's name shows once the zone is this much wider on screen than it
-local LABEL_ZOOM = 24           -- and until the map is this far in, where only one would be in view
-
--- The zones' names, which the usual map's art has painted into it: each at
--- the middle of its zone's map, on the ground there.
-local function CreateLabels(canvas, content)
-    labelFrame = CreateFrame("Frame", nil, canvas)
-    labelFrame:SetAllPoints()
-    -- Over the path, under the markers (Map.lua's overlay is at 12).
-    labelFrame:SetFrameLevel(content:GetFrameLevel() + 11)
-    local function Add(uiMap)
-        local info = C_Map.GetMapInfo(uiMap)
-        local c, middle = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0.5, 0.5))
-        local _, west = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0, 0.5))
-        if not (info and c and middle and west and RoadToSixtyRelief.maps[c]) then return end
-        local text = labelFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        text:SetText(info.name)
-        labels[#labels + 1] = { text, c, middle.x, middle.y, math.abs(west.y - middle.y) * 2 }
-    end
-    for _, continent in ipairs({ 1414, 1415 }) do
-        for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, Enum.UIMapType.Zone) or {}) do Add(zone.mapID) end
-    end
-    Add(2521)       -- Zephras Isle, on no continent
-end
-
-local function PlaceLabels(zoom)
-    for _, l in ipairs(labels) do
-        local show = zoom <= LABEL_ZOOM and l[5] * ReliefProbe.perYard * zoom > l[1]:GetStringWidth() * LABEL_ROOM
-        l[1]:SetShown(show)
-        if show then l[1]:SetPoint("CENTER", labelFrame, "TOPLEFT", ns.Map:WorldToCanvas(l[2], l[3], l[4])) end
-    end
-end
-
--- In place of Map.lua's SetupWorld: every continent placed on the relief,
--- which spans the map's width, and nothing else drawn under the path.
-function ReliefProbe:Setup(state, layer)
-    local R = RoadToSixtyRelief
-    local scale = state.W / R.width
-    local top = (state.H - R.height * scale) / 2
-    mapGround = CreateGround(layer, scale, 0, top)
-    self.perYard = 512 / (1600 / 3) * scale
-    for mapID in pairs(R.maps) do
-        state.toContent[mapID] = function(x, y)
-            local px, py = R:ToPicture(mapID, x, y)
-            return px * scale, top + py * scale
-        end
-    end
-    local content = layer:GetParent()
-    CreateLabels(content:GetParent(), content)
-    return true
-end
-
--- As the journey map's view moves: x1, y1 to x2, y2 of its content shows.
-function ReliefProbe:Update(x1, y1, x2, y2)
-    mapGround:Update(x1, y1, x2, y2, 1 / PixelsPerUnit(mapGround.parent))
-    PlaceLabels(mapGround.parent:GetParent():GetScale())
-end
-
-ns.Command("reliefmap", "open the journey map with the relief map as its ground, until /reload (developer)", function()
-    if not ReliefProbe.on and _G["RoadToSixtyJourneyFrame"] then
-        ns.Print("The journey map is already set up: type /reload, then /rts reliefmap before opening it.")
-        return
-    end
-    if not Relief() then return end
-    ReliefProbe.on = true
-    ns.Map:Open()
 end)
