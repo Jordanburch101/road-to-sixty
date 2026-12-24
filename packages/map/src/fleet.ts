@@ -88,6 +88,21 @@ export function middle(kind: Kind, turn: number, size: number): [number, number]
   return [east * k, -(north * LEAN + up * Math.sqrt(1 - LEAN * LEAN)) * k];
 }
 
+// What the sea's shader is told of a boat (seaflow.js): its place in the picture's units and the way it goes, south down the
+// page; how many times its true size it is drawn, how much it is under way, how far aside its course was 150 yards back, and
+// how many yards it has come.
+export type Stirs = { x: number; y: number; on: [number, number]; size: number; going: number; bend: number; come: number };
+export function stirs(r: Route, seconds: number, size: number): Stirs {
+  const is = whereabouts(r, seconds), long = r.far.at(-1)!, back = (yards: number) => along(r, (is.far - yards * size + long * 2) % long);
+  const { x, y } = along(r, is.far), ground = (p: { x: number; y: number }) => [(p.x - x) * YARD, ((p.y - y) * YARD) / LEAN] as const;
+  // (over some yards, as the points of a course are corners)
+  const a = ground(back(-12)), b = ground(back(12)), wide = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, on: [number, number] = [(a[0] - b[0]) / wide, (a[1] - b[1]) / wide];
+  const was = ground(back(150)), lies = is.at !== null;
+  // (it gathers way over some seconds, and what it stirred up dies down after it has stopped)
+  const going = lies ? Math.exp(-is.since / 4) : 1 - Math.exp(-is.since / 3);
+  return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: (lies ? 400 : 20 + (is.since * SPEED) / size) };
+}
+
 export function placesOf(routes: Route[]): Place[] {
   const places: Place[] = [];
   for (const route of routes) route.stops.forEach((at, stop) => {
@@ -160,7 +175,8 @@ export function createFleet(folder: string, unit: number, again: () => void) {
   return {
     // The boats and zeppelins, on a canvas whose left top corner is at x0, y0, with k of its pixels a unit and dpr one of the page's.
     // False when there are none in it, and nothing was drawn.
-    draw(canvas: HTMLCanvasElement, w: number, h: number, x0: number, y0: number, k: number, dpr: number): boolean {
+    // stirred: the sea has their wakes already.
+    draw(canvas: HTMLCanvasElement, w: number, h: number, x0: number, y0: number, k: number, dpr: number, stirred: boolean): boolean {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return false;
       const time = now(), seen = routes.flatMap((r, i) => {
@@ -173,7 +189,7 @@ export function createFleet(folder: string, unit: number, again: () => void) {
       else pen.clearRect(0, 0, w, h);
       pen.imageSmoothingQuality = "high";
       for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(a.r.kind === "zeppelin") - Number(b.r.kind === "zeppelin"))) {
-        const flies = r.kind === "zeppelin", foam = flies ? null : sheet("wake");
+        const flies = r.kind === "zeppelin", foam = flies || stirred ? null : sheet("wake");
         if (foam) {
           // (it comes as the boat gets under way, and dies down at the pier)
           pen.globalAlpha = shown * 0.8 * (at.at === null ? 1 - Math.exp(-0.7 * at.since) : Math.exp(-0.7 * at.since));
@@ -189,10 +205,25 @@ export function createFleet(folder: string, unit: number, again: () => void) {
           lay(black(picture), left + size * 0.22, top + size * 0.42, size * 0.8);
         }
         pen.globalAlpha = shown;
-        lay(picture, left, top + (flies && !still.matches ? size * 0.02 * Math.sin(time * 1.1 + i) : 0), size);
+        // A zeppelin hangs in the wind; a boat rides the swell, a little up and down and from side to side.
+        const up = still.matches ? 0 : flies ? 0.02 * Math.sin(time * 1.1 + i) : 0.004 * Math.sin(time * 0.9 + i * 2), lean = still.matches || flies ? 0 : 0.014 * Math.sin(time * 0.7 + i) + 0.006 * Math.sin(time * 1.7 + i * 3);
+        pen.save();
+        pen.translate(left, top + size * up);
+        pen.rotate(lean);
+        lay(picture, 0, 0, size);
+        pen.restore();
       }
       pen.globalAlpha = 1;
       return true;
+    },
+    // The boats whose waves can be seen from there, for the sea.
+    stirs(w: number, h: number, x0: number, y0: number, k: number, dpr: number): Stirs[] {
+      const per = dpr / k, shown = strength(per);
+      if (shown === 0 || !ready()) return [];
+      const size = Math.max(1, LEAST * per * YARD), room = (420 * size) / YARD, time = now();
+      return routes.filter((r) => r.kind !== "zeppelin").map((r) => stirs(r, time, size))
+        .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room)
+        .map((b) => ({ ...b, going: b.going * shown }));
     },
     // The signs where they stop, over the page's roads.
     signs(ctx: CanvasRenderingContext2D, at: Sight) {
