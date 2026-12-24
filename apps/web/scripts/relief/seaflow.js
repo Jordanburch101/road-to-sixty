@@ -85,6 +85,40 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
     if (slime) c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .55) * .6;
     return pool(c, in_, over);
   }
+  // Boats: each stirs the water as it goes. It throws up a wave each side of the bow, which run out behind it in a V, their
+  // crests aslant; draws rolling ones after its stern; and leaves a track of churned water, flat, with foam that stays where
+  // it was made and dies away. Lying still, it only sends small rings out. Out: how the surface tilts, foam, and how flat it is
+  // boat: where, in yards from the view's middle, and which way it goes. how: how many times its true size it is drawn (its
+  // waves with it), how much it is under way, how far its course behind it bends aside in 150 yards, and how many yards it has come
+  const int BOATS = 12; uniform int boats; uniform vec4 boat[BOATS], how[BOATS];
+  void stirred(vec2 place, out vec2 tilt, out float white, out float flat_){
+    tilt = vec2(0.); white = flat_ = 0.;
+    for (int i = 0; i < boats; i++) {
+      vec2 q = (rel - boat[i].xy) / how[i].x, on = boat[i].zw, across = vec2(-on.y, on.x); float going = how[i].y, reach = min(how[i].w, 380.);
+      float b = 42. - dot(q, on); if (b < -40. || b > 420. || abs(dot(q, across)) > 190.) continue;      // yards behind the bow
+      float s = dot(q, across) - how[i].z * pow(max(b - 42., 0.) / 150., 2.), y = abs(s); vec2 out_ = across * (s < 0. ? -1. : 1.);
+      float hull = 11. * sqrt(clamp(b / 26., 0., 1.)) * smoothstep(100., 78., b), px = ypp / how[i].x;      // half its width there; a pixel in its yards
+      float gone = smoothstep(reach, reach * .25, b) * smoothstep(-2., 5., b) * going;
+      // the V: crests that lean back from it, finer than a few pixels never drawn
+      float arm = y - 5. - b * .30, body = exp(-arm * arm / pow(5. + b * .085, 2.)), show = smoothstep(9., 3.5, px);
+      vec2 k = vec2(.62, .78) * 6.2831853 / 15.; vec2 stray = texture(foams, place / (120. * how[i].x) + .6).gr; float p = dot(k, vec2(b, y)) + (stray.x - .5) * 3.4, high = body * gone * show * 3.4 * (.35 + 1.1 * stray.x);
+      tilt += (-on * k.x + out_ * k.y) / length(k) * -sin(p) * high;
+      // the rolling ones, across its track, inside the V
+      float in_ = smoothstep(b * .30 + 6., b * .16, y) * smoothstep(84., 112., b), roll = 6.2831853 / 21.;
+      tilt += -on * -sin(b * roll + y * y * .0011 + stray.x * 2.) * in_ * gone * show * 2.2 * (.4 + stray.x);
+      // the churned track, and the water thrown up along the bow
+      float ragged = texture(foams, place / (74. * how[i].x) + .2).g, track = exp(-pow(s / (6.5 + b * .030 + 5. * (ragged - .5)), 2.)) * smoothstep(74., 90., b) * gone; flat_ = max(flat_, track * .7);
+      vec4 lace = mix(texture(foams, place / (44. * how[i].x)), texture(foams, place.yx / (17. * how[i].x) + .37), .5);
+      float bow = smoothstep(5.5, 0., abs(y - hull - 1.6)) * smoothstep(100., 8., b) * smoothstep(-3., 3., b) * going, crest = body * gone * smoothstep(.2, 1., cos(p)) * smoothstep(210., 20., b);
+      float thick = max(max(track * smoothstep(260., 84., b) * (.50 + .75 * ragged), bow * .85), crest * (.40 + .5 * stray.x));
+      white = max(white, thick * (.26 + .62 * smoothstep(.95 - thick * .60, 1.75 - thick * .55, lace.r + lace.g * .7)));
+      // lying still: rings, and the sea lapping at its sides
+      float idle = 1. - going, d = length(vec2(max(abs(b - 42.) - 34., 0.), max(y - 8., 0.)));
+      vec2 away = normalize(-on * sign(b - 42.) * max(abs(b - 42.) - 34., 0.) + out_ * max(y - 8., 0.) + 1e-4);
+      tilt += away * -sin(d * .62 - t * 1.5) * exp(-d / 20.) * smoothstep(0., 3., d) * idle * show * 3.4;
+      white = max(white, idle * smoothstep(3.2 + sin(t * 1.1 + b * .13), 0., abs(y - hull - .8)) * smoothstep(-2., 6., b) * smoothstep(94., 84., b) * smoothstep(.75, 1.25, lace.r + lace.g * .4) * .5);
+    }
+  }
   void main(){
     vec4 m = texture(mask, uv); float in_ = (m.r * 255. - 128.) / 8., sd = m.g * 127.5;        // yards inside the water in view; and from the nearest ground
     float b8 = floor(m.b * 255. + .5); int kind = int(b8 / 32.); float land = fract(b8 / 32.) * 32. / 31.;
@@ -129,14 +163,16 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
     float calm = open ? mix(.40, 1., smoothstep(2., 70., sd)) * (1. - .25 * held) : mix(.30 + .20 * breath, .50, run);          // smaller waves on lakes, and in the lee of the shore
     if (kind == 7) calm = .2;
     float under = smoothstep(.04, .75, fog); calm *= (1. - .5 * under) * (1. + .9 * gust) * (1. + .75 * spin); edge *= seen;
-    float lit = dot(sum.xy, vec2(.80, .60)) * calm + shove * dot(outward, vec2(.80, .60)) * .9 + gust * .35, up = max(lit, 0.), down = max(-lit, 0.);      // the sun is in the north-west
+    vec2 tilt; float churned, flat_; stirred(all * worldYards, tilt, churned, flat_); calm *= 1. - flat_;
+    float lit = dot(sum.xy, vec2(.80, .60)) * calm + dot(tilt, vec2(.80, .60)) + shove * dot(outward, vec2(.80, .60)) * .9 + gust * .35, up = max(lit, 0.), down = max(-lit, 0.);      // the sun is in the north-west
+    float sparkling = lit - dot(tilt, vec2(.80, .60)) * .75;                   // (a boat's waves are smooth: they shine more than they glitter)
     // the sky in the sides that face it, the deep in those that don't, and light through the thin tops of the waves
     vec3 add = vec3(.50, .68, .80) * up * up * .034 * look.x * strong + vec3(.10, .34, .32) * smoothstep(.4, 2.4, sum.z * calm) * .10 * strong;
     float dark = down * .085 * look.x * strong;
     add += vec3(.46, .62, .72) * up * (.042 + .014 * breath) * (1. - run) * strong;             // (small ripples show by the sky in their sides, or not at all)
     // sparkles: ripples too fine to draw, seen only where one throws the sun back, on the sides that face it
     vec4 fine = blend(4, size * .43, A, B, mixed);
-    float spark = smoothstep(1.75, 2.7, dot(fine.xy, vec2(.80, .60)) + lit * mix(1.6, .75, run)) * smoothstep(mix(.02, .1, run), mix(.5, .9, run), lit) * mix(.25 + .6 * breath, 1., run);
+    float spark = smoothstep(1.75, 2.7, dot(fine.xy, vec2(.80, .60)) + sparkling * mix(1.6, .75, run)) * smoothstep(mix(.02, .1, run), mix(.5, .9, run), sparkling) * mix(.25 + .6 * breath, 1., run);
     add += vec3(1., .95, .84) * spark * .55 * look.y * strong * strong * (1. - under);
     if (near > 0. && sd < 40.)                                             // the light the surface gathers on a shallow floor, soft
       add += vec3(.42, .75, .66) * smoothstep(-.4, 2.2, a.w * w.x + b.w * w.y) * exp(-sd * .10) * .10 * near;
@@ -165,6 +201,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
       float cap = smoothstep(2.1 - .7 * spin, 3.1 - .7 * spin, (b.z * .7 + c.z * .7) + .25 * b.w) * smoothstep(40., 110., sd);
       add += vec3(.85, .92, .95) * cap * texture(foams, rel / (size * .5) + capAt).r * .32 * strong * surf;
     }
+    if (churned > 0.) { add = mix(add, vec3(.88, .94, .96) * .82, churned * .85); dark *= 1. - churned; }
     if (push > 0.) {                                                          // a roll the fog drives out: pale along its crest, torn to foam where it is highest, dark in the hollow before it
       float crest = smoothstep(.35, 1.15, shove * (1. + .35 * sum.z)), lee = smoothstep(-.12, -.5, shove);
       vec4 lace = foamed(spot, .8, vec2(.6));
@@ -363,6 +400,9 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
   }
   return {
     sea: [17, 42, 60],                                                  // the open sea's colour in the tiles under it
+    // Boats in the view, or near it: {x, y} in picture pixels, {on: [cos, sin]} the way each goes on the ground (down the page is
+    // south), and the four of the shader's how: size, going, bend, come. Set by the page before each draw
+    boats: [],
     canvas, eddy, risen: 1, get quality() { return quality; }, set quality(v) { quality = v; }, get under() { return misted === 2; },
     // risen: how far the Maelstrom has opened, 0 to 1 (whirl.js), which the page moves on once it can be seen
     // Draws the view: cx, cy its centre and scale its screen pixels a picture pixel, w by h screen pixels, t seconds. False if it
@@ -417,6 +457,11 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
       gl.uniform1f(U.surf, smooth(.09, .30, scale) * SEAFLOW_LOOK.surf); gl.uniform1f(U.near, smooth(.5, 1.3, scale));
       const strong = .35 + .65 * smooth(.05, .5, scale); gl.uniform1f(U.strong, strong); gl.uniform3f(U.look, SEAFLOW_LOOK.waves, SEAFLOW_LOOK.glints, SEAFLOW_LOOK.speed);
       gl.uniform2f(U.span, w * ypp, h * ypp / COS);
+      const near = this.boats.slice(0, 12); gl.uniform1i(U.boats, near.length);
+      if (near.length) {
+        gl.uniform4fv(U.boat, near.flatMap(b => [(b.x - cx) * YARD, (b.y - cy) * YARD / COS, ...b.on]));
+        gl.uniform4fv(U.how, near.flatMap(b => [b.size, b.going, b.bend, b.come]));
+      }
       if (meta.glow && meta.flow) {
         const F = 2048 / meta.px, fw = meta.flow[0] * F, fh = meta.flow[1] * F, L = light.u;
         gl.useProgram(light.g); gl.uniform1i(L.shine, 6); gl.uniform1i(L.foams, 2); gl.uniform4f(L.whole, left / fw, top / fh, w / scale / fw, h / scale / fh); gl.uniform2f(L.res, W, H);
