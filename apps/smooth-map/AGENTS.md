@@ -66,6 +66,10 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   timetable of ours: the client doesn't tell where they are, and the tooltip
   says so. Titanview, which gave the idea, allows no copying: its code, art
   and data stay out of here.
+- A picture drawn much smaller or larger than it is looks poor, as textures
+  have no mipmaps: the ships come in four sizes (`CELLS`). The simulator
+  holds only four textures over 512 px and shrinks the rest, so judge no
+  sharpness by those there.
 - New land and the rest of the view's work don't go into one frame
   (`Apply`'s `late`), nor are the twelve courses made in one: either was a
   hitch the test bed's `smooth` and `fleet` caught.

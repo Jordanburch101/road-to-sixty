@@ -18,9 +18,12 @@ local MEDIA = "Interface\\AddOns\\SmoothMapAssets\\Living\\fleet\\"
 local YARD = 1600 / 3 / 512     -- yards a picture unit
 local LEAN = math.cos(math.rad(35))
 local SPEED, STOP = 30, 60      -- yards a second, and seconds at a pier
-local TURNS, ACROSS, DOWN = 32, 8, 4
-local LEAST = 42                -- screen pixels one is wide at least
-local WIDE = { ship = 165, elf = 165, zeppelin = 150 }  -- picture units its picture is wide close by, a little over its true size
+local TURNS = 32
+local CELLS = { 64, 128, 256, 512 }     -- pixels each heading has on the sheets; the largest have a file each
+local LEAST = { ship = 54, elf = 54, zeppelin = 46 }    -- screen pixels its picture is wide at least
+local WIDE = { ship = 206, elf = 206, zeppelin = 150 }  -- picture units its picture is wide close by, a little over its true size; a boat's has its shadow beside it
+local UNSEEN, LOAD = 0.004, 0.3   -- so faint a picture is loaded but not seen; and the seconds it gets for that
+local WAKE = { ship = 2, elf = 2.2 }    -- how many times as wide the wake's picture is
 local FROM_FAR = 45             -- picture units a screen pixel covers, from which on none show
 local SAME = 260                -- picture units within which stops are one place
 local DOT = 13                  -- screen pixels between the dots of a course
@@ -191,9 +194,8 @@ end
 
 -- The boats and zeppelins ----------------------------------------------------------
 
-local function Picture(parent, layer, kind)
+local function Picture(parent, layer)
     local tex = parent:CreateTexture(nil, layer)
-    tex:SetTexture(MEDIA .. kind, "CLAMP", "CLAMP", "TRILINEAR")
     tex:SetSnapToPixelGrid(false)
     tex:SetTexelSnappingBias(0)
     return tex
@@ -204,12 +206,19 @@ local function CreateShip(r)
     local ship = CreateFrame("Frame", nil, flies and sky or boats)
     ship.route = r
     if flies then
-        ship.shadow = Picture(ship, "BACKGROUND", r.kind)
+        ship.shadow = Picture(ship, "BACKGROUND")
         ship.shadow:SetVertexColor(0, 0, 0)
         ship.shadow:SetAlpha(0.25)
+    else
+        ship.wake = Picture(ship, "BACKGROUND")
+        ship.wake:SetPoint("CENTER")
+        ship.foam = 0
     end
-    ship.art = Picture(ship, "ARTWORK", r.kind)
+    ship.art = Picture(ship, "ARTWORK")
     ship.art:SetPoint("CENTER")
+    ship.next = Picture(ship, "ARTWORK")
+    ship.next:SetPoint("CENTER")
+    ship.next:SetAlpha(UNSEEN)
     ship:SetMouseMotionEnabled(true)
     ship:SetMouseClickEnabled(false)
     ship:SetScript("OnEnter", ShipTip)
@@ -218,9 +227,18 @@ local function CreateShip(r)
     r.ship = ship
 end
 
-local function Turn(tex, turn)
-    local u, v = turn % ACROSS / ACROSS, math.floor(turn / ACROSS) / DOWN
-    tex:SetTexCoord(u, u + 1 / ACROSS, v, v + 1 / DOWN)
+-- The heading's picture, from the sheet of that size.
+local function Turn(tex, kind, cell, turn)
+    local across, down, file = 8, 4, MEDIA .. kind .. "_" .. cell
+    if cell == 512 then
+        across, down, file, turn = 1, 1, file .. "_" .. turn, 0
+    end
+    if tex.file ~= file then
+        tex.file = file
+        tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
+    end
+    local u, v = turn % across / across, math.floor(turn / across) / down
+    tex:SetTexCoord(u, u + 1 / across, v, v + 1 / down)
 end
 
 -- The places they stop -------------------------------------------------------------
@@ -307,7 +325,12 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     local show = ns.db.fleet and perPixel < FROM_FAR
     self.shown = show
     for _, r in ipairs(routes) do
-        r.size = math.max(LEAST * perPixel, WIDE[r.kind])
+        r.size = math.max(LEAST[r.kind] * perPixel, WIDE[r.kind])
+        -- (the smallest that is not drawn larger than it is, or hardly)
+        r.cell = CELLS[#CELLS]
+        for i = #CELLS, 1, -1 do
+            if CELLS[i] >= r.size / perPixel * 0.9 then r.cell = CELLS[i] end
+        end
         if not show then r.ship:Hide() end
     end
     for _, p in ipairs(places) do
@@ -318,14 +341,15 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     if lit then DrawCourse() end
 end
 
-function Fleet:Draw(now, r, g, b)
+function Fleet:Draw(now, elapsed, r, g, b)
     -- (the server's clock counts whole seconds: ours goes on from where that was when the map opened)
     self.ahead = self.ahead or GetServerTime() % 1000000 - now
     self.now = now + self.ahead
     if waiting[1] then Make() end
     if not (self.shown and view) then return end
     for i, route in ipairs(routes) do
-        local x, y, turn = Along(route, (Whereabouts(route, self.now)))
+        local far, at = Whereabouts(route, self.now)
+        local x, y, turn = Along(route, far)
         local ship, room = route.ship, route.size
         local seen = x > view[1] - room and x < view[3] + room and y > view[2] - room and y < view[4] + room
         ship:SetShown(seen)
@@ -334,19 +358,36 @@ function Fleet:Draw(now, r, g, b)
             ship:SetPoint("CENTER", ship:GetParent(), "TOPLEFT", x, -y)
             if ship.size ~= room then
                 ship.size = room
-                ship:SetSize(room * 0.7, room * 0.5)
+                ship:SetSize(room * 0.6, room * 0.4)
+                if ship.wake then ship.wake:SetSize(room * WAKE[route.kind], room * WAKE[route.kind]) end
                 ship.art:SetSize(room, room)
+                ship.next:SetSize(room, room)
                 if ship.shadow then
                     ship.shadow:SetSize(room * 0.8, room * 0.8)
                     ship.shadow:SetPoint("CENTER", room * 0.22, -room * 0.42)
                 end
             end
-            if turn ~= ship.turn then
-                ship.turn = turn
-                Turn(ship.art, turn)
-                if ship.shadow then Turn(ship.shadow, turn) end
+            if ship.ready and now >= ship.ready then
+                ship.art, ship.next, ship.ready = ship.next, ship.art, nil
+                ship.art:SetAlpha(1)
+                ship.next:SetAlpha(UNSEEN)
+            end
+            if not ship.ready and (turn ~= ship.turn or route.cell ~= ship.cell) then
+                -- (its next picture loads unseen before it takes the place of the last, or the ship would blink)
+                if ship.turn then ship.ready = now + LOAD end
+                ship.turn, ship.cell = turn, route.cell
+                Turn(ship.turned and ship.next or ship.art, route.kind, route.cell, turn)
+                ship.turned = true
+                if ship.shadow then Turn(ship.shadow, route.kind, route.cell, turn) end
+                if ship.wake then Turn(ship.wake, "wake", route.cell > 64 and 256 or 64, turn) end
             end
             ship.art:SetVertexColor(r, g, b)
+            ship.next:SetVertexColor(r, g, b)
+            if ship.wake then
+                -- (it comes as the boat gets under way, and dies down at the pier)
+                ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-0.7 * math.min(elapsed, 1)))
+                ship.wake:SetVertexColor(r, g, b, ship.foam * 0.8)
+            end
         end
     end
 end

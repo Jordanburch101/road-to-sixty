@@ -16,7 +16,7 @@ so each part is baked and then moved, blended and masked by the game:
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
   slopes Living/slopes/<east, west, north, south, steep>.blp: how much the ground faces each way, over the whole picture
-  fleet  Living/fleet/<ship, elf, zeppelin>.blp: each in 32 headings; and dock_<boat, zeppelin>, the piers' icons.
+  fleet  Living/fleet/<ship, elf, zeppelin, wake>_<pixels>.blp: each in 32 headings, in several sizes; and dock_<boat, zeppelin>, the piers' icons.
          fleet.py (their courses) and fleet_render.py (their pictures) come first
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
@@ -369,15 +369,32 @@ def whirl(folder):
 
 # Boats and zeppelins --------------------------------------------------------------------------------------------------
 
+def bled(picture):
+    """From colours times their cover to colours of their own, which go on a little past the edge: what is see-through has a
+    colour too, and the game mixes it into the edge's."""
+    a = np.asarray(picture).astype(np.float32)
+    near = np.asarray(picture.filter(ImageFilter.BoxBlur(2))).astype(np.float32)
+    out = np.where(a[..., 3:] > 0, a[..., :3] / np.maximum(a[..., 3:], 1), near[..., :3] / np.maximum(near[..., 3:], 0.5)) * 255
+    return Image.fromarray(np.dstack([np.clip(out, 0, 255), a[..., 3]]).round().astype(np.uint8), "RGBA")
+
+
 def fleet(folder):
-    """fleet_render.py's pictures (build/fleet/<kind>_<heading>.png) as one sheet for each kind, eight across and four
-    down from heading 0, east, round to the north; and a zeppelin's shadow, which is any one's."""
+    """fleet_render.py's pictures (build/fleet/<kind>_<heading>.png) as sheets for each kind, eight across and four down from
+    heading 0, east, round to the north; in several sizes, as a picture drawn much smaller than it is flickers and one
+    drawn larger is blurred. The largest are pictures of their own (<kind>_512_<heading>), so that only the one seen is loaded."""
+    shutil.rmtree(LIVING / "fleet", ignore_errors=True)
     size = 0
-    for kind in ("ship", "elf", "zeppelin"):
-        sheet = Image.new("RGBA", (1024, 512))
-        for n in range(32):
-            sheet.paste(Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBA").resize((128, 128), Image.LANCZOS), (n % 8 * 128, n // 8 * 128))
-        size += write(LIVING / "fleet" / f"{kind}.blp", blp.encode_cover(np.asarray(sheet)))
+    for kind, cells in (("ship", (64, 128, 256, 512)), ("elf", (64, 128, 256, 512)), ("zeppelin", (64, 128, 256, 512)), ("wake", (64, 256))):
+        pictures = [Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBa") for n in range(32)]
+        for cell in cells:
+            across, each = (1, 1) if cell == 512 else (8, 32)
+            for first in range(0, 32, each):
+                sheet = Image.new("RGBA", (across * cell, each // across * cell))
+                for i in range(each):
+                    one = bled(pictures[first + i].resize((cell, cell), Image.LANCZOS))
+                    sheet.paste(one, (i % across * cell, i // across * cell))
+                name = f"{kind}_{cell}" + (f"_{first}" if each == 1 else "")
+                size += write(LIVING / "fleet" / f"{name}.blp", blp.encode_cover(np.asarray(sheet)))
     for name in ("boat", "zeppelin"):
         size += write(LIVING / "fleet" / f"dock_{name}.blp", blp.encode_cover(np.asarray(Image.open(BUILD / "fleet" / f"dock_{name}.png").convert("RGBA"))))
     print(f"fleet: {size / 1e6:.1f} MB")
