@@ -26,3 +26,4 @@ apps/addon/RoadToSixty/shots/
 
 # Video branding output (branding/make-video.ps1)
 branding/video/
+__pycache__/
