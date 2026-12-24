@@ -36,6 +36,9 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - In its window (`open`) 0.1.42 also draws all artwork too dark, though not
   lines or text: its shader (`modulate_texture` in `quad.wgsl`) leaves the
   art in linear light when the window doesn't encode it. Its pictures are right.
+- 0.1.42 also draws a texture turned by eight `SetTexCoord` corners wrongly
+  where a mask or a clipping frame cuts it: it seems to grow as it turns
+  (Smooth Map's Maelstrom).
 - It is made for one build of the game. The installed game's own enums are
   added to it at each run (`Enums.lua`, never committed).
 - After a game patch: `setup`, then `checks`, then `/rtschecks` in game and
