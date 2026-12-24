@@ -136,11 +136,7 @@ async function start() {
     else hideTip();
   });
   // (a finger leaves the map as it is lifted: what it tapped stays, until the next tap or a move)
-  canvas.addEventListener("pointerleave", (e) => {
-    if (e.pointerType !== "mouse") return;
-    hideTip();
-    view.fleet.at();
-  });
+  canvas.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && hideTip());
 
   const count = (kind: string) => String(saved.events.filter((e) => e.k === kind).length);
   $("name").textContent = saved.name;
