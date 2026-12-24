@@ -75,6 +75,8 @@ def waves():
         if with_wind < -0.35 or rng.random() > 0.35 + 0.65 * with_wind:
             continue
         trains.append((kx, ky, k ** -1.05 * (0.65 + 0.35 * with_wind) * rng.uniform(0.6, 1.3), max(1, round(0.95 * math.sqrt(k))), rng.random() * 2 * math.pi))
+    calm = sum(np.cos(kx * x + ky * y + at) for kx, ky, at in ((1, 0, 0.3), (1, 1, 2.1), (0, 1, 4.0), (2, 1, 5.2), (1, -2, 1.1), (2, -1, 3.3)))
+    patches = smooth(-0.6, 2.6, calm)
     size, spread = 0, None
     for n in range(FRAMES):
         t, h = n / FRAMES * 2 * math.pi, np.zeros((WAVE, WAVE))
@@ -88,9 +90,11 @@ def waves():
             h += a * math.hypot(kx, ky) ** 0.6 * (np.cos(q) - 0.7 * np.sin(q))        # its height, and the side that faces the light
         spread = spread or h.std()
         h /= spread
-        light, dark = smooth(0.3, 3.6, h), smooth(0.1, 3.0, -h)
-        rgb = np.where((h > 0)[..., None], np.float32([186, 216, 228]), np.float32([4, 20, 38]))
-        image = np.dstack([rgb, 255 * np.maximum(light * 0.46, dark * 0.42)])
+        # The whole of it shades a little, up and down; the crests glint, but gathered in patches with calm water between.
+        glint = smooth(0.9, 3.0, h) * patches
+        light, dark = np.clip(h / 3.2, 0, 1) * (0.10 + 0.12 * patches) + glint * 0.42, np.clip(-h / 3.2, 0, 1) * (0.16 + 0.16 * patches)
+        rgb = np.where((h > 0)[..., None], np.float32([176, 208, 224]), np.float32([4, 20, 38]))
+        image = np.dstack([rgb, 255 * np.maximum(light, dark)])
         size += write(LIVING / "waves" / f"{n}.blp", blp.encode_cover(np.clip(np.rint(image), 0, 255).astype(np.uint8)))
     print(f"waves: {FRAMES} frames, {size / 1e6:.1f} MB")
 

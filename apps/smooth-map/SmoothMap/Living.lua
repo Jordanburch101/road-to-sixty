@@ -100,6 +100,44 @@ local function KeepWater(wanted)
     end
 end
 
+-- A level's water as rectangles { left, top, right, bottom, col, row }: a
+-- square with a shore in it for each mask, and the open sea between them, and
+-- all round the picture, in as few as it takes (no col: no mask).
+function water:Stretches(level)
+    self.known = self.known or {}
+    if self.known[level] then return self.known[level] end
+    local R, rows = ns.Relief, SmoothMapAssets.living.water[level].rows
+    local side = (R.size - 2 * R.gutter) * R:Scale(level)
+    local out, open, last = {}, {}, 0
+    local wide = #rows[0]
+    for row = 0, #rows do
+        local runs = {}
+        for from, to in rows[row]:gmatch("()~+()") do
+            local key = from .. ":" .. to
+            -- (as wide as one that ended just above: the same one, going on)
+            local q = open[key]
+            if q then
+                q[4] = (row + 1) * side
+            else
+                q = { (from - 1) * side, row * side, (to - 1) * side, (row + 1) * side }
+                out[#out + 1] = q
+            end
+            runs[key] = q
+        end
+        open, last = runs, (row + 1) * side
+        for at in rows[row]:gmatch("()#") do
+            out[#out + 1] = { (at - 1) * side, row * side, at * side, (row + 1) * side, at - 1, row }
+        end
+    end
+    local right, far = wide * side, 40000
+    out[#out + 1] = { -far, -far, right + far, 0 }
+    out[#out + 1] = { -far, last, right + far, last + far }
+    out[#out + 1] = { -far, 0, 0, last }
+    out[#out + 1] = { right, 0, right + far, last }
+    self.known[level] = out
+    return out
+end
+
 function water:Update(x1, y1, x2, y2, perPixel)
     local maps = SmoothMapAssets.living and SmoothMapAssets.living.water
     if not maps or ns.db.water == 0 then return KeepWater() end
@@ -108,20 +146,12 @@ function water:Update(x1, y1, x2, y2, perPixel)
         level = w[1]
         if perPixel <= w[2] then break end
     end
-    local side = (R.size - 2 * R.gutter) * R:Scale(level)
     local wanted = {}
-    for row = math.floor(y1 / side), math.floor(y2 / side) do
-        local have = maps[level].rows[row]
-        for col = math.floor(x1 / side), math.floor(x2 / side) do
-            -- (past the picture's edge there is only sea)
-            local what = have and col >= 0 and col < #have and have:sub(col + 1, col + 1) or "~"
-            if what ~= "." then
-                local key = level .. ":" .. col .. ":" .. row
-                wanted[key] = true
-                if not self.active[key] then
-                    PlaceWater(key, level, col, row, what == "~", col * side, row * side, (col + 1) * side, (row + 1) * side)
-                end
-            end
+    for i, q in ipairs(self:Stretches(level)) do
+        if q[1] < x2 and q[3] > x1 and q[2] < y2 and q[4] > y1 then
+            local key = level .. ":" .. i
+            wanted[key] = true
+            if not self.active[key] then PlaceWater(key, level, q[5], q[6], not q[5], q[1], q[2], q[3], q[4]) end
         end
     end
     KeepWater(wanted)
