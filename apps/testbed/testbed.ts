@@ -91,9 +91,11 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
 
 type Result = { said: { kind: string; text: string }[]; errors: { message: string; count: number }[]; exit: number };
 async function sim(scenario: string, args: string[]): Promise<Result> {
-  const { folder } = await addons(scenario), wtf = join(HOME, "wtf");
+  const { folder, names } = await addons(scenario), wtf = join(HOME, "wtf");
   await rm(wtf, { recursive: true, force: true });
   await mkdir(wtf, { recursive: true });
+  // (on, whatever the game's own list for the character says: it remembers one switched off long ago)
+  await writeFile(join(wtf, "AddOns.txt"), ["!Testbed", "RoadToSixty_Checks", ...names].map((n) => `${n}: enabled\n`).join(""));
   // --no-saved-vars: it would read the real character's from the game's folder, which name other players.
   // Its log goes to files, so it can be read while its window is still open.
   const logs = [join(HOME, "last.log"), join(HOME, "last-out.log")] as const;

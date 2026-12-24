@@ -144,6 +144,32 @@ def dxt1(image):
     return out.tobytes()
 
 
+def dxt5(image):
+    """An H x W x 4 picture as DXT5 blocks: DXT1's colours, and a cover of eight steps between each block's ends."""
+    h, w = image.shape[:2]
+    a = image[..., 3].reshape(h // 4, 4, w // 4, 4).swapaxes(1, 2).reshape(-1, 16).astype(np.float32)
+    hi, lo = np.rint(a.max(1)).astype(np.uint8), np.rint(a.min(1)).astype(np.uint8)
+    step = np.where(hi > lo, (hi - a.T) / np.maximum(hi.astype(np.float32) - lo, 1) * 7, 0).T
+    step = np.clip(np.rint(step), 0, 7).astype(np.uint64)               # 0 at the higher end, 7 at the lower
+    code = np.where(step == 0, 0, np.where(step == 7, 1, step + 1)).astype(np.uint64)
+    bits = (code << (3 * np.arange(16, dtype=np.uint64))).sum(1).astype(np.uint64)
+    out = np.zeros((len(a), 16), np.uint8)
+    out[:, 0], out[:, 1] = hi, lo
+    for i in range(6):
+        out[:, 2 + i] = (bits >> np.uint64(8 * i) & np.uint64(255)).astype(np.uint8)
+    out[:, 8:] = np.frombuffer(dxt1(image[..., :3]), np.uint8).reshape(-1, 8)
+    return out.tobytes()
+
+
+def encode_cover(image):
+    """An H x W x 4 picture of bytes as a BLP2 file: DXT5, without mipmaps."""
+    h, w = image.shape[:2]
+    assert w & (w - 1) == 0 and h & (h - 1) == 0, "a texture's sides must be powers of two"
+    data = dxt5(image)
+    head = b"BLP2" + struct.pack("<I4B2I16I16I", 1, DXT, 8, 7, 0, w, h, HEADER, *[0] * 15, len(data), *[0] * 15)
+    return head + bytes(HEADER - len(head)) + data
+
+
 def halve(image):
     """The picture at half size, each pixel the mean of four (of two once a side is down to 1)."""
     h, w = image.shape[:2]
