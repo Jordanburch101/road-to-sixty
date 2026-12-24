@@ -99,7 +99,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     const found = fetch(`${folder}/cities.json`).then((r) => r.json()).then((list: City[]) => (cities = list.map((c) => ({ ...c, open: 0 }))));
     found.catch(() => {});
     // (what follows a ? is a new one each time a script changes in the art's folder, or browsers would keep the last for a month)
-    await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?boats", "fog/isle.js", "fog/islefog.js"].map(script));
+    await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?wake", "fog/isle.js", "fog/islefog.js"].map(script));
     await ready;
     const canvases = await nightCanvases(breath, layerSize());
     const all = window as unknown as Scripts, again = () => paint(true);
