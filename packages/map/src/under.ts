@@ -33,8 +33,16 @@ export type Floors = {
   known: Map<number, number[]>; // the heights under a cell, once looked up: roads run over the same ones again and again
 };
 
-export function readFloors(buffer: ArrayBuffer, { width, cells, homes = [] }: { width: number; cells: number; homes?: Floors["homes"] }): Floors {
-  const count = new Uint32Array(buffer, 0, 1)[0], at = new Uint32Array(buffer, 4, count), z = new Int16Array(buffer, 4 + count * 4, count);
+// paved: where a city's streets are (journey.ts), whose floors are the ones to walk on. What lies under those is the city's own
+// underside, and roads through it would all be taken for tunnels.
+export function readFloors(buffer: ArrayBuffer, { width, cells, homes = [] }: { width: number; cells: number; homes?: Floors["homes"] }, paved?: (x: number, y: number) => boolean): Floors {
+  const count = new Uint32Array(buffer, 0, 1)[0];
+  let at = new Uint32Array(buffer, 4, count), z = new Int16Array(buffer, 4 + count * 4, count);
+  if (paved) {
+    const kept = new Uint8Array(count);
+    at.forEach((cell, i) => (kept[i] = paved(((cell % width) + 0.5) / cells, (Math.floor(cell / width) + 0.5) / cells) ? 0 : 1));
+    [at, z] = [at.filter((_, i) => kept[i] === 1), z.filter((_, i) => kept[i] === 1)];
+  }
   const across = Math.ceil(width / COARSE) + 1, down = Math.ceil(at.length > 0 ? at[at.length - 1] / width / COARSE : 0) + 3, near = new Uint8Array(across * down);
   for (const cell of at) {
     const i = Math.floor((cell % width) / COARSE), j = Math.floor(cell / width / COARSE);

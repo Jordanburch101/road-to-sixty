@@ -61,6 +61,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - The ground leans, so a place's spot depends on its height: `toGrid` gives
   it, `toFlat` the spot seen from straight above. Place nothing on the map
   any other way.
+- Stormwind and Orgrimmar stand on floors of their own, some 40 yards over the
+  land: `streets.json` has their heights, laid over the land's when it loads,
+  and no floor under a street counts as under the land.
 - A journey has no heights, so `under.ts` works out where a road ran under
   the land (through Blackrock Mountain, in Ironforge, down a mine) from the
   floors the game's buildings have there. It is drawn at that depth,
@@ -84,6 +87,16 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `pace.ts` keeps it smooth: it times the frames and draws the moving
   layers coarser, then less often, then not at all, on a computer that
   can't keep up; between paintings they are slid along with the map.
+  A step that was too much is tried again after a calm while, ever more
+  seldom.
+- A frame of a playing timeline draws the roads' canvas and nothing else: not
+  the ground, and the sea at its own rate. No cost may grow with the date: a
+  sheet of roads (`worn.ts`) takes over what the last one shows and draws only
+  the strips that are new, and while the view rushes (someone followed at
+  hours a second) none is begun, as none would be finished.
+- What is drawn on a canvas nobody sees is only noted down, and all done when
+  it is first laid on another: work meant to be spread over frames has to be
+  settled in each (`settle` in `worn.ts`), or it comes as one stall.
 - Opening a page must not hold it up: `warm.worker.ts` waits for the
   browser's graphics to start, every canvas is made before the first shader
   is built, shaders are built in the background and asked for each frame
