@@ -68,8 +68,8 @@ export function createNames(world: World, base: string) {
   // Where a name goes: at its own place, or moved up or down a little if something there would lie on it, or where another
   // name is. Where it went last is tried first, or it would hop to and fro as the map is zoomed. null: there is no room.
   // It gets there in a moment, rather than jump, as a replay lays its marks.
-  const went = new Map<string, number>(), lies = new Map<string, { off: number; when: number; come: number }>();
-  let gliding = false;
+  const went = new Map<string, number>(), lies = new Map<string, { off: number; when: number; come: number; turn: number }>();
+  let gliding = false, turn = 0;       // (turn: how many times they have been drawn)
   function settle(name: string, x: number, y: number, w: number, h: number, moves: number[], spots: Spot[]) {
     const last = went.get(name) ?? 0;
     let best = -1, least = Infinity;
@@ -89,13 +89,14 @@ export function createNames(world: World, base: string) {
     }
     went.set(name, best);
     const to = moves[best] ?? 0, now = performance.now(), one = lies.get(name);
-    // (one that wasn't there just now is where it should be at once, and comes in softly)
-    const was = one && now - one.when < 400 ? one : null, off = was && !still.matches ? was.off + (to - was.off) * (1 - Math.exp(-(now - was.when) / 90)) : to;
-    const there = Math.abs(to - off) < 0.4, come = still.matches ? 1 : was ? Math.min(1, was.come + Math.min(now - was.when, 50) / COMES) : 0;
+    // (one that wasn't there the last time is where it should be at once, and comes in softly. By turns, not by the clock: a slow
+    // computer's are far apart, and each name began again at every one)
+    const was = one && one.turn === turn - 1 ? one : null, off = was && !still.matches ? was.off + (to - was.off) * (1 - Math.exp(-(now - was.when) / 90)) : to;
+    const there = Math.abs(to - off) < 0.4, come = still.matches ? 1 : was ? Math.min(1, was.come + (now - was.when) / COMES) : 0;
     // On its way it may not cross another: it is there at once if it would.
     const at = there || crosses(x, y + off, w, h) ? to : off;
     take(x, y + at, w, h);
-    lies.set(name, { off: at, when: now, come });
+    lies.set(name, { off: at, when: now, come, turn });
     if (at !== to || come < 1) gliding = true;
     return { at: y + at, come };
   }
@@ -209,6 +210,7 @@ export function createNames(world: World, base: string) {
     // The zones' and towns', over those. True while one is still on its way, so there is more to draw.
     near(ctx: CanvasRenderingContext2D, stage: Stage, show: { lands?: boolean; towns?: boolean }, spots: Spot[]): boolean {
       gliding = false;
+      turn++;
       taken = show.lands === false ? [] : [...wides];
       dark = stage.dark;
       const { scale } = stage.camera, { width, height } = stage.size, zoom = stage.zoom;
@@ -223,7 +225,7 @@ export function createNames(world: World, base: string) {
         const [x, y] = stage.toScreen(z.x, z.y);
         if (!seen(x, y)) continue;
         const size = Math.min(27, Math.max(13, wide / 15));
-        const step = Math.min(size * 1.2, wide * 0.08), at = settle(z.text, x, y, widthOf(z.text, size, looks.zone) / 2 + 7, size * 0.62, [0, -step, step, -step * 2, step * 2, -step * 3, step * 3], all);
+        const step = Math.min(size * 1.2, wide * 0.08), at = settle(`${z.text}|zone`, x, y, widthOf(z.text, size, looks.zone) / 2 + 7, size * 0.62, [0, -step, step, -step * 2, step * 2, -step * 3, step * 3], all);
         if (at === null) continue;
         ctx.globalAlpha = strength * at.come;
         letter(ctx, z.text, x, at.at, size, looks.zone, stage.size.dpr);
@@ -235,7 +237,7 @@ export function createNames(world: World, base: string) {
           const [x, y] = stage.toScreen(p.x, p.y);
           if (!seen(x, y)) continue;
           // over its spot, or under it
-          const at = settle(p.text, x, y - size * 1.05, widthOf(p.text, size, look) / 2 + 4, size * 0.62, [0, size * 2.1, -size * 1.2, size * 3.2], spots);
+          const at = settle(`${p.text}|${p.x},${p.y}`, x, y - size * 1.05, widthOf(p.text, size, look) / 2 + 4, size * 0.62, [0, size * 2.1, -size * 1.2, size * 3.2], spots);
           if (at === null) continue;
           ctx.globalAlpha = strength * 0.95 * at.come;
           letter(ctx, p.text, x, at.at, size, look, stage.size.dpr);
