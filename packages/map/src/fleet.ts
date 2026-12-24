@@ -6,6 +6,7 @@
 // is at the same place in both.
 import type { Lit } from "./night";
 import { createPictures } from "./pictures";
+import { lay as layWisp, wisps } from "./wisps";
 
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture (living.ts's UNIT)
 const LEAN = Math.cos((35 * Math.PI) / 180);
@@ -20,6 +21,7 @@ const WAKE = { ship: 2, elf: 2.2, zeppelin: 0, skyblue: 0, skywhite: 0 };       
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
 const STEP = 15, SWING = 3;             // yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
 const ROUNDS = 24;                      // yards to each side by which a corner of its course is rounded off
+const UNDER = 3;                        // yards down the page from a skyship's middle that its mist lies: about its keel
 const FADES = 260;                      // milliseconds one heading's picture takes to pass into the next's
 
 type Kind = keyof typeof WIDE;
@@ -147,6 +149,8 @@ export function stirs(r: Route, seconds: number, size: number): Stirs {
 // picture's middle (in parts of that): a zeppelin's hang on its gondola, under the balloon.
 const LAMPS: Record<Kind, [string, number, number, number]> = { ship: ["lamp", 62, 0.5, 0.08], elf: ["moon", 58, 0.42, 0.08], zeppelin: ["lamp", 42, 0.34, 0.16], skyblue: ["moon", 44, 0.36, 0.05], skywhite: ["moon", 44, 0.36, 0.05] };
 
+const misty = (kind: Kind) => kind === "skyblue" || kind === "skywhite";
+
 const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : flying(r.kind) ? "Skyship" : "Boat");
 // What is under the pointer: where on the page, how large, and what to say of it.
 export type Found = { x: number; y: number; r: number; title: string; lines: string[] };
@@ -203,6 +207,18 @@ export function createFleet(folder: string, again: () => void) {
     pen.transform(Math.cos(a), -LEAN * Math.sin(a), Math.sin(a) / LEAN, Math.cos(a), 0, 0);
   }
   const sizeOf = (r: Route, per: number) => WIDE[r.kind] * Math.max(LEAST, 1 / YARD / per);     // pixels of the page
+  // The mist about a skyship, on the canvas: each wisp's place and size there, and whether it lies before the hull.
+  function mistOf(r: Route, i: number, is: ReturnType<typeof whereabouts>, time: number, size: number, x0: number, y0: number, k: number) {
+    const yard = size / WIDE[r.kind], real = (yard / k) * YARD, long = r.far.at(-1)!;         // pixels a yard of the ship, and how many of the land's that is
+    const lies = is.at !== null, come = lies ? Infinity : (is.since * SPEED) / real, going = lies ? Math.exp(-is.since / 4) : 1;
+    const here = along(r, is.far);
+    return wisps(i + 1, time, is.far / real, come, going).map((w) => {
+      // (the trail hangs along the way it came; what is about the hull goes with it)
+      const at = w.trails ? along(r, (is.far - w.back * real + long * 2) % long) : here, a = (2 * Math.PI * at.turn) / TURNS, back = w.trails ? 0 : w.back;
+      const east = -Math.cos(a) * back + Math.sin(a) * w.aside, south = Math.sin(a) * back + Math.cos(a) * w.aside;
+      return { ...w, x: (at.x - x0) * k + east * yard, y: (at.y - y0) * k + (south * LEAN + UNDER) * yard, px: w.wide * yard, way: -a, over: !w.trails && south > 4 };
+    });
+  }
   function cell(pen: CanvasRenderingContext2D, from: HTMLCanvasElement, side: number, turn: number, x: number, y: number, size: number) {
     pen.drawImage(from, (turn % ACROSS) * side, Math.floor(turn / ACROSS) * side, side, side, x - size / 2, y - size / 2, size, size);
   }
@@ -254,11 +270,22 @@ export function createFleet(folder: string, again: () => void) {
           else cell(pen, picture, SMALL, n, 0, 0, wide);
           pen.restore();
         };
+        const mist = misty(r.kind) ? mistOf(r, i, at, time, size, x0, y0, k) : [];
+        const wreathe = (over: boolean) => {
+          for (const w of mist) {
+            if (w.over !== over) continue;
+            pen.globalAlpha = Math.min(1, shown * w.strong * (over ? 0.42 : 1));
+            layWisp(pen, w, w.x, w.y + size * up, w.px, w.way, LEAN);
+          }
+          pen.globalAlpha = 1;
+        };
         if (flies) lay(is.turn, left + size * 0.22, top + size * 0.42, size * 0.8, shown * 0.25, true, pen);
+        wreathe(false);
         for (const [on, of, much] of [[pen, "", shown], [glow, "_lit", shown * dark]] as const) {
           if (!on) continue;
           if (is.was !== null) lay(is.was, left, top + size * up, size, much * Math.min(1, 3 - 3 * is.come), false, on, of);
           lay(is.turn, left, top + size * up, size, much * is.come, false, on, of);
+          if (on === pen) wreathe(true);
         }
       }
       pen.globalAlpha = 1;
