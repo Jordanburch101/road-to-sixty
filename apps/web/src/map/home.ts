@@ -26,7 +26,7 @@ export async function playWorld(root: HTMLElement) {
   if (import.meta.env.DEV) window.mapStage = stage;
   // The roads are the show here, so no levels are announced over them; and clouds would hide what there is to see.
   crowd.levels = false;
-  Object.assign(stage.switches, { towns: false, clouds: false });
+  Object.assign(stage.switches, { towns: false, clouds: false, fleet: false });
   stage.sheet.style.transition = "opacity 0.6s";
 
   const part = (name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!;

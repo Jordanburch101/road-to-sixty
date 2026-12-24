@@ -7,6 +7,7 @@
 import type { World } from "./journey";
 import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky } from "./night";
 import { easing } from "./easing";
+import { createFleet } from "./fleet";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
 import { createPictures } from "./pictures";
@@ -38,6 +39,7 @@ export type LightSwitches = {
   waves: boolean;
   lands: boolean;               // the names (names.ts)
   towns: boolean;
+  fleet: boolean;               // boats, zeppelins, and where they stop (fleet.ts)
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
@@ -51,11 +53,18 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   page.before(holder);
   const still = matchMedia("(prefers-reduced-motion: reduce)"), sea = (world.ground.sea.match(/\d+/g) ?? []).map(Number);
   let night: ReturnType<typeof createNight> | null = null;
-  const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true };
+  const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true, fleet: true };
   const light = easing(9);      // the sky's five numbers, the three of where its light comes from, and the morning's mist
   let sky: Sky = NOON, skyWas = 0, told = 0, toldDark = 0;
   const pictures = createPictures(24, () => paint(true));
   let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
+  // Under the mist and the night, as the ground is.
+  const boats = document.createElement("canvas"), fleet = createFleet(folder, UNIT, () => {
+    paint(true);
+    turned();
+  });
+  boats.style.cssText = `${whole};display:none`;
+  top.after(boats);
   const pace = createPace();
   let risen = 0;                            // how far the Maelstrom has opened
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
@@ -99,7 +108,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     if (mist) {
       mist.sea = sea;
       mist.canvas.style.position = "absolute";
-      top.after(mist.canvas);         // (under the night)
+      boats.after(mist.canvas);       // (under the night)
     }
     paint(true);
     await breath();
@@ -160,6 +169,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     }
     const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
     openCities(x0, y0, scale, w, h, dpr, since);
+    boats.style.display = switches.fleet && fleet.draw(boats, w, h, x0, y0, scale, dpr) ? "block" : "none";
     if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
     turnSky(now);
     // (the names are lit by it)
@@ -279,6 +289,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   return {
     switches,
     pace,
+    fleet,
     dark: () => sky[3],
     // What is open just now, on the grid, and how far.
     opened: () => cities.filter((c) => c.open > 0).map((c) => ({ x0: c.x / UNIT, y0: c.y / UNIT, x1: (c.x + c.w) / UNIT, y1: (c.y + c.h) / UNIT, share: c.open })),
