@@ -293,7 +293,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     pictures[name] = { texture, size: [image.width, image.height] };
   }
   async function load() {
-    const [lights] = await Promise.all([fetch(`${folder}/lamps.json?streets`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
+    const [lights] = await Promise.all([fetch(`${folder}/lamps.json?buried`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
     const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], ...kinds } = lights;
     all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
     for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
