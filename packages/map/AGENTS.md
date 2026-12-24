@@ -56,7 +56,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
   wake's picture is only for where no sea is drawn. By night their lamps and
   windows are a second picture (`<kind>_<heading>_lit.webp`) on a canvas over the
-  night, and `lamps()` gives `night.ts` the light they throw round them. They don't show from far
+  night, and `lamps()` gives `night.ts` the light they throw round them. The
+  skyships float on mist and leave a trail of it (`wisps.ts`): each wisp of the
+  trail hangs where it was left. They don't show from far
   off, nor on the home page, and their courses are never drawn as lines, by
   choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the
