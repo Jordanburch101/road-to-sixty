@@ -67,6 +67,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   top.after(boats);
   const pace = createPace();
   let risen = 0;                            // how far the Maelstrom has opened
+  let shown = "";                           // which of the switches it was last drawn with
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
   let misty = [0, 0];                       // where the mist's canvas lies on the page
   let drawn: View | null = null;            // the view all this was last drawn for
@@ -301,11 +302,16 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     // Told of every view the ground is drawn for, in the same frame.
     // inside: where a replay's road is under the land just now, which opens over it.
     view(v: View, inside: { x: number; y: number } | null = null) {
-      const first = !view;
+      const at: typeof within = inside && [inside.x * UNIT, inside.y * UNIT];
+      const first = !view, shows = `${switches.night},${switches.clouds},${switches.mists},${switches.waves},${switches.fleet}`;
+      // Told of each frame of a timeline that plays, too: over a map at rest the sea keeps its own time, or it would be
+      // drawn twice as often as it is for one that stands still.
+      const same = view !== null && shows === shown && v.x === view.x && v.y === view.y && v.scale === view.scale && v.width === view.width && v.height === view.height && v.dpr === view.dpr && String(at) === String(within);
+      shown = shows;
       view = v;
-      within = inside && [inside.x * UNIT, inside.y * UNIT];
+      within = at;
       if (first) load().catch((e) => console.warn("The relief's water and mist did not load:", e));
-      paint(true);
+      paint(!same || still.matches || Boolean(pace.level.frozen));
       if (!waiting) next();
     },
   };
