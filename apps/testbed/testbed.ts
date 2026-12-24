@@ -53,6 +53,21 @@ async function setup() {
   console.log(last.replace(/ to .*?AddOns/, ""));
 }
 
+// The simulator is made for one build of the game, and the installed one may be newer. Its documentation, which came with
+// the interface code, lists every enum there is: the harness adds those the simulator lacks.
+async function enums(): Promise<string> {
+  const folder = join(process.env.LOCALAPPDATA ?? "", "wow-ui-sim/blizzard-ui/wowforever/AddOns/Blizzard_APIDocumentationGenerated"), out: string[] = [];
+  for (const file of new Bun.Glob("*.lua").scanSync(folder)) {
+    const text = await Bun.file(join(folder, file)).text();
+    for (const [, name, fields] of text.matchAll(/Name = "(\w+)",\s*Type = "Enumeration",[\s\S]*?Fields =\s*\{([\s\S]*?)\n\t\t\t\},/g)) {
+      const values = [...fields!.matchAll(/Name = "(\w+)", Type = "\w+", EnumValue = (-?\d+)/g)].map(([, field, value]) => `${field} = ${value}`);
+      if (values.length > 0) out.push(`Add("${name}", { ${values.join(", ")} })`);
+    }
+  }
+  if (out.length === 0) throw new Error("the game's enums were not found: run setup");
+  return `-- Written by testbed.ts from the installed game's documentation.\nlocal function Add(name, values)\n    if not Enum[name] then Enum[name] = values return end\n    for field, value in pairs(values) do if Enum[name][field] == nil then Enum[name][field] = value end end\nend\n${out.join("\n")}\n`;
+}
+
 // The addons of one run: ours first ("!" sorts before letters), then those asked for, as links to their own folders.
 async function addons(scenario: string): Promise<{ folder: string; names: string[] }> {
   const folder = join(HOME, "addons");
@@ -64,7 +79,8 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
   const text = await Bun.file(join(own, "Scenario.lua")).text();
   await writeFile(join(own, "Scenario.lua"), text.replace(/^return function/m, "Testbed.Scenario = function"));
   await writeFile(join(own, "Run.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.World.Stand(0, -8914, -133, 0)\nTestbed.Drive.Start(${JSON.stringify(scenario)}, Testbed.Scenario)\n`);
-  await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Maps", "World", "Rules", "Drive", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
+  await writeFile(join(own, "Enums.lua"), await enums());
+  await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Enums", "Maps", "World", "Rules", "Drive", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
   for (const from of [join(HERE, "RoadToSixty_Checks"), ...wanted]) {
     if (!(await Bun.file(join(from, `${basename(from)}.toc`)).exists())) throw new Error(`${from} is not an addon's folder`);
     await symlink(from, join(folder, basename(from)), "junction");

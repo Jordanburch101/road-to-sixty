@@ -124,6 +124,13 @@ function Drive.Slash(text)
     error("no command " .. command, 2)
 end
 
+-- A line of chat as the client sends it, with all that Blizzard's own chat reads of it.
+local line = 0
+function Drive.Chat(event, text)
+    line = line + 1
+    A_Admin.FireEvent(event, text, "", "", "", "", "", 0, 0, "", 0, line, "", 0, false, false, false, false, {})
+end
+
 -- Runs the scenario once the character is in the world, and says how it ended.
 function Drive.Start(name, scenario)
     local frame, thread = CreateFrame("Frame"), nil

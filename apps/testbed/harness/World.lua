@@ -36,6 +36,22 @@ function World.Stand(c, x, y, facing)
     end
 end
 
+-- Along a road of { x, y } places, at so many yards a second (a runner does 7). In a scenario only: it takes its time.
+function World.Walk(road, speed)
+    local from = GetTime()
+    for i = 1, #road do
+        local ax, ay, bx, by = World.x, World.y, road[i][1], road[i][2]
+        local long = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
+        local facing, k = math.atan2(by - ay, bx - ax), 0
+        while k < 1 do
+            coroutine.yield()
+            k = long > 0 and math.min(1, (GetTime() - from) * speed / long) or 1
+            World.Stand(World.c, ax + (bx - ax) * k, ay + (by - ay) * k, facing)
+        end
+        from = GetTime()
+    end
+end
+
 function C_Map.GetBestMapForUnit(unit) if unit == "player" then return World.map end end
 function C_Map.GetPlayerMapPosition(id, unit)
     if unit ~= "player" or not World.c or World.inside then return end
