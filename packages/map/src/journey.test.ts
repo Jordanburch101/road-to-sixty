@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { bandOf, build, duration, landAround, lastAt, readHeights, type Saved, thin, TILE_YARDS, toGrid, type World } from "./journey";
+import { bandOf, build, duration, landAround, lastAt, layStreets, pavedBy, readHeights, type Saved, thin, TILE_YARDS, toGrid, type World } from "./journey";
 
 const world: World = { size: 512, depth: 6, continents: { 0: { dx: 10, dy: 0 }, 1: { dx: 0, dy: 0 } }, ground: { sea: "", tiles: "", first: 0, side: 4, have: [], living: "" }, zones: [] };
 const saved = (over: Partial<Saved>): Saved => ({ name: "Ann", class: "MAGE", level: 10, played: 0, segments: [], events: [], ...over });
@@ -80,4 +80,12 @@ test("a phone held upright opens on the continent a place is on, clear of the pa
   expect(top).toBeGreaterThan(100);
   expect(low).toBeLessThan(600);
   expect(landAround(world, { x: 70, y: 30 }, { width: 1400, height: 800 })).toBeNull();
+});
+
+test("a city's streets lie over the land's height, and only where they are", () => {
+  const lean = { cos: 0.8, rise: 0.001, heights: "", steps: 2, low: 0, fine: 1, up: { width: 4, height: 3, yards: new Float32Array(12).fill(10) } };
+  const city = [{ name: "", x: 1, y: 1, width: 2, z: [50, null, 60, 70] }], paved = pavedBy(lean, city);
+  layStreets(lean, city);
+  expect([...lean.up.yards]).toEqual([10, 10, 10, 10, 10, 50, 10, 10, 10, 60, 70, 10]);
+  expect([paved(0.7, 0.7), paved(1.2, 0.7), paved(1.2, 1.2), paved(1.7, 1.2), paved(0.7, 1.7)]).toEqual([true, false, true, false, false]);
 });

@@ -1,6 +1,6 @@
 // The world a map page opens on: our own relief, whose files
 // scripts/relief/webworld.py makes.
-import { readHeights, type Lean, type World } from "./journey";
+import { layStreets, pavedBy, readHeights, type Lean, type Streets, type World } from "./journey";
 import { readFloors } from "./under";
 
 // A file whole, asked for once more if it breaks off: the map can't be without these. Never through a blob: Chrome fails
@@ -27,18 +27,19 @@ export async function openWorld(base: string): Promise<World> {
 // The land alone, to be shown at once. lifted: when its heights are there too, before which no place, road or name may be put on it.
 export async function openLand(base: string): Promise<{ world: World; lifted: Promise<unknown> }> {
   const world = (await json(`${base}/relief.json`)) as World, { lean } = world;
+  // (without its streets a city's roads lie as the land under it does; without floors every road is over the land)
+  const streets: Promise<Streets[]> = lean ? json(`${base}/${world.ground.living}/streets.json`).catch((e) => (console.warn("No streets of the cities:", e), [])) : Promise.resolve([]);
   const lifted = lean ? Promise.all([
-    loadHeights(lean, `${base}/${lean.heights}`),
-    // (without them every road is over the land, as it was)
-    loadFloors(lean, `${base}/${world.ground.living}`).catch((e) => console.warn("No floors under the ground:", e)),
+    loadHeights(lean, `${base}/${lean.heights}`).then(async () => layStreets(lean, await streets)),
+    loadFloors(lean, `${base}/${world.ground.living}`, streets).catch((e) => console.warn("No floors under the ground:", e)),
   ]) : Promise.resolve();
   lifted.catch(() => {});       // (met by whoever waits for it)
   return { world, lifted };
 }
 
-async function loadFloors(lean: Lean, folder: string) {
+async function loadFloors(lean: Lean, folder: string, streets: Promise<Streets[]>) {
   const [table, zipped] = await Promise.all([json(`${folder}/floors.json`), whole(`${folder}/floors.bin`)]);
-  lean.floors = readFloors(await new Response(new Response(zipped).body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), table);
+  lean.floors = readFloors(await new Response(new Response(zipped).body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer(), table, pavedBy(lean, await streets));
 }
 
 async function loadHeights(lean: Lean, src: string) {
