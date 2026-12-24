@@ -1,5 +1,5 @@
 // The boats and zeppelins between the lands, each on its way along its own
-// course, and a sign at every place they stop. The courses are the game's own
+// course. The courses are the game's own
 // near land, with a way found for them over the open sea (relief/fleet.py).
 // Where each is just now the game tells nobody: they keep a timetable of ours
 // by the clock, the same as the Smooth Map addon's (its Fleet.lua), so a boat
@@ -17,42 +17,38 @@ const MIDDLE = { ship: [-7.07, 0.62, 26.01], elf: [-1.11, -3.94, 24.03], zeppeli
 const LEAST = 0.4;                      // pixels of the page a yard of them is at least: from far off they are over their true size
 const WAKE = { ship: 2, elf: 2.2, zeppelin: 0 };          // how many times as wide the wake's picture is
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
-const SAME = 260;                       // units within which stops are one place
-const SIGN = 28;                        // pixels
 const STEP = 15, SWING = 3;             // yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
 const ROUNDS = 24;                      // yards to each side by which a corner of its course is rounded off
 const FADES = 260;                      // milliseconds one heading's picture takes to pass into the next's
 
 type Kind = keyof typeof WIDE;
-type Side = "alliance" | "horde" | "neutral";
-// By the game's number for each path: what goes there, for whom, and its stops in order.
-const ROUTES: Record<number, [Kind, Side, ...string[]]> = {
-  241: ["ship", "neutral", "Ratchet", "Booty Bay"],
-  292: ["ship", "alliance", "Menethil Harbor", "Theramore"],
-  293: ["elf", "alliance", "Rut'theran Village", "Auberdine"],
-  303: ["elf", "alliance", "Feathermoon Stronghold", "The Forgotten Coast", "Feathermoon Stronghold"],
-  11167: ["ship", "alliance", "Menethil Harbor", "Southshore", "Auberdine"],
-  11391: ["ship", "neutral", "Gadgetzan", "Powderfuse Port"],
-  11616: ["ship", "alliance", "Auberdine", "Stormwind Harbor"],
-  285: ["zeppelin", "horde", "Grom'gol", "Orgrimmar"],
-  301: ["zeppelin", "horde", "Grom'gol", "Undercity"],
-  302: ["zeppelin", "horde", "Orgrimmar", "Undercity"],
-  11398: ["zeppelin", "alliance", "Dalaran", "Valanaar Skydocks"],
-  11457: ["zeppelin", "horde", "Thunder Bluff", "Valanaar"],
+// By the game's number for each path: what goes there, and its stops in order.
+const ROUTES: Record<number, [Kind, ...string[]]> = {
+  241: ["ship", "Ratchet", "Booty Bay"],
+  292: ["ship", "Menethil Harbor", "Theramore"],
+  293: ["elf", "Rut'theran Village", "Auberdine"],
+  303: ["elf", "Feathermoon Stronghold", "The Forgotten Coast", "Feathermoon Stronghold"],
+  11167: ["ship", "Menethil Harbor", "Southshore", "Auberdine"],
+  11391: ["ship", "Gadgetzan", "Powderfuse Port"],
+  11616: ["ship", "Auberdine", "Stormwind Harbor"],
+  285: ["zeppelin", "Grom'gol", "Orgrimmar"],
+  301: ["zeppelin", "Grom'gol", "Undercity"],
+  302: ["zeppelin", "Orgrimmar", "Undercity"],
+  11398: ["zeppelin", "Dalaran", "Valanaar Skydocks"],
+  11457: ["zeppelin", "Thunder Bluff", "Valanaar"],
 };
 
 // The file: by path, its stops (which of the points) and its points, in the picture's units.
 export type Courses = Record<string, { stops: number[]; points: [number, number][] }>;
 // far: yards from the first point to each; turns: which way it faces at each STEP or so; round: seconds it takes in all; first: how far into it one is at 0.
-export type Route = { kind: Kind; side: Side; names: string[]; stops: number[]; points: [number, number][]; far: number[]; round: number; first: number; turns: number[] };
-export type Place = { name: string; side: Side; x: number; y: number; stops: { route: Route; stop: number }[] };
+export type Route = { kind: Kind; names: string[]; stops: number[]; points: [number, number][]; far: number[]; round: number; first: number; turns: number[] };
 
 export function readCourses(courses: Courses): Route[] {
   return Object.entries(courses).filter(([path]) => path in ROUTES).map(([path, { stops, points }]) => {
-    const [kind, side, ...names] = ROUTES[Number(path)]!, ring = [...points, points[0]!], far = [0];
+    const [kind, ...names] = ROUTES[Number(path)]!, ring = [...points, points[0]!], far = [0];
     for (let i = 1; i < ring.length; i++) far.push(far[i - 1]! + Math.hypot(ring[i]![0] - ring[i - 1]![0], (ring[i]![1] - ring[i - 1]![1]) / LEAN) * YARD);
     const round = far.at(-1)! / SPEED + STOP * stops.length;
-    const r: Route = { kind, side, names, stops, points: ring, far, round, first: (Number(path) * 37) % round, turns: [] };
+    const r: Route = { kind, names, stops, points: ring, far, round, first: (Number(path) * 37) % round, turns: [] };
     r.turns = headings(r);
     return r;
   });
@@ -139,44 +135,21 @@ export function stirs(r: Route, seconds: number, size: number): Stirs {
   const ground = (p: { x: number; y: number }) => [(p.x - x) * YARD, ((p.y - y) * YARD) / LEAN] as const;
   const was = ground(back(150)), lies = is.at !== null;
   // (it gathers way over some seconds, and what it stirred up dies down after it has stopped)
+  const last = is.at === null ? 0 : r.far[r.stops[(is.at + r.stops.length - 1) % r.stops.length]!]!, leg = (is.far - last + long) % long || long;      // (all the way it has come to where it lies)
   const going = lies ? Math.exp(-is.since / 4) : 1 - Math.exp(-is.since / 3);
-  return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: (lies ? 400 : 20 + (is.since * SPEED) / size) };
-}
-
-export function placesOf(routes: Route[]): Place[] {
-  const places: Place[] = [];
-  for (const route of routes) route.stops.forEach((at, stop) => {
-    const [x, y] = route.points[at]!, name = route.names[stop]!;
-    const same = places.find((p) => p.name === name && Math.abs(p.x - x) + Math.abs(p.y - y) < SAME);
-    if (same) same.stops.push({ route, stop });
-    else places.push({ name, side: route.side, x, y, stops: [{ route, stop }] });
-  });
-  return places;
+  return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: 20 + (lies ? leg : is.since * SPEED) / size };
 }
 
 const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : "Boat");
-// Where one gets to from a place, a line for each way: "Boat to Southshore, then Auberdine".
-export function waysFrom(place: Place): string[] {
-  return [...new Set(place.stops.map(({ route, stop }) => {
-    const on: string[] = [];
-    for (let i = 1; i < route.stops.length; i++) {
-      const name = route.names[(stop + i) % route.stops.length]!;
-      if (name !== place.name && name !== on.at(-1)) on.push(name);
-    }
-    return `${goes(route)} to ${on.join(", then ")}`;
-  }))];
-}
-
-// What is under the pointer: where on the page, how large, what to say of it, and for a stop where its next way leads, on the grid.
-export type Found = { x: number; y: number; r: number; title: string; lines: string[]; sign: boolean; go?: () => { x: number; y: number } };
+// What is under the pointer: where on the page, how large, and what to say of it.
+export type Found = { x: number; y: number; r: number; title: string; lines: string[] };
 // The page: its middle in units, how many a pixel covers, and its size.
 type Sight = { x: number; y: number; per: number; width: number; height: number };
 
 // again: something has come, and all is to be drawn anew.
-export function createFleet(folder: string, unit: number, again: () => void) {
+export function createFleet(folder: string, again: () => void) {
   const pictures = createPictures(48, again), still = matchMedia("(prefers-reduced-motion: reduce)");
-  let routes: Route[] = [], places: Place[] = [], asked = false, sight: Sight | null = null;
-  const went = new Map<Place, number>();
+  let routes: Route[] = [], asked = false, sight: Sight | null = null;
   const opened = Date.now() / 1000, now = () => (still.matches ? opened : Date.now() / 1000) % 1000000;
   const strength = (per: number) => Math.min(1, Math.max(0, (SHOWS[1]! - per) / (SHOWS[1]! - SHOWS[0]!)));
 
@@ -184,9 +157,8 @@ export function createFleet(folder: string, unit: number, again: () => void) {
   function ready(): boolean {
     if (!asked) {
       asked = true;
-      void fetch(`${folder}/fleet/courses.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((courses: Courses) => {
+      void fetch(`${folder}/fleet/courses.json?storm`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((courses: Courses) => {
         routes = readCourses(courses);
-        places = placesOf(routes);
         again();
       }).catch((e) => console.warn("The boats did not load:", e));
     }
@@ -284,48 +256,20 @@ export function createFleet(folder: string, unit: number, again: () => void) {
         .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room)
         .map((b) => ({ ...b, going: b.going * shown }));
     },
-    // The signs where they stop, over the page's roads.
-    signs(ctx: CanvasRenderingContext2D, at: Sight) {
+    // What the page shows just now, for at().
+    look(at: Sight) {
       sight = at;
-      const shown = strength(at.per);
-      if (shown === 0 || !ready()) return;
-      const to = (x: number, y: number): [number, number] => [(x - at.x) / at.per + at.width / 2, (y - at.y) / at.per + at.height / 2];
-      ctx.globalAlpha = shown;
-      for (const p of places) {
-        const [x, y] = to(p.x, p.y), sign = x > -SIGN && y > -SIGN && x < at.width + SIGN && y < at.height + SIGN && sheet(p.side);
-        if (sign) ctx.drawImage(sign, x - SIGN / 2, y - SIGN / 2, SIGN, SIGN);
-      }
-      ctx.globalAlpha = 1;
     },
-    // Where those will be, for the names to keep clear of.
-    spots(at: Sight): { x: number; y: number; r: number }[] {
-      if (strength(at.per) === 0) return [];
-      return places.map((p) => ({ x: (p.x - at.x) / at.per + at.width / 2, y: (p.y - at.y) / at.per + at.height / 2, r: SIGN / 2 }));
-    },
-    // What is at a place of the page: a stop's sign, or else a boat if boats() lets it be.
-    at(px: number, py: number, boats = () => true): Found | null {
-      let found: Found | null = null;
-      if (sight && strength(sight.per) > 0.3) {
-        const { x, y, per, width, height } = sight, to = (a: number, b: number): [number, number] => [(a - x) / per + width / 2, (b - y) / per + height / 2];
-        const place = places.find((p) => Math.hypot(to(p.x, p.y)[0] - px, to(p.x, p.y)[1] - py) < SIGN / 2 + 2);
-        if (place) {
-          const [a, b] = to(place.x, place.y);
-          found = { x: a, y: b, r: SIGN / 2, title: place.name, lines: [...waysFrom(place), "Click to go to the other end"], sign: true, go: () => {
-            // (from a place with several, to each in turn)
-            const n = went.get(place) ?? 0, { route, stop } = place.stops[n % place.stops.length]!;
-            went.set(place, n + 1);
-            const other = route.stops.map((_, i) => (stop + 1 + i) % route.stops.length).find((i) => route.names[i] !== place.name)!;
-            const [gx, gy] = route.points[route.stops[other]!]!;
-            return { x: gx / unit, y: gy / unit };
-          } };
-        } else if (boats()) for (const r of routes) {
-          const is = whereabouts(r, now()), here = along(r, is.far), [left, top] = to(here.x, here.y), size = sizeOf(r, per), [right, down] = middle(r.kind, here.turn, size), a = left + right, b = top + down;
-          if (Math.abs(a - px) > size * 0.3 || Math.abs(b - py) > size * 0.2) continue;
-          found = { x: a, y: b, r: size * 0.25, title: goes(r), lines: [is.at === null ? `On its way to ${r.names[is.to]}` : `At ${r.names[is.at]}, next to ${r.names[is.to]}`, "Its real course, but not its real place just now"], sign: false };
-          break;
-        }
+    // The boat or zeppelin at a place of the page.
+    at(px: number, py: number): Found | null {
+      if (!sight || strength(sight.per) <= 0.3) return null;
+      const { x, y, per, width, height } = sight;
+      for (const r of routes) {
+        const is = whereabouts(r, now()), here = along(r, is.far), size = sizeOf(r, per), [right, down] = middle(r.kind, here.turn, size), a = (here.x - x) / per + width / 2 + right, b = (here.y - y) / per + height / 2 + down;
+        if (Math.abs(a - px) > size * 0.3 || Math.abs(b - py) > size * 0.2) continue;
+        return { x: a, y: b, r: size * 0.25, title: goes(r), lines: [is.at === null ? `On its way to ${r.names[is.to]}` : `At ${r.names[is.at]}, next to ${r.names[is.to]}`, "Its real course, but not its real place just now"] };
       }
-      return found;
+      return null;
     },
   };
 }

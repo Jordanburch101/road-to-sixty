@@ -138,7 +138,8 @@ def cuts(zones, path, T, of, names):
 
 def hidden(job):
     """Of the lamps round each place a model stands, those it hides: [(continent, lamp, where its light comes out and how much,
-    or None, the close-up that opens its room and how far down the lamp must come to be in it, or None)]."""
+    or None, the close-up that opens its room and how far down the lamp must come to be in it, or None)]; and those in its
+    opened rooms that it does not hide, "clear"."""
     path, places, lean, (city, zones) = job
     T, of, names = model(path); out = []
     if not len(T):
@@ -151,7 +152,10 @@ def hidden(job):
             if (q < lo).any() or (q > hi).any():
                 continue
             hits = [seen.over(q + r / size) for r in ROUND]
-            if sum(len(h[0]) == 0 for h in hits) >= 2:
+            if sum(len(h[0]) == 0 for h in hits) >= 2:   # (hidden by none of it; but which opened room it is in, if the land is over it)
+                room = any((q > a).all() and (q[:2] < b[:2]).all() and q[2] < plane for a, b, plane in open_)
+                if room:
+                    out.append((c, i, "clear", (city, 0)))
                 continue
             shows = None
             for a, b, plane in open_:

@@ -21,12 +21,15 @@ ZONES = {
     1428: (0, 1, 0), 1429: (.1, 0, 0), 1430: (.55, 0, 0), 1431: (.9, 0, 0), 1432: (.1, 0, 0),
     1433: (.05, 0, 0), 1434: (.35, 0, 0), 1435: (.8, 0, 0), 1436: (0, 0, 0), 1437: (.7, 0, 0),
     1438: (.35, 0, 0), 1439: (.5, 0, 0), 1440: (.4, 0, 0), 1441: (0, 0, 0), 1442: (.05, 0, 0),
-    1443: (0, 0, 0), 1444: (.3, 0, 0), 1445: (.85, 0, 0), 1446: (0, 0, 0), 1447: (.1, 0, 0),
+    1443: (0, 0, 0), 1444: (.3, 0, 0), 1445: (.62, 0, 0), 1446: (0, 0, 0), 1447: (.1, 0, 0),
     1448: (.5, 0, 0), 1449: (.5, 0, 0), 1450: (.4, 0, 0), 1451: (0, 0, 0), 1452: (.1, 0, 0),
     2482: (.3, 0, 0), 2548: (.25, 0, 0), 2652: (.2, 0, 0),
 }
 ELSE = (.12, 0, 0)                               # the sea, and land no zone has
 WHITE = (1416, 1426, 1452)                               # under snow the whole year
+
+
+OPEN = {1445: .4}                                # how much of its mist a zone keeps over its sea: round Theramore it hid the harbour
 
 
 def soft(a, r):
@@ -50,9 +53,9 @@ if __name__ == "__main__":
     total, sums = np.full((h, wide), .03, np.float32), np.stack([np.full((h, wide), .03 * v, np.float32) for v in (*ELSE, 0)])
     of = {z["id"]: z["c"] for z in w["zones"]}
     for zone, what in ZONES.items():
-        f = soft(playable.field(of[zone], -17, -6, -17 + wide // STEPS, -6 + h // STEPS, STEPS, only=zone), .3 * STEPS); total += f        # (in the maps' own grid, whose corner the picture's is)
+        f = soft(playable.field(of[zone], -17, -6, -17 + wide // STEPS, -6 + h // STEPS, STEPS, only=zone), .3 * STEPS); total += f; own = soft(np.where(up == 0, OPEN[zone], 1), .15 * STEPS) if zone in OPEN else 1        # (in the maps' own grid, whose corner the picture's is)
         for n, v in enumerate((*what, zone in WHITE)):
-            sums[n] += f * v
+            sums[n] += f * v * (own if n == 0 else 1)
     c = sums / total
     # mist fills the low ground, to the ridges round it: by how far a spot lies under the land about it, near and wide
     under = np.maximum(soft(up, .5 * STEPS) - up, (soft(up, 1.5 * STEPS) - up) * .7); fill = np.clip(under / 60 + .42, 0, .86); c[0] = np.clip(c[0] * (.12 + 1.1 * fill * fill * (3 - 2 * fill)), 0, 1)

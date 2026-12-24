@@ -1,7 +1,7 @@
 // The map page's controls around the canvas: the replay, the timeline, the
 // layers and the marks' tooltip.
 import { BANDS, bandOf, build, duration, lastAt, type Saved } from "@road-to-sixty/map/journey";
-import { visitPort, wireWorld } from "./controls";
+import { wireWorld } from "./controls";
 import { ART } from "./files";
 import { openWorld } from "@road-to-sixty/map/ground";
 import { createView } from "@road-to-sixty/map/view";
@@ -132,7 +132,7 @@ async function start() {
   let down = { x: 0, y: 0 };
   canvas.addEventListener("pointerdown", (e) => (down = { x: e.offsetX, y: e.offsetY }));
   canvas.addEventListener("pointerup", (e) => {     // a tap
-    if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > (e.pointerType === "mouse" ? 4 : 10) || !visitPort(view, e)) point(e);
+    if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > (e.pointerType === "mouse" ? 4 : 10)) point(e);
     else hideTip();
   });
   // (a finger leaves the map as it is lifted: what it tapped stays, until the next tap or a move)

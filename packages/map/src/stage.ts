@@ -22,7 +22,7 @@ const SLIDES = 120;             // milliseconds the roads and names are slid alo
 export type Layer = {
   // Where the camera goes while it follows; null when there is nothing to follow.
   place(): { x: number; y: number } | null;
-  // Drawn over the lands' names and under the zones' and towns'.
+  // Drawn under every name.
   lines(ctx: CanvasRenderingContext2D, stage: Stage): void;
   // Drawn over all of them.
   marks(ctx: CanvasRenderingContext2D, stage: Stage): void;
@@ -245,13 +245,12 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const sight = { x: camera.x * 512, y: camera.y * 512, per: 512 / camera.scale, width, height }, ports = stage.named && stage.switches.fleet;
-    const spots = [...(layer.spots?.(stage) ?? []), ...(ports ? living.fleet.spots(sight) : [])];
-    if (stage.named && stage.switches.lands) names().wide(ctx, stage);
+    living.fleet.look({ x: camera.x * 512, y: camera.y * 512, per: 512 / camera.scale, width, height });
+    const spots = layer.spots?.(stage) ?? [];
     layer.lines(ctx, stage);
+    if (stage.named && stage.switches.lands) names().wide(ctx, stage);
     if (stage.named && names().near(ctx, stage, stage.switches, spots)) redraw();
     layer.marks(ctx, stage);
-    if (ports) living.fleet.signs(ctx, sight);
     const place = `${camera.x},${camera.y},${camera.scale},${layer.stamp()}`;
     if (place !== moved) onMove();      // (not for a picture come in)
     moved = place;

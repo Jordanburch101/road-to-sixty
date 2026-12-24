@@ -223,8 +223,8 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   // Where mist lies, and what it is made of: on units 4 and 5 of the two cards that ask, where they stay.
   let world: [number, number] = [1, 1], misty = false;
   async function loadMists() {
-    const images = await Promise.all(["mists", "drift"].map(async (n) => {
-      const answer = await fetch(`${folder}/${n}.webp`);
+    const images = await Promise.all(["mists.webp?marsh", "drift.webp"].map(async (n) => {
+      const answer = await fetch(`${folder}/${n}`);
       if (!answer.ok) throw new Error(`${n}: ${answer.status}`);
       return createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     }));
@@ -293,7 +293,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     pictures[name] = { texture, size: [image.width, image.height] };
   }
   async function load() {
-    const [lights] = await Promise.all([fetch(`${folder}/lamps.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
+    const [lights] = await Promise.all([fetch(`${folder}/lamps.json?buried`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
     const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], ...kinds } = lights;
     all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
     for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
