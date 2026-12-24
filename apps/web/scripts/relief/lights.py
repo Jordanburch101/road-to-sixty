@@ -1,8 +1,8 @@
 """Everything that gives light at night in the game's world, for the map's own night: each campfire, torch, lantern and
 glowing plant the game places, in the open and in its buildings, with where it stands in the leaning picture; and what moves
-in the air by day too (chimney smoke). Written small: lights.json, a list a kind.
+in the air by day too (chimney smoke). Written small: lamps.json, a list a kind.
 
-    python lights.py HEIGHTS_PNG RELIEF_JSON OUT/lights.json     (RELIEF_EXPORT as for the renders; run by webworld.py)
+    python lights.py HEIGHTS_PNG RELIEF_JSON OUT/lamps.json     (RELIEF_EXPORT as for the renders; run by webworld.py)
 
 Beside it goes slopes.webp, how the ground slopes, for the moon and the lamps to fall on.
 
@@ -12,6 +12,7 @@ import csv, glob, json, math, os, re, sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
+import roofs
 
 TILE = 1600 / 3
 # what a model's name says it is, the first that fits: kind, reach in yards, strength
@@ -62,10 +63,17 @@ def rows(path):
         yield from csv.DictReader(f, delimiter=";")
 
 
+def file(path, row):
+    """The model a placement list's row names."""
+    return os.path.normpath(os.path.join(os.path.dirname(path), row["ModelFile"].replace("\\", "/")))
+
+
 def continent(job):
-    """[kind, east, south (game tiles), height, reach, strength, indoors] of a continent's lights."""
+    """[kind, east, south (game tiles), height, reach, strength, indoors, where its flame is
+    (yards)] of a continent's lights; and its buildings, each
+    (model, turn and size, place)."""
     folder, export = job
-    out, seen, inside = [], set(), {}
+    out, seen, inside, stands, built = [], set(), {}, {}, []
     for path in glob.glob(f"{export}/maps/{folder}/adt_*_ModelPlacementInformation.csv"):
         for r in rows(path):
             if r["Type"] not in ("m2", "wmo") or (r["Type"], r["ModelId"]) in seen:
@@ -75,21 +83,56 @@ def continent(job):
             if r["Type"] == "m2":
                 k = named(r["ModelFile"])
                 if k:
-                    out.append((k[0], at[0] / TILE, -at[1] / TILE, at[2] + 2, k[1] * min(1.6, max(.6, s)), k[2], 0))
+                    M = HALF @ turned(math.radians(float(r["RotationZ"])), math.radians(float(r["RotationX"])), math.radians(90 + float(r["RotationY"]))) * s
+                    out.append((k[0], at[0] / TILE, -at[1] / TILE, at[2] + 2, k[1] * min(1.6, max(.6, s)), k[2], 0, at + M @ roofs.flame(file(path, r))))
                 continue
-            model = os.path.normpath(os.path.join(os.path.dirname(path), r["ModelFile"].replace("\\", "/")))
+            model = file(path, r)
             if model not in inside:
                 props = os.path.splitext(model)[0] + "_ModelPlacementInformation.csv"; inside[model] = []
                 if os.path.exists(props):
                     for p in rows(props):
                         k = named(p["ModelFile"])
                         if k:
-                            inside[model].append((k, (float(p["PositionX"]), float(p["PositionY"]), float(p["PositionZ"]))))
-            if inside[model]:
+                            at_ = np.array([float(p["PositionX"]), float(p["PositionY"]), float(p["PositionZ"])])
+                            inside[model].append((k, at_, at_ + roofs.spun(*(float(p["Rotation" + a]) for a in "WXYZ")) @ roofs.flame(file(props, p)) * float(p["ScaleFactor"] or 1)))
+                stands[model] = os.path.exists(model)
+            if inside[model] or stands[model]:
                 M = HALF @ turned(math.radians(float(r["RotationZ"])), math.radians(float(r["RotationX"])), math.radians(90 + float(r["RotationY"]))) * s
-                for (kind, reach, strong), p in inside[model]:
-                    q = at + M @ np.array(p); out.append((kind, q[0] / TILE, -q[1] / TILE, q[2], reach, strong, 1))
-    return out
+                if stands[model]:
+                    built.append((model, M, at))
+                for (kind, reach, strong), p, f in inside[model]:
+                    q = at + M @ p; out.append((kind, q[0] / TILE, -q[1] / TILE, q[2], reach, strong, 1, at + M @ f))
+    return out, built
+
+
+def roofed(lists, lean, cities, buried):
+    """The lamps a building hides from the map, by continent: {lamp: (where its light comes out and how much, or None, the
+    close-up that opens its room and how far down it must come to be in it, or None)}. Those buried are not asked about."""
+    from opened import CITIES
+    zones = {}
+    for c in CITIES:                                     # (the two pits' lamps lie under the ground, and are told by that)
+        if c.get("open") and any(k["name"] == c["name"] for k in cities) and c["name"] not in ("ironhill", "underpit"):
+            for m in {z["model"] for z in c["open"] if z.get("model")} or {c["model"]}:
+                zones[m.lower()] = (c["name"], c["open"])
+    jobs = {}
+    for c, (found, built) in lists.items():
+        P = np.array([q[7] for q in found]); lamps = np.array([q[0] not in ("smoke", "storm") for q in found]) & ~buried[c]
+        for model, M, at in built:
+            jobs.setdefault(model, []).append((c, M, at, P, lamps))
+    todo = []; under = {c: {} for c in lists}; order = sorted(jobs, key=lambda m: -os.path.getsize(m))
+    with ProcessPoolExecutor(8) as pool:
+        for model, (lo, hi) in zip(order, pool.map(roofs.box, order, chunksize=1)):
+            name, mine = os.path.basename(model).lower(), []
+            for c, M, at, P, lamps in jobs[model]:
+                q = (P - at) @ np.linalg.inv(M).T; near = np.flatnonzero(lamps & (q > lo).all(1) & (q < hi).all(1))
+                mine += [(M, at, [(c, int(i), P[i]) for i in near[k:k + 250]]) for k in range(0, len(near), 250)]      # (a city's by the piece: it has thousands)
+            if mine:
+                many = max(1, sum(len(m[2]) for m in mine) // 250)
+                todo += [(model, mine[k::many], math.acos(lean["cos"]), zones.get(name, (None, []))) for k in range(many)]
+        for got in pool.map(roofs.hidden, todo, chunksize=1):
+            for c, i, out, shows in got:                 # (under two models at once, neither lets its light out)
+                was = under[c].get(i); under[c][i] = (None if was else out, was[1] if was and was[1] else shows)
+    return under
 
 
 def slopes(table, lean, path):
@@ -147,34 +190,51 @@ def covered(out, folder, cities):
     return gone
 
 
-def gathered(export, table, lean, continents, cities=()):
+def gathered(export, table, lean, continents, cities, folder):
     """Every light in the picture: {kind: [[x, y, reach, strength], ...]}, x and y in grid tiles down the leaning page; and
-    under "inside", for each cut-away city, those under the ground that show when it is open, with their kind first."""
+    under "inside", for each city that opens, those under the ground or a roof that show when it is open, with their kind
+    first. A light whose flame is out of sight (it comes out by a door, or hung in a roof that is off) has a last 0."""
     inside = {}
     folders = {"0": "azeroth", "1": "kalimdor", "2991": "2991"}
     with ProcessPoolExecutor(3) as pool:
         lists = dict(zip(continents, pool.map(continent, [(folders[c], export) for c in continents])))
-    out, under = {}, 0
-    for c, found in lists.items():
-        dx, dy = continents[c]["dx"], continents[c]["dy"]
-        for kind, x, y, z, reach, strong, indoors in found:
+    placed, out, under, let = {}, {}, 0, []
+    for c, (found, _) in lists.items():
+        dx, dy = continents[c]["dx"], continents[c]["dy"]; here = placed[c] = []
+        for _, x, y, z, _, _, indoors, _ in found:
             x, y = x + dx, y + dy; i, j = int(x * lean["steps"]), int(y * lean["steps"])
             way = indoors and c == "0" and any(c_["name"] in WAYS and WAYS[c_["name"]][0] < x < WAYS[c_["name"]][2] and WAYS[c_["name"]][1] < y < WAYS[c_["name"]][3] for c_ in cities)
             if way:                                      # (its last stretch is drawn lower, down to the halls' floor: lifted() in blend_render.py)
                 on = min(1, max(0, (WAYS["underpit"][2] - x) * TILE / 150)); z = -53 + (z + 53) * on * on * (3 - 2 * on)
-            if not (0 <= i < table.shape[1] and 0 <= j < table.shape[0]):
+            on_map = 0 <= i < table.shape[1] and 0 <= j < table.shape[0]
+            here.append((x, y, z, on_map, on_map and (way or z < table[max(0, j - 1):j + 2, max(0, i - 1):i + 2].min() - 14)))
+    roof = roofed(lists, lean, cities, {c: np.array([not q[3] or bool(q[4]) for q in here]) for c, here in placed.items()}); solid = {k["name"]: opened(folder, k) for k in cities}
+    for c, (found, _) in lists.items():
+        dx, dy = continents[c]["dx"], continents[c]["dy"]
+        for n, ((kind, *_, reach, strong, indoors, _), (x, y, z, on_map, buried)) in enumerate(zip(found, placed[c])):
+            if not on_map:
                 continue
-            if way or z < table[max(0, j - 1):j + 2, max(0, i - 1):i + 2].min() - 14:
+            if buried:
                 v = (y - z * lean["rise"]) * lean["cos"]; under += 1
                 for c_ in cities:                        # (in 512 px a tile, as cities.json has them)
                     if c_["x"] < x * 512 < c_["x"] + c_["w"] and c_["y"] < v * 512 < c_["y"] + c_["h"]:
                         inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), reach, strong])
                 continue
-            # one behind walls lights them from within: a little of it comes out, over a small yard
+            # one that is part of a building stands by its walls: over a smaller yard
             row = [round(x, 4), round((y - z * lean["rise"]) * lean["cos"], 4), round(reach * (.7 if indoors else 1), 1), round(strong * (.6 if indoors else 1), 2)]
+            if n in roof[c]:                             # under a roof: it shows where that is taken off, and by the door
+                way_out, shows = roof[c][n]
+                if shows:
+                    name, down = shows; v = round((y - (z - down) * lean["rise"]) * lean["cos"], 4)
+                    if solid[name](x, v) > .5:           # (only where the close-up's picture has the room, not the roof)
+                        inside.setdefault(name, []).append([kind, row[0], v, *row[2:], *([0] if down else [])])
+                if way_out:
+                    (a, b, h), much = way_out
+                    let.append([kind, round(a / TILE + dx, 4), round((-b / TILE + dy - h * lean["rise"]) * lean["cos"], 4), round(reach * .5, 1), round(strong * .6 * min(1, .3 + much), 2)])
+                continue
             out.setdefault(kind, []).append(row)
     # several lamps in one spot are one light (a chandelier's, a stand of candles)
-    for kind, rows_ in out.items():
+    def one(rows_):
         kept = {}
         for q in rows_:
             at = (round(q[0] * TILE / 4), round(q[1] * TILE / 4)); o = kept.get(at)
@@ -182,8 +242,12 @@ def gathered(export, table, lean, continents, cities=()):
                 kept[at] = q
             else:
                 o[2] = max(o[2], q[2]); o[3] = round(min(1.2, max(o[3], q[3]) + .1), 2)
-        out[kind] = sorted(kept.values())
+        return sorted(kept.values())
+    out = {kind: one(rows_) for kind, rows_ in out.items()}
+    for kind in {q[0] for q in let}:                     # (a last 0: its light only, no flame to be seen)
+        out.setdefault(kind, []).extend([*q, 0] for q in one([q[1:] for q in let if q[0] == kind]))
     out["inside"] = inside
+    print("under roofs:", {c: len(v) for c, v in roof.items()}, "; let out by doors:", len(let))
     print("inside:", {k: len(v) for k, v in inside.items()}); print("lights:", {k: len(v) for k, v in out.items()}, "; left out under the ground:", under)
     return out
 
@@ -197,5 +261,5 @@ if __name__ == "__main__":
     w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities.json"
     slopes(up, w["lean"], to.parent / "slopes.webp")
     cities_ = json.loads(there.read_text()) if there.exists() else ()
-    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_); all_["gone"] = covered(all_, to.parent, cities_)
+    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); all_["gone"] = covered(all_, to.parent, cities_)
     print("gone with the ground:", {k: len(v) for k, v in all_["gone"].items()}); to.write_text(json.dumps(all_, separators=(",", ":")))

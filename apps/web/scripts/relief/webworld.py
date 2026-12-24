@@ -90,7 +90,7 @@ if __name__ == "__main__":
         shutil.copytree(viewer / name, live / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.html", "ground.jpg"))
     repack(live)
     shutil.copytree(pack / "cities", live / "cities", dirs_exist_ok=True); shutil.copy2(pack / "cities.json", live / "cities.json")
-    subprocess.run([sys.executable, str(Path(__file__).with_name("lights.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live / "lights.json")], check=True)
+    subprocess.run([sys.executable, str(Path(__file__).with_name("lights.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live / "lamps.json")], check=True)
     subprocess.run([sys.executable, str(Path(__file__).with_name("floors.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live / "floors.bin")], check=True)
     subprocess.run([sys.executable, str(Path(__file__).with_name("streets.py")), str(out / "relief.json"), str(live / "streets.json")], check=True)
     subprocess.run([sys.executable, str(Path(__file__).with_name("mists.py")), str(out / "relief-heights.webp"), str(out / "relief.json"), str(live)], check=True)
