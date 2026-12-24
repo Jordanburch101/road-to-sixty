@@ -37,7 +37,7 @@ jobs:
         run: bun run check --filter=@road-to-sixty/addon
 
       - name: Tests under LuaJIT and Lua 5.1
-        run: bun run test --filter=@road-to-sixty/addon
+        run: bun run test --filter=@road-to-sixty/addon --filter=@road-to-sixty/smooth-map
 
       - name: Release build
         id: package

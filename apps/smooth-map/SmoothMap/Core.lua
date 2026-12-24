@@ -8,13 +8,14 @@ local _, ns = ...
 --   time       "server", or "hour": the hour below, all the time, or
 --              "cycle": a whole day every CYCLE seconds (Living.lua)
 --   hour       0 to 24
---   water, mist, clouds, lights    how strong each is, 0 (off) to 1
+--   water, mist, clouds, lights, whirl (the Maelstrom)    how strong each
+--              is, 0 (off) to 1
 --   night      how dark the night is, 0 to 1
 --   names      zones' names shown
 --   size       the window's { width, height }
 
 local DEFAULTS = {
-    time = "server", hour = 12, water = 0.7, mist = 0.7, clouds = 0.5, lights = 1, night = 0.85, names = true,
+    time = "server", hour = 12, water = 0.7, mist = 0.7, clouds = 0.5, lights = 1, night = 0.85, whirl = 1, names = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

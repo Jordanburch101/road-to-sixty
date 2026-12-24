@@ -1,6 +1,6 @@
 """What makes the map live, for Smooth Map: water, mist and the night's lights, as textures beside the map's own.
 
-  python scripts/living.py <live folder> [waves] [water] [mist] [night]
+  python scripts/living.py <live folder> [waves] [water] [lava] [covers] [mist] [whirl] [night]
 
 <live folder> is the website's (apps/web/public/map/relief-live), whose data this is made from. An addon can't have shaders,
 so each part is baked and then moved, blended and masked by the game:
@@ -8,7 +8,12 @@ so each part is baked and then moved, blended and masked by the game:
          is lighter than the map's water and dark blue where darker, by how much in the cover.
   water  Living/water/<level>/<col>_<row>.blp: where the water is, as cover, on the levels' own grids: none at the shore, all of
          it a few yards out, so its soft edge never shows.
+  lava   Living/<lava, fel>/6/<col>_<row>.blp: where those lie, on level 6's grid
+  covers Living/cover/<city>.blp: the shape of each open city, over its box, so the water round it goes on moving
   mist   Living/mist/<mist, ash, haze>.blp: how thick each lies, over the whole picture; and cloud1 and cloud2, which repeat
+  whirl  Living/whirl/<...>.blp: the Maelstrom, from the site's approved look: its body, its hole, where its arms and its
+         storm lie (all still), and lace and storm wound into a spiral that is the same again at half the size, so that shrunk
+         and turned they run in along the arms for ever. As seen from straight above: the map lays it down
   night  Living/night/<level>/<col>_<row>.blp, and Living/night/open/<city>/...: the land as its lamps, fires and lava light it,
          black where none does, to add to the darkened map. Made from the map's own textures, so build.py comes first.
 and writes Living.lua, the table of what there is. Lights, mist and water are all on the picture's own grid already."""
@@ -30,8 +35,8 @@ import blp
 from build import ADDON, BUILD, GUTTER, HEIGHT, INNER, SIZE, WIDTH, WORKERS, replace, save, slow_down, write
 
 LIVING = ADDON / "Living"
-FRAMES, WAVE = 48, 256
-WATER_LEVELS = (4, 6)               # 6 is as fine as the water's own map (128 px a game tile)
+FRAMES, WAVE = 96, 256
+WATER_LEVELS = (2, 4, 6)            # 6 is as fine as the water's own map (128 px a game tile)
 NIGHT_LEVELS = (4, 5, 6, 7, 8)
 YARD = 512 * 3 / 1600               # picture units
 SKY = np.float32([0.34, 0.43, 0.68])            # the darkest the map gets (Sky.lua): lit ground is never brighter than by day
@@ -42,6 +47,7 @@ KINDS = {       # colour, the flame's size in yards (packages/map's night.ts)
 
 
 def smooth(a, b, v):
+    """0 at a to 1 at b, easing out of the one and into the other; b may be the lower."""
     t = np.clip((v - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
 
@@ -60,16 +66,16 @@ def waves():
     rng = np.random.default_rng(7)
     y, x = np.mgrid[0:WAVE, 0:WAVE] / WAVE * 2 * math.pi
     trains = []
-    while len(trains) < 46:
-        kx, ky = rng.integers(-14, 15, 2)
+    while len(trains) < 110:
+        kx, ky = rng.integers(-24, 25, 2)
         k = math.hypot(kx, ky)
-        if not 2 <= k <= 14:
+        if not 3 <= k <= 24:
             continue
         with_wind = (kx * 0.8 + ky * 0.6) / k             # before a north-west wind
-        if with_wind < 0.1 or rng.random() > with_wind:
+        if with_wind < -0.35 or rng.random() > 0.35 + 0.65 * with_wind:
             continue
-        trains.append((kx, ky, k ** -1.15 * (0.4 + 0.6 * with_wind), max(1, round(1.05 * math.sqrt(k))), rng.random() * 2 * math.pi))
-    size = 0
+        trains.append((kx, ky, k ** -1.05 * (0.65 + 0.35 * with_wind) * rng.uniform(0.6, 1.3), max(1, round(0.95 * math.sqrt(k))), rng.random() * 2 * math.pi))
+    size, spread = 0, None
     for n in range(FRAMES):
         t, h = n / FRAMES * 2 * math.pi, np.zeros((WAVE, WAVE))
         dx, dy = np.zeros_like(h), np.zeros_like(h)
@@ -78,12 +84,13 @@ def waves():
             dx += kx / math.hypot(kx, ky) * a * np.sin(q)
             dy += ky / math.hypot(kx, ky) * a * np.sin(q)
         for kx, ky, a, turns, at in trains:
-            q = kx * (x + dx * 0.05) + ky * (y + dy * 0.05) - turns * t + at
-            h += a * math.hypot(kx, ky) ** 0.45 * (np.cos(q) - 0.6 * np.sin(q))       # its height, and the side that faces the light
-        h /= 1.9
-        light, dark = smooth(0.35, 2.3, h), smooth(0.2, 2.2, -h)
-        rgb = np.where((h > 0)[..., None], np.float32([206, 230, 238]), np.float32([4, 20, 38]))
-        image = np.dstack([rgb, 255 * np.maximum(light * 0.75, dark * 0.6)])
+            q = kx * (x + dx * 0.022) + ky * (y + dy * 0.022) - turns * t + at
+            h += a * math.hypot(kx, ky) ** 0.6 * (np.cos(q) - 0.7 * np.sin(q))        # its height, and the side that faces the light
+        spread = spread or h.std()
+        h /= spread
+        light, dark = smooth(0.3, 3.6, h), smooth(0.1, 3.0, -h)
+        rgb = np.where((h > 0)[..., None], np.float32([186, 216, 228]), np.float32([4, 20, 38]))
+        image = np.dstack([rgb, 255 * np.maximum(light * 0.46, dark * 0.42)])
         size += write(LIVING / "waves" / f"{n}.blp", blp.encode_cover(np.clip(np.rint(image), 0, 255).astype(np.uint8)))
     print(f"waves: {FRAMES} frames, {size / 1e6:.1f} MB")
 
@@ -91,8 +98,9 @@ def waves():
 # Water ----------------------------------------------------------------------------------------------------------------
 
 def water_piece(folder, level, x0, y0, n):
-    """How many yards inside the water each pixel of a level lies; under 0 on land, and in lava and slime."""
-    out = np.full((n, n), 16.0, np.float32)             # (past the maps of it, open sea)
+    """How much of the waves each pixel of a level has: none on land, in lava and slime, and at the very shore, all of them
+    a few yards out to sea, and on lakes and rivers, which are calmer, some."""
+    out = np.ones((n, n), np.float32)                   # (past the maps of it, open sea)
     for ty in range(y0 // 256, (y0 + n - 1) // 256 + 1):
         for tx in range(x0 // 256, (x0 + n - 1) // 256 + 1):
             path = Path(folder) / "water" / str(level) / f"{tx}_{ty}.webp"
@@ -100,17 +108,20 @@ def water_piece(folder, level, x0, y0, n):
                 continue
             im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
             kind = im[..., 2] // 32
-            inside = np.where((kind == 1) | (kind == 2) | (kind == 6), (im[..., 0] - 128) / 8, -16)
+            much = np.where(kind == 2, 1.0, np.where((kind == 1) | (kind == 6), 0.42, 0)) * smooth(-0.5, 5, (im[..., 0] - 128) / 8)
             ax, ay = tx * 256 - x0, ty * 256 - y0
-            l, t, r, b = max(ax, 0), max(ay, 0), min(ax + im.shape[1], n), min(ay + im.shape[0], n)
-            out[t:b, l:r] = inside[t - ay:b - ay, l - ax:r - ax]
+            l, t = max(ax, 0), max(ay, 0)
+            r = min(ax + im.shape[1], n, int(WIDTH * 2 ** (level - 8)) - x0)        # (its files are whole squares: black past the edge)
+            b = min(ay + im.shape[0], n, int(HEIGHT * 2 ** (level - 8)) - y0)
+            if l >= r or t >= b:
+                continue
+            out[t:b, l:r] = much[t - ay:b - ay, l - ax:r - ax]
     return out
 
 
 def water_one(job):
     folder, level, col, row = job
-    inside = water_piece(folder, level, col * INNER - GUTTER, row * INNER - GUTTER, SIZE)
-    a = smooth(-0.5, 5, inside)
+    a = water_piece(folder, level, col * INNER - GUTTER, row * INNER - GUTTER, SIZE)
     if a.min() > 0.99:
         return level, col, row, "~", 0
     if a.max() < 0.01:
@@ -129,6 +140,46 @@ def water(folder):
             total += size
     save("water", {level: {row: "".join(c[k] for k in sorted(c)) for row, c in r.items()} for level, r in rows.items()})
     print(f"water: {total / 1e6:.1f} MB")
+
+
+def lava_one(job):
+    folder, name, kinds, col, row = job
+    x0, y0, a = col * INNER - GUTTER, row * INNER - GUTTER, np.zeros((SIZE, SIZE), np.float32)
+    for ty in range(y0 // 256, (y0 + SIZE - 1) // 256 + 1):
+        for tx in range(x0 // 256, (x0 + SIZE - 1) // 256 + 1):
+            path = Path(folder) / "water" / "6" / f"{tx}_{ty}.webp"
+            if tx < 0 or ty < 0 or not path.exists():
+                continue
+            im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
+            much = np.isin(im[..., 2] // 32, kinds) * smooth(-1.5, 2.5, (im[..., 0] - 128) / 8)
+            ax, ay = tx * 256 - x0, ty * 256 - y0
+            l, t, r, b = max(ax, 0), max(ay, 0), min(ax + 256, SIZE), min(ay + 256, SIZE)
+            a[t:b, l:r] = much[t - ay:b - ay, l - ax:r - ax]
+    if a.max() < 0.2:
+        return name, col, row, 0
+    a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1))).astype(np.float32) / 255
+    return name, col, row, write(LIVING / name / "6" / f"{col}_{row}.blp", blp.encode_cover(cover(a)))
+
+
+def lava(folder):
+    jobs = [(folder, name, kinds, col, row) for name, kinds in (("lava", [3]), ("fel", [4, 5]))
+            for row in range(math.ceil(HEIGHT / 4 / INNER)) for col in range(math.ceil(WIDTH / 4 / INNER))]
+    out, total = {"lava": {}, "fel": {}}, 0
+    with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:
+        for name, col, row, size in pool.map(lava_one, jobs, chunksize=4):
+            total += size
+            if size:
+                out[name].setdefault(row, []).append(col)
+    save("lava", out)
+    print(f"lava: {total / 1e6:.1f} MB")
+
+
+def covers():
+    folder = Path(sys.argv[1]).parent / "relief_world"
+    for c in json.loads((folder / "cities.js").read_text().split("=", 1)[1].strip().rstrip(";")):
+        if not c["cut"]:
+            a = Image.open(folder / c["file"]).convert("RGBA").getchannel("A").resize((1024, 1024), Image.LANCZOS)
+            write(LIVING / "cover" / f"{c['name']}.blp", blp.encode_cover(cover(np.asarray(a).astype(np.float32) / 255)))
 
 
 # Mist -----------------------------------------------------------------------------------------------------------------
@@ -162,7 +213,86 @@ def mist(folder):
         return np.dstack([rgb, 255 * smooth(low, high, v)]).astype(np.uint8)
     size += write(LIVING / "mist" / "cloud1.blp", blp.encode_cover(billows(0.35, 0.28, 0.85)))
     size += write(LIVING / "mist" / "cloud2.blp", blp.encode_cover(billows(0.5, 0.42, 0.95)))
+    y, x = (np.mgrid[0:64, 0:64] + 0.5) / 32 - 1            # one puff of smoke
+    d = np.clip(1 - np.hypot(x, y), 0, 1)
+    ragged = 0.7 + 0.3 * np.sin(x * 5 + 1) * np.sin(y * 4 + 2)
+    size += write(LIVING / "mist" / "puff.blp", blp.encode_cover(cover(smooth(0, 0.75, d) * ragged, (222, 222, 224))))
     print(f"mist: {size / 1e6:.1f} MB")
+
+
+# How far round the arms go as they come in: radians for each e-fold of the way (Whirl.lua). With this one, squares laid
+# along the arms and across them fit: AROUND of them round the eye, and AGAIN more by half the size. So nothing is stretched.
+AROUND, AGAIN = 7, 2
+_ = AGAIN * math.pi / (AROUND * math.log(2))
+WHIRL_WIND = _ + math.sqrt(_ * _ - 1)
+
+
+def whirl(folder):
+    folder = Path(folder) / "whirl"
+
+    def polar(n, reach):
+        y, x = (np.mgrid[0:n, 0:n] + 0.5) / n * 2 - 1
+        rho = np.maximum(np.hypot(x, y) * reach, 1e-3)
+        return rho, np.arctan2(y, x) + WHIRL_WIND * np.log(rho), np.arctan2(y, x)      # how far out, which arm, and which way
+
+    def sample(im, u, v):
+        h, w = im.shape[:2]
+        u, v = (u % 1) * w, (v % 1) * h
+        i, j = u.astype(int), v.astype(int)
+        fu, fv = (u - i)[..., None], (v - j)[..., None]
+        at = lambda b, a: im[b % h, a % w]
+        return (at(j, i) * (1 - fu) + at(j, i + 1) * fu) * (1 - fv) + (at(j + 1, i) * (1 - fu) + at(j + 1, i + 1) * fu) * fv
+
+    def spiral(im, n, across):
+        """A seamless picture wound in: again the same at half the size. Finer than its pixels near the middle, so from its halves."""
+        rho, arm, way = polar(n, 2 * math.sqrt(2))          # (so that turned, its corners never leave the picture)
+        u, v = arm / (2 * math.pi) * across, (np.log(rho) - WHIRL_WIND * way) * AROUND / (2 * math.pi * WHIRL_WIND)
+        out, kept = np.zeros((n, n, im.shape[2]), np.float32), np.zeros((n, n, 1), np.float32)
+        fine = across * im.shape[1] * math.hypot(1, WHIRL_WIND) / (2 * math.pi * rho * n / (4 * math.sqrt(2)))         # its pixels to one of ours
+        level = np.clip(np.log2(np.maximum(fine, 1)), 0, 5)
+        for k in range(6):
+            w = np.clip(1 - np.abs(level - k), 0, 1)[..., None]
+            out += sample(im, u, v) * w
+            kept += w
+            im = (im[0::2, 0::2] + im[1::2, 0::2] + im[0::2, 1::2] + im[1::2, 1::2]) / 4
+        return out / kept
+
+    size = 0
+    put = lambda name, image: write(LIVING / "whirl" / f"{name}.blp", blp.encode_cover(np.clip(np.rint(image), 0, 255).astype(np.uint8)))
+    foam = np.asarray(Image.open(folder / "foam.jpg").convert("RGB")).astype(np.float32)
+    lace = smooth(88, 176, foam.mean(2))
+    rgba = np.dstack([foam * 0.55 + 105, lace * 255])
+    size += put("lace", spiral(rgba, 2048, 5))
+    drift = np.asarray(Image.open(folder.parent / "drift.webp").convert("RGB").resize((512, 512), Image.BICUBIC)).astype(np.float32) / 255
+    y, x = np.mgrid[0:512, 0:512] / 512
+    bent = sample(drift, x + (drift[..., 1] - 0.5) * 0.16, y + (drift[..., 2] - 0.5) * 0.16)[..., 0]
+    bank = smooth(0.30, 0.78, bent)
+    lit = np.clip((bent - np.roll(bent, (12, 8), (0, 1))) * 2.4, -1, 1) * 30
+    size += put("storm", spiral(np.dstack([np.float32([196, 212, 226]) + lit[..., None], bank * 255]), 1024, 4))
+
+    # what stays still, on the disc itself (its rim at 1): two arms, and between them the dark of the deeper water
+    rho, arm, way = polar(1024, 1.0)
+    rim = 1 - smooth(0.62, 0.98, rho)
+    arms = 0.5 + 0.5 * np.cos(2 * arm + 0.6)
+    down = smooth(0.62, 0.10, rho)                          # how far down the funnel
+    teal, deep, black = np.float32([18, 92, 112]), np.float32([6, 44, 62]), np.float32([4, 22, 30])
+    body = deep + (teal - deep) * (0.25 + 0.75 * arms[..., None]) * (1 - 0.35 * down[..., None])
+    # light from the north-west on the far side of the funnel, shade on the near one
+    side = np.cos(way + math.pi * 0.72)
+    body = body * (1 + 0.38 * side * smooth(0.95, 0.35, rho) * smooth(0.05, 0.2, rho))[..., None]
+    hole = smooth(0.20, 0.07, rho)[..., None]
+    body = body * (1 - hole) + black * hole
+    size += put("body", np.dstack([body, 255 * rim * (0.45 + 0.55 * smooth(0.95, 0.5, rho))]))
+    size += put("arms", np.dstack([np.full(rho.shape + (3,), 255.0), 255 * rim * smooth(0.10, 0.2, rho) * (0.12 + 0.88 * smooth(0.35, 0.95, arms)) * (0.55 + 0.45 * smooth(0.75, 0.3, rho))]))
+    # two banks of storm, one to the west and a thinner one to the north-east, each along its arm
+    far = smooth(0.26, 0.5, rho) * (1 - smooth(0.72, 1.0, rho))
+    lie = np.maximum(smooth(-0.25, 0.85, np.cos(arm - 2.5)), 0.62 * smooth(0.1, 0.95, np.cos(arm - 5.6)))
+    size += put("banks", np.dstack([np.full(rho.shape + (3,), 255.0), 255 * far * lie]))
+    near = smooth(0.20, 0.0, np.hypot(np.cos(way) * rho, np.sin(way) * rho - 0.03))
+    size += put("hole", np.dstack([np.full(rho.shape + (3,), 0.0) + black, 255 * near * 0.92]))
+    flash = smooth(1.0, 0.0, rho) ** 2
+    size += put("flash", np.dstack([np.full(rho.shape + (3,), 255.0), 255 * flash])[::4, ::4])
+    print(f"whirl: {size / 1e6:.1f} MB")
 
 
 # Night ----------------------------------------------------------------------------------------------------------------
@@ -213,7 +343,7 @@ def lit(folder, lights, level, col, row, ground):
                 on[t:b, l:rr] = 1 - (1 - np.minimum(on[t:b, l:rr], 1)) * (1 - add)
             else:
                 on[t:b, l:rr] += colour * (d * d * 0.22 + d ** 6 * 0.45) / grown ** 0.62
-    light = np.minimum(light * 2.2, 1 - SKY * 0.7)
+    light = np.minimum(light * 2.6, 1 - SKY * 0.7)
     return np.clip(ground.astype(np.float32) * light + np.minimum(flames, 0.9) * 255, 0, 255)
 
 
@@ -261,6 +391,21 @@ def night(folder):
 
 # The table ------------------------------------------------------------------------------------------------------------
 
+def by_place(folder):
+    """The flames and the chimneys, by squares of a game tile: "x,y,colour,flame,strength;..." in picture units from the
+    square's corner, the flame in picture units too; for a chimney "x,y;..."."""
+    data = json.loads((Path(folder) / "lights.json").read_text())
+    kinds = list(KINDS)
+    flames, smoke = {}, {}
+    stands = [(k, *one) for k in kinds for one in data.get(k, [])] + [tuple(one) for of in data["gone"].values() for one in of if one[0] in KINDS]
+    for kind, x, y, _, strength in stands:
+        at = int(x), int(y)
+        flames.setdefault(at, []).append(f"{(x % 1) * 512:.1f},{(y % 1) * 512:.1f},{kinds.index(kind) + 1},{KINDS[kind][1] * YARD:.1f},{strength:.2f}")
+    for x, y, *_ in data["smoke"]:
+        smoke.setdefault((int(x), int(y)), []).append(f"{(x % 1) * 512:.1f},{(y % 1) * 512:.1f}")
+    return {name: {f"{x}_{y}": ";".join(v) for (x, y), v in of.items()} for name, of in (("flames", flames), ("smoke", smoke))}
+
+
 def grids(levels, pad):
     lines = []
     for level, rows in levels.items():
@@ -279,21 +424,27 @@ def table():
         lines.append(f"        [{level}] = {{ col = 0, rows = {{")
         lines += [f'            [{row}] = "{text}",' for row, text in rows.items()]
         lines.append("        } },")
+    lines += ["    },"]
+    for name, rows in read("lava").items():
+        lines += [f"    {name} = {{"] + grids({6: rows}, "        ") + ["    },"]
     lights = read("night")
-    lines += ["    },", "    night = {"] + grids(lights.get("", {}), "        ") + ["    },", "    open = {"]
+    lines += ["    night = {"] + grids(lights.get("", {}), "        ") + ["    },", "    open = {"]
     for city, levels in lights.items():
         if city:
             lines += [f"        {city} = {{"] + grids(levels, "            ") + ["        },"]
-    lines += ["    },", "}", ""]
+    lines += ["    },", "    colours = { " + ", ".join("{ %g, %g, %g }" % c for c, _ in KINDS.values()) + " },"]
+    for name, squares in by_place(sys.argv[1]).items():
+        lines += [f"    {name} = {{"] + [f'        ["{at}"] = "{text}",' for at, text in squares.items()] + ["    },"]
+    lines += ["}", ""]
     write(BUILD / "Living.new", "\n".join(lines).encode("ascii"))
     replace(BUILD / "Living.new", ADDON / "Living.lua")
 
 
 if __name__ == "__main__":
     slow_down()
-    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "mist", "night"]
+    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "lava", "covers", "mist", "whirl", "night"]
     for step in steps:
         started = time.time()
-        {"waves": waves, "water": lambda: water(source), "mist": lambda: mist(source), "night": lambda: night(source)}[step]()
+        {"waves": waves, "water": lambda: water(source), "lava": lambda: lava(source), "covers": covers, "mist": lambda: mist(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
         print(f"  {step}: {time.time() - started:.0f} s", flush=True)
     table()

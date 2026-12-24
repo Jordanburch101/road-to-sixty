@@ -9,10 +9,10 @@ ns.Settings = Settings
 local panel
 local parts = {}                -- each control's Refresh
 
-local TIMES = { { "Server", "server" }, { "By hand", "hour" }, { "Day passing", "cycle" } }
+local TIMES = { { "Server", "server" }, { "By hand", "hour" }, { "A day", "cycle" } }
 local HOURS = { { "Dawn", 6.5 }, { "Noon", 12 }, { "Dusk", 19.2 }, { "Night", 23 } }
 local SLIDERS = {
-    { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "Lights by night", "lights" }, { "How dark nights are", "night" },
+    { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "How dark nights are", "night" },
 }
 
 local function Button(text, width, onClick)
@@ -54,7 +54,7 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 452)
+    panel:SetSize(250, 494)
     panel:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -8, -8)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)
@@ -89,7 +89,7 @@ local function CreatePanel(parent, canvas)
     end
     local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
     check:SetSize(26, 26)
-    check:SetPoint("TOPLEFT", 12, -382)
+    check:SetPoint("TOPLEFT", 12, -424)
     local label = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     label:SetPoint("LEFT", check, "RIGHT", 4, 0)
     label:SetText("Zones' names")

@@ -11,6 +11,8 @@ Core.lua
 Relief.lua
 Sky.lua
 Ground.lua
+Whirl.lua
+Flames.lua
 Living.lua
 Map.lua
 Settings.lua

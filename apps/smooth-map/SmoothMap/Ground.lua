@@ -9,7 +9,8 @@ ns.Ground = Ground
 
 local BASE_LEVEL = 4            -- always drawn under the rest, so a texture still loading isn't a hole
 local AHEAD = 0.2               -- textures are shown this far past the view, in views, so they are loaded as it gets there
-local NIGHT = "Interface\\AddOns\\SmoothMapAssets\\Living\\night\\"
+local LIVING = "Interface\\AddOns\\SmoothMapAssets\\Living\\"
+local NIGHT = LIVING .. "night\\"
 
 local Pool = {}
 Pool.__index = Pool
@@ -35,6 +36,10 @@ function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom)
     tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", right, -bottom)
     tex:SetVertexColor(self.r or 1, self.g or 1, self.b or 1)
     tex:SetAlpha(self.alpha or 1)
+    if self.mask and not tex.masked then
+        tex:AddMaskTexture(self.mask)
+        tex.masked = true
+    end
     tex:Show()
     self.active[key] = tex
 end
@@ -68,6 +73,12 @@ function Ground:Create(land, city)
     self.lights = Ground.CreatePool(land, "ARTWORK", "ADD")
     self.city = Ground.CreatePool(city, "BACKGROUND", "BLEND")
     self.cityLights = Ground.CreatePool(city, "ARTWORK", "ADD")
+    -- An open city's pictures have the land and the water round it in them,
+    -- which would lie still over the moving water: cut to the city's own shape.
+    if SmoothMapAssets.living then
+        self.cover = city:CreateMaskTexture()
+        self.city.mask, self.cityLights.mask = self.cover, self.cover
+    end
     self.sea = land:CreateTexture(nil, "BACKGROUND", nil, -8)
     self.sea:SetTexture(ns.Relief:SeaFile())
     self.dark = 0
@@ -93,6 +104,7 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     self.sea:SetPoint("BOTTOMRIGHT", self.land.parent, "TOPLEFT", x2 + w, -(y2 + h))
     local best = R:LevelsFor(perPixel)
     x1, y1, x2, y2 = x1 - w * AHEAD, y1 - h * AHEAD, x2 + w * AHEAD, y2 + h * AHEAD
+    self.view, self.moved = { x1, y1, x2, y2 }, true
     local wanted, count = {}, 0
     local function Want(level)
         R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
@@ -149,7 +161,15 @@ function Ground:Open(elapsed, wanted, viewWidth, perPixel)
     local R, living = ns.Relief, SmoothMapAssets.living
     if wanted and wanted.w < viewWidth * OPEN_WIDTH then wanted = nil end
     -- One at a time: the one shown closes before another opens.
-    if not self.opened and wanted then self.opened, self.share = wanted, 0 end
+    if not self.opened and wanted then
+        self.opened, self.share = wanted, 0
+        if self.cover then
+            self.cover:SetTexture(LIVING .. "cover\\" .. wanted.name, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            self.cover:ClearAllPoints()
+            self.cover:SetPoint("TOPLEFT", self.city.parent, "TOPLEFT", wanted.x, -wanted.y)
+            self.cover:SetPoint("BOTTOMRIGHT", self.city.parent, "TOPLEFT", wanted.x + wanted.w, -(wanted.y + wanted.h))
+        end
+    end
     local city = self.opened
     if not city then return end
     local share = math.max(0, math.min(1, self.share + (city == wanted and elapsed or -elapsed) / OPEN_SECONDS))
@@ -160,22 +180,34 @@ function Ground:Open(elapsed, wanted, viewWidth, perPixel)
         return
     end
     local level = R:CityLevel(city, perPixel)
-    if level ~= self.cityLevel then
-        self.city:Keep()
-        self.cityLights:Keep()
-        self.cityLevel = level
-        R:ForTextures(level, city.x, city.y, city.x + city.w, city.y + city.h, function(col, row, ...)
-            local file, near, far = R:File(level, col, row, city)
-            self.city:Place(col .. ":" .. row, file, near, far, 0, ...)
+    if level ~= self.cityLevel or self.moved then
+        self.cityLevel, self.moved = level, nil
+        -- Only what of it is in view: the largest are a hundred textures.
+        local v = self.view
+        local x1, y1 = math.max(city.x, v[1]), math.max(city.y, v[2])
+        local x2, y2 = math.min(city.x + city.w, v[3]), math.min(city.y + city.h, v[4])
+        local shown, lamps = {}, {}
+        R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
+            local key = level .. ":" .. col .. ":" .. row
+            shown[key] = true
+            if not self.city.active[key] then
+                local file, near, far = R:File(level, col, row, city)
+                self.city:Place(key, file, near, far, 0, ...)
+            end
         end, city)
+        self.city:Keep(shown)
         local lights = living and living.open[city.name]
         local lit = NightLevel(lights, level)
         if lit then
-            R:ForTextures(lit, city.x, city.y, city.x + city.w, city.y + city.h, function(col, row, ...)
+            R:ForTextures(lit, x1, y1, x2, y2, function(col, row, ...)
+                local key = lit .. ":" .. col .. ":" .. row
+                lamps[key] = true
+                if self.cityLights.active[key] then return end
                 local _, near, far = R:File(lit, col, row)
-                self.cityLights:Place(col .. ":" .. row, ("%sopen\\%s\\%d\\%d_%d"):format(NIGHT, city.name, lit, col, row), near, far, 0, ...)
+                self.cityLights:Place(key, ("%sopen\\%s\\%d\\%d_%d"):format(NIGHT, city.name, lit, col, row), near, far, 0, ...)
             end, { levels = lights })
         end
+        self.cityLights:Keep(lamps)
     end
     self.share = share
     self.city:Fade(share)

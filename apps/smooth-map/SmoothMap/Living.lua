@@ -16,8 +16,10 @@ ns.Living = Living
 local MEDIA = "Interface\\AddOns\\SmoothMapAssets\\Living\\"
 local CYCLE = 90                -- seconds a day takes on "cycle"
 local EASE = 1.4                -- how fast the light goes after what it should be: most of the way in a second or two
-local WAVE_SECONDS = 5.5        -- the waves' way round their pictures
-local FINE_WATER = 5            -- picture units a screen pixel: past this the coarser map of the water does
+local WAVE_SECONDS = 6          -- the waves' way round their pictures
+local WAVE_SIZE = 420           -- screen pixels their pattern is about as wide as
+-- The water's maps, and how many picture units a screen pixel may cover for each.
+local WATER = { { 6, 5 }, { 4, 22 }, { 2, math.huge } }
 
 -- Time ---------------------------------------------------------------------------
 
@@ -43,6 +45,11 @@ end
 -- Chosen anew: a day that goes round starts from the hour shown.
 function Living:Cycle()
     self.cycleFrom, self.cycleAt = self.hour or 12, GetTime()
+end
+
+local function Between(a, b, v)
+    local t = math.max(0, math.min(1, (v - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 end
 
 -- Water --------------------------------------------------------------------------
@@ -96,7 +103,11 @@ end
 function water:Update(x1, y1, x2, y2, perPixel)
     local maps = SmoothMapAssets.living and SmoothMapAssets.living.water
     if not maps or ns.db.water == 0 then return KeepWater() end
-    local R, level = ns.Relief, perPixel > FINE_WATER and 4 or 6
+    local R, level = ns.Relief, nil
+    for _, w in ipairs(WATER) do
+        level = w[1]
+        if perPixel <= w[2] then break end
+    end
     local side = (R.size - 2 * R.gutter) * R:Scale(level)
     local wanted = {}
     for row = math.floor(y1 / side), math.floor(y2 / side) do
@@ -118,29 +129,106 @@ function water:Update(x1, y1, x2, y2, perPixel)
     self.dirty = true
 end
 
-function water:Draw(now, r, g, b)
+-- The two sizes of waves for the zoom, each laid out again only when the view
+-- has moved. Which picture of the sea shows changes some 16 times a second,
+-- and the colour only as the light does: nothing is set every frame.
+function water:Draw(now, r, g, b, lit)
     if not (self.perPixel and next(self.active)) then return end
-    local living = SmoothMapAssets.living
-    local small, large, share = ns.Sky.Octaves(self.perPixel)
+    local frames = SmoothMapAssets.living.frames
+    local at = math.floor(now / WAVE_SECONDS * frames)
+    local moved, turned = self.dirty, at ~= self.at
+    if not (moved or turned or lit) then return end
+    self.dirty, self.at = nil, at
+    local small, large, share = ns.Sky.Octaves(self.perPixel, WAVE_SIZE)
     -- From far off the sea is only a little alive; close by it is water.
-    local strength = ns.db.water * (0.35 + 0.65 * math.min(1, 2.5 / self.perPixel))
-    local at = now / WAVE_SECONDS * living.frames
+    local strength = ns.db.water * (0.22 + 0.78 * math.min(1, 1.6 / self.perPixel)) * (1 - 0.7 * Between(10, 40, self.perPixel))
     for i, size in ipairs({ small, large }) do
         local on = strength * (i == 1 and 1 - share or share)
         -- (the two sizes out of step, or both would repeat together)
-        local file = ("%swaves\\%d"):format(MEDIA, math.floor(at + (i - 1) * 17) % living.frames)
-        local dx, dy = now * 0.006 % 1, now * 0.004 % 1
+        local file = ("%swaves\\%d"):format(MEDIA, (at + (i - 1) * 41) % frames)
         for _, w in pairs(self.active) do
             local tex = w[i]
-            tex:SetShown(on > 0.01)
-            if on > 0.01 then
-                tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR")
-                local u, v = w.left / size - dx, w.top / size - dy
+            if moved then
+                tex:SetShown(on > 0.02)
+                local u, v = w.left / size, w.top / size
                 local fu, fv = math.floor(u), math.floor(v)
-                tex:SetTexCoord(u - fu, w.right / size - dx - fu, v - fv, w.bottom / size - dy - fv)
-                tex:SetVertexColor(r, g, b)
+                tex:SetTexCoord(u - fu, w.right / size - fu, v - fv, w.bottom / size - fv)
                 tex:SetAlpha(on)
             end
+            if on > 0.02 then
+                if moved or turned then tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR") end
+                if moved or lit then tex:SetVertexColor(r, g, b) end
+            end
+        end
+    end
+end
+
+-- Lava and fel --------------------------------------------------------------------
+-- A slow glow that wanders over them: the mist's cloud in their colour, laid
+-- twice, each going its own way.
+
+local MOLTEN = {
+    { name = "lava", colour = { 1, 0.42, 0.10 }, size = 210, x = 0.010, y = 0.006 },
+    { name = "fel", colour = { 0.42, 1, 0.16 }, size = 190, x = 0.008, y = 0.009 },
+}
+local molten = { active = {}, free = {} }
+
+function molten:Update(x1, y1, x2, y2, perPixel)
+    local living, wanted = SmoothMapAssets.living, {}
+    -- (from far off it would only be a flicker)
+    self.much = ns.db.water * (1 - Between(7, 14, perPixel))
+    if living and living.lava and self.much > 0 then
+        for k, kind in ipairs(MOLTEN) do
+            ns.Relief:ForTextures(6, x1, y1, x2, y2, function(col, row, left, top, right, bottom)
+                local key = k .. ":" .. col .. ":" .. row
+                wanted[key] = true
+                if self.active[key] then return end
+                local m = table.remove(self.free)
+                if not m then
+                    m = { mask = self.parent:CreateMaskTexture() }
+                    for i = 1, 2 do
+                        m[i] = self.parent:CreateTexture(nil, "ARTWORK", nil, 2 + i)
+                        m[i]:SetTexture(MEDIA .. "mist\\cloud1", "REPEAT", "REPEAT", "TRILINEAR")
+                        m[i]:SetBlendMode("ADD")
+                        m[i]:AddMaskTexture(m.mask)
+                    end
+                end
+                m.mask:SetTexture(("%s%s\\6\\%d_%d"):format(MEDIA, kind.name, col, row), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+                local pad = ns.Relief.gutter * ns.Relief:Scale(6)
+                m.mask:ClearAllPoints()
+                m.mask:SetPoint("TOPLEFT", self.parent, "TOPLEFT", left - pad, pad - top)
+                m.mask:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", right + pad, -(bottom + pad))
+                for i = 1, 2 do
+                    m[i]:ClearAllPoints()
+                    m[i]:SetPoint("TOPLEFT", self.parent, "TOPLEFT", left, -top)
+                    m[i]:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", right, -bottom)
+                    m[i]:SetVertexColor(unpack(kind.colour))
+                    m[i]:Show()
+                end
+                m.kind, m.left, m.top, m.side = kind, left, top, right - left
+                self.active[key] = m
+            end, { levels = living[kind.name] })
+        end
+    end
+    for key, m in pairs(self.active) do
+        if not wanted[key] then
+            m[1]:Hide()
+            m[2]:Hide()
+            self.free[#self.free + 1] = m
+            self.active[key] = nil
+        end
+    end
+end
+
+function molten:Draw(now)
+    for _, m in pairs(self.active) do
+        for i = 1, 2 do
+            local size = m.kind.size * (i == 1 and 1 or 1.7)
+            local way = i == 1 and 1 or -0.8
+            local u, v = m.left / size + now * m.kind.x * way, m.top / size - now * m.kind.y * way
+            u, v = u - math.floor(u), v - math.floor(v)
+            m[i]:SetTexCoord(u, u + m.side / size, v, v + m.side / size)
+            m[i]:SetAlpha(self.much * (0.42 + 0.10 * math.sin(now * 0.6 + i * 2)))
         end
     end
 end
@@ -153,7 +241,7 @@ local AIR = {
     { mask = "mist", cloud = "cloud1", colour = { 1, 1, 1 }, much = 0.85, size = 900, x = 0.0045, y = 0.0016, of = "mist" },
     { mask = "ash", cloud = "cloud1", colour = { 0.40, 0.35, 0.33 }, much = 0.55, size = 800, x = 0.006, y = 0.002, of = "mist" },
     { mask = "haze", cloud = "cloud1", colour = { 0.82, 0.68, 0.46 }, much = 0.45, size = 800, x = 0.004, y = 0.0015, of = "mist" },
-    { cloud = "cloud2", colour = { 1, 1, 1 }, much = 0.30, size = 1300, x = 0.009, y = 0.003, of = "clouds" },
+    { cloud = "cloud2", colour = { 0.84, 0.92, 1 }, much = 0.17, size = 1300, x = 0.009, y = 0.003, of = "clouds" },
 }
 local air = {}
 
@@ -192,11 +280,6 @@ function air:Update(x1, y1, x2, y2, perPixel)
     end
 end
 
-local function Between(a, b, v)
-    local t = math.max(0, math.min(1, (v - a) / (b - a)))
-    return t * t * (3 - 2 * t)
-end
-
 function air:Draw(now, r, g, b, dawn)
     if not self.view then return end
     local x1, y1, x2, y2 = unpack(self.view)
@@ -208,7 +291,7 @@ function air:Draw(now, r, g, b, dawn)
             much = much * (0.76 + 0.24 * dawn) * (1 - 0.4 * Between(120, 420, tile))
         else
             -- Clouds are high up: gone close by, and from so far off that they would only be a pattern.
-            much = much * (1 - Between(80, 300, tile)) * Between(3, 15, tile)
+            much = much * (1 - Between(80, 300, tile)) * Between(9, 45, tile)
         end
         local small, large, share = ns.Sky.Octaves(self.perPixel, kind.size)
         for i, size in ipairs({ small, large }) do
@@ -230,8 +313,10 @@ end
 -- All of it ------------------------------------------------------------------------
 
 function Living:Create(waterFrame, airFrame)
-    water.parent = waterFrame
+    water.parent, molten.parent = waterFrame, waterFrame
     CreateAir(airFrame)
+    ns.Whirl:Create(waterFrame)
+    ns.Flames:Create(airFrame)
     self.light = nil
     self:Cycle()
 end
@@ -239,7 +324,10 @@ end
 -- As the view moves.
 function Living:Update(...)
     water:Update(...)
+    molten:Update(...)
     air:Update(...)
+    ns.Whirl:Update(...)
+    ns.Flames:Update(...)
 end
 
 -- Every frame the map is shown. True when the view has to be drawn again.
@@ -249,23 +337,29 @@ function Living:Step(elapsed)
     local r, g, b, dark = ns.Sky.At(hour)
     local deep = db.night
     local to = { 1 + (r - 1) * deep, 1 + (g - 1) * deep, 1 + (b - 1) * deep, dark, ns.Sky.Dawn(hour) }
-    local light = self.light
+    local light, lit = self.light, false
     if not light then
-        light = to
+        light, lit = to, true
         self.light = light
     else
         -- After a change of the hour by hand the light goes there little by little, not at once.
         local k = 1 - math.exp(-EASE * elapsed * (db.time == "cycle" and 4 or 1))
         for i = 1, 5 do
-            light[i] = light[i] + (to[i] - light[i]) * k
-            if math.abs(to[i] - light[i]) < 0.002 then light[i] = to[i] end
+            if light[i] ~= to[i] then
+                lit = true
+                light[i] = light[i] + (to[i] - light[i]) * k
+                if math.abs(to[i] - light[i]) < 0.002 then light[i] = to[i] end
+            end
         end
     end
     local now = GetTime()
     -- Flames are never quite still.
     local flicker = 0.94 + 0.04 * math.sin(now * 7.1) + 0.02 * math.sin(now * 16.7 + 1)
     local again = ns.Ground:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1))
-    water:Draw(now, light[1], light[2], light[3])
+    water:Draw(now, light[1], light[2], light[3], lit)
+    molten:Draw(now)
     air:Draw(now, light[1], light[2], light[3], light[5])
-    return again
+    ns.Whirl:Draw(now, elapsed, light[1], light[2], light[3])
+    ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
+    return ns.Flames:Again() or again
 end

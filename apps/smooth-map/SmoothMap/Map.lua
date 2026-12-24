@@ -72,11 +72,22 @@ local function Apply()
     local perPixel = PerPixel()
     ns.Ground:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
     ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
+    -- The largest zones first, and none over another's name.
+    local taken = {}
     for _, n in ipairs(names) do
-        local wide = n.width * view.zoom
-        local show = ns.db.names and wide > n.text:GetStringWidth() * 1.1 and wide < w * 2.5
+        local wide, x, y = n.width * view.zoom, ToCanvas(n.x, n.y)
+        local half = n.long / 2
+        local show = ns.db.names and wide > n.long * 1.1 and wide < w * 2.5
+            and x > -half and x < w + half and y < 20 and y > -h - 20
+        for _, t in ipairs(taken) do
+            if not show then break end
+            if math.abs(x - t[1]) < half + t[3] + 6 and math.abs(y - t[2]) < 20 then show = false end
+        end
+        if show then
+            taken[#taken + 1] = { x, y, half }
+            n.text:SetPoint("CENTER", overlay, "TOPLEFT", x, y)
+        end
         n.text:SetShown(show)
-        if show then n.text:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(n.x, n.y)) end
     end
 end
 
@@ -91,12 +102,13 @@ local function CreateNames()
         if not x then return end
         local text = overlay:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
         text:SetText(info.name)
-        names[#names + 1] = { text = text, x = x, y = y, width = math.abs(west.y - middle.y) * 2 * 512 / (1600 / 3) }
+        names[#names + 1] = { text = text, long = text:GetStringWidth(), x = x, y = y, width = math.abs(west.y - middle.y) * 2 * 512 / (1600 / 3) }
     end
     for _, continent in ipairs({ 1414, 1415 }) do
         for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, Enum.UIMapType.Zone) or {}) do Add(zone.mapID) end
     end
     Add(2521)       -- Zephras Isle, on no continent
+    table.sort(names, function(a, b) return a.width > b.width end)
 end
 
 local function Step(_, elapsed)
@@ -146,7 +158,7 @@ local function Step(_, elapsed)
     ns.Ground:Open(elapsed, city, w, PerPixel())
     local hour = ns.Living.hour
     clock:SetFormattedText("%s%02d:%02d", ns.db.time == "server" and "Server time " or ns.db.time == "cycle" and "A day passing " or "Set to ",
-        math.floor(hour), math.floor(hour % 1 * 60))
+        math.floor(hour), math.floor(hour % 1 * 60 + 0.001))
 end
 
 function Map:FindMe()

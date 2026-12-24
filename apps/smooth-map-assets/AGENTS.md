@@ -15,6 +15,10 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 - `scripts/build.py` builds those from the renderer's tile pyramid and the
   game's terrain files (usage in its header); `scripts/blp.py` is the BLP
   writer.
+- `scripts/living.py` makes what moves on Smooth Map (`Living/` and
+  `Living.lua`): waves, where water, lava and mist lie, the Maelstrom, and
+  the land as its lamps light it by night, from the website's own data.
+  Run `night` again after any run of `build.py` that changed pictures.
 - To see it without the game, run the test bed's `relief` scenario with both
   addons (`apps/testbed`).
 
@@ -24,6 +28,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 python scripts/build.py <sharp folder> <relief scripts> <download cache>     # after any render: only what changed
 python scripts/build.py <the same three> heights tests                       # once, in a new copy
 python scripts/build.py <the same three> open                                # the cities' open views; also floors and flights, see its header
+python scripts/living.py <the website's relief-live folder>                 # after build.py and its open step
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
@@ -31,7 +36,8 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 ## Sizes (DXT1 without mipmaps)
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
-whole world and is by far the largest: about 560 MB of about 770.
+whole world and is by far the largest: 540 MB of 752. The open cities take
+34 MB, and `Living/` about 200, 150 of it the night's lights.
 
 ## Rules that bite
 

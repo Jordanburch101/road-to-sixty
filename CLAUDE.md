@@ -119,6 +119,8 @@ and app share.
 of its own, Smooth Map Assets (#283, not released yet), which Road to Sixty
 2.0 draws its map from and other addons can too. It holds no code, only the
 pictures and their table, built on Jordan's PC and never committed.
+`apps/smooth-map/` is Smooth Map, a map addon of its own on the same
+pictures: moving water, mist, and the server's day and night. Not released.
 `apps/web/` is the website (Astro, static, served by nginx on our server
 behind Cloudflare): the download for the visitor's computer, the
 unsigned-app steps, Privacy and Terms.

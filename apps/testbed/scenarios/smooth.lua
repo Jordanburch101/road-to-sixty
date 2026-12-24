@@ -1,13 +1,46 @@
--- seconds: 14
--- Smooth Map (with --addon for it and for Smooth Map Assets): opened over Elwynn, by day, the night set by hand and zoomed.
+-- seconds: 30
+-- Smooth Map (with --addon for it and for Smooth Map Assets): the hour set by hand, the lights by night only, the water, an
+-- open city, the settings, and a day passing. The picture is of the Burning Steppes by night.
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
     Drive.Slash("/sm")
-    Drive.Wait(2)
+    Drive.Wait(1)
     local frame = assert(SmoothMapFrame, "the map did not open")
     assert(frame:IsShown(), "the map is not shown")
+
+    -- How many textures show whose file has this in its name.
+    local function Shown(what)
+        local n = 0
+        local function Count(f)
+            for _, region in ipairs({ f:GetRegions() }) do
+                if region:IsObjectType("Texture") and region:IsVisible() and region:GetAlpha() > 0.01
+                    and tostring(region:GetTexture()):find(what, 1, true) then n = n + 1 end
+            end
+            for _, child in ipairs({ f:GetChildren() }) do if child:IsVisible() then Count(child) end end
+        end
+        Count(frame)
+        return n
+    end
+    Drive.Slash("/sm time 12")
+    Drive.Wait(4)
+    assert(SmoothMapDB.time == "hour" and SmoothMapDB.hour == 12, "the hour was not kept")
+    assert(Shown("Tiles\\") > 0, "no land")
+    assert(Shown("Living\\waves") > 0, "no waves on Elwynn's rivers")
+    assert(Shown("Living\\mist") > 0, "no mist by Duskwood")
+    assert(Shown("Living\\night") == 0, "lights by day")
+    Drive.Click(Drive.Find("Settings"))
+    Drive.Click(Drive.Find("Night"))
+    Drive.Wait(4)
+    assert(SmoothMapDB.hour == 23 and Shown("Living\\night") > 0, "no lights by night")
+    Drive.Click(Drive.Find("A day"))
+    assert(SmoothMapDB.time == "cycle", "the day does not pass")
+    Drive.Wait(1)
+    Drive.Click(Drive.Find("Settings"))
+    World.Stand(0, -7900, -1600, 0.6)
     Drive.Slash("/sm time 23")
-    Drive.Move(frame, 0.4, 0.5)
-    Drive.Wheel(-3)
-    Drive.Wait(5)
+    Drive.Click(Drive.Find("Find me"))
+    Drive.Move(frame, 0.5, 0.5)
+    Drive.Wheel(-1)
+    Drive.Wait(4)
+    assert(Shown("Living\\mist") > 0, "no glow on the lava")
 end

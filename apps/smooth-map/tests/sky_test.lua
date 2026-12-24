@@ -1,0 +1,51 @@
+-- Offline test of Smooth Map's light by the hour (Sky.lua), and that its Relief.lua is Road to Sixty's, letter for letter:
+-- the two addons read the same assets. Run with LuaJIT from apps/smooth-map: luajit tests/sky_test.lua
+local failures = 0
+local function check(ok, message)
+    if not ok then
+        failures = failures + 1
+        print("FAIL: " .. message)
+    end
+end
+local ns = {}
+assert(loadfile("SmoothMap/Sky.lua"))("SmoothMap", ns)
+local Sky = ns.Sky
+
+local r, g, b, dark = Sky.At(12)
+check(r == 1 and g == 1 and b == 1 and dark == 0, "noon is the picture's own light")
+check(select(4, Sky.At(0)) == 1 and select(4, Sky.At(24)) == 1 and select(4, Sky.At(23)) == 1, "midnight is all night")
+check(select(4, Sky.At(19)) > 0, "the evening has begun at seven")
+-- As the website's night.ts gives them, from its own code (bun).
+for _, at in ipairs({ { 5.3, 0.4382, 0.4527, 0.6250, 0.8427 }, { 6.6, 0.8245, 0.6487, 0.6189, 0.3389 },
+    { 18.7, 0.9613, 0.7270, 0.5900, 0.2192 }, { 20, 0.6683, 0.5086, 0.5893, 0.6733 } }) do
+    local got = { Sky.At(at[1]) }
+    for n = 1, 4 do check(math.abs(got[n] - at[n + 1]) < 0.0002, ("%.1f o'clock, %d: %.4f, the website has %.4f"):format(at[1], n, got[n], at[n + 1])) end
+end
+-- Little by little: a day passing in 90 seconds is 0.0045 of an hour a frame at 60 a second.
+for i = 0, 2399 do
+    local a, c = { Sky.At(i / 100) }, { Sky.At(i / 100 + 0.01) }
+    for n = 1, 4 do
+        check(a[n] >= 0 and a[n] <= 1.0001, "never beyond its ends")
+        check(math.abs(a[n] - c[n]) < 0.02, "no jump at " .. i / 100)
+    end
+end
+check(Sky.Dawn(6.5) == 1 and Sky.Dawn(12) == 0, "mist of a morning")
+
+-- The patterns' two sizes: always near the one asked for, one passing into the next.
+for i = 0, 60 do
+    local perPixel = 0.3 * 1.09 ^ i
+    local small, large, share = Sky.Octaves(perPixel, 400)
+    check(large == small * 2 and share >= 0 and share <= 1, "one twice the other")
+    check(small / perPixel <= 400.001 and large / perPixel >= 399.999, "about as wide on the screen")
+end
+
+local function Read(path)
+    local f = assert(io.open(path, "rb"), path)
+    local text = f:read("*a"):gsub("\r\n", "\n")
+    f:close()
+    return text
+end
+check(Read("SmoothMap/Relief.lua") == Read("../addon/RoadToSixty/Relief.lua"), "Relief.lua differs from Road to Sixty's: change both alike")
+
+if failures > 0 then os.exit(1) end
+print("Sky test passed.")
