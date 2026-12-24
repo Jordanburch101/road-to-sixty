@@ -1,0 +1,51 @@
+# Test bed (apps/testbed)
+
+Runs our addons out of the game: the real Lua, Blizzard's own interface
+code and the addon, in a simulated Forever client, with input by script
+and a picture of how it ended. `testbed.ts` has the commands in its header.
+
+## What it is made of
+
+- **The simulator** is wow-ui-sim (github.com/Osso/wow-ui-sim), a program
+  of its own under GPL-3.0. `setup` fetches the version named in
+  `testbed.ts` and checks its sum. Nothing of it, and nothing it takes from
+  the game, ever goes into this repo, which is MIT and public.
+- **`harness/`** is an addon of ours that loads before all others, so what
+  it sets right is right for them. `Rules.lua` has what the real client
+  does and the simulator doesn't; `World.lua` the client's true maps and
+  where the character stands (the simulator's world yards are made up);
+  `Drive.lua` the cursor, clicks, drags, wheel and slash commands. `Maps.lua`
+  is generated (`scripts/maps.py`).
+- **`RoadToSixty_Checks/`** asks a client what it does. The same file runs in
+  the game and here. `client.json` has what the game was seen to answer.
+- **`scenarios/`**: one file each, a function run as a coroutine. Its first
+  line says how many seconds it may take.
+
+## Rules that bite
+
+- It never reads or writes the player's real saved data: `--no-saved-vars`
+  stays, as those files name other players. A run starts from nothing, so a
+  scenario seeds its own journey (`/rts seed confirm`).
+- A rule goes into `Rules.lua` only when it was seen in game, and gets a
+  row in `Checks.lua` and `client.json`. `checks` must pass before a
+  scenario's result means anything.
+- The simulator's 0.1.42 draws a `Line` without its frame's scale or
+  clipping, so the journey's path lies in the wrong place in its pictures
+  (`run lines` shows it: six lines, the third to fifth cut short). With a
+  build that has it right, set `TESTBED_SIM` to its folder.
+- It is made for one build of the game. The installed game's own enums are
+  added to it at each run (`Enums.lua`, never committed).
+- After a game patch: `setup`, then `checks`, then `/rtschecks` in game and
+  compare.
+- The simulator stops a frame's handler after 200 ms, by its own guess at
+  the client's limit and in a slower Lua. What `Drive` calls isn't stopped,
+  but is said when it is slow.
+- `print` goes to the chat window. `Testbed.Say(kind, ...)` reaches the
+  terminal. The last run's whole log is `last.log` in the test bed's folder.
+
+## What it can't tell
+
+How fast anything is in the game (another Lua, other drawing), hitches as
+large textures load, memory on the card, how other addons get along with
+ours, what the server does. Zones are rectangles here, so a place by a
+border may be named as its neighbour. Those still need the game.

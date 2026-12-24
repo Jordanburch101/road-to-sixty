@@ -1,0 +1,33 @@
+{
+  "seen": "Forever 1.60.1: what was seen in game (the root CLAUDE.md's client facts), the client's own map tables, and what every client keeps from addons (io, os, require, package)",
+  "rows": {
+    "interface": "16001",
+    "GetRealmName is empty": "true",
+    "GetNormalizedRealmName is empty": "true",
+    "GetRealmID": "0",
+    "UnitName gives a surname": "true",
+    "RegionalUniqueNamesEnabled": "true",
+    "type of GetSkillLineInfo": "nil",
+    "type of GetTradeSkillInfo": "nil",
+    "type of GetFactionInfo": "nil",
+    "type of GetProfessions": "function",
+    "type of GetProfessionInfo": "function",
+    "type of GetServerTime": "function",
+    "type of issecretvalue": "function",
+    "type of io": "nil",
+    "type of os": "nil",
+    "type of require": "nil",
+    "type of package": "nil",
+    "SetTexture of a missing file": "true",
+    "DressUpModel:SetCustomRace": "nil",
+    "mount 6": "Brown Horse",
+    "middle of map 1414": "1: 533, -1333",
+    "middle of map 1415": "0: -4267, -1600",
+    "middle of map 1436": "0: -10567, 1267",
+    "200 locals": "true",
+    "60 upvalues": "true",
+    "target: name, health": "string, secret",
+    "in a dungeon: target name": "secret",
+    "combat log is forbidden": "true"
+  }
+}

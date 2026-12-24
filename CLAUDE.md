@@ -117,6 +117,12 @@ and app share.
 behind Cloudflare): the download for the visitor's computer, the
 unsigned-app steps, Privacy and Terms.
 
+`apps/testbed/` runs our addons out of the game, in a simulated Forever
+client (wow-ui-sim, a program of its own that it fetches), with the rules
+of the real one added, scripted input and a picture at the end. It finds
+errors and broken layouts early; it proves nothing about speed, and what
+only the game can show still waits for Jordan.
+
 Each app and package has an `AGENTS.md` with its layout, commands and the
 rules that bite there (its `CLAUDE.md` just imports it). Keep it current in
 the same commit as the change it describes, and give a new app or package
@@ -166,6 +172,11 @@ bun scripts/try-upload.ts <server> <token>   # upload a made-up journey as that 
 bun run build && bun run test       # the window, then every Rust test (one needs luajit) and the script tests
 cargo run --bin rts-sync -- status  # installs and characters found; also link, once, run, unlink
 bunx tauri dev                      # the app with its window, using this PC's real link and data
+
+# From apps/testbed (Windows, with the game installed)
+bun testbed.ts setup                # once, and after a game patch
+bun testbed.ts checks               # the simulated client against what the real one was seen to do
+bun testbed.ts run map              # a scenario to its end, with a picture; --addon <folder> for other addons
 ```
 
 Run the addon commands from `apps/addon/`. `check.ps1` currently reports
