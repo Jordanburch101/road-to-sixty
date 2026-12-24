@@ -5,7 +5,7 @@
 The game has a path for each (TaxiPathNode, https://wago.tools/db2/TaxiPathNode/csv?build=<build>), round trip, with the
 stops at its piers. But it only has the ends of a crossing: out at sea a boat jumps to the other continent. In between, one
 is found here: a boat's keeps to the open water, off the coasts, Zephras Isle's fog and the Maelstrom; a zeppelin's goes
-straight. <live folder> is living.py's, for where the water is. A course is closed: its last point leads to its first."""
+straight, but round the Maelstrom's storm. <live folder> is living.py's, for where the water is. A course is closed: its last point leads to its first."""
 import collections
 import csv
 import heapq
@@ -28,6 +28,7 @@ GRID = {0: (28, -14), 1: (-17, -5), 2991: (10, -10)}        # as Data.lua's maps
 BOATS, ZEPPELINS = (241, 292, 293, 295, 303, 11167, 11391, 11616), (285, 301, 302, 11398, 11457)
 CELL = 64                           # picture units a square of the sea that a way is looked for in
 EYE, ISLE = (29300, 15700, 4600), (28900, 9400, 4700)       # kept away from, by this far
+STORM = 5200                        # how far from the eye a zeppelin stays: clear of the clouds that turn round it
 STEP = 90                           # picture units between a course's points
 
 
@@ -84,6 +85,25 @@ def way(cost, a, b):
     return [tuple(p) for p in out[2:-2:6]]
 
 
+def round_storm(a, b):
+    """The points between, for one that flies straight from a to b: none, or those of its way round the storm, by the side that
+    is shorter, but not through Zephras Isle's fog if the other is clear of it."""
+    ex, ey, _ = EYE
+    flat = lambda p: np.array([p[0] - ex, (p[1] - ey) / COS])
+    p, q = flat(a), flat(b)
+    t = np.clip(-(p @ (q - p)) / max((q - p) @ (q - p), 1), 0, 1)
+    if np.linalg.norm(p + (q - p) * t) >= STORM or min(np.linalg.norm(p), np.linalg.norm(q)) <= STORM:
+        return []
+    ways = []
+    for side in (1, -1):                            # along the line that just touches it, round, and off along the other
+        from_, to = (math.atan2(v[1], v[0]) + turn * side * math.acos(STORM / np.linalg.norm(v)) for v, turn in ((p, 1), (q, -1)))
+        turn = ((to - from_) * side) % (2 * math.pi)
+        arc = [np.array([math.cos(g), math.sin(g)]) * STORM for g in from_ + side * np.linspace(0, turn, max(2, round(turn / 0.2) + 1))]
+        fog = any(np.hypot(v[0] + ex - ISLE[0], v[1] - (ISLE[1] - ey) / COS) < ISLE[2] * 0.8 for v in arc)
+        ways.append((fog, STORM * turn + math.sqrt(p @ p - STORM ** 2) + math.sqrt(q @ q - STORM ** 2), [(v[0] + ex, v[1] * COS + ey) for v in arc]))
+    return min(ways, key=lambda w: w[:2])[2]
+
+
 def curve(points):
     """A smooth closed line through points (centripetal, so it never loops), every STEP: x, y; and where each point is on it."""
     p, n = np.array(points), len(points)
@@ -118,6 +138,8 @@ def main():
             points.append(here)
             if a[1] != b[1] and path in BOATS:
                 points += way(cost, here, there)
+            elif path in ZEPPELINS:
+                points += round_storm(here, there)
         keep, marks = curve(points)
         out[path] = {"boat": path in BOATS, "stops": [marks[s] for s in stops], "points": [[round(float(x)), round(float(y))] for x, y in keep]}
     write(BUILD / "fleet.json", json.dumps(out).encode())
