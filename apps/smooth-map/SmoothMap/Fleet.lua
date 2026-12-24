@@ -20,8 +20,11 @@ local LEAN = math.cos(math.rad(35))
 local SPEED, STOP = 30, 60      -- yards a second, and seconds at a pier
 local TURNS = 32
 local CELLS = { 64, 128, 256, 512 }     -- pixels each heading has on the sheets; the largest have a file each
-local LEAST = { ship = 54, elf = 54, zeppelin = 46 }    -- screen pixels its picture is wide at least
-local WIDE = { ship = 206, elf = 206, zeppelin = 150 }  -- picture units its picture is wide close by, a little over its true size; a boat's has its shadow beside it
+-- From the game's models (the assets' fleet_render.py says them): the yards each picture is wide, and where its middle is
+-- from the model's own, which is what goes along the course: forward of it by -x, to its right by y, and up.
+local WIDE = { ship = 150.56, elf = 135.57, zeppelin = 93.41 }
+local MIDDLE = { ship = { -7.07, 0.62, 26.01 }, elf = { -1.11, -3.94, 24.03 }, zeppelin = { -7.65, -7.78, 1.24 } }
+local LEAST = 0.4               -- screen pixels a yard of them is at least: from far off they are over their true size
 local UNSEEN, LOAD = 0.004, 0.3   -- so faint a picture is loaded but not seen; and the seconds it gets for that
 local WAKE = { ship = 2, elf = 2.2 }    -- how many times as wide the wake's picture is
 local FROM_FAR = 45             -- picture units a screen pixel covers, from which on none show
@@ -93,6 +96,14 @@ local function Along(r, far)
     local part = (far - r.far[low]) / math.max(r.far[low + 1] - r.far[low], 0.001)
     local dx, dy = r.x[low + 1] - r.x[low], (r.y[low + 1] - r.y[low]) / LEAN
     return r.x[low] + dx * part, r.y[low] + dy * LEAN * part, math.floor(math.atan2(-dy, dx) / (2 * math.pi) * TURNS + 0.5) % TURNS
+end
+
+-- How far from its place the middle of its picture is, for a picture that wide, right and down.
+local function Middle(kind, turn, size)
+    local m, k, round = MIDDLE[kind], size / WIDE[kind], 2 * math.pi * turn / TURNS + math.pi     -- (their bows are at -x)
+    local east = m[1] * math.cos(round) - m[2] * math.sin(round)
+    local north = m[1] * math.sin(round) + m[2] * math.cos(round)
+    return east * k, -(north * LEAN + m[3] * math.sin(math.rad(35))) * k
 end
 
 -- Tooltips -------------------------------------------------------------------------
@@ -273,7 +284,7 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     local show = ns.db.fleet and perPixel < FROM_FAR
     self.shown = show
     for _, r in ipairs(routes) do
-        r.size = math.max(LEAST[r.kind] * perPixel, WIDE[r.kind])
+        r.size = WIDE[r.kind] * math.max(LEAST * perPixel, 1 / YARD)
         -- (the smallest that is not drawn larger than it is, or hardly)
         r.cell = CELLS[#CELLS]
         for i = #CELLS, 1, -1 do
@@ -298,6 +309,8 @@ function Fleet:Draw(now, elapsed, r, g, b)
         local far, at = Whereabouts(route, self.now)
         local x, y, turn = Along(route, far)
         local ship, room = route.ship, route.size
+        local right, down = Middle(route.kind, turn, room)
+        x, y = x + right, y + down
         local seen = x > view[1] - room and x < view[3] + room and y > view[2] - room and y < view[4] + room
         ship:SetShown(seen)
         if seen then
