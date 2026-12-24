@@ -48,7 +48,7 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   than life, but small where a path goes in at a gate or an arch (`mouths`). Onyxia flies round her lair the same way
   (`rounds.json`), and Un'Goro's devilsaws walk: their steps go by the
   ground they cover, or their feet would slide, and they keep one size on the land at every zoom. The Ships and flights switch is theirs too
-- `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
+- `fleet.ts` has the boats, zeppelins and Zephras Isle's skyships: each on the game's own course, by a
   timetable of ours, as the game tells nobody where one is, with
   what a page says of them (`stage.fleet.at`). The signs where they stop are
   for the addon's map only, by choice. The Smooth Map addon's `Fleet.lua` (#295)
