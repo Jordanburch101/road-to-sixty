@@ -102,7 +102,26 @@ def water_piece(folder, level, x0, y0, n):
             if l >= r or t >= b:
                 continue
             out[t:b, l:r] = much[t - ay:b - ay, l - ax:r - ax]
-    return out
+    return out * (1 - fog_piece(folder, level, x0, y0, n))
+
+
+@lru_cache(1)
+def isle(folder):
+    """The fog round Zephras Isle, which the picture has painted on its sea: how thick, and where it lies."""
+    box = json.loads((Path(folder) / "fog" / "isle.js").read_text().split("=", 1)[1].strip().rstrip(";"))
+    return Image.open(Path(folder) / box["file"]).convert("RGB").getchannel("R"), box
+
+
+def fog_piece(folder, level, x0, y0, n):
+    """How much of the waves that hides, as the site reckons it."""
+    im, box = isle(folder)
+    k = 2.0 ** (8 - level)
+    if x0 * k > box["x"] + box["w"] or (x0 + n) * k < box["x"] or y0 * k > box["y"] + box["h"] or (y0 + n) * k < box["y"]:
+        return 0
+    sx, sy = im.width / box["w"], im.height / box["h"]
+    part = im.transform((n, n), Image.AFFINE, (k * sx, 0, (x0 * k - box["x"]) * sx, 0, k * sy, (y0 * k - box["y"]) * sy), Image.BILINEAR)
+    thick = (np.asarray(part).astype(np.float32) / 255) ** 2 * 1.75
+    return smooth(0.02, 0.4, thick)
 
 
 def water_one(job):
