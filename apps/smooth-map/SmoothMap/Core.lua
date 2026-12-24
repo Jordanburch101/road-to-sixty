@@ -16,7 +16,7 @@ local _, ns = ...
 
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 0.7, mist = 0.7, clouds = 0.5, lights = 1, night = 0.85, whirl = 1, names = true,
+    time = "server", hour = 12, water = 1, mist = 0.7, clouds = 0.5, lights = 1, night = 0.85, whirl = 1, names = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

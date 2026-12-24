@@ -47,6 +47,9 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - The simulator stops a frame's handler after 200 ms, by its own guess at
   the client's limit and in a slower Lua. What `Drive` calls isn't stopped,
   but is said when it is slow.
+- Its pictures (0.1.42) blend in linear light, where the client and its own
+  window blend the plain values: see-through white over dark comes out far too
+  bright. (A picture's format in `headless.rs`; right in our own build.)
 - `--lane <name>` gives a run a folder of its own, so two or three can go at
   once. (`last.log` is then in `lanes/<name>`.)
 - With Questie loaded there is always one error of the simulator's own,

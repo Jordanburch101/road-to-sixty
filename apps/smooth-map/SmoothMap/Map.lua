@@ -239,6 +239,7 @@ local function Group()
 end
 
 local askedX, askedY           -- the place last looked up under the pointer
+local resized
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 local function Step(_, elapsed)
     local moved
@@ -278,7 +279,10 @@ local function Step(_, elapsed)
             view.x, view.y, view.zoom, fly = fly[1], fly[2], fly[3], nil
         end
     end
-    if ns.Living:Step(elapsed) or moved then Apply() end
+    if ns.Living:Step(elapsed) or moved or resized then
+        resized = nil
+        Apply()
+    end
     ns.Markers:Step(elapsed)
 
     local px, py = Character()
@@ -428,6 +432,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
+    canvas.map = Map                -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -488,7 +493,7 @@ local function Create()
         if up and wide and w > 0 then
             view.zoom = view.zoom * w / wide
             if fly then fly[3] = fly[3] * w / wide end
-            Apply()
+            resized = true          -- (laid out in the next frame: it is told of each step of the way)
         end
         wide = w > 0 and w or wide
     end)

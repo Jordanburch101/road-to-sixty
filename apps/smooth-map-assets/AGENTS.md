@@ -37,7 +37,12 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
 whole world and is by far the largest: 540 MB of 752. The open cities take
-34 MB, and `Living/` about 200, 150 of it the night's lights.
+34 MB, and `Living/` about 470: the Maelstrom 170, the night's lights 150, the
+sea 67 and the surf 36.
+
+The Maelstrom is filmed from the website's own first (`scripts/film.mjs`, a
+quarter of an hour), and only again when that changes; the sea is worked out
+by `scripts/sea.py`, after the website's `seaflow.js`.
 
 ## Rules that bite
 

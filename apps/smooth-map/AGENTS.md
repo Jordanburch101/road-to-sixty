@@ -15,9 +15,9 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
 | Ground.lua | the land's textures, its lights by night, the open city |
-| Whirl.lua | the Maelstrom |
+| Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
-| Living.lua | the clock, the water, lava and fel, mist and clouds, and each frame's work |
+| Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Settings.lua | the settings panel |
@@ -46,6 +46,15 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   some 16 times a second, and its place only when the view moves.
 - Everything lies on one frame in picture units; a pan or zoom moves and
   scales only that.
+- The water is the website's (`apps/web/scripts/relief/seaflow.js`), worked
+  out beforehand by the assets' `sea.py`: change the look there and compare
+  both at the same place and zoom, by the numbers too. What it can't do as
+  the site does: waves run one way everywhere, not along each river and
+  coast.
+- A moving picture passes into its next by fading (even ones on one texture,
+  odd on another, each changed while it is unseen), so few are enough and
+  one still loading never shows. Opaque ones lie whole with the next fading
+  in over them, or what is under them would show through halfway.
 - Patterns keep their size on the screen (`Sky.Octaves`), or they shimmer
   from far off and show as squares close by.
 - Jordan's taste (from the website's map): mist pale and thin, clouds very
@@ -62,8 +71,12 @@ bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets fo
 Questie as further `--addon`s) and `run guide` (RXPGuides) measure each
 marker against its true place on the land.
 
+The simulator before Jordan's own build blended see-through layers in linear
+light in its pictures, which made faint ones far too bright: judge mist and
+water only with `TESTBED_SIM` set to that build.
+
 Seen only in the test bed so far. To check in game: repeating textures under
-a mask (DXT5), eight-corner texture coordinates on a masked texture (the
-Maelstrom), speed with Questie's icons over a continent, opening the map and
+a mask (DXT5), a picture faded into its next without a flicker (the sea,
+the Maelstrom's 2048 px ones above all), speed with Questie's icons over a continent, opening the map and
 clicking pins in combat, whether anything is reported blocked, quest areas'
 place (`QuestBlobPinTemplate`), and the group's dots.

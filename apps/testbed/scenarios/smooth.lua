@@ -42,5 +42,5 @@ return function(Drive, World)
     Drive.Move(frame, 0.5, 0.5)
     Drive.Wheel(-1)
     Drive.Wait(4)
-    assert(Shown("Living\\mist") > 0, "no glow on the lava")
+    assert(Shown("Living\\molten") > 0, "no lava in the Burning Steppes")
 end
