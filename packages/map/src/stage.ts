@@ -93,7 +93,8 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
   const camera = { x: 32, y: 30, scale: 16 };
   let goal: { x: number; y: number; scale: number } | null = null;    // where the camera is easing to
   let anchor: { px: number; py: number; gx: number; gy: number } | null = null;   // kept under the pointer while zooming
-  let frame = 0, last = 0, stale = true;      // stale: the road's canvas too is to be drawn
+  let frame = 0, last = 0, stale = true;      // stale: the road's canvas is to be drawn
+  let bare = true, landAt = "";               // bare: the ground's is, for a picture come in; and the view it was last drawn for
   let moved = "";
 
   // The camera ----------------------------------------------------------------
@@ -219,10 +220,16 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     const all = stale;
     stale = false;
     moveCamera(since);
-    ground.fillStyle = world.ground.sea;
-    ground.fillRect(0, 0, under.width, under.height);
-    ground.imageSmoothingQuality = "high";
-    drawTerrain();
+    // Not for the roads alone: a timeline that plays over a map at rest has those drawn anew each frame, and nothing else.
+    const here = `${camera.x},${camera.y},${camera.scale},${under.width},${under.height}`;
+    if (bare || here !== landAt) {
+      bare = false;
+      landAt = here;
+      ground.fillStyle = world.ground.sea;
+      ground.fillRect(0, 0, under.width, under.height);
+      ground.imageSmoothingQuality = "high";
+      drawTerrain();
+    }
     warmNext();
     living.view({ ...camera, width, height, dpr }, layer.within?.() ?? null);
     if (!all) return;
@@ -249,12 +256,16 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     if (place !== moved) onMove();      // (not for a picture come in)
     moved = place;
   }
-  function refresh() {
+  function next() {
     if (!frame && !stage.resting) frame = requestAnimationFrame(draw);
+  }
+  function refresh() {
+    bare = true;
+    next();
   }
   function redraw() {
     stale = true;
-    refresh();
+    next();
   }
 
   // Moving it -----------------------------------------------------------------
@@ -337,7 +348,7 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     sheetAt = null;
     sheet.width = under.width = Math.round(width * dpr);
     sheet.height = under.height = Math.round(height * dpr);
-    stale = true;
+    stale = bare = true;
     if (!sized && width > 0) {
       sized = true;
       const [x, y] = middle();
