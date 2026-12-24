@@ -31,13 +31,21 @@ local _, ns = ...
 --                     [row] = "..#.": # where there is a texture } }.
 --                     One missing from a whole level is open sea, which
 --                     SeaFile's texture has the colour of.
+--   cities            the cities with their roofs off, or the mountain or
+--                     tree over them cut away, as textures to lay over the
+--                     levels' own: { name, x, y, w, h (its box, in picture
+--                     units), levels[level] = { col, rows } }, where a row's
+--                     first character is column col's
 --   samples           heights a game tile each way
 --   step, lowest      a height is lowest + step * its number
 --   maps[mapID]       { dx, dy: game tile to the picture's grid; sea: the
 --                     sea's height; heights = { ["col_row"] = a game tile's
 --                     (samples + 1) ^ 2 heights, north row first, west
 --                     first, two characters each (Number below) } }. A tile
---                     missing there is all sea. Water counts at its surface.
+--                     missing there is all sea. Water counts at its surface,
+--                     and in the cities that are one great building, their
+--                     floors. flights = { "x,y,height;x,y,height", ... } are
+--                     the flight paths, in yards } }.
 
 local Relief = {}
 ns.Relief = Relief
@@ -96,6 +104,50 @@ function Relief:Height(mapID, x, y)
     return self.lowest + self.step * (top * (1 - v) + bottom * v)
 end
 
+-- The flight paths near a place: each stretch between two of their points,
+-- listed under every square of CELL yards it comes near. Made for a map the
+-- first time one is asked for.
+local CELL, BESIDE = 400, 120
+local function Stretches(map)
+    local cells = {}
+    for _, path in ipairs(map.flights or {}) do
+        local ax, ay, ah
+        for x, y, h in path:gmatch("(-?%d+),(-?%d+),(-?%d+)") do
+            x, y, h = tonumber(x), tonumber(y), tonumber(h)
+            if ax then
+                local stretch = { ax, ay, ah, x, y, h }
+                for i = floor((math.min(ax, x) - BESIDE) / CELL), floor((math.max(ax, x) + BESIDE) / CELL) do
+                    for j = floor((math.min(ay, y) - BESIDE) / CELL), floor((math.max(ay, y) + BESIDE) / CELL) do
+                        local key = i .. "_" .. j
+                        cells[key] = cells[key] or {}
+                        table.insert(cells[key], stretch)
+                    end
+                end
+            end
+            ax, ay, ah = x, y, h
+        end
+    end
+    return cells
+end
+
+-- How high one flies at x, y of a map: the nearest flight path's height
+-- there, or nil with none within BESIDE yards.
+function Relief:FlightHeight(mapID, x, y)
+    local map = self.maps[mapID]
+    if not map then return end
+    map.stretches = map.stretches or Stretches(map)
+    local best, height = BESIDE * BESIDE, nil
+    for _, s in ipairs(map.stretches[floor(x / CELL) .. "_" .. floor(y / CELL)] or {}) do
+        local dx, dy = s[4] - s[1], s[5] - s[2]
+        local long = dx * dx + dy * dy
+        local t = long > 0 and math.max(0, math.min(1, ((x - s[1]) * dx + (y - s[2]) * dy) / long)) or 0
+        local ex, ey = x - s[1] - t * dx, y - s[2] - t * dy
+        local far = ex * ex + ey * ey
+        if far < best then best, height = far, s[3] + t * (s[6] - s[3]) end
+    end
+    return height
+end
+
 -- Where world position x, y of a map lands on the picture, in picture
 -- units, and the height used: the ground's unless height is given. Nil for
 -- a map the picture doesn't hold.
@@ -130,15 +182,17 @@ function Relief:LevelsFor(perPixel)
 end
 
 -- Calls fn(col, row, left, top, right, bottom) for each texture of a level
--- that reaches into x1, y1 - x2, y2; all in picture units.
-function Relief:ForTextures(level, x1, y1, x2, y2, fn)
+-- that reaches into x1, y1 - x2, y2; all in picture units. An open city's
+-- textures when one is given.
+function Relief:ForTextures(level, x1, y1, x2, y2, fn, city)
     local side = (self.size - 2 * self.gutter) * self:Scale(level)
-    local rows = self.levels[level].rows
+    local entry = (city or self).levels[level]
+    local rows, first = entry.rows, entry.col or 0
     for row = floor(y1 / side), floor(y2 / side) do
         local have = rows[row]
         if have then
-            for col = math.max(0, floor(x1 / side)), floor(x2 / side) do
-                if byte(have, col + 1) == 35 then     -- "#"
+            for col = math.max(first, floor(x1 / side)), floor(x2 / side) do
+                if byte(have, col - first + 1) == 35 then     -- "#"
                     fn(col, row, col * side, row * side, (col + 1) * side, (row + 1) * side)
                 end
             end
@@ -148,9 +202,29 @@ end
 
 -- A texture's file, without its ending as the game takes it, and the part
 -- of it (left and right, top and bottom alike) that is its own picture.
-function Relief:File(level, col, row)
+function Relief:File(level, col, row, city)
     local edge = self.gutter / self.size
-    return ("%sTiles\\%d\\%d_%d"):format(MEDIA, level, col, row), edge, 1 - edge
+    local folder = city and "open\\" .. city.name .. "\\" or ""
+    return ("%sTiles\\%s%d\\%d_%d"):format(MEDIA, folder, level, col, row), edge, 1 - edge
+end
+
+-- The open city whose box holds a place, in picture units, or nil.
+function Relief:CityAt(x, y)
+    for _, city in ipairs(self.cities or {}) do
+        if x >= city.x and x <= city.x + city.w and y >= city.y and y <= city.y + city.h then return city end
+    end
+end
+
+-- The level of an open city to draw, as LevelsFor picks one.
+function Relief:CityLevel(city, perPixel)
+    local best
+    for level = 0, 10 do
+        if city.levels[level] then
+            best = level
+            if self:Scale(level) <= perPixel * SOFT then break end
+        end
+    end
+    return best
 end
 
 -- The open sea's texture: one colour, the same shade as the sea in the

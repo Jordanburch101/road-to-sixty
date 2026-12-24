@@ -23,6 +23,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 ```
 python scripts/build.py <sharp folder> <relief scripts> <download cache>     # after any render: only what changed
 python scripts/build.py <the same three> heights tests                       # once, in a new copy
+python scripts/build.py <the same three> open                                # the cities' open views; also floors and flights, see its header
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
@@ -45,6 +46,8 @@ whole world and is by far the largest: about 560 MB of about 770.
   it the same shade, or every texture's edge would show.
 - The game may be running with this addon linked, so the build puts finished
   files in place one by one and the table last. Keep it so.
-- Heights are the terrain's (or the water's). Inside a building or under
-  the ground (Orgrimmar's floors, Ironforge, the Undercity) the true height
-  isn't known, and the client tells addons no height of the player's.
+- Heights are the terrain's (or the water's), but for the cities in `CITIES`,
+  which have their floors'. The client tells addons no height of the
+  player's, so over the Undercity the city's floor wins over the ruins.
+- An open city (`Tiles/open/`) is laid on the map as it was when built: after
+  a render of the map or of a close-up, run `open` again.

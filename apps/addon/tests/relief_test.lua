@@ -77,6 +77,23 @@ local _, low = R:ToPicture(0, 0, 0, 0)
 local _, high = R:ToPicture(0, 0, 0, 100)
 check(near(low - high, 100 * math.sin(math.rad(35)) * 512 / YARDS, 1e-6), "high ground is drawn further up")
 
+-- A flight north to south, then a lower one beside it.
+R.maps[0].flights = { "1000,0,300;0,0,500", "1000,150,100;0,150,100" }
+check(near(R:FlightHeight(0, 500, 10), 400, 1e-6), "a flight's height between two of its points")
+check(near(R:FlightHeight(0, 500, 140), 100, 1e-6), "the nearer flight's")
+check(R:FlightHeight(0, 500, 600) == nil and R:FlightHeight(2991, 0, 0) == nil, "none far from any flight")
+
+-- An open city, two textures wide at level 7, one missing below.
+local city = { name = "town", x = 3100, y = 0, w = 1500, h = 1500, levels = {
+    [7] = { col = 3, rows = { [0] = "##", [1] = ".#" } }, [9] = { col = 12, rows = {} } } }
+R.cities = { city }
+check(R:CityAt(3200, 100) == city and R:CityAt(3000, 100) == nil, "the city a place is in")
+check(R:CityLevel(city, 4) == 7 and R:CityLevel(city, 0.1) == 9, "its level for a zoom")
+local parts = {}
+R:ForTextures(7, city.x, city.y, city.x + city.w, city.y + city.h, function(col, row) parts[#parts + 1] = col .. "_" .. row end, city)
+check(table.concat(parts, " ") == "3_0 4_0 4_1", "its textures: " .. table.concat(parts, " "))
+check(R:File(7, 3, 0, city) == "Interface\\AddOns\\SmoothMapAssets\\Tiles\\open\\town\\7\\3_0", "a city texture's file")
+
 local function Levels(perPixel)
     local whole, part = R:LevelsFor(perPixel)
     return tostring(whole) .. "/" .. tostring(part)

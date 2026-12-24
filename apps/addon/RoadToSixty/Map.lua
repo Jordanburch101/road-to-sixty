@@ -566,7 +566,7 @@ local function BuildPoints(paths)
                     nextChange = nextChange + 1
                 end
                 n = n + 1
-                px[n], py[n] = toContent(path.x[i], path.y[i])
+                px[n], py[n] = toContent(path.x[i], path.y[i], path.m)
                 -- (a flight carried on after a /reload is one line: Recorder:Continues)
                 local continues = i == 1 and ns.Recorder:Continues(previous, path)
                 pt[n], pm[n], pb[n], brk[n] = t, path.m, band, i == 1 and not continues
@@ -2091,7 +2091,7 @@ local function BuildOtherTracks()
                     local continues = ns.Recorder:Continues(previous, path)
                     for i = 1, #path.x do
                         n = n + 1
-                        px[n], py[n] = toContent(path.x[i], path.y[i])
+                        px[n], py[n] = toContent(path.x[i], path.y[i], path.m)
                         pm[n], brk[n] = path.m, i == 1 and not continues
                         pt[n] = path.t[i]
                         timed = timed and pt[n] ~= nil

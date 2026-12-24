@@ -14,6 +14,8 @@ time), and --again makes them all.
   pictures  SmoothMapAssets/Tiles/<level>/<col>_<row>.blp
             Level 9 (1024 px a game tile, as sharp as the renders) is for the whole world, and by far the largest:
             --only makes it just for places SHARP lists, to try it while the map still changes, and keeps what is there
+  open      SmoothMapAssets/Tiles/open/<city>/<level>/<col>_<row>.blp: the cities with their roofs off, the mountain or
+            the tree over them cut away (the viewer's close-ups, cities.js beside the sharp folder), laid on the map
   heights   the ground's height all over the world, from the game's terrain files (once, unless the game's land changes)
   floors    the floors of cities that are one great building (CITIES), from wow.export's models: --exports <folder>.
             The terrain there is a mountain's outside (Ironforge), the ruins above (the Undercity) or a placeholder
@@ -81,18 +83,20 @@ SHARP = {
 }
 
 FORMAT = 1                          # the table's form: raised with FORMAT in Road to Sixty's Relief.lua
+OPEN_LEVELS = (7, 8, 9, 10)         # an open city's levels; 10 (2048 px a game tile) for those rendered that sharp
 YARDS = 1600 / 3                    # a game tile
 SAMPLES = 32                        # heights a game tile each way (16.7 yards apart; 16 was up to twice as far off)
 STEP = 0.3                          # yards a height is stored to
 LOWEST = -400                       # yards: the lowest stored; ground below it is under some sea or no ground
 CHARS = [chr(c) for c in range(32, 127) if chr(c) not in '"\\']     # 93 characters a Lua string holds as they are
 # Cities that are one model: map ID, its name in the export, the height most of its streets lie at, how far from that
-# its floors go (yards), and the uiMap whose zone it is when the ground over it is walked too (the Undercity), or None
+# its floors go (yards). The Undercity lies under ruins one walks too, and a position doesn't say which: the city wins,
+# as people spend their time there and the map opens to it.
 CITIES = {
-    "Ironforge": (0, r"ironforge\20884", 502, 45, None),
-    "Undercity": (0, r"undercity\20736", -50, 35, 1458),
-    "Orgrimmar": (1, r"orgrimmar\21142", 25, 60, None),
-    "Stormwind": (0, r"stormwindcity\21138", 95, 40, None),
+    "Ironforge": (0, r"ironforge\20884", 502, 45),
+    "Undercity": (0, r"undercity\20736", -50, 35),
+    "Orgrimmar": (1, r"orgrimmar\21142", 25, 60),
+    "Stormwind": (0, r"stormwindcity\21138", 95, 40),
 }
 MAPS = {0: 0, 1: 0, 2991: 250}      # map ID -> its sea's height in yards (Zephras Isle hangs in the air; islesea.py)
 
@@ -279,6 +283,57 @@ def sharp_places(level, names):
     return out
 
 
+def open_city(job):
+    """A city with its roof off, laid on the map, as textures on the levels' own grids: only where it differs."""
+    folder, city = job
+    viewer = Path(folder).parent
+    whole = Image.open(viewer / city["file"]).convert("RGBA").convert("RGBa")       # (enlarged and shrunk by its own cover)
+    levels, total = {}, 0
+    for level in OPEN_LEVELS:
+        k = 2.0 ** (level - 8)
+        if k * 512 > city["px"]:
+            continue
+        size = round(city["w"] * k), round(city["h"] * k)
+        at_x, at_y = round(city["x"] * k), round(city["y"] * k)
+        art = np.asarray(whole.resize(size, Image.LANCZOS)).astype(np.float32)
+        rows = {}
+        for row in range((at_y - GUTTER) // INNER, (at_y + size[1] + GUTTER) // INNER + 1):
+            for col in range((at_x - GUTTER) // INNER, (at_x + size[0] + GUTTER) // INNER + 1):
+                x0, y0 = col * INNER - GUTTER, row * INNER - GUTTER
+                l, t = max(at_x - x0, 0), max(at_y - y0, 0)
+                r, b = min(at_x + size[0] - x0, SIZE), min(at_y + size[1] - y0, SIZE)
+                if l >= r or t >= b:
+                    continue
+                part = art[t + y0 - at_y:b + y0 - at_y, l + x0 - at_x:r + x0 - at_x]
+                if part[..., 3].max() < 1:
+                    continue
+                if level > 9:       # (the map's own pictures end at 9)
+                    half = piece(folder, 9, x0 // 2 - 1, y0 // 2 - 1, SIZE // 2 + 3, SIZE // 2 + 3)
+                    big = Image.fromarray(half).resize((SIZE + 6, SIZE + 6), Image.BICUBIC)
+                    dx, dy = x0 - (x0 // 2 - 1) * 2, y0 - (y0 // 2 - 1) * 2
+                    base = np.asarray(big)[dy:dy + SIZE, dx:dx + SIZE].astype(np.float32)
+                else:
+                    base = texture(folder, level, col, row).astype(np.float32)
+                base[t:b, l:r] = part[..., :3] + base[t:b, l:r] * (1 - part[..., 3:] / 255)
+                image = np.clip(base + 0.5, 0, 255).astype(np.uint8)
+                total += write(ADDON / "Tiles" / "open" / city["name"] / str(level) / f"{col}_{row}.blp", blp.encode(image, False))
+                rows.setdefault(row, []).append(col)
+        levels[level] = rows
+    return {"name": city["name"], "x": city["x"], "y": city["y"], "w": city["w"], "h": city["h"], "levels": levels}, total
+
+
+def open_cities(folder):
+    text = (Path(folder).parent / "cities.js").read_text()
+    cities = [c for c in json.loads(text.split("=", 1)[1].strip().rstrip(";")) if not c["cut"]]
+    shutil.rmtree(ADDON / "Tiles" / "open", ignore_errors=True)
+    out = []
+    with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:
+        for city, size in pool.map(open_city, [(folder, c) for c in cities]):
+            out.append(city)
+            print(f"open: {city['name']}, {size / 1e6:.1f} MB", flush=True)
+    save("open", out)
+
+
 def land(job):
     folder, level, col, row = job
     return (col, row) if any(file_bytes(folder, level, x, y) for x, y in files_of(col, row)) and not is_sea(
@@ -375,7 +430,7 @@ def floors(exports):
     """The height of each city's floors on the height table's samples: of the surfaces one could stand on over a spot,
     the one nearest the height its streets lie at."""
     out = {}
-    for city, (m, model, level, reach, zone) in CITIES.items():
+    for city, (m, model, level, reach) in CITIES.items():
         folder = Path(exports) / "maps" / {0: "azeroth", 1: "kalimdor"}[m]
         place = None
         for lists in folder.glob("adt_*_ModelPlacementInformation.csv"):
@@ -428,7 +483,7 @@ def floors(exports):
                     if at not in found:
                         beside.setdefault(at, []).append(found[i, j])
             found.update({at: sum(h) / len(h) for at, h in beside.items()})
-        out[city] = {"map": m, "zone": zone, "samples": [[i, j, round(h, 1)] for (i, j), h in found.items()]}
+        out[city] = {"map": m, "samples": [[i, j, round(h, 1)] for (i, j), h in found.items()]}
         print(f"floors: {city}, {len(found)} samples, {min(found.values()):.0f} to {max(found.values()):.0f} yards", flush=True)
     save("floors", out)
 
@@ -439,8 +494,8 @@ def unpack_heights(text):
     return np.array(v, float).reshape(SAMPLES + 1, SAMPLES + 1) * STEP + LOWEST
 
 
-def lay_floors(tiles, city, sea, alone):
-    """Puts a city's floors into the packed heights of its map's tiles; alone, gives back only the tiles it lies on."""
+def lay_floors(tiles, city, sea):
+    """The packed heights of a map's tiles with a city's floors in them."""
     laid = {}
     for i, j, h in city["samples"]:
         for col in {i // SAMPLES, (i - 1) // SAMPLES}:          # (a tile's first samples are its neighbour's last too)
@@ -453,7 +508,7 @@ def lay_floors(tiles, city, sea, alone):
         for r, c, h in at:
             s[r, c] = h
         out[name] = pack_heights(s)
-    return out if alone else {**tiles, **out}
+    return {**tiles, **out}
 
 
 def flights(source):
@@ -559,21 +614,25 @@ def table():
         for row, have in sorted(rows.items()):
             lines.append(f'            [{row}] = "{"".join("#" if c in have else "." for c in range(cols))}",')
         lines.append("        } },")
+    lines += ["    },", "    cities = {"]
+    for c in json.loads((BUILD / "open.json").read_text()) if (BUILD / "open.json").exists() else []:
+        lines.append(f'        {{ name = "{c["name"]}", x = {c["x"]}, y = {c["y"]}, w = {c["w"]}, h = {c["h"]}, levels = {{')
+        for level, rows in c["levels"].items():
+            first = min(min(cols) for cols in rows.values())
+            lines.append(f"            [{level}] = {{ col = {first}, rows = {{")
+            for row, cols in rows.items():
+                lines.append(f'                [{row}] = "{"".join("#" if n in cols else "." for n in range(first, max(cols) + 1))}",')
+            lines.append("            } },")
+        lines.append("        } },")
     lines += ["    },", f"    samples = {SAMPLES}, step = {STEP}, lowest = {LOWEST},", "    maps = {"]
     city = json.loads((BUILD / "floors.json").read_text()) if (BUILD / "floors.json").exists() else {}
     fly = json.loads((BUILD / "flights.json").read_text()) if (BUILD / "flights.json").exists() else {}
     for m, e in high.items():
         for c in city.values():
-            if c["map"] == int(m) and not c["zone"]:
-                e["tiles"] = lay_floors(e["tiles"], c, e["sea"], False)
+            if c["map"] == int(m):
+                e["tiles"] = lay_floors(e["tiles"], c, e["sea"])
         lines.append(f'        [{m}] = {{ dx = {e["dx"]}, dy = {e["dy"]}, sea = {e["sea"]}, heights = {{')
         lines += [f'            ["{k}"] = "{v}",' for k, v in e["tiles"].items()]
-        lines.append("        }, under = {")
-        for c in city.values():
-            if c["map"] == int(m) and c["zone"]:
-                lines.append(f'            [{c["zone"]}] = {{')
-                lines += [f'                ["{k}"] = "{v}",' for k, v in lay_floors(e["tiles"], c, e["sea"], True).items()]
-                lines.append("            },")
         lines.append("        }, flights = {")
         lines += [f'            "{path}",' for path in fly.get(m, [])]
         lines.append("        } },")
@@ -612,6 +671,8 @@ def main():
         heights(a.scripts, a.cache)
     if "pictures" in steps:
         pictures(a.sharp, a.levels, a.mips, a.again, a.only)
+    if "open" in steps:
+        open_cities(a.sharp)
     if "floors" in steps:
         floors(a.exports)
     if "flights" in steps:

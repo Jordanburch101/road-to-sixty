@@ -52,17 +52,18 @@ function ReliefMap.CreateGround(parent, scale, x, y)
         active = {}, free = {}, count = 0, snap = false, sharp = true }, Ground)
 end
 
-function Ground:Place(key, level, col, row, left, top, right, bottom)
+function Ground:Place(key, level, col, row, left, top, right, bottom, city)
     local R = ns.Relief
     local tex = table.remove(self.free) or self.parent:CreateTexture(nil, "BACKGROUND")
-    local file, near, far = R:File(level, col, row)
+    local file, near, far = R:File(level, col, row, city)
     tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
     -- Snapped to the screen's pixels, neighbours can part by one and art
     -- zoomed far in draws as blocks (Map.lua's AddArt).
     tex:SetSnapToPixelGrid(self.snap)
     tex:SetTexelSnappingBias(self.snap and 1 or 0)
     tex:SetTexCoord(near, far, near, far)
-    tex:SetDrawLayer("BACKGROUND", level - 6)
+    tex:SetDrawLayer("BACKGROUND", city and 7 or level - 6)
+    tex:SetAlpha(1)
     -- Both corners, not a size, so neighbours share their edges exactly.
     local s = self.scale
     tex:ClearAllPoints()
@@ -111,6 +112,64 @@ function Ground:Clear()
         tex:Hide()
         self.free[#self.free + 1] = tex
         self.active[key] = nil
+    end
+end
+
+-- Open cities --------------------------------------------------------------------
+-- A city, or a great tree or mountain with rooms in it, opens while the
+-- pointer is on it and while the character shown is in it, once it is wide
+-- enough on screen. Its textures lie on a ground of their own over the map's,
+-- all of it shown at once and faded in and out together.
+
+local OPEN_WIDTH = 0.2          -- of the view's width: from further off it stays shut
+local OPEN_SECONDS = 0.25
+
+local Cities = {}
+
+-- x1 to y2: the view, in the parent's units, or nil to leave it as it was.
+function Cities:Update(elapsed, x1, y1, x2, y2)
+    local R, ground = ns.Relief, self.ground
+    local s = ground.scale
+    if x1 then self.view = { x1, y1, x2, y2 } end
+    local view = self.view
+    if not view then return end
+    x1, y1, x2, y2 = unpack(view)
+    local parent, over = ground.parent, nil
+    if self.canvas:IsMouseOver() then
+        local cx, cy = GetCursorPosition()
+        local k = parent:GetEffectiveScale()
+        over = R:CityAt((cx / k - parent:GetLeft() - ground.x) / s, (parent:GetTop() - cy / k - ground.y) / s)
+    end
+    local state = self.state
+    local inside = state.headX and R:CityAt((state.headX - ground.x) / s, (state.headY - ground.y) / s)
+    if inside and (state.headX < x1 or state.headX > x2 or state.headY < y1 or state.headY > y2) then inside = nil end
+    local wanted = over or inside
+    if wanted and wanted.w * s < (x2 - x1) * OPEN_WIDTH then wanted = nil end
+
+    -- One at a time: the one shown closes before another opens.
+    if not self.city and wanted then self.city, self.share = wanted, 0 end
+    local city = self.city
+    if not city then return end
+    local share = math.max(0, math.min(1, self.share + (city == wanted and elapsed or -elapsed) / OPEN_SECONDS))
+    if share == 0 and city ~= wanted then
+        ground:Clear()
+        self.city, self.level = nil, nil
+        return
+    end
+    local level = R:CityLevel(city, 1 / ReliefMap.PixelsPerUnit(parent) / s)
+    if level ~= self.level then
+        ground:Clear()
+        self.level = level
+        R:ForTextures(level, city.x, city.y, city.x + city.w, city.y + city.h, function(col, row, ...)
+            local left, top, right, bottom = ...
+            ground:Place(col .. ":" .. row, level, col, row, left, top, right, bottom, city)
+        end, city)
+        self.shown = nil
+    end
+    self.share = share
+    if share ~= self.shown then
+        for _, tex in pairs(ground.active) do tex:SetAlpha(share) end
+        self.shown = share
     end
 end
 
@@ -173,18 +232,25 @@ function ReliefMap:Setup(state, layer)
     mapGround = ReliefMap.CreateGround(layer, scale, 0, top)
     self.perYard = 512 / (1600 / 3) * scale
     for mapID in pairs(R.maps) do
-        state.toContent[mapID] = function(x, y)
-            local px, py = R:ToPicture(mapID, x, y)
+        -- (mode: a path point's, as those of a flight are up in the air)
+        state.toContent[mapID] = function(x, y, mode)
+            local px, py = R:ToPicture(mapID, x, y, mode == "t" and R:FlightHeight(mapID, x, y) or nil)
             return px * scale, top + py * scale
         end
     end
     local content = layer:GetParent()
     CreateLabels(content:GetParent(), content)
+    Cities.state, Cities.canvas = state, content:GetParent()
+    Cities.ground = ReliefMap.CreateGround(layer, scale, 0, top)
+    Cities.ground.sea:Hide()
+    -- (runs only while the map is shown, as the pointer moves without the view moving)
+    labelFrame:SetScript("OnUpdate", function(_, elapsed) Cities:Update(elapsed) end)
     self.on = true
 end
 
 -- As the journey map's view moves: x1, y1 to x2, y2 of its content shows.
 function ReliefMap:Update(x1, y1, x2, y2)
     mapGround:Update(x1, y1, x2, y2, 1 / ReliefMap.PixelsPerUnit(mapGround.parent))
+    Cities:Update(0, x1, y1, x2, y2)
     PlaceLabels(mapGround.parent:GetParent():GetScale())
 end
