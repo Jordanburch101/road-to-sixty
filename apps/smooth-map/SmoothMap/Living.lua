@@ -501,9 +501,11 @@ end
 function Living:Step(elapsed)
     local hour, db = self:Hour(), ns.db
     self.hour = hour
-    local r, g, b, dark = ns.Sky.At(hour)
+    local r, g, b, dark, side = ns.Sky.At(hour)
+    local east, north = ns.Sky.From(hour)
+    side = side * db.slopes
     local deep = db.night
-    local to = { 1 + (r - 1) * deep, 1 + (g - 1) * deep, 1 + (b - 1) * deep, dark, ns.Sky.Dawn(hour) }
+    local to = { 1 + (r - 1) * deep, 1 + (g - 1) * deep, 1 + (b - 1) * deep, dark, ns.Sky.Dawn(hour), side, side * east, side * north }
     local light, lit = self.light, false
     if not light then
         light, lit = to, true
@@ -511,7 +513,7 @@ function Living:Step(elapsed)
     else
         -- After a change of the hour by hand the light goes there little by little, not at once.
         local k = 1 - math.exp(-EASE * elapsed * (db.time == "cycle" and 4 or 1))
-        for i = 1, 5 do
+        for i = 1, 8 do
             if light[i] ~= to[i] then
                 lit = true
                 light[i] = light[i] + (to[i] - light[i]) * k
@@ -523,6 +525,7 @@ function Living:Step(elapsed)
     -- Flames are never quite still.
     local flicker = 0.94 + 0.04 * math.sin(now * 7.1) + 0.02 * math.sin(now * 16.7 + 1)
     local again = ns.Ground:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1))
+    again = ns.Ground:Slant(light[6], light[7], light[8]) or again
     water:Draw(now, light[1], light[2], light[3], lit)
     surf:Draw(now, light[1], light[2], light[3], lit)
     molten:Draw(now)

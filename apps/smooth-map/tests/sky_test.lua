@@ -31,6 +31,14 @@ for i = 0, 2399 do
 end
 check(Sky.Dawn(6.5) == 1 and Sky.Dawn(12) == 0, "mist of a morning")
 
+-- The light from a side, as the website's night.ts has it: how much, and how far from the east and the north.
+for _, row in ipairs({ { 2, 0.55, -0.6048, -0.6452 }, { 6.5, 0.47, 1.0889, -0.3558 }, { 8, 0.24, 2.0238, -0.2381 },
+    { 18.25, 0.4, -2.0238, -0.2381 }, { 20, 0.5, 0.5645, -0.5811 }, { 23, 0.55, 0.3131, -0.6452 } }) do
+    local side = select(5, Sky.At(row[1]))
+    local east, north = Sky.From(row[1])
+    check(math.abs(side - row[2]) < 0.0002 and math.abs(east - row[3]) < 0.0002 and math.abs(north - row[4]) < 0.0002, "the light's side at " .. row[1])
+end
+
 -- The patterns' two sizes: always near the one asked for, one passing into the next.
 for i = 0, 60 do
     local perPixel = 0.3 * 1.09 ^ i

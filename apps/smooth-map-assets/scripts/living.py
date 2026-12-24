@@ -1,6 +1,6 @@
 """What makes the map live, for Smooth Map: water, mist and the night's lights, as textures beside the map's own.
 
-  python scripts/living.py <live folder> [waves] [water] [surf] [lava] [molten] [covers] [mist] [whirl] [night]
+  python scripts/living.py <live folder> [waves] [water] [surf] [lava] [molten] [covers] [mist] [slopes] [whirl] [night]
 
 <live folder> is the website's (apps/web/public/map/relief-live), whose data this is made from. An addon can't have shaders,
 so each part is baked and then moved, blended and masked by the game:
@@ -15,6 +15,7 @@ so each part is baked and then moved, blended and masked by the game:
   covers Living/cover/<city>.blp: the shape of each open city, over its box, so the water round it goes on moving
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
+  slopes Living/slopes/<east, west, north, south, steep>.blp: how much the ground faces each way, over the whole picture
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
   night  Living/night/<level>/<col>_<row>.blp, and Living/night/open/<city>/...: the land as its lamps, fires and lava light it,
@@ -261,6 +262,20 @@ def covers():
             write(LIVING / "cover" / f"{c['name']}.blp", blp.encode_cover(cover(np.asarray(a).astype(np.float32) / 255)))
 
 
+def slopes(folder):
+    """How the ground leans, as the site's light sees it: a picture for each way a slope can face, and one for how steep it
+    is. The addon lets a low light brighten the ones that face it and darken the others."""
+    lean = np.asarray(Image.open(Path(folder) / "slopes.webp").convert("RGB").resize((2048, 1024), Image.LANCZOS)).astype(np.float32)
+    east, north = (lean[..., 0] - 128) / 96, (lean[..., 1] - 128) / 96
+    east, north = np.where(np.abs(east) < 0.02, 0, east), np.where(np.abs(north) < 0.02, 0, north)
+    long = np.sqrt(1 + east ** 2 + north ** 2)
+    size = 0
+    # (ground that rises to the east faces west)
+    for name, v in (("west", east / long), ("east", -east / long), ("south", north / long), ("north", -north / long), ("steep", 1 - 1 / long)):
+        size += write(LIVING / "slopes" / f"{name}.blp", blp.encode_cover(cover(np.clip(v, 0, 1), (0, 0, 0))))
+    print(f"slopes: {size / 1e6:.1f} MB")
+
+
 AIR = 80 / 3                       # game tiles
 
 
@@ -374,6 +389,18 @@ def shine_piece(folder, x0, y0, n, k):
     return m[..., :1] * np.float32([2.6, 1, 0.34]) + m[..., 1:2] * np.float32([0.5, 1.7, 0.3]) + m[..., 2:] * np.float32([0.4, 1.5, 0.4])
 
 
+@lru_cache(1)
+def snow(folder):
+    return Image.open(Path(folder) / "mists.webp").convert("RGBA").getchannel("A")
+
+
+def snow_piece(folder, x0, y0, n, k):
+    """How much of a lamp's light the ground shows (16 px a game tile): less on snow, which gives back most of it."""
+    s = 32 / k
+    part = snow(folder).transform((n, n), Image.AFFINE, (1 / s, 0, x0 / s, 0, 1 / s, y0 / s), Image.BILINEAR)
+    return np.asarray(part).astype(np.float32)[..., None] / 255
+
+
 def lit(folder, lights, level, col, row, ground):
     """The ground's own colour under the light that falls on it, and the flames, to add to it by night."""
     k = 2.0 ** (8 - level)
@@ -398,7 +425,7 @@ def lit(folder, lights, level, col, row, ground):
                 on[t:b, l:rr] = 1 - (1 - np.minimum(on[t:b, l:rr], 1)) * (1 - add)
             else:
                 on[t:b, l:rr] += colour * (d * d * 0.22 + d ** 6 * 0.45) / grown ** 0.62
-    light = np.minimum(light * 2.6, 1 - SKY * 0.7)
+    light = np.minimum(light * 2.6 * snow_piece(folder, x0, y0, SIZE, k), 1 - SKY * 0.7)
     return np.clip(ground.astype(np.float32) * light + np.minimum(flames, 0.9) * 255, 0, 255)
 
 
@@ -501,9 +528,9 @@ def table():
 
 if __name__ == "__main__":
     slow_down()
-    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "surf", "lava", "molten", "covers", "mist", "whirl", "night"]
+    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "surf", "lava", "molten", "covers", "mist", "slopes", "whirl", "night"]
     for step in steps:
         started = time.time()
-        {"waves": waves, "water": lambda: water(source), "surf": lambda: surf(source), "lava": lambda: lava(source), "molten": lambda: molten(source), "covers": covers, "mist": lambda: mist(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
+        {"waves": waves, "water": lambda: water(source), "surf": lambda: surf(source), "lava": lambda: lava(source), "molten": lambda: molten(source), "covers": covers, "mist": lambda: mist(source), "slopes": lambda: slopes(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
         print(f"  {step}: {time.time() - started:.0f} s", flush=True)
     table()

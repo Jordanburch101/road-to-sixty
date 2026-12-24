@@ -11,6 +11,8 @@ local _, ns = ...
 --   hour       0 to 24
 --   water, mist, clouds, lights, whirl (the Maelstrom)    how strong each
 --              is, 0 (off) to 1
+--   slopes     how much the low sun and the moon light the slopes that face
+--              them, 0 to 1
 --   night      how dark the night is, 0 to 1
 --   names      zones' names shown
 --   look       LOOK: which looks those strengths were chosen for
@@ -18,7 +20,7 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, names = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

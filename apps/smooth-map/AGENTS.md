@@ -14,7 +14,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
-| Ground.lua | the land's textures, its lights by night, the open city |
+| Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night, the open city |
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
@@ -40,8 +40,12 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   map's (ours are at the bottom), and its routes don't light up when hovered.
 - An addon has no shaders. What moves is a baked picture slid, turned or
   swapped under a mask (`living.py` in the assets makes them). Not possible:
-  the low sun or the moon lighting slopes from one side, waves that bend
-  what is under them.
+  waves that bend what is under them.
+- Light, mist and clouds are the website's too (`packages/map`'s `night.ts`
+  and `mists.ts`): the same table of hours, the same formulas, full strength
+  on a slider being its look. A low light brightens slopes by adding the land
+  to itself under a mask of where it faces, and darkens them with black under
+  another.
 - Set nothing every frame that hasn't changed: water changes its picture
   some 16 times a second, and its place only when the view moves.
 - Everything lies on one frame in picture units; a pan or zoom moves and

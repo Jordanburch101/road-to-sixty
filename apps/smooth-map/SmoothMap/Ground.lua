@@ -79,9 +79,64 @@ function Ground:Create(land, city)
         self.cover = city:CreateMaskTexture()
         self.city.mask, self.cityLights.mask = self.cover, self.cover
     end
+    self:CreateSlopes(land)
     self.sea = land:CreateTexture(nil, "BACKGROUND", nil, -8)
     self.sea:SetTexture(ns.Relief:SeaFile())
     self.dark = 0
+end
+
+-- Slopes ------------------------------------------------------------------------
+-- A low sun and the moon light the slopes that face them, and leave the
+-- others darker. Those are masks over the whole picture (living.py's slopes):
+-- on the dark side they are laid on it as black, and on the bright side the
+-- land is added to itself under them, so it keeps its own colour.
+
+local FACING = 0.4
+local SLOPES = LIVING .. "slopes\\"
+local function OverAll(region, parent)
+    region:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    region:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", ns.Relief.width, -ns.Relief.height)
+end
+
+function Ground:CreateSlopes(land)
+    self.shine, self.shade = {}, {}
+    for i, way in ipairs({ "east", "west", "south" }) do
+        local mask = land:CreateMaskTexture()
+        mask:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        OverAll(mask, land)
+        local pool = Ground.CreatePool(land, "BORDER", "ADD")
+        pool.mask, pool.alpha = mask, 0
+        self.shine[i] = pool
+    end
+    for i, way in ipairs({ "west", "east", "north", "steep" }) do
+        local tex = land:CreateTexture(nil, "BORDER", nil, 5)
+        tex:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+        OverAll(tex, land)
+        tex:Hide()
+        self.shade[i] = tex
+    end
+    self.slant = { 0, 0, 0 }
+end
+
+-- How much each picture shows: side is the share of the light that comes from
+-- one side, east and north how much of that is from there. True when the view
+-- has to be drawn again.
+function Ground:Slant(side, east, north)
+    local slant = self.slant
+    if slant[1] == side and slant[2] == east and slant[3] == north then return false end
+    slant[1], slant[2], slant[3] = side, east, north
+    local again = false
+    for i, much in ipairs({ math.max(0, east), math.max(0, -east), math.max(0, -north) }) do
+        local pool = self.shine[i]
+        much = much > 0.03 and math.min(1, much) or 0
+        again = again or (much > 0) ~= (pool.alpha > 0)
+        pool:Fade(much)
+    end
+    for i, much in ipairs({ math.max(0, east), math.max(0, -east), math.max(0, -north), side }) do
+        self.shade[i]:SetShown(much > 0.004)
+        self.shade[i]:SetAlpha(math.min(1, much))
+    end
+    return again
 end
 
 -- The night level that goes with a level of the land: the nearest there is.
@@ -120,6 +175,20 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     Want(best)
     self.land:Keep(wanted)
     self.count, self.level = count, best
+    for _, pool in ipairs(self.shine) do
+        if pool.alpha > 0 then
+            R:ForTextures(best, x1, y1, x2, y2, function(col, row, ...)
+                local key = best .. ":" .. col .. ":" .. row
+                if not pool.active[key] then
+                    local file, near, far = R:File(best, col, row)
+                    pool:Place(key, file, near, far, 0, ...)
+                end
+            end)
+            pool:Keep(wanted)
+        else
+            pool:Keep()
+        end
+    end
 
     -- The lights are drawn only by night, one level at a time as they add up.
     local lit, level = {}, self.dark > 0 and living and NightLevel(living.night, best)
@@ -140,6 +209,12 @@ end
 function Ground:Light(r, g, b, dark)
     self.land:Tint(r, g, b)
     self.city:Tint(r, g, b)
+    -- (the light of a side never makes a colour brighter than by day: at dawn there is no more red to give, so those slopes
+    -- turn cooler. FACING is how much a slope that faces the light does so, more or less.)
+    for _, pool in ipairs(self.shine) do
+        local room = math.max(0.05, pool.alpha) * FACING
+        pool:Tint(math.min(r, (1 - r) / room), math.min(g, (1 - g) / room), math.min(b, (1 - b) / room))
+    end
     self.sea:SetVertexColor(r, g, b)
     local began = (self.dark > 0) ~= (dark > 0)
     self.dark = dark
