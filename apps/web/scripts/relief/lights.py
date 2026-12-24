@@ -105,6 +105,11 @@ def continent(job):
     return out, built
 
 
+# cities whose streets are lit by lamps alone, brighter than the lamps are elsewhere: how much further each reaches, and how
+# much stronger it is (Jordan's wish: only Stormwind's Dwarven District, with its braziers, looked lived in).
+STREETS = {"stormwind": (1.6, 2.0)}
+
+
 def roofed(lists, lean, cities, buried):
     """The lamps a building hides from the map, by continent: {lamp: (where its light comes out and how much, or None, the
     close-up that opens its room and how far down it must come to be in it, or None)}. Those buried are not asked about."""
@@ -252,6 +257,16 @@ def gathered(export, table, lean, continents, cities, folder):
     return out
 
 
+def brighter(out, cities):
+    for c in cities:
+        if c["name"] not in STREETS: continue
+        far, strong = STREETS[c["name"]]
+        for kind in ("lamp", "moon", "torch"):
+            for q in out.get(kind, []):
+                if c["x"] < q[0] * 512 < c["x"] + c["w"] and c["y"] < q[1] * 512 < c["y"] + c["h"]:
+                    q[2] = round(max(q[2], min(q[2] * far, 22)), 1); q[3] = round(max(q[3], min(q[3] * strong, 1.1)), 2)
+
+
 def heights(path, lean):
     from PIL import Image
     a = np.asarray(Image.open(path)).astype(np.float32); return (a[..., 0] * 256 + a[..., 1]) / lean["fine"] - lean["low"]
@@ -261,5 +276,5 @@ if __name__ == "__main__":
     w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities.json"
     slopes(up, w["lean"], to.parent / "slopes.webp")
     cities_ = json.loads(there.read_text()) if there.exists() else ()
-    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); all_["gone"] = covered(all_, to.parent, cities_)
+    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); brighter(all_, cities_); all_["gone"] = covered(all_, to.parent, cities_)
     print("gone with the ground:", {k: len(v) for k, v in all_["gone"].items()}); to.write_text(json.dumps(all_, separators=(",", ":")))
