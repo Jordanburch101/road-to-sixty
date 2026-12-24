@@ -749,10 +749,24 @@ if S.get("wowexport"):
                            if not g_.get("flags", 0) & 0x2000 and g_.get("groupName")
                            # (CITY["also"]: outdoor groups that belong all the same, as the Undercity's sewers do)
                            and not any(k in g_["groupName"].lower() for k in CITY.get("also", []))]
-                gone = [o for o in made_ if o.type == "MESH" and any(re.search(r"(^|_)" + re.escape(p) + r"\d*(\.\d+)?$", o.name.lower()) for p in outdoor)]
+                # (a piece is of the longest group name it starts with: Gnomeregan's outdoor "entrance" is not its hall, "entrance01")
+                all_ = sorted({g_["groupName"].lower() for g_ in meta_.get("groups", []) if g_.get("groupName")}, key=len, reverse=True)
+                def group_of(nm): return next((g_ for g_ in all_ if re.search(r"(^|_)" + re.escape(g_) + r"\d*(\.\d+)?$", nm)), "")
+                gone = [o for o in made_ if o.type == "MESH" and group_of(o.name.lower()) in outdoor]
                 for o in gone: bpy.data.objects.remove(o, do_unlink=True)
                 made_ = [o for o in made_ if o not in gone]
                 print("city cut away:", len(gone), "outdoor pieces left out of", os.path.basename(path), outdoor[:8])
+            if CITY.get("past") and os.path.basename(path).lower() == CITY["model"].lower():
+                # what the game sets out of reach past a portal, for a backdrop: every face that goes over all the lines
+                # (each x, y, how far, in the model's yards)
+                import bmesh
+                lines_ = CITY["past"]
+                for o in [o for o in made_ if o.type == "MESH"]:
+                    bm = bmesh.new(); bm.from_mesh(o.data); at_ = [o.matrix_world @ v.co for v in bm.verts]
+                    over = [f for f in bm.faces if any(all(at_[v.index].x * a_ + at_[v.index].y * b_ > c_ for a_, b_, c_ in lines_) for v in f.verts)]
+                    if over: bmesh.ops.delete(bm, geom=over, context="FACES"); bm.to_mesh(o.data)
+                    bm.free()
+                for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
             if only:
                 # just these groups of the model (a tower's finished top, without the tower under it)
                 gone = [o for o in made_ if o.type == "MESH" and not any(re.search(r"(^|_)" + p + r"(\.\d+)?$", o.name.lower()) for p in only)]

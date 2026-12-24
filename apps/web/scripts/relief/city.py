@@ -59,7 +59,7 @@ def run(cmd, env):
     r = subprocess.run(cmd, cwd=HERE, env=env, capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(f"{Path(cmd[1]).name} failed:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
-    return r.stdout
+    return r.stdout + (r.stderr if "Traceback" in r.stderr else "")           # (Blender ends without an error of its own when its script fails)
 
 
 def locate(c):
@@ -304,9 +304,9 @@ def render(c):
             if halo: on = glowing(on, px, halo)
             at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
             ca = Image.new("L", rgb.size, 0); ca.paste(ci.getchannel("A"), at)
-            if c.get("clip"):               # ("edge": only its edge)
+            if c.get("clip"):               # ("edge": only its edge; "line": the same, with nothing standing north of it)
                 # what runs on past the pit's walls is under the ground there (the Undercity's sewer lay over the hill)
-                if c["clip"] != "edge":
+                if c["clip"] not in ("edge", "line"):
                     r_ = 2 * int(16 * px / 1024) + 1
                     pit = Image.fromarray(alpha).point(lambda q: 255 if q > 128 else 0).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.GaussianBlur(px / 1024))
                     ca = Image.fromarray(np.minimum(np.asarray(ca), np.asarray(pit)))
@@ -320,11 +320,11 @@ def render(c):
                     if (grown == here).all(): break
                     here = grown
                 even = Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(17 * px / 1024))
-                even = np.clip((np.asarray(even).astype(np.float32) / 255 - 0.46) / 0.08, 0, 1)
+                even = np.clip((np.asarray(even).astype(np.float32) / 255 - (0.66 if c["clip"] == "line" else 0.46)) / 0.08, 0, 1)      # (a line is drawn inside the steps of the rock's own cells)
                 even = (np.asarray(Image.fromarray((even * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5 * px / 1024)))).astype(np.uint8)
                 # (north of the city stand the ruins, taken off tower by tower: there by their own outlines, or their tops were left behind)
                 north = ca.getbbox()[1]; own = np.where(np.asarray(Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.NEAREST).filter(ImageFilter.MaxFilter(2 * k_ + 1))) > 0, alpha, 0)
-                alpha = np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
+                alpha = even if c["clip"] == "line" else np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
             shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
             warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them
             warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)

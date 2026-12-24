@@ -72,6 +72,11 @@ HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2
 # the lake gone where they lay over it and standing round the edge
 PIT = [dict(groups=r".", without=r"ffroute|sewerent", way=True, below=-20.0, plane=-108.0, ground=True, slice=8, rise=5.0, bare=True, rock_all=True, rock_size=66.0, cap=(0.2, 0.18, 0.16),
             rock=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/rock/jlo_udercity_rock.png").as_posix())]
+# Gnomeregan's way in, under the snow west of Dun Morogh: a pit as the Undercity's, down to the halls before the instance. The
+# lift's own hall, over it all at the mountain's foot, stays as it is
+GNOMES = [dict(groups=r".", below=-80.0, plane=-135.0, ground=True, slice=8, rise=5.0, bare=True, rock_all=True, rock_size=66.0, cap=(0.2, 0.18, 0.16),
+               rock=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/rock/jlo_udercity_rock.png").as_posix())]
+PORTAL = [(1, -1, 439), (1, 0, 330)]       # what the game sets out past its portal, for a backdrop: over both lines (x, y, how far), left out
 CITIES = [
     # torchlit (Jordan's pick of three): its lanterns up and the even light down. It is not on the map by itself: ironhill, which
     # must be drawn after it, sets it into its mountain
@@ -85,6 +90,10 @@ CITIES = [
     dict(name="underpit", continent=0, model="20736_set0.obj", rect=(30.2, 28.0, 2.2, 2.1), height=62, north=0.25, high=500, px=2048, open=PIT, set_in="undercity",
          clip="edge", halo=(0.22, 0.5, 0.06),         # (its glow at half: down in the pit it lit everything green)
          wet=False, look=dict(roof_shade=0), render=dict(holes=0)),
+    dict(name="gnomeregan", continent=0, model="kz_gnomeragon_set0.obj", cut=True, part=True,      # (set into its pit, as the Undercity is)
+         look=dict(level=261.0, past=PORTAL, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="gnomepit", continent=0, model="kz_gnomeragon_set0.obj", rect=(30.0, 40.8, 1.35, 1.35), height=395, north=0.3, high=500, px=2048, open=GNOMES, set_in="gnomeregan",
+         clip="line", wet=False, look=dict(roof_shade=0, past=PORTAL), render=dict(holes=0)),
     dict(name="stormwind", continent=0, model="21138_set0.obj", rect=(29.2, 46.8, 2.55, 2.35), height=102,     # harbour to gate
          open=[KEEP, STREETS], px=2048, wet=False, look=dict(roof_shade=0),      # (so many roofs off: their shade would lie on every street)
          variants=dict(plain=[], keep=[KEEP], all=[KEEP, MAGES, SHOPS])),
