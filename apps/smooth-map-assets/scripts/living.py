@@ -1,6 +1,6 @@
 """What makes the map live, for Smooth Map: water, mist and the night's lights, as textures beside the map's own.
 
-  python scripts/living.py <live folder> [waves] [water] [surf] [lava] [molten] [covers] [mist] [slopes] [fleet] [whirl] [night]
+  python scripts/living.py <live folder> [waves] [water] [surf] [lava] [molten] [cells] [covers] [mist] [slopes] [fleet] [whirl] [night]
 
 <live folder> is the website's (apps/web/public/map/relief-live), whose data this is made from. An addon can't have shaders,
 so each part is baked and then moved, blended and masked by the game:
@@ -12,6 +12,7 @@ so each part is baked and then moved, blended and masked by the game:
          eight moments of it side by side
   lava   Living/<lava, fel>/6/<col>_<row>.blp: where those lie, on level 6's grid
   molten Living/molten/<lava, fel><1, 2>.blp: what lies there, the game's own, two sheets of each to lay on each other
+  cells  no pictures: in which parts of each square of the water's and the lava's there is any, for the table
   covers Living/cover/<city>.blp: the shape of each open city, over its box, so the water round it goes on moving
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
@@ -151,6 +152,29 @@ def water(folder):
     print(f"water: {total / 1e6:.1f} MB")
 
 
+# Where in each square of a mask there is something: CELLS of them each way. The addon draws its waves and lava only there.
+CELLS = 8
+
+
+def cells_one(job):
+    folder, what, level, col, row = job
+    a = water_piece(folder, level, col * INNER - GUTTER, row * INNER - GUTTER, SIZE) if what == "water" else lava_piece(folder, {"lava": [3], "fel": [4, 5]}[what], col, row)
+    at = [round(GUTTER + INNER * k / CELLS) for k in range(CELLS + 1)]
+    return what, level, col, row, "".join("#" if a[max(0, t - 2):b + 2, max(0, l - 2):r + 2].max() > 0.012 else "." for t, b in zip(at, at[1:]) for l, r in zip(at, at[1:]))
+
+
+def cells(folder):
+    read = lambda name: json.loads((BUILD / f"{name}.json").read_text())
+    jobs = [(folder, "water", int(level), col, int(row)) for level, rows in read("water").items() for row, text in rows.items() for col, one in enumerate(text) if one == "#"]
+    jobs += [(folder, name, 6, col, int(row)) for name, rows in read("lava").items() for row, cols in rows.items() for col in cols]
+    out = {}
+    with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:
+        for what, level, col, row, text in pool.map(cells_one, jobs, chunksize=4):
+            out.setdefault(what, {})[f"{level}_{col}_{row}"] = text
+    save("cells", out)
+    print("cells:", {k: round(sum(t.count("#") for t in v.values()) / 64 / len(v), 2) for k, v in out.items()})
+
+
 # The surf's levels, how far apart its fronts are there in yards, and picture units a screen pixel covers at most.
 SURF = {6: (36, 1.8), 5: (72, 4), 4: (144, 11)}
 
@@ -207,8 +231,7 @@ def surf(folder):
     print(f"surf: {files} files, {total / 1e6:.1f} MB")
 
 
-def lava_one(job):
-    folder, name, kinds, col, row = job
+def lava_piece(folder, kinds, col, row):
     x0, y0, a = col * INNER - GUTTER, row * INNER - GUTTER, np.zeros((SIZE, SIZE), np.float32)
     for ty in range(y0 // 256, (y0 + SIZE - 1) // 256 + 1):
         for tx in range(x0 // 256, (x0 + SIZE - 1) // 256 + 1):
@@ -220,6 +243,12 @@ def lava_one(job):
             ax, ay = tx * 256 - x0, ty * 256 - y0
             l, t, r, b = max(ax, 0), max(ay, 0), min(ax + 256, SIZE), min(ay + 256, SIZE)
             a[t:b, l:r] = much[t - ay:b - ay, l - ax:r - ax]
+    return a
+
+
+def lava_one(job):
+    folder, name, kinds, col, row = job
+    a = lava_piece(folder, kinds, col, row)
     if a.max() < 0.2:
         return name, col, row, 0
     a = np.asarray(Image.fromarray((a * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1))).astype(np.float32) / 255
@@ -283,18 +312,33 @@ AIR = 80 / 3                       # game tiles
 
 # Mist -----------------------------------------------------------------------------------------------------------------
 
+def mist_lies(folder):
+    """How thick each kind of mist lies, over the whole picture: 2048 pixels by 1024."""
+    lies = np.asarray(Image.open(Path(folder) / "mists.webp").convert("RGB").resize((2048, 1024), Image.BICUBIC)).astype(np.float32) / 255
+    k = np.minimum(lies[..., 0], 0.82)
+    thick = np.clip((k - 0.3) / 0.5, 0, 1)
+    there = (0.25 + 0.75 * k) * smooth(0.05, 0.22, lies[..., 0])
+    return {name: np.where(image < 0.01, 0, image) for name, image in (("thick", there * thick), ("thin", there * (1 - thick)), ("ash", lies[..., 1]), ("haze", lies[..., 2]))}
+
+
+def mist_squares(folder):
+    """The game tiles each kind lies on, so that the addon draws none of it where there is none to see: {kind: {row: {col}}}."""
+    out = {}
+    for name, image in mist_lies(folder).items():
+        h, w = image.shape
+        out[name] = {row: cols for row in range(math.ceil(HEIGHT / 512)) if (cols := {col for col in range(math.ceil(WIDTH / 512))
+                     if image[max(0, int(row * 512 / HEIGHT * h) - 2):int((row + 1) * 512 / HEIGHT * h) + 3, max(0, int(col * 512 / WIDTH * w) - 2):int((col + 1) * 512 / WIDTH * w) + 3].max(initial=0) > (0.045 if name in ("ash", "haze") else 0.02)})}
+    return out
+
+
 def mist(folder):
     """The website's (packages/map's mists.ts), whose cover goes by its billows and by how thick it lies. A mask can only
     multiply, so there are two sheets, as it is where it lies thick and where thin, and a mask for each that passes from the
     one to the other; and both again without the wisps, for far off. Its billows here repeat every AIR tiles."""
     shutil.rmtree(LIVING / "mist", ignore_errors=True)
-    lies = np.asarray(Image.open(Path(folder) / "mists.webp").convert("RGB").resize((2048, 1024), Image.BICUBIC)).astype(np.float32) / 255
-    k = np.minimum(lies[..., 0], 0.82)
-    thick = np.clip((k - 0.3) / 0.5, 0, 1)
-    there = (0.25 + 0.75 * k) * smooth(0.05, 0.22, lies[..., 0])
     size = 0
-    for name, image in (("thick", there * thick), ("thin", there * (1 - thick)), ("ash", lies[..., 1]), ("haze", lies[..., 2])):
-        size += write(LIVING / "mist" / f"{name}.blp", blp.encode_cover(cover(np.where(image < 0.01, 0, image))))
+    for name, image in mist_lies(folder).items():
+        size += write(LIVING / "mist" / f"{name}.blp", blp.encode_cover(cover(image)))
     drift = np.asarray(Image.open(Path(folder) / "drift.webp").convert("RGB")).astype(np.float32)[..., 0] / 255
     n = 1024
     y, x = np.mgrid[0:n, 0:n] / n
@@ -565,6 +609,17 @@ def table():
     lines += ["    },", "    whirl = { "+ ", ".join(f"{shot} = {{ {w * k / 2:g}, {h * k / 2:g} }}" for shot, (w, h, k, _) in SHOTS.items()) + " },"]
     for name, rows in read("lava").items():
         lines += [f"    {name} = {{"] + grids({6: rows}, "        ") + ["    },"]
+    # Where in its squares there is water or lava: 8 by 8 parts of each, north row first
+    lines += ["    cells = {"]
+    for what, squares in read("cells").items():
+        lines += [f"        {what} = {{"] + [f'            ["{at}"] = "{text}",' for at, text in squares.items()] + ["        },"]
+    lines += ["    },"]
+    # Where each kind of mist lies, by game tiles (512 picture units)
+    lines += ["    air = {"]
+    for name, rows in mist_squares(sys.argv[1]).items():
+        first = min(min(cols) for cols in rows.values())
+        lines += [f"        {name} = {{ col = {first}, rows = {{"] + [f'            [{row}] = "{"".join("#" if n in cols else "." for n in range(first, max(cols) + 1))}",' for row, cols in rows.items()] + ["        } },"]
+    lines += ["    },"]
     lights = read("night")
     lines += ["    night = {"] + grids(lights.get("", {}), "        ") + ["    },", "    open = {"]
     for city, levels in lights.items():
@@ -580,9 +635,9 @@ def table():
 
 if __name__ == "__main__":
     slow_down()
-    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "surf", "lava", "molten", "covers", "mist", "slopes", "fleet", "whirl", "night"]
+    source, steps = sys.argv[1], sys.argv[2:] or ["waves", "water", "surf", "lava", "molten", "cells", "covers", "mist", "slopes", "fleet", "whirl", "night"]
     for step in steps:
         started = time.time()
-        {"waves": waves, "water": lambda: water(source), "surf": lambda: surf(source), "lava": lambda: lava(source), "molten": lambda: molten(source), "covers": covers, "mist": lambda: mist(source), "slopes": lambda: slopes(source), "fleet": lambda: fleet(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
+        {"waves": waves, "water": lambda: water(source), "surf": lambda: surf(source), "lava": lambda: lava(source), "molten": lambda: molten(source), "cells": lambda: cells(source), "covers": covers, "mist": lambda: mist(source), "slopes": lambda: slopes(source), "fleet": lambda: fleet(source), "whirl": lambda: whirl(source), "night": lambda: night(source)}[step]()
         print(f"  {step}: {time.time() - started:.0f} s", flush=True)
     table()

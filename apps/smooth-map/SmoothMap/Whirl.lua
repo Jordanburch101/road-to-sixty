@@ -102,8 +102,11 @@ function Whirl:Draw(now, _, r, g, b)
                 film[1]:SetAlpha(film.much)
             end
             film[2]:SetAlpha(film.much * part)
-            film[1]:SetVertexColor(r, g, b)
-            film[2]:SetVertexColor(r, g, b)
+            if film.r ~= r or film.g ~= g or film.b ~= b then
+                film.r, film.g, film.b = r, g, b
+                film[1]:SetVertexColor(r, g, b)
+                film[2]:SetVertexColor(r, g, b)
+            end
         end
     end
     Lightning(self.parent, now, ns.db.whirl)

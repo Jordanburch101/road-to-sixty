@@ -409,7 +409,7 @@ function Markers:Create(worldMap, viewport, picture)
     area = CreateFrame("Frame", nil, content)
     lines = CreateFrame("Frame", nil, viewport)
     lines:SetAllPoints()
-    lines:SetFrameLevel(viewport:GetFrameLevel() + 12)
+    lines:SetFrameLevel(viewport:GetFrameLevel() + 22)
     hooksecurefunc(map, "ApplyPinPosition", function(_, pin, x, y, inset)
         if not on or inset then return end
         Look()

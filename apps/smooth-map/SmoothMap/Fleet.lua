@@ -118,6 +118,7 @@ local function Read(path, kind)
     r.round = r.long / SPEED + STOP * #r.stops
     r.first = (path * 37) % r.round         -- (not all from their piers at once)
     r.turns = Headings(r)
+    r.left, r.top, r.right, r.bottom = math.min(unpack(r.x)), math.min(unpack(r.y)), math.max(unpack(r.x)), math.max(unpack(r.y))
     return r
 end
 
@@ -416,11 +417,21 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         for i = #CELLS, 1, -1 do
             if CELLS[i] >= r.size / perPixel * 0.9 then r.cell = CELLS[i] end
         end
-        if not show then r.ship:Hide() end
+        -- (one whose whole course is out of sight needs no looking for)
+        local room = r.size
+        r.near = show and r.right > x1 - room and r.left < x2 + room and r.bottom > y1 - room and r.top < y2 + room
+        r.sleeps = 0
+        if not r.near and r.ship.seen then
+            r.ship.seen = false
+            r.ship:Hide()
+        end
     end
     for _, p in ipairs(places) do
         local seen = show and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
-        p.button:SetShown(seen)
+        if p.seen ~= seen then
+            p.seen = seen
+            p.button:SetShown(seen)
+        end
         if seen then p.button:SetPoint("CENTER", docks, "TOPLEFT", ToCanvas(p.x, p.y)) end
     end
 end
@@ -432,35 +443,48 @@ function Fleet:Draw(now, elapsed, r, g, b)
     if waiting[1] then Make() end
     if not (self.shown and view) then return end
     for i, route in ipairs(routes) do
-        local far, at = Whereabouts(route, self.now)
-        local x, y, turn = Along(route, far)
-        local ship, room = route.ship, route.size
-        local right, down = Middle(route.kind, turn, room)
-        x, y = x + right, y + down
-        local seen = x > view[1] - room and x < view[3] + room and y > view[2] - room and y < view[4] + room
+        if route.near and now >= route.sleeps then self:Sail(i, route, now, elapsed, r, g, b) end
+    end
+end
+
+-- One of them, whose course comes through the view.
+function Fleet:Sail(i, route, now, elapsed, r, g, b)
+    local far, at = Whereabouts(route, self.now)
+    local x, y, turn = Along(route, far)
+    local ship, room = route.ship, route.size
+    local right, down = Middle(route.kind, turn, room)
+    x, y = x + right, y + down
+    local seen = x > view[1] - room and x < view[3] + room and y > view[2] - room and y < view[4] + room
+    if ship.seen ~= seen then
+        ship.seen = seen
         ship:SetShown(seen)
-        if seen then
-            -- (a zeppelin hangs in the wind, a boat rides the swell a little)
-            y = y + room * (ship.shadow and 0.02 or 0.004) * math.sin(now * 1.1 + i)
-            ship:SetPoint("CENTER", ship:GetParent(), "TOPLEFT", x, -y)
-            if ship.size ~= room then
-                ship.size = room
-                ship:SetSize(room * 0.6, room * 0.4)
-                ship.art:SetSize(room, room)
-                ship.next:SetSize(room, room)
-                if ship.shadow then
-                    ship.shadow:SetSize(room * 0.8, room * 0.8)
-                    ship.shadow:SetPoint("CENTER", room * 0.22, -room * 0.42)
-                end
+    end
+    -- (one out of sight is looked for again before it can have come into it)
+    if not seen then route.sleeps = now + 0.5 end
+    if seen then
+        -- (a zeppelin hangs in the wind, a boat rides the swell a little)
+        y = y + room * (ship.shadow and 0.02 or 0.004) * math.sin(now * 1.1 + i)
+        ship:SetPoint("CENTER", ship:GetParent(), "TOPLEFT", x, -y)
+        if ship.size ~= room then
+            ship.size = room
+            ship:SetSize(room * 0.6, room * 0.4)
+            ship.art:SetSize(room, room)
+            ship.next:SetSize(room, room)
+            if ship.shadow then
+                ship.shadow:SetSize(room * 0.8, room * 0.8)
+                ship.shadow:SetPoint("CENTER", room * 0.22, -room * 0.42)
             end
-            Show(ship, route, far, turn, now)
+        end
+        Show(ship, route, far, turn, now)
+        if ship.r ~= r or ship.g ~= g or ship.b ~= b then
+            ship.r, ship.g, ship.b = r, g, b
             ship.art:SetVertexColor(r, g, b)
             ship.next:SetVertexColor(r, g, b)
-            if ship.wakes then
-                -- (it comes as the boat gets under way, and dies down at the pier)
-                ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-0.7 * math.min(elapsed, 1)))
-                Wake(ship, now + i, turn, room / WIDE[route.kind], right, down, r, g, b)
-            end
+        end
+        if ship.wakes then
+            -- (it comes as the boat gets under way, and dies down at the pier)
+            ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-0.7 * math.min(elapsed, 1)))
+            Wake(ship, now + i, turn, room / WIDE[route.kind], right, down, r, g, b)
         end
     end
 end

@@ -1,4 +1,4 @@
--- seconds: 30
+-- seconds: 40
 -- Smooth Map (with --addon for it and for Smooth Map Assets): the hour set by hand, the lights by night only, the water, an
 -- open city, the settings, and a day passing. The picture is of the Burning Steppes by night.
 return function(Drive, World)
@@ -39,6 +39,7 @@ return function(Drive, World)
     World.Stand(0, -7900, -1600, 0.6)
     Drive.Slash("/sm time 23")
     Drive.Click(Drive.Find("Find me"))
+    Drive.Wait(3)               -- (the wheel would hold it up on its way)
     Drive.Move(frame, 0.5, 0.5)
     Drive.Wheel(-1)
     Drive.Wait(4)

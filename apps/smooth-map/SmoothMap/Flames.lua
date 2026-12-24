@@ -5,7 +5,7 @@ local _, ns = ...
 -- enough to make them out; from further off the lights are in the night's own
 -- pictures (Ground.lua), which these add their unrest to.
 
-local Flames = {}
+local Flames = { asked = {} }
 ns.Flames = Flames
 
 local GLOW = "Interface\\AddOns\\SmoothMapAssets\\Living\\whirl\\flash"     -- a soft round light
@@ -14,6 +14,8 @@ local NEAR = 1.6                -- picture units a screen pixel covers: none fro
 local MOST, MOST_SMOKE = 140, 26        -- flames and chimneys at once
 local AT_ONCE = 12              -- flames made in one frame, and a quarter as many chimneys
 local PUFFS = 6                 -- to a chimney
+local FLICKERS, SMOKES = 30, 20 -- how often a second each flame, and each chimney's smoke, is set anew: some of them in each frame
+local MARGIN = 96               -- picture units past the view that are looked through too, so that a pan need not do it each frame
 local YARD = 512 / (1600 / 3)
 
 local parent
@@ -63,13 +65,17 @@ function Flames:Update(x1, y1, x2, y2, perPixel)
     local living = SmoothMapAssets.living
     local near = living and living.flames and perPixel <= NEAR
     self.much = near and math.min(1, (NEAR - perPixel) / (NEAR * 0.4)) or 0
+    local same = ns.Ground.Same(self.asked, near and (self.dark and 2 or 1) or 0, MARGIN, x1, y1, x2, y2)
+    if same and not self.short then return end
+    self.short = nil
+    x1, y1, x2, y2 = x1 - MARGIN, y1 - MARGIN, x2 + MARGIN, y2 + MARGIN
     local n, made = 0, 0
     if near and self.dark then
         InView("flames", x1, y1, x2, y2, function(v)
             if n >= MOST then return end
             local f = flames[n + 1]
             if not f and made >= AT_ONCE then
-                self.again = true           -- (the rest with the next frame)
+                self.again, self.short = true, true         -- (the rest with the next frame)
                 return
             end
             n = n + 1
@@ -86,8 +92,9 @@ function Flames:Update(x1, y1, x2, y2, perPixel)
                 f[1]:SetSize(size, size)
                 f[1]:ClearAllPoints()
                 f[1]:SetPoint("CENTER", parent, "TOPLEFT", v[1], -v[2])
+                f[1]:SetAlpha(0)            -- (until its turn)
             end
-            f[1]:Show()
+            if n > flames.n then f[1]:Show() end
         end)
     end
     for i = n + 1, flames.n do flames[i][1]:Hide() end
@@ -98,7 +105,7 @@ function Flames:Update(x1, y1, x2, y2, perPixel)
             if n >= MOST_SMOKE then return end
             local c = chimneys[n + 1]
             if not c and made >= AT_ONCE then
-                self.again = true
+                self.again, self.short = true, true
                 return
             end
             n = n + 1
@@ -108,9 +115,14 @@ function Flames:Update(x1, y1, x2, y2, perPixel)
                 for i = 1, PUFFS do c[i] = Texture(PUFF, "BLEND") end
                 chimneys[n] = c
             end
+            if c.x ~= v[1] or c.y ~= v[2] then
+                for i = 1, PUFFS do c[i]:SetAlpha(0) end
+            end
             c.x, c.y = v[1], v[2]
             c.seed = (v[1] * 0.137 + v[2] * 0.731) % 1
-            for i = 1, PUFFS do c[i]:Show() end
+            if n > chimneys.n then
+                for i = 1, PUFFS do c[i]:Show() end
+            end
         end)
     end
     for i = n + 1, chimneys.n do
@@ -119,18 +131,34 @@ function Flames:Update(x1, y1, x2, y2, perPixel)
     chimneys.n = n
 end
 
+-- Which of n are next, when share of them is to be done in this frame: the first, and how many.
+function Flames:Some(what, n, share)
+    local due = math.min(n, (self[what .. "Due"] or 0) + n * share)
+    local many = math.floor(due)
+    local from = self[what] or 1
+    self[what .. "Due"], self[what] = due - many, n > 0 and (from + many - 1) % n + 1 or 1
+    return from, many
+end
+
 function Flames:Draw(now, r, g, b, dark)
     local was = self.dark
     self.dark = dark > 0.02
     if self.dark ~= was then self.again = true end
-    for i = 1, flames.n do
-        local f = flames[i]
+    -- (a part of them in each frame, one after another, so that no frame has them all)
+    local elapsed = math.min(0.1, now - (self.now or now))
+    self.now = now
+    local from, many = self:Some("flame", flames.n, elapsed * FLICKERS)
+    for k = from, from + many - 1 do
+        local f = flames[(k - 1) % flames.n + 1]
         local q = now * 7 + f.seed * 9.7
         local unrest = 0.62 + 0.2 * math.sin(q) + 0.12 * math.sin(q * 2.31 + 1) + 0.06 * math.sin(q * 4.7)
         f[1]:SetAlpha(dark * self.much * f.strength * unrest)
     end
-    for i = 1, chimneys.n do
-        local c = chimneys[i]
+    from, many = self:Some("smoke", chimneys.n, elapsed * SMOKES)
+    for i = from, from + many - 1 do
+        local c = chimneys[(i - 1) % chimneys.n + 1]
+        local tinted = c.r == r and c.g == g and c.b == b
+        c.r, c.g, c.b = r, g, b
         for k = 1, PUFFS do
             local life = (now * 0.07 + k / PUFFS + c.seed) % 1
             local tex = c[k]
@@ -138,7 +166,7 @@ function Flames:Draw(now, r, g, b, dark)
             tex:SetSize(size, size)
             tex:SetPoint("CENTER", parent, "TOPLEFT",
                 c.x + (life * life * 13 + math.sin(life * 6 + c.seed * 30) * 1.2 * life) * YARD, -(c.y - life * 17 * YARD))
-            tex:SetVertexColor(r * 0.86, g * 0.85, b * 0.85)
+            if not tinted then tex:SetVertexColor(r * 0.86, g * 0.85, b * 0.85) end
             tex:SetAlpha(self.much * 0.55 * math.min(1, life * 8) * (1 - life) * (1 - life))
         end
     end

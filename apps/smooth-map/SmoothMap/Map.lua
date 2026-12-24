@@ -131,6 +131,36 @@ local function Unscale()
     if math.abs(canvas:GetScale() - scale) > 0.0001 then canvas:SetScale(scale) end
 end
 
+-- The largest zones' first, and none over another's name.
+local taken = {}
+local function PlaceNames(w, h)
+    local many = 0
+    for _, n in ipairs(names) do
+        local x, y = (n.x - view.x) * view.zoom + w / 2, -((n.y - view.y) * view.zoom + h / 2)
+        local wide, half = n.width * view.zoom, n.long / 2
+        local show = ns.db.names and wide > n.long * 1.1 and wide < w * 2.5
+            and x > -half and x < w + half and y < 20 and y > -h - 20
+        for i = 1, show and many or 0 do
+            local t = taken[i]
+            if math.abs(x - t[1]) < half + t[3] + 6 and math.abs(y - t[2]) < 20 then
+                show = false
+                break
+            end
+        end
+        if show then
+            many = many + 1
+            local t = taken[many] or {}
+            taken[many], t[1], t[2], t[3] = t, x, y, half
+            n.text:SetPoint("CENTER", overlay, "TOPLEFT", x, y)
+        end
+        if n.shown ~= show then
+            n.shown = show
+            n.text:SetShown(show)
+        end
+    end
+end
+
+local perPixel                  -- picture units a screen pixel covers, as last laid out
 local late = 3                  -- for how many frames what lives on the land has waited to be put where the view is now
 local function Apply()
     Unscale()
@@ -145,29 +175,13 @@ local function Apply()
     content:SetScale(view.zoom)
     content:ClearAllPoints()
     content:SetPoint("TOPLEFT", canvas, "TOPLEFT", -x1, y1)
-    local perPixel = PerPixel()
+    perPixel = PerPixel()
     local began = debugprofilestop()
     ns.Ground:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
     -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
     if late == 0 then ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel) end
-    -- The largest zones first, and none over another's name.
-    local taken = {}
-    for _, n in ipairs(names) do
-        local wide, x, y = n.width * view.zoom, ToCanvas(n.x, n.y)
-        local half = n.long / 2
-        local show = ns.db.names and wide > n.long * 1.1 and wide < w * 2.5
-            and x > -half and x < w + half and y < 20 and y > -h - 20
-        for _, t in ipairs(taken) do
-            if not show then break end
-            if math.abs(x - t[1]) < half + t[3] + 6 and math.abs(y - t[2]) < 20 then show = false end
-        end
-        if show then
-            taken[#taken + 1] = { x, y, half }
-            n.text:SetPoint("CENTER", overlay, "TOPLEFT", x, y)
-        end
-        n.text:SetShown(show)
-    end
+    PlaceNames(w, h)
 end
 
 -- Zones' names, each at the middle of its zone's map, on the ground there.
@@ -244,6 +258,8 @@ end
 
 local askedX, askedY           -- the place last looked up under the pointer
 local resized
+local me, located, placed = {}, 1, true      -- the character's place on the picture, when it was last looked up, and whether the arrow is to be moved
+local told, toldSet             -- the time the clock shows, in minutes, and whether it is one set by hand
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 local function Step(_, elapsed)
     local moved
@@ -286,14 +302,29 @@ local function Step(_, elapsed)
     if ns.Living:Step(elapsed) or moved or resized or late > 0 then
         resized = nil
         Apply()
+        placed = true
+    else
+        ns.Ground:Rest(elapsed)
     end
     ns.Markers:Step(elapsed)
 
-    local px, py = Character()
-    arrow:SetShown(px ~= nil)
-    if px then
-        arrow:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(px, py))
-        arrow:SetRotation(GetPlayerFacing() or 0)
+    -- (looked up ten times a second: in one a runner gets less than a yard further)
+    located = located + elapsed
+    if located > 0.1 then
+        located = 0
+        local x, y = Character()
+        if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
+    end
+    local px, py = me.x, me.y
+    if placed then
+        placed = nil
+        arrow:SetShown(px ~= nil)
+        if px then arrow:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(px, py)) end
+    end
+    local facing = px and GetPlayerFacing() or 0
+    if facing ~= me.facing then
+        me.facing = facing
+        arrow:SetRotation(facing)
     end
     dotted = dotted + elapsed
     if #group > 0 and (moved or dotted > 0.2) then
@@ -326,9 +357,13 @@ local function Step(_, elapsed)
     if not city and px and math.abs(px - view.x) < w / 2 and math.abs(py - view.y) < canvas:GetHeight() / 2 / view.zoom then
         city = ns.Relief:CityAt(px, py)
     end
-    ns.Ground:Open(elapsed, city, w, PerPixel())
+    ns.Ground:Open(elapsed, city, w, perPixel)
     local hour = ns.Living.hour
-    clock:SetFormattedText("%02d:%02d%s", math.floor(hour), math.floor(hour % 1 * 60 + 0.001), ns.db.time == "server" and "" or " (set)")
+    local minutes, set = math.floor(hour * 60 + 0.001), ns.db.time ~= "server"
+    if minutes ~= told or set ~= toldSet then
+        told, toldSet = minutes, set
+        clock:SetFormattedText("%02d:%02d%s", math.floor(minutes / 60) % 24, minutes % 60, set and " (set)" or "")
+    end
 end
 
 function Map:FindMe()
@@ -454,12 +489,12 @@ local function Create()
     for i, name in ipairs({ "land", "water", "city", "boats", "air", "sky" }) do
         local layer = CreateFrame("Frame", nil, content)
         layer:SetAllPoints()
-        layer:SetFrameLevel(canvas:GetFrameLevel() + 1 + i)
+        layer:SetFrameLevel(canvas:GetFrameLevel() + i * 2)       -- (the lamps' light has a frame of its own over the land's and the city's)
         layers[name] = layer
     end
     overlay = CreateFrame("Frame", nil, canvas)
     overlay:SetAllPoints()
-    overlay:SetFrameLevel(canvas:GetFrameLevel() + 10)
+    overlay:SetFrameLevel(canvas:GetFrameLevel() + 20)
     -- Over the pins: the arrows and the buttons.
     top = CreateFrame("Frame", nil, canvas)
     top:SetAllPoints()
@@ -474,7 +509,7 @@ local function Create()
     ns.Living:Create(layers.water, layers.air)
     local stops = CreateFrame("Frame", nil, canvas)
     stops:SetAllPoints()
-    stops:SetFrameLevel(canvas:GetFrameLevel() + 14)
+    stops:SetFrameLevel(canvas:GetFrameLevel() + 24)
     ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
     CreateNames()
     ns.Markers:Create(world, canvas, content)
