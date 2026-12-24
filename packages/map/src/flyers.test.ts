@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { aloft, clear, flown, poise, readPaths, rotas, spot, trueness, turned, type PathFile } from "./flyers";
+import { aloft, clear, flown, poise, readPaths, rotas, spot, trueness, turned, widthAt, type PathFile } from "./flyers";
 
 // A made-up path: 40 points 16 yards apart, east and then round to the north, up off the ground, its first two under a roof.
 const steps = Array.from({ length: 39 }, (_, i) => (i < 20 ? [32, 0, i < 4 ? 20 : 0, 0, i === 1 ? 1 : 0] : [0, -32, 0, 0, 0]));
@@ -84,4 +84,8 @@ test("one on foot is as long as its way, and does not lean", () => {
   expect(walk!.long).toBeCloseTo(800);
   expect(flown(walk!, 40).far).toBeCloseTo(400);
   expect(poise(walk!, 200).roll).toBe(0);
+});
+
+test("one on foot has one size on the land, however close the map is", () => {
+  for (const per of [0.3, 1, 4]) expect(widthAt(per, 30, 0, true) * per).toBeCloseTo(widthAt(1, 30, 0, true));
 });

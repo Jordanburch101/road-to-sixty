@@ -136,7 +136,10 @@ export function poise(p: Path, far: number): { yaw: number; pitch: number; roll:
 
 // The pixels of the page its wings are wide: more than their true size, which close by would be a few dozen and from any further off a speck.
 // Through a gate or an arch it goes near that, though, or it would cover the wall round it.
-function widthAt(per: number, wide: number, trueness = 0) {
+// What walks is part of the land: one size on it however close the map is (Jordan's wish), so many times its own.
+const ROAMS = 3.2;
+export function widthAt(per: number, wide: number, trueness = 0, walks = false) {
+  if (walks) return (wide * ROAMS) / YARD / per;
   const own = wide / YARD / per, large = Math.max(own, (wide > 20 ? 105 : 58) * per ** -0.4);         // (a dragon is still one next to a gryphon)
   return large * Math.min(1, (own * FITS) / large) ** trueness;
 }
@@ -300,9 +303,9 @@ export function createFlyers(folder: string, again: () => void) {
       ["places", "faces", "coat"].forEach((name, i) => g.uniform1i(u(name), i));
       const cast = [-SUN[0]! / SUN[2]!, -SUN[1]! / SUN[2]!] as const, yard = k / YARD;           // (pixels a yard on the map)
       seen.sort((a, b) => a.y - b.y);
-      const paces = seen.map(({ p, one: { shape } }) => (shape.stride ? stepping(p, time, (shape.stride * widthAt(per, shape.wide) * p.large * per * YARD) / shape.wide) : 0));
+      const paces = seen.map(({ p, one: { shape } }) => (shape.stride ? stepping(p, time, (shape.stride * widthAt(per, shape.wide, 0, p.walks) * p.large * per * YARD) / shape.wide) : 0));
       for (const shadow of [true, false]) seen.forEach(({ p, one, far, own, x, y, high, there }, i) => {
-        const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide, trueness(p, far)) * p.large * dpr, beat = time + own * 0.37;
+        const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide, trueness(p, far), p.walks) * p.large * dpr, beat = time + own * 0.37;
         // It beats its wings to climb, and by turns on the level; going down it glides.
         const calm = Math.sin(time * 0.45 + own * 1.7) * 0.5 + 0.5, glides = p.walks ? 0 : smooth(0.35, 0.65, calm * 0.75 - is.climb * 2.2) * (p.round ? 1 : Math.min(1, far / 120));
         const flap = shape.stride ? paces[i]! : (beat / shape.seconds[0]) % 1, glide = (beat / shape.seconds[1]) % 1, a = flap * shape.flap, b = glide * shape.glide;
