@@ -22,11 +22,11 @@ if night:
 folder, model, out = sys.argv[sys.argv.index("--") + 1:][:3]
 first, step, pixels, samples = (int(v) for v in (sys.argv[sys.argv.index("--") + 4:] + [0, 1, 256, 48][len(sys.argv) - sys.argv.index("--") - 4:]))
 TURNS, LEAN = 32, math.radians(35)
-ZEPPELIN = "116342"
+FLIES = ("116342", "7893611", "7893610")      # the zeppelin and the skyships
 HIGH = 58                       # degrees the sun stands: higher than on the land, so that shadows stay by their boat
 folder = Path(folder)
 # By night: the panes in the textures (where on each, and what colour the light in them is), and the lamps, with what they
-# give in watts. The human ship's lanterns are where the game hangs them, but for the one at its bow; the elves' ship and
+# give in watts. The human ship's lanterns are where the game hangs them, but for the one at its bow; the elves' ships and
 # the zeppelin have none in the game, and are given theirs here.
 WARM, ELVEN = (1.0, 0.56, 0.2), (0.42, 0.8, 1.0)
 PANES = {130111: ((0, 0.5, 1, 1), WARM), 129161: ((0, 0, 0.47, 0.44), WARM), 130110: ((0, 0, 1, 1), WARM),
@@ -34,6 +34,7 @@ PANES = {130111: ((0, 0.5, 1, 1), WARM), 129161: ((0, 0, 0.47, 0.44), WARM), 130
 LAMPS = {"116317": (WARM, 500, [(37, -5, 20), (37, 5, 20), (3, 11, 13), (3, -10, 13), (-33, 0, 13)]),
          "116324": (ELVEN, 900, [(43, -9, 12), (43, 9, 12), (14, -9, 10), (14, 9, 10), (-10, -9, 9), (-10, 9, 9), (-34, 0, 11)]),
          "116342": (WARM, 800, [(1, -19.5, -13), (1, 4.2, -13), (15, -15.8, -13), (15, 0.4, -13), (-14, -17.6, -12), (-14, 2.4, -12)])}
+LAMPS["7893611"] = LAMPS["7893610"] = (ELVEN, 900, [(36, -5.5, 10), (36, 5.5, 10), (20, -7.5, 8.5), (20, 7.5, 8.5), (2, -8, 6), (2, 8, 6), (-20, -6, 6.5), (-20, 6, 6.5), (-36, 0, 8)])
 
 
 def glowing(m, image, texture, shader):
@@ -128,7 +129,7 @@ for o in root.children:
     o.location = -middle
 
 # A boat lies in the water: that hides its keel, and its shadow falls on it. (0 is the water in the game's ships.)
-if model != ZEPPELIN and not night:
+if model not in FLIES and not night:
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, -middle.z))
     bpy.context.object.is_shadow_catcher = True
 
@@ -158,7 +159,7 @@ scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.85,
 scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0 if night else 0.75
 camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
 camera.data.type = "ORTHO"
-wide = float(np.hypot(high[0] - low[0], high[1] - low[1])) * (1.04 if model == ZEPPELIN else 1.3)     # (a boat with room for its shadow)
+wide = float(np.hypot(high[0] - low[0], high[1] - low[1])) * (1.04 if model in FLIES else 1.3)     # (a boat with room for its shadow)
 camera.data.ortho_scale = wide
 camera.location = Vector((0, -math.sin(LEAN), math.cos(LEAN))) * 600
 camera.rotation_euler = (LEAN, 0, 0)

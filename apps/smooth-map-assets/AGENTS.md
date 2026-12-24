@@ -21,7 +21,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
   Run `night` again after any run of `build.py` that changed pictures.
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
-  game's models), `fleet_render.py` (Blender, 32 headings of each,
+  game's models, Zephras Isle's skyships too, which only the website has yet), `fleet_render.py` (Blender, 32 headings of each,
   and again with `night` for their lamps and windows, which only the website shows),
   `fleet_icons.py` (turned to our headings, and a plain wake for the website) and
   `fleet.py` (the courses: the game's `TaxiPathNode` near land, and a way

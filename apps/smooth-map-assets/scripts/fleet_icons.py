@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build import BUILD
 
 WAKE, MIDDLE = 300, 25          # yards the wake's picture is wide, and how high over the water the ships' middle is
-KINDS = {"ship": 116317, "elf": 116324, "zeppelin": 116342}
+KINDS = {"ship": 116317, "elf": 116324, "zeppelin": 116342, "skyblue": 7893611, "skywhite": 7893610}
 
 
 def softened(picture):
