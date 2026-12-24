@@ -15,7 +15,7 @@ const SEAS: { text: string; x: number; y: number; size: number }[] = [
 const LANDS: Record<string, string[]> = { 0: ["Eastern", "Kingdoms"], 1: ["Kalimdor"] };
 // The zoom each kind comes in over, and goes out over: of lands and zones in times the whole world's, which a large
 // screen shows larger; of towns and places in pixels a grid tile.
-const LAND_OUT = [1.3, 2.1], ZONE_IN = [1.25, 1.8], TOWN_IN = [58, 90], PLACE_IN = [230, 330];
+const LAND_OUT = [1.25, 1.75], ZONE_IN = [1.25, 1.8], TOWN_IN = [58, 90], PLACE_IN = [230, 330];
 const LETTERS = `"${FRIZ}", "Marcellus", serif`;
 
 // How each kind of name is lettered. spaced: between letters, in letters' sizes; small: the height of every letter but a
@@ -32,6 +32,8 @@ const looks: Record<"sea" | "land" | "zone" | "town" | "place", Look> = {
   town: { fill: "#ffd84a", edge: "#3a1f06", wide: 0.24, spaced: 0.1, small: 1 },
   place: { ...INK, fill: "#2a1604", edge: "rgba(255,228,158,0.9)", wide: 0.3, spaced: 0.07 },      // (so small, the ink needs more light behind it)
 };
+
+const COMES = 180;                // milliseconds in which one comes in where there was no room before
 
 type Name = { text: string; x: number; y: number };
 const ramp = (v: number, a: number, b: number) => Math.min(1, Math.max(0, (v - a) / (b - a)));
@@ -54,17 +56,19 @@ export function createNames(world: World, base: string) {
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // What is lettered already this frame: a name that would run into one is left out.
-  let taken: [number, number, number, number][] = [];
+  // What is lettered already this frame, the lands' and seas' first: a name that would run into one, however faint that is
+  // as it goes, is left out until there is room.
+  let taken: [number, number, number, number][] = [], wides: typeof taken = [];
+  const crosses = (x: number, y: number, w: number, h: number) => taken.some((t) => x - w < t[2] && x + w > t[0] && y - h < t[3] && y + h > t[1]);
   function take(x: number, y: number, w: number, h: number) {
-    if (taken.some((t) => x - w < t[2] && x + w > t[0] && y - h < t[3] && y + h > t[1])) return false;
+    if (crosses(x, y, w, h)) return false;
     taken.push([x - w, y - h, x + w, y + h]);
     return true;
   }
   // Where a name goes: at its own place, or moved up or down a little if something there would lie on it, or where another
   // name is. Where it went last is tried first, or it would hop to and fro as the map is zoomed. null: there is no room.
   // It gets there in a moment, rather than jump, as a replay lays its marks.
-  const went = new Map<string, number>(), lies = new Map<string, { off: number; when: number }>();
+  const went = new Map<string, number>(), lies = new Map<string, { off: number; when: number; come: number }>();
   let gliding = false;
   function settle(name: string, x: number, y: number, w: number, h: number, moves: number[], spots: Spot[]) {
     const last = went.get(name) ?? 0;
@@ -79,16 +83,21 @@ export function createNames(world: World, base: string) {
       }
       if (under === 0) break;
     }
-    if (best < 0) return null;
+    if (best < 0) {
+      lies.delete(name);
+      return null;
+    }
     went.set(name, best);
     const to = moves[best] ?? 0, now = performance.now(), one = lies.get(name);
-    take(x, y + to, w, h);
-    // (one that wasn't there just now is where it should be at once)
-    const off = one && now - one.when < 400 && !still.matches ? one.off + (to - one.off) * (1 - Math.exp(-(now - one.when) / 90)) : to;
-    const there = Math.abs(to - off) < 0.4;
-    lies.set(name, { off: there ? to : off, when: now });
-    if (!there) gliding = true;
-    return y + (there ? to : off);
+    // (one that wasn't there just now is where it should be at once, and comes in softly)
+    const was = one && now - one.when < 400 ? one : null, off = was && !still.matches ? was.off + (to - was.off) * (1 - Math.exp(-(now - was.when) / 90)) : to;
+    const there = Math.abs(to - off) < 0.4, come = still.matches ? 1 : was ? Math.min(1, was.come + Math.min(now - was.when, 50) / COMES) : 0;
+    // On its way it may not cross another: it is there at once if it would.
+    const at = there || crosses(x, y + off, w, h) ? to : off;
+    take(x, y + at, w, h);
+    lies.set(name, { off: at, when: now, come });
+    if (at !== to || come < 1) gliding = true;
+    return { at: y + at, come };
   }
   // (setting a font is dear too, so it is only done where letters are measured or drawn)
   function dress(pen: CanvasRenderingContext2D, size: number, spaced: number) {
@@ -177,26 +186,30 @@ export function createNames(world: World, base: string) {
     wide(ctx: CanvasRenderingContext2D, stage: Stage) {
       dark = stage.dark;
       const zoom = stage.zoom, strength = 1 - ramp(zoom, LAND_OUT[0], LAND_OUT[1]);
+      taken = [];
+      wides = taken;
       if (strength <= 0) return;
       begin(ctx);
       const room = Math.min(1.35, Math.max(0.42, stage.size.width / 1300)) * Math.min(1.4, zoom) ** 0.5;
-      for (const s of SEAS) {
-        const [x, y] = stage.toScreen(s.x, s.y), size = s.size * room;
-        ctx.globalAlpha = strength * 0.8;
-        const lines = s.text.split("\n");
-        lines.forEach((line, i) => letter(ctx, line, x, y + (i - (lines.length - 1) / 2) * size * 1.2, size, looks.sea, stage.size.dpr));
-      }
-      for (const land of lands) {
-        const [x, y] = stage.toScreen(land.x, land.y), size = 38 * room;
-        ctx.globalAlpha = strength * 0.95;
-        land.lines.forEach((line, i) => letter(ctx, line, x, y + (i - (land.lines.length - 1) / 2) * size * 1.12, size, looks.land, stage.size.dpr));
-      }
+      // (the lands first: a sea's name on a small screen gives way to them)
+      const set = (lines: string[], x: number, y: number, size: number, apart: number, look: Look) => {
+        const rows = lines.map((line, i) => ({ line, y: y + (i - (lines.length - 1) / 2) * size * apart, w: widthOf(line, size, look) / 2 + size * 0.35 }));
+        if (rows.some((row) => crosses(x, row.y, row.w, size * 0.55))) return;
+        for (const row of rows) {
+          taken.push([x - row.w, row.y - size * 0.55, x + row.w, row.y + size * 0.55]);
+          letter(ctx, row.line, x, row.y, size, look, stage.size.dpr);
+        }
+      };
+      ctx.globalAlpha = strength * 0.95;
+      for (const land of lands) set(land.lines, ...stage.toScreen(land.x, land.y), 38 * room, 1.12, looks.land);
+      ctx.globalAlpha = strength * 0.8;
+      for (const s of SEAS) set(s.text.split("\n"), ...stage.toScreen(s.x, s.y), s.size * room, 1.2, looks.sea);
       end(ctx);
     },
     // The zones' and towns', over those. True while one is still on its way, so there is more to draw.
     near(ctx: CanvasRenderingContext2D, stage: Stage, show: { lands?: boolean; towns?: boolean }, spots: Spot[]): boolean {
       gliding = false;
-      taken = [];
+      taken = show.lands === false ? [] : [...wides];
       dark = stage.dark;
       const { scale } = stage.camera, { width, height } = stage.size, zoom = stage.zoom;
       begin(ctx);
@@ -210,22 +223,22 @@ export function createNames(world: World, base: string) {
         const [x, y] = stage.toScreen(z.x, z.y);
         if (!seen(x, y)) continue;
         const size = Math.min(27, Math.max(13, wide / 15));
-        const step = Math.min(size * 1.2, wide * 0.08), at = settle(z.text, x, y, widthOf(z.text, size, looks.zone) / 2 + 5, size * 0.6, [0, -step, step, -step * 2, step * 2, -step * 3, step * 3], all);
+        const step = Math.min(size * 1.2, wide * 0.08), at = settle(z.text, x, y, widthOf(z.text, size, looks.zone) / 2 + 7, size * 0.62, [0, -step, step, -step * 2, step * 2, -step * 3, step * 3], all);
         if (at === null) continue;
-        ctx.globalAlpha = strength;
-        letter(ctx, z.text, x, at, size, looks.zone, stage.size.dpr);
+        ctx.globalAlpha = strength * at.come;
+        letter(ctx, z.text, x, at.at, size, looks.zone, stage.size.dpr);
       }
       if (show.towns !== false) for (const [list, size, from, look] of [[towns, 15.5, TOWN_IN, looks.town], [places, 14, PLACE_IN, looks.place]] as const) {
         const strength = ramp(scale, from[0], from[1]);
         if (strength <= 0) continue;
-        ctx.globalAlpha = strength * 0.95;
         for (const p of list) {
           const [x, y] = stage.toScreen(p.x, p.y);
           if (!seen(x, y)) continue;
           // over its spot, or under it
           const at = settle(p.text, x, y - size * 1.05, widthOf(p.text, size, look) / 2 + 4, size * 0.62, [0, size * 2.1, -size * 1.2, size * 3.2], spots);
           if (at === null) continue;
-          letter(ctx, p.text, x, at, size, look, stage.size.dpr);
+          ctx.globalAlpha = strength * 0.95 * at.come;
+          letter(ctx, p.text, x, at.at, size, look, stage.size.dpr);
           ctx.fillStyle = dark > 0.5 && !look.glow ? NIGHT_TOWN.fill : look.fill;
           ctx.strokeStyle = look.edge;
           ctx.beginPath();
