@@ -2,8 +2,8 @@ local _, ns = ...
 
 -- The boats and zeppelins between the lands: each on its way along its own
 -- course, and an icon at every place they stop, which says where one can go
--- from there. While the pointer is on either its course shows, and a click on
--- a stop goes to where it leads.
+-- from there; a click on it goes to where it leads. Their courses are never
+-- drawn as lines, by choice.
 --
 -- The courses are the game's own near land; out at sea, where a boat jumps
 -- from one continent to the other, one was found for them (Smooth Map
@@ -26,7 +26,6 @@ local UNSEEN, LOAD = 0.004, 0.3   -- so faint a picture is loaded but not seen; 
 local WAKE = { ship = 2, elf = 2.2 }    -- how many times as wide the wake's picture is
 local FROM_FAR = 45             -- picture units a screen pixel covers, from which on none show
 local SAME = 260                -- picture units within which stops are one place
-local DOT = 13                  -- screen pixels between the dots of a course
 
 -- By the game's number for each path: what goes there, for whom, and its stops in order.
 local ROUTES = {
@@ -46,7 +45,7 @@ local ROUTES = {
 
 local routes, places = {}, {}
 local waiting = {}             -- the paths still to be made, one a frame: all at once would hold up the map's opening
-local boats, sky, docks, dots   -- the frames
+local boats, sky, docks   -- the frames
 local view, ToCanvas
 
 -- Courses --------------------------------------------------------------------------
@@ -96,50 +95,6 @@ local function Along(r, far)
     return r.x[low] + dx * part, r.y[low] + dy * LEAN * part, math.floor(math.atan2(-dy, dx) / (2 * math.pi) * TURNS + 0.5) % TURNS
 end
 
--- The course of what the pointer is on, as dots -------------------------------------
-
-local lit, spots = nil, {}
-local function DrawCourse()
-    local n = 0
-    if lit and view then
-        local step = DOT * view.perPixel
-        local x1, y1, x2, y2 = view[1], view[2], view[3], view[4]
-        for _, r in ipairs(lit) do
-            local left = 0
-            for i = 1, #r.x - 1 do
-                local dx, dy = r.x[i + 1] - r.x[i], r.y[i + 1] - r.y[i]
-                local long = math.sqrt(dx * dx + dy * dy)
-                while left <= long and long > 0 do
-                    local x, y = r.x[i] + dx * left / long, r.y[i] + dy * left / long
-                    left = left + step
-                    if x > x1 and x < x2 and y > y1 and y < y2 then
-                        n = n + 1
-                        local dot = spots[n]
-                        if not dot then
-                            dot = dots:CreateTexture(nil, "ARTWORK")
-                            dot:SetTexture("Interface\\AddOns\\SmoothMapAssets\\Living\\whirl\\flash", nil, nil, "TRILINEAR")
-                            spots[n] = dot
-                        end
-                        local size = 11 * view.perPixel
-                        dot:SetSize(size, size)
-                        dot:ClearAllPoints()
-                        dot:SetPoint("CENTER", dots, "TOPLEFT", x, -y)
-                        if r.kind == "zeppelin" then dot:SetVertexColor(1, 0.62, 0.36) else dot:SetVertexColor(1, 0.93, 0.66) end
-                        dot:Show()
-                    end
-                end
-                left = left - long
-            end
-        end
-    end
-    for i = n + 1, #spots do spots[i]:Hide() end
-end
-
-local function Light(which)
-    lit = which
-    DrawCourse()
-end
-
 -- Tooltips -------------------------------------------------------------------------
 
 local GOES = { ship = "boat", elf = "boat", zeppelin = "zeppelin" }
@@ -167,9 +122,6 @@ local function StopTip(self)
     end
     GameTooltip:AddLine("Click to go to the other end", 0.6, 0.6, 0.6)
     GameTooltip:Show()
-    local which = {}
-    for _, s in ipairs(self.place.stops) do which[#which + 1] = s.route end
-    Light(which)
 end
 
 local function ShipTip(self)
@@ -184,12 +136,10 @@ local function ShipTip(self)
     end
     GameTooltip:AddLine("Its real course, but not its real place just now", 0.6, 0.6, 0.6)
     GameTooltip:Show()
-    Light({ r })
 end
 
 local function NoTip()
     GameTooltip:Hide()
-    Light(nil)
 end
 
 -- The boats and zeppelins ----------------------------------------------------------
@@ -291,9 +241,6 @@ end
 function Fleet:Create(boatFrame, skyFrame, stopFrame, toCanvas)
     boats, sky, docks, ToCanvas = boatFrame, skyFrame, stopFrame, toCanvas
     if not (SmoothMapAssets.living and SmoothMapAssets.living.fleet) then return end
-    dots = CreateFrame("Frame", nil, boatFrame)
-    dots:SetAllPoints()
-    dots:SetFrameLevel(boatFrame:GetFrameLevel())   -- (the boats, a level up, lie over their course)
     for path in pairs(ROUTES) do
         if SmoothMapAssets.living.fleet[path] then waiting[#waiting + 1] = path end
     end
@@ -339,7 +286,6 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         p.button:SetShown(seen)
         if seen then p.button:SetPoint("CENTER", docks, "TOPLEFT", ToCanvas(p.x, p.y)) end
     end
-    if lit then DrawCourse() end
 end
 
 function Fleet:Draw(now, elapsed, r, g, b)

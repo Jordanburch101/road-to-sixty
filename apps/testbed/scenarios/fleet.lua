@@ -1,6 +1,6 @@
 -- seconds: 24
 -- Smooth Map's boats and zeppelins (--addon for it and its assets): each keeps to its course and its stops, the icons where
--- they stop say where one can go, show the course, and a click goes to the other end. The picture is of Booty Bay's.
+-- they stop say where one can go, and a click goes to the other end. The picture is of Booty Bay's.
 return function(Drive, World)
     World.Stand(0, -14300, 500, 0.6)
     Drive.Slash("/sm time 12")
