@@ -4,6 +4,7 @@
 // Where each is just now the game tells nobody: they keep a timetable of ours
 // by the clock, the same as the Smooth Map addon's (its Fleet.lua), so a boat
 // is at the same place in both.
+import type { Lit } from "./night";
 import { createPictures } from "./pictures";
 
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture (living.ts's UNIT)
@@ -140,6 +141,10 @@ export function stirs(r: Route, seconds: number, size: number): Stirs {
   return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: 20 + (lies ? leg : is.since * SPEED) / size };
 }
 
+// The light its lamps throw round it by night, for night.ts: what kind, how far in yards, how strong, and how far under its
+// picture's middle (in parts of that): a zeppelin's hang on its gondola, under the balloon.
+const LAMPS: Record<Kind, [string, number, number, number]> = { ship: ["lamp", 62, 0.5, 0.08], elf: ["moon", 58, 0.42, 0.08], zeppelin: ["lamp", 42, 0.34, 0.16] };
+
 const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : "Boat");
 // What is under the pointer: where on the page, how large, and what to say of it.
 export type Found = { x: number; y: number; r: number; title: string; lines: string[] };
@@ -148,7 +153,7 @@ type Sight = { x: number; y: number; per: number; width: number; height: number 
 
 // again: something has come, and all is to be drawn anew.
 export function createFleet(folder: string, again: () => void) {
-  const pictures = createPictures(48, again), still = matchMedia("(prefers-reduced-motion: reduce)");
+  const pictures = createPictures(96, again), still = matchMedia("(prefers-reduced-motion: reduce)");
   let routes: Route[] = [], asked = false, sight: Sight | null = null;
   const opened = Date.now() / 1000, now = () => (still.matches ? opened : Date.now() / 1000) % 1000000;
   const strength = (per: number) => Math.min(1, Math.max(0, (SHOWS[1]! - per) / (SHOWS[1]! - SHOWS[0]!)));
@@ -203,8 +208,8 @@ export function createFleet(folder: string, again: () => void) {
   return {
     // The boats and zeppelins, on a canvas whose left top corner is at x0, y0, with k of its pixels a unit and dpr one of the page's.
     // False when there are none in it, and nothing was drawn.
-    // stirred: the sea has their wakes already.
-    draw(canvas: HTMLCanvasElement, w: number, h: number, x0: number, y0: number, k: number, dpr: number, stirred: boolean): boolean {
+    // stirred: the sea has their wakes already. lit: a canvas over the night, for their lamps and windows, and dark: how far into it it is.
+    draw(canvas: HTMLCanvasElement, w: number, h: number, x0: number, y0: number, k: number, dpr: number, stirred: boolean, lit: HTMLCanvasElement, dark: number): boolean {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return false;
       const time = now(), seen = routes.flatMap((r, i) => {
@@ -212,10 +217,14 @@ export function createFleet(folder: string, again: () => void) {
         return left > -size * 2 && top > -size * 2 && left < w + size * 2 && top < h + size * 2 ? [{ r, i, at, turn, size, left, top }] : [];
       });
       if (seen.length === 0) return false;
-      const pen = canvas.getContext("2d")!;
-      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-      else pen.clearRect(0, 0, w, h);
-      pen.imageSmoothingQuality = "high";
+      const clean = (on: HTMLCanvasElement) => {
+        const pen = on.getContext("2d")!;
+        if (on.width !== w || on.height !== h) Object.assign(on, { width: w, height: h });
+        else pen.clearRect(0, 0, w, h);
+        pen.imageSmoothingQuality = "high";
+        return pen;
+      };
+      const pen = clean(canvas), glow = dark > 0 ? clean(lit) : null;
       for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(a.r.kind === "zeppelin") - Number(b.r.kind === "zeppelin"))) {
         const flies = r.kind === "zeppelin", foam = flies || stirred ? null : sheet("wake");
         if (foam) {
@@ -224,11 +233,14 @@ export function createFleet(folder: string, again: () => void) {
           cell(pen, foam, FOAM, Math.round(turn) % TURNS, left, top, size * WAKE[r.kind]);
         }
         // (the small one until the large one has come, so none is ever missing)
-        const large = size > SMALL * 1.1, small = sheet(r.kind), is = showing(r, at.far, (n) => (large ? sheet(`${r.kind}_${n}`) : small) !== null);
+        const large = size > SMALL * 1.1, small = sheet(r.kind), is = showing(r, at.far, (n) => {
+          if (large && glow) sheet(`${r.kind}_${n}_lit`);       // (on its way too, by the time it turns so)
+          return (large ? sheet(`${r.kind}_${n}`) : small) !== null;
+        });
         // A zeppelin hangs in the wind; a boat rides the swell, a little up and down and from side to side.
         const up = still.matches ? 0 : flies ? 0.02 * Math.sin(time * 1.1 + i) : 0.004 * Math.sin(time * 0.9 + i * 2), lean = still.matches || flies ? 0 : 0.014 * Math.sin(time * 0.7 + i) + 0.006 * Math.sin(time * 1.7 + i * 3);
-        const lay = (n: number, x: number, y: number, wide: number, strong: number, shade: boolean) => {
-          const near = large ? sheet(`${r.kind}_${n}`) : null, from = near ?? small;
+        const lay = (n: number, x: number, y: number, wide: number, strong: number, shade: boolean, pen: CanvasRenderingContext2D, of = "") => {
+          const near = large ? sheet(`${r.kind}_${n}${of}`) : null, from = near ?? (of ? sheet(r.kind + of) : small);
           if (!from || strong <= 0) return;
           const picture = shade ? black(from) : from;
           pen.save();
@@ -240,9 +252,12 @@ export function createFleet(folder: string, again: () => void) {
           else cell(pen, picture, SMALL, n, 0, 0, wide);
           pen.restore();
         };
-        if (flies) lay(is.turn, left + size * 0.22, top + size * 0.42, size * 0.8, shown * 0.25, true);
-        if (is.was !== null) lay(is.was, left, top + size * up, size, shown * Math.min(1, 3 - 3 * is.come), false);
-        lay(is.turn, left, top + size * up, size, shown * is.come, false);
+        if (flies) lay(is.turn, left + size * 0.22, top + size * 0.42, size * 0.8, shown * 0.25, true, pen);
+        for (const [on, of, much] of [[pen, "", shown], [glow, "_lit", shown * dark]] as const) {
+          if (!on) continue;
+          if (is.was !== null) lay(is.was, left, top + size * up, size, much * Math.min(1, 3 - 3 * is.come), false, on, of);
+          lay(is.turn, left, top + size * up, size, much * is.come, false, on, of);
+        }
       }
       pen.globalAlpha = 1;
       return true;
@@ -255,6 +270,17 @@ export function createFleet(folder: string, again: () => void) {
       return routes.filter((r) => r.kind !== "zeppelin").map((r) => stirs(r, time, size))
         .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room)
         .map((b) => ({ ...b, going: b.going * shown }));
+    },
+    // What their lamps light round them, for the night.
+    lamps(w: number, h: number, x0: number, y0: number, k: number, dpr: number): Lit[] {
+      const per = dpr / k, shown = strength(per);
+      if (shown === 0 || !ready()) return [];
+      const time = now();
+      return routes.flatMap((r): Lit[] => {
+        const { x, y, turn } = along(r, whereabouts(r, time).far), size = sizeOf(r, per) * per, [right, down] = middle(r.kind, turn, size), [kind, reach, strong, under] = LAMPS[r.kind];
+        const a = x + right, b = y + down + size * under, times = size / (WIDE[r.kind] / YARD);
+        return a > x0 - size && b > y0 - size && a < x0 + w / k + size && b < y0 + h / k + size ? [[kind, a / 512, b / 512, reach * times, strong * shown, 0]] : [];
+      });
     },
     // What the page shows just now, for at().
     look(at: Sight) {

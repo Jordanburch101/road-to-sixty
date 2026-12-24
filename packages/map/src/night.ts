@@ -60,8 +60,9 @@ export const dawnAt = (hour: number) => Math.max(0, 1 - Math.abs(hour - 6.5) / 2
 
 // A last 0 is a light whose flame is out of sight: what comes out by a door, from under a roof.
 type Light = [x: number, y: number, reach: number, strength: number, flame?: 0];
+export type Lit = [kind: string, ...Light];
 export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]> };
-export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
+export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[]; moving: Lit[] };
 
 const HEAD = "#version 300 es\nprecision highp float;\n";
 const LIGHT_IN = `layout(location=0) in vec2 at; layout(location=1) in vec2 size; layout(location=2) in vec4 tint; layout(location=3) in vec2 ways;
@@ -133,7 +134,7 @@ const SMOKE_F = `${HEAD}in vec2 q; in float a; flat in float turn; uniform vec3 
   void main(){ float d = 1. - length(q); if (d <= 0.) discard; float w = .75 + .25 * sin(q.x * 5. + turn) * sin(q.y * 4. + turn * 2.); float k = a * smoothstep(0., .7, d) * w; o = vec4(sky * vec3(.8, .79, .78) * k, k); }`;
 
 type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
-type Batch = { vao: WebGLVertexArrayObject; count: number };
+type Batch = { vao: WebGLVertexArrayObject; count: number; fill: (data: Float32Array) => void };
 
 // (its size is given first: set once shaders are being built, it waits for them)
 function context(alpha: boolean, [width, height]: number[]) {
@@ -166,7 +167,8 @@ function context(alpha: boolean, [width, height]: number[]) {
   const batch = (data: Float32Array): Batch => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     let from = 0;
     [2, 2, 4, 2, 1].forEach((n, i) => {
@@ -176,7 +178,16 @@ function context(alpha: boolean, [width, height]: number[]) {
       from += n;
     });
     gl.bindVertexArray(null);
-    return { vao, count: data.length / (STRIDE + 1) };
+    const one: Batch = {
+      vao, count: data.length / (STRIDE + 1),
+      // others in their place
+      fill(data) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+        one.count = data.length / (STRIDE + 1);
+      },
+    };
+    return one;
   };
   canvas.style.display = "none";       // until it is first drawn: one that multiplies is black till then
   return { canvas, gl, program, batch, built };
@@ -206,6 +217,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   under.canvas.style.mixBlendMode = "multiply";
   const pool = under.program(POOL_V, POOL_F), shade = under.program(SHADE_V, SHADE_F), flame = over.program(FLAME_V, FLAME_F), smoke = over.program(SMOKE_V, SMOKE_F);
   type Set = { pools: Batch; flames: Batch };
+  const moving = under.batch(new Float32Array(0));            // the lamps of what moves: boats and zeppelins
   let all: Set | null = null, smokes: Batch | null = null, ready = 0;
   // Those that show as a place opens, and those on the ground that opens with it, which go out.
   const inside = new Map<string, Set>(), gone = new Map<string, Set>();
@@ -360,6 +372,10 @@ export function createNight(folder: string, changed: () => void, { under, over, 
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_COLOR);       // two lamps together are brighter than one, never white
       lights(g, pool, all!.pools, v, w, h, dark, 6);
       for (const o of v.open) if (inside.has(o.name)) lights(g, pool, inside.get(o.name)!.pools, v, w, h, dark * o.share, 6);
+      if (v.moving.length > 0) {
+        moving.fill(packed(v.moving));
+        lights(g, pool, moving, v, w, h, dark, 6);
+      }
       for (const [name, one] of gone) if (left(v, name) > 0) lights(g, pool, one.pools, v, w, h, dark * left(v, name), 6);
       g.disable(g.BLEND);
     }
