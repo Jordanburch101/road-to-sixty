@@ -18,7 +18,10 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 - `scripts/living.py` makes what moves on Smooth Map (`Living/` and
   `Living.lua`): waves, where water, lava and mist lie, the Maelstrom, and
   the land as its lamps light it by night, from the website's own data.
-  Run `night` again after any run of `build.py` that changed pictures.
+  Run `night` again after any run of `build.py` that changed pictures. Its
+  `cells` step (5 seconds) lists which parts of each square hold any water,
+  lava or mist, so that Smooth Map draws those only: run it again after a
+  change of the water, lava or mist.
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
   game's models, Zephras Isle's skyships too, which only the website has yet), `fleet_render.py` (Blender, 32 headings of each,

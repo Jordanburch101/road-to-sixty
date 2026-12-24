@@ -162,6 +162,7 @@ end
 
 local perPixel                  -- picture units a screen pixel covers, as last laid out
 local late = 3                  -- for how many frames what lives on the land has waited to be put where the view is now
+local placed = true             -- whether the character's arrow is to be moved: after any change of the view, whoever asked for it
 local function Apply()
     Unscale()
     local w, h = canvas:GetSize()
@@ -182,6 +183,7 @@ local function Apply()
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
     if late == 0 then ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel) end
     PlaceNames(w, h)
+    placed = true
 end
 
 -- Zones' names, each at the middle of its zone's map, on the ground there.
@@ -258,7 +260,7 @@ end
 
 local askedX, askedY           -- the place last looked up under the pointer
 local resized
-local me, located, placed = {}, 1, true      -- the character's place on the picture, when it was last looked up, and whether the arrow is to be moved
+local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
 local told, toldSet             -- the time the clock shows, in minutes, and whether it is one set by hand
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 local function Step(_, elapsed)
@@ -302,7 +304,6 @@ local function Step(_, elapsed)
     if ns.Living:Step(elapsed) or moved or resized or late > 0 then
         resized = nil
         Apply()
-        placed = true
     else
         ns.Ground:Rest(elapsed)
     end
@@ -501,6 +502,7 @@ local function Create()
     top:SetFrameLevel(8000)
     arrow = top:CreateTexture(nil, "OVERLAY")
     arrow:SetSize(30, 30)
+    Map.arrow = arrow           -- (for the test)
     arrow:SetTexture(ARROW)
     arrow:SetSnapToPixelGrid(false)
     arrow:SetTexelSnappingBias(0)

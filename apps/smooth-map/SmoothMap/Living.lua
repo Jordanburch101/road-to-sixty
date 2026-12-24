@@ -99,6 +99,12 @@ end
 
 -- Water --------------------------------------------------------------------------
 
+-- (the pictures' files by their number: a name made anew for each step of each would be rubbish)
+local WAVES = setmetatable({}, { __index = function(all, picture)
+    all[picture] = ("%swaves\\%d"):format(MEDIA, picture)
+    return all[picture]
+end })
+
 local water = { active = {}, free = {}, wanted = {} }
 
 local function CreateWater(parent)
@@ -139,7 +145,10 @@ end
 local function KeepWater(wanted)
     for key, w in pairs(water.active) do
         if not (wanted and wanted[key]) then
-            for i = 1, 4 do w[i]:Hide() end
+            for i = 1, 4 do
+                w[i].shows = false
+                w[i]:Hide()
+            end
             water.free[#water.free + 1] = w
             water.active[key] = nil
         end
@@ -226,8 +235,8 @@ function water:Draw(now, r, g, b, lit)
     local small, large, share = ns.Sky.Octaves(self.perPixel, WAVE_SIZE)
     -- From far off the sea is only a little alive; close by it is water.
     local strength = ns.db.water * (0.35 + 0.65 * Between(0.05, 0.5, 1 / self.perPixel))
-    self.at = self.at or {}
-    for i, size in ipairs({ small, large }) do
+    for i = 1, 2 do
+        local size = i == 1 and small or large
         -- (halfway from one to the other both are weaker than their halves: they don't move together)
         local on = strength * (i == 1 and 1 - share or share) ^ 0.7
         local high = size * LEAN
@@ -238,22 +247,30 @@ function water:Draw(now, r, g, b, lit)
             local slot = i * 2 - 1 + k
             local this = n % 2 == k             -- (this one has picture n, the other the next)
             local picture = (this and n or n + 1) % frames
-            local turned, alpha = picture ~= self.at[slot], on * (this and 1 - part or part)
-            self.at[slot] = picture
-            local file = (moved or turned) and ("%swaves\\%d"):format(MEDIA, picture)
+            local alpha, file = on * (this and 1 - part or part), WAVES[picture]
             for _, w in pairs(self.active) do
                 local tex = w[slot]
                 if moved then
-                    tex:SetShown(on > 0.02 and w.left ~= nil)
+                    local shows = on > 0.02 and w.left ~= nil
+                    if tex.shows ~= shows then
+                        tex.shows = shows
+                        tex:SetShown(shows)
+                    end
                 end
-                if moved and w.left then
+                if moved and w.left and on > 0.02 then
                     local u, v = w.left / size, w.top / high
                     local fu, fv = math.floor(u), math.floor(v)
                     tex:SetTexCoord(u - fu, w.right / size - fu, v - fv, w.bottom / high - fv)
                 end
                 if on > 0.02 and w.left then
-                    if file then tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR") end
-                    if moved or lit then tex:SetVertexColor(r, g, b) end
+                    if tex.file ~= file then
+                        tex.file = file
+                        tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR")
+                    end
+                    if (moved or lit) and (tex.r ~= r or tex.g ~= g or tex.b ~= b) then
+                        tex.r, tex.g, tex.b = r, g, b
+                        tex:SetVertexColor(r, g, b)
+                    end
                     tex:SetAlpha(alpha)
                 end
             end
@@ -355,9 +372,16 @@ function surf:Draw(now, r, g, b, lit)
                         local phase = (n + i - 1) % data.phases
                         local left, up = phase % 4 * data.cell + data.rim, math.floor(phase / 4) * data.cell + data.rim
                         local across = data.cell - 2 * data.rim
-                        s[i]:SetTexCoord(left / wide, (left + across) / wide, up / high, (up + across) / high)
-                        s[i]:SetAlpha(s.on * (i == 1 and 1 - part or part))
-                        s[i]:SetVertexColor(r, g, b)
+                        local tex = s[i]
+                        if tex.phase ~= phase then
+                            tex.phase = phase
+                            tex:SetTexCoord(left / wide, (left + across) / wide, up / high, (up + across) / high)
+                        end
+                        tex:SetAlpha(s.on * (i == 1 and 1 - part or part))
+                        if tex.r ~= r or tex.g ~= g or tex.b ~= b then
+                            tex.r, tex.g, tex.b = r, g, b
+                            tex:SetVertexColor(r, g, b)
+                        end
                     end
                 end
             end

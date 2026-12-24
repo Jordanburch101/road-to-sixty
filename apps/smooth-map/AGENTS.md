@@ -22,6 +22,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Settings.lua | the settings panel |
+| Bench.lua | developers only, left out of releases: `/sm bench` measures frame times in the game |
 
 ## Rules that bite
 
@@ -47,8 +48,15 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   on a slider being its look. A low light brightens slopes by adding the land
   to itself under a mask of where it faces, and darkens them with black under
   another.
-- Set nothing every frame that hasn't changed: water changes its picture
-  some 16 times a second, and its place only when the view moves.
+- Set nothing every frame that hasn't changed, and work nothing out more
+  often than it shows (`Ground.Same`, the caches in Living.lua, `sleeps` in
+  Fleet.lua). Whatever is kept back must be let go when the view changes,
+  whoever changed it: put that in `Apply`, not in `Step`.
+- A masked picture costs the graphics card its whole square, even where the
+  mask lets nothing through. So water, lava and mist are drawn only where
+  they lie (the assets' `cells` and `air` tables), and at rest the coarse
+  land and the sea under loaded sharp land are hidden (`Ground:Rest`, undone
+  by `Uncover` as soon as the view moves).
 - Everything lies on one frame in picture units; a pan or zoom moves and
   scales only that.
 - The water is the website's (`apps/web/scripts/relief/seaflow.js`), worked
@@ -88,6 +96,15 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 luajit tests/sky_test.lua               # from here
 bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; and `run fleet` for the boats
 ```
+
+`luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that
+counts: our code's time a frame, calls to the game, those that set what was
+set already, and how many times over the window is painted (the stand-in for
+the graphics card's work). With a scene's name it lists where they come
+from. Run it before and after any change to what is drawn. Neither it nor
+the simulator says what a frame costs in the game: `/sm bench` does (77
+seconds, best with the frame limit and vertical sync off), and keeps its
+result in `SmoothMapDB.bench`.
 
 `run addons` and `run routes` (with the game's own HandyNotes, QuestieDB and
 Questie as further `--addon`s) and `run guide` (RXPGuides) measure each

@@ -16,6 +16,7 @@ local _, ns = ...
 --   night      how dark the night is, 0 to 1
 --   names      zones' names shown
 --   fleet      the boats and zeppelins shown, and where they stop
+--   bench      developer only: what /sm bench last measured, as text
 --   look       LOOK: which looks those strengths were chosen for
 
 local LOOK = 2
@@ -63,6 +64,10 @@ SlashCmdList.SMOOTHMAP = function(text)
     elseif command == "time" and hour and hour >= 0 and hour <= 24 then
         ns.db.time, ns.db.hour = "hour", hour
         ns.Settings:Refresh()
+    --@debug@
+    elseif command == "bench" then
+        ns.Bench:Start()
+    --@end-debug@
     else
         ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5")
     end

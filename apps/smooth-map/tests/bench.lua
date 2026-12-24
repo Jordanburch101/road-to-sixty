@@ -207,6 +207,18 @@ WorldMapFrame.scripts.OnShow()
 print(("opened in %.0f ms, %.1f MB of Lua"):format((Clock() - from) * 1000, (collectgarbage("count") - before) / 1024))
 local ours = canvas.children[1]
 local Step = ours.scripts.OnUpdate
+do
+    local worst, sum, at = 0, 0, 0
+    for i = 1, 40 do
+        now = now + 1 / FPS
+        local t = Clock()
+        Step(ours, 1 / FPS)
+        t = (Clock() - t) * 1000
+        sum = sum + t
+        if t > worst then worst, at = t, i end
+    end
+    print(("its first 40 frames: %.1f ms in all, the longest %.1f ms (the %dth)"):format(sum, worst, at))
+end
 
 local function Frame()
     now = now + 1 / FPS

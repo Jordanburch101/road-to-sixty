@@ -459,8 +459,11 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
         ship.seen = seen
         ship:SetShown(seen)
     end
-    -- (one out of sight is looked for again before it can have come into it)
-    if not seen then route.sleeps = now + 0.5 end
+    -- (one out of sight is looked for again before it can have come into it; from far off one in sight needs a while to get
+    -- a quarter of a pixel further. Not while one picture passes into the next.)
+    route.sleeps = now + (not seen and 0.5 or ship.ready and 0 or math.min(0.1, view.perPixel * 0.25 * YARD / SPEED))
+    elapsed = now - (route.sailed or now)
+    route.sailed = now
     if seen then
         -- (a zeppelin hangs in the wind, a boat rides the swell a little)
         y = y + room * (ship.shadow and 0.02 or 0.004) * math.sin(now * 1.1 + i)

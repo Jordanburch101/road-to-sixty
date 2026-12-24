@@ -18,3 +18,6 @@ Fleet.lua
 Markers.lua
 Map.lua
 Settings.lua
+#@debug@
+Bench.lua
+#@end-debug@
