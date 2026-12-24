@@ -52,3 +52,11 @@ test("one that flies round goes on for ever, without a step where it began", () 
     faced = yaw;
   }
 });
+
+test("one on foot is as long as its way, and does not lean", () => {
+  const rows = [[0, 0], [200, 0], [200, 200], [0, 200], [0, 0]].map(([x, y]) => [x! * 2, y! * 2, 20, 20, 1]);
+  const [walk] = readPaths([{ id: 5, kind: "devilsaw", round: true, walks: true, seconds: 80, at: rows.flatMap((row, i) => (i === 0 ? row : row.map((v, k) => v - rows[i - 1]![k]!))) }]);
+  expect(walk!.long).toBeCloseTo(800);
+  expect(flown(walk!, 40)[0]!.far).toBeCloseTo(400);
+  expect(poise(walk!, 200).roll).toBe(0);
+});
