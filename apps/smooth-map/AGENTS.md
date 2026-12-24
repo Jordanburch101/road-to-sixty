@@ -70,6 +70,9 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   have no mipmaps: the ships come in four sizes (`CELLS`). The simulator
   holds only four textures over 512 px and shrinks the rest, so judge no
   sharpness by those there.
+- A boat's waves are pictures of what the website's shader makes of one, for
+  each heading. Unlike there they don't bend after a turn, don't end at a
+  shore, and there are none round a boat at its pier.
 - New land and the rest of the view's work don't go into one frame
   (`Apply`'s `late`), nor are the twelve courses made in one: either was a
   hitch the test bed's `smooth` and `fleet` caught.

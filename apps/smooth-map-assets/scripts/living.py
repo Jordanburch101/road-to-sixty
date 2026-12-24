@@ -16,7 +16,7 @@ so each part is baked and then moved, blended and masked by the game:
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
   slopes Living/slopes/<east, west, north, south, steep>.blp: how much the ground faces each way, over the whole picture
-  fleet  Living/fleet/<ship, elf, zeppelin, wake>_<pixels>.blp: each in 32 headings, in several sizes.
+  fleet  Living/fleet/<ship, elf, zeppelin, wake1, wake2>_<pixels>.blp: each in 32 headings, in several sizes.
          fleet.py (their courses) and fleet_render.py (their pictures) come first
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
@@ -378,14 +378,24 @@ def bled(picture):
     return Image.fromarray(np.dstack([np.clip(out, 0, 255), a[..., 3]]).round().astype(np.uint8), "RGBA")
 
 
+def wake_picture(name):
+    """One of fleet_wake.mjs's, as colours times their cover, fading out before its edge. Its light counts as cover too, or the
+    game, whose pictures hold no colour brighter than white, would lose what the light sides add."""
+    a = np.fromfile(BUILD / "fleet" / f"{name}.raw", np.uint8).reshape(512, 512, 4)[::-1].astype(np.float32)
+    y, x = (np.mgrid[0:512, 0:512] + 0.5) / 256 - 1
+    a[..., 3] = a.max(-1)
+    return Image.fromarray((a * smooth(1.0, 0.72, np.hypot(x, y))[..., None]).round().astype(np.uint8), "RGBa")
+
+
 def fleet(folder):
     """fleet_render.py's pictures (build/fleet/<kind>_<heading>.png) as sheets for each kind, eight across and four down from
     heading 0, east, round to the north; in several sizes, as a picture drawn much smaller than it is flickers and one
     drawn larger is blurred. The largest are pictures of their own (<kind>_512_<heading>), so that only the one seen is loaded."""
     shutil.rmtree(LIVING / "fleet", ignore_errors=True)
     size = 0
-    for kind, cells in (("ship", (64, 128, 256, 512)), ("elf", (64, 128, 256, 512)), ("zeppelin", (64, 128, 256, 512)), ("wake", (64, 256))):
-        pictures = [Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBa") for n in range(32)]
+    for kind, cells in (("ship", (64, 128, 256, 512)), ("elf", (64, 128, 256, 512)), ("zeppelin", (64, 128, 256, 512)), ("wake1", (64, 256, 512)), ("wake2", (64, 256, 512))):
+        pictures = [wake_picture(f"{kind}_{n}") if "wake" in kind else Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBa")
+                    for n in range(32)]
         for cell in cells:
             across, each = (1, 1) if cell == 512 else (8, 32)
             for first in range(0, 32, each):
