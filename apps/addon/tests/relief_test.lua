@@ -116,17 +116,20 @@ local file, from, to = R:File(7, 3, 1)
 check(file == "Interface\\AddOns\\SmoothMapAssets\\Tiles\\7\\3_1" and from == 2 / 512 and to == 510 / 512, "a texture's file")
 
 -- name, map, world x, y, then from Python: height, picture x, y
--- (build.py ... places)
+-- (build.py ... places). In a city that is one great building, the height
+-- is its flight master's (TaxiNodes), but for Orgrimmar's, who stands on a
+-- tower: the street under it.
 local PLACES = {
     { "Goldshire", 0, -9464, 62, 55.9, 39364.5, 17477.3 },
-    { "Stormwind", 0, -8833, 479, 78.2, 38964.2, 16968.8 },
+    { "Stormwind", 0, -8833, 479, 109.6, 38964.2, 16951.5 },
     { "Sentinel Hill", 0, -10629, 1037, 34.0, 38428.5, 18405.5 },
     { "Booty Bay", 0, -14272, 300, 31.0, 39136.0, 21272.0 },
     { "Light's Hope Chapel", 0, 2271, -5341, 87.1, 44551.4, 8231.9 },
-    { "Ironforge", 0, -4822, -1155, 769.5, 40532.8, 13434.0 },
+    { "Ironforge", 0, -4822, -1155, 502.2, 40532.8, 13581.2 },
+    { "Undercity", 0, 1569, 268, -43.1, 39166.7, 8855.8 },
     { "Crossroads", 1, -442, -2596, 96.1, 18876.2, 14135.1 },
     { "Thunder Bluff", 1, -1197, 30, 128.0, 16355.2, 14711.2 },
-    { "Orgrimmar", 1, 1678, -4316, -2.8, 20527.4, 12522.4 },
+    { "Orgrimmar", 1, 1678, -4316, 23.7, 20527.4, 12507.8 },
     { "Rut'theran Village", 1, 8644, 841, 15.3, 15576.6, 7034.5 },
     { "Darnassus", 1, 9947, 2557, 1316.3, 13929.3, 5293.4 },
     { "Everlook", 1, 6799, -4742, 701.5, 20936.3, 8107.5 },

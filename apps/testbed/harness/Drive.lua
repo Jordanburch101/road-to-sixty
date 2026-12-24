@@ -151,7 +151,7 @@ function Drive.Start(name, scenario)
         local function Step()        -- (from a timer, which isn't stopped)
             local ok, err = coroutine.resume(thread, Drive, Testbed.World)
             if coroutine.status(thread) == "dead" then
-                driving = false
+                driving = not Testbed.byHand       -- (a picture is still to be taken of a run)
                 Testbed.hardware = Testbed.byHand       -- (a reload by the player's own click is let through)
             end
             if not ok then

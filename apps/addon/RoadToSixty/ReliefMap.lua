@@ -134,16 +134,15 @@ function Cities:Update(elapsed, x1, y1, x2, y2)
     local view = self.view
     if not view then return end
     x1, y1, x2, y2 = unpack(view)
-    local parent, over = ground.parent, nil
-    if self.canvas:IsMouseOver() then
-        local cx, cy = GetCursorPosition()
-        local k = parent:GetEffectiveScale()
-        over = R:CityAt((cx / k - parent:GetLeft() - ground.x) / s, (parent:GetTop() - cy / k - ground.y) / s)
+    local parent = ground.parent
+    local function In(x, y)         -- the city at a place in the view, in the parent's units
+        if x and x >= x1 and x <= x2 and y >= y1 and y <= y2 then
+            return R:CityAt((x - ground.x) / s, (y - ground.y) / s)
+        end
     end
-    local state = self.state
-    local inside = state.headX and R:CityAt((state.headX - ground.x) / s, (state.headY - ground.y) / s)
-    if inside and (state.headX < x1 or state.headX > x2 or state.headY < y1 or state.headY > y2) then inside = nil end
-    local wanted = over or inside
+    local cx, cy = GetCursorPosition()
+    local k = parent:GetEffectiveScale()
+    local wanted = In(cx / k - parent:GetLeft(), parent:GetTop() - cy / k) or In(self.state.headX, self.state.headY)
     if wanted and wanted.w * s < (x2 - x1) * OPEN_WIDTH then wanted = nil end
 
     -- One at a time: the one shown closes before another opens.
@@ -240,11 +239,11 @@ function ReliefMap:Setup(state, layer)
     end
     local content = layer:GetParent()
     CreateLabels(content:GetParent(), content)
-    Cities.state, Cities.canvas = state, content:GetParent()
+    Cities.state = state
     Cities.ground = ReliefMap.CreateGround(layer, scale, 0, top)
     Cities.ground.sea:Hide()
     -- (runs only while the map is shown, as the pointer moves without the view moving)
-    labelFrame:SetScript("OnUpdate", function(_, elapsed) Cities:Update(elapsed) end)
+    assert(labelFrame):SetScript("OnUpdate", function(_, elapsed) Cities:Update(elapsed) end)
     self.on = true
 end
 
