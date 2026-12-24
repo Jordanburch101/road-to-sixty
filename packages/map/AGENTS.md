@@ -42,8 +42,10 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `flyers.ts` draws the gryphons, wyverns, hippogryphs and bats on the
   game's flight paths: its creatures in WebGL 2, on a canvas over the
   boats', at every frame while the map rests (the sea is drawn half as
-  often). They go by a timetable of ours, and by `scripts/relief/flyers.py`
-  go behind roofs and hills. Onyxia flies round her lair the same way
+  often). They go by a timetable of ours, ten to a continent (`rotas`: all its
+  flights end to end, each from where the last came down), and by
+  `scripts/relief/flyers.py` go behind roofs and hills. They are drawn larger
+  than life, but small where a path goes in at a gate or an arch (`mouths`). Onyxia flies round her lair the same way
   (`rounds.json`), and Un'Goro's devilsaws walk: their steps go by the
   ground they cover, or their feet would slide. The Ships and flights switch is theirs too
 - `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
@@ -52,7 +54,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   for the addon's map only, by choice. The Smooth Map addon's `Fleet.lua` (#295)
   keeps the same timetable: change both. The sea has their waves in its own
   shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
-  wake's picture is only for where no sea is drawn. They don't show from far
+  wake's picture is only for where no sea is drawn. By night their lamps and
+  windows are a second picture (`<kind>_<heading>_lit.webp`) on a canvas over the
+  night, and `lamps()` gives `night.ts` the light they throw round them. They don't show from far
   off, nor on the home page, and their courses are never drawn as lines, by
   choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the

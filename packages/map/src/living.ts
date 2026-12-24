@@ -66,6 +66,8 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   });
   boats.style.cssText = `${whole};display:none`;
   top.after(boats);
+  const lamps = document.createElement("canvas");       // the boats' and zeppelins' lit windows and lamps, over the night
+  lamps.style.cssText = `${whole};display:none`;
   const flyers = createFlyers(folder, () => paint(true));
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
@@ -124,6 +126,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       canvas.style.cssText += `;${whole}`;
       holder.append(canvas);
     }
+    if (night) holder.append(lamps);
     paint(true);
     await night?.loading.catch(() => {});
   }
@@ -183,7 +186,9 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     }
     const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
     openCities(x0, y0, scale, w, h, dpr, since);
-    boats.style.display = switches.fleet && fleet.draw(boats, w, h, x0, y0, scale, dpr, stirred) ? "block" : "none";
+    const sail = switches.fleet && fleet.draw(boats, w, h, x0, y0, scale, dpr, stirred, lamps, sky[3]);
+    boats.style.display = sail ? "block" : "none";
+    lamps.style.display = sail && sky[3] > 0 ? "block" : "none";
     fly();
     if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
     turnSky(now);
@@ -199,7 +204,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       told = most;
       turned();
     }
-    night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, from: light.now.slice(5, 8), dawn: light.now[8], sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open });
+    night?.draw({ left: x0 / UNIT, top: y0 / UNIT, tile: view.scale * dpr, w, h, seconds, from: light.now.slice(5, 8), dawn: light.now[8], sky, clouds: switches.clouds, mists: switches.mists, dpr, fine: Math.min(1, (1.5 / dpr) * fine), still: still.matches || Boolean(frozen), open, moving: sail && sky[3] > 0 ? fleet.lamps(w, h, x0, y0, scale, dpr) : [] });
     for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
   }
 

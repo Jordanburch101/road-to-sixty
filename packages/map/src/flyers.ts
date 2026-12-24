@@ -9,7 +9,10 @@
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture
 const COS = Math.cos((35 * Math.PI) / 180), SIN = Math.sin((35 * Math.PI) / 180);
 const SPEED = 32;                       // yards a second
-const LEAVES = [50, 100];               // seconds from one's leaving to the next's: at the least, and at the most
+const ALOFT = 10;                       // how many are on the flight paths of each continent
+const RESTS = 8;                        // seconds one is out of sight at a flight master, between two flights
+const BETWEEN = 55;                     // tiles east on the grid: Kalimdor lies before it, the Eastern Kingdoms after
+const MOUTH = 200, FITS = 2.1;          // yards from a gate or an arch it goes through, over which it comes down to so many times its true size: what an arch has room for
 const SHOWS = [4.5, 7];                 // units a pixel covers: all there from the first, none from the second
 const HASTE = 3;                        // seconds one takes to get up to speed, and to slow down
 const COMES = 0.7;                      // and to come and go at either end
@@ -22,7 +25,7 @@ export type Kind = "gryphon" | "wyvern" | "hippogryph" | "bat" | "onyxia" | "dev
 // round: it ends where it began, and one is always on it, going round. walks: on foot, over the ground. coat: a skin other
 // than its kind's. large: how many times its kind's size.
 export type PathFile = { id: number; kind: Kind; seconds: number; round?: boolean; walks?: boolean; coat?: string; large?: number; at: number[] }[];
-export type Path = { id: number; kind: Kind; seconds: number; long: number; n: number; at: Float32Array; round: boolean; walks: boolean; coat: string; large: number; box: [number, number, number, number]; every: number; first: number };
+export type Path = { id: number; kind: Kind; seconds: number; long: number; n: number; at: Float32Array; round: boolean; walks: boolean; coat: string; large: number; box: [number, number, number, number]; mouths: number[] };
 type Shape = { points: number; flap: number; glide: number; seconds: [number, number]; size: number; wide: number; triangles: number; stride?: number };      // stride: yards one on foot goes in a round of its steps
 
 export function readPaths(file: PathFile): Path[] {
@@ -38,24 +41,72 @@ export function readPaths(file: PathFile): Path[] {
     }
     let long = seconds * SPEED;
     if (round) for (let i = 1, far = 0; i < n; i++) long = far += Math.hypot(...[0, 1, 2].map((k) => at[i * 5 + k]! - at[i * 5 - 5 + k]!));
-    const every = LEAVES[0]! + ((id * 53) % (LEAVES[1]! - LEAVES[0]!));
-    return { id, kind, seconds, round, walks, coat, large, long, n, at, box, every, first: (id * 97.3) % every };
+    // where it comes out into the open, and goes in at its end: Stormwind's arches, Ironforge's gate
+    const mouths: number[] = [];
+    if (!round) for (const [from, step] of [[0, 1], [n - 1, -1]] as const) {
+      let i = from;
+      while (i >= 0 && i < n && at[i * 5 + 4] === 0) i += step;
+      if (i !== from && i >= 0 && i < n) mouths.push(((i - step / 2) / (n - 1)) * long);
+    }
+    return { id, kind, seconds, round, walks, coat, large, long, n, at, box, mouths };
   });
 }
 // How far down the picture a place on the ground plan and at a height lies, in units.
 const place = (south: number, up: number) => (south * COS - up * SIN) / YARD;
 
-// Those on a path just now: how far along each is, in yards, how much of it is there (they come and go at the ends), and
-// which of all that ever leave it is.
-export function flown(p: Path, seconds: number): { far: number; there: number; nth: number }[] {
-  if (p.round) return [{ far: ((seconds % p.seconds) / p.seconds) * p.long, there: 1, nth: 0 }];
-  const whole = p.seconds + HASTE, last = Math.floor((seconds + p.first) / p.every), out = [];       // (what one loses in getting up to speed)
-  for (let nth = last, t = seconds + p.first - last * p.every; t < whole; nth--, t += p.every) {
-    const left = whole - t, up = (s: number) => (s * s) / (2 * HASTE);
-    out.push({ far: t < HASTE ? up(t) * SPEED : left < HASTE ? p.long - up(left) * SPEED : (t - HASTE / 2) * SPEED, there: Math.min(1, t / COMES, left / COMES), nth });
-  }
-  return out;
+// How far along a flight one is, in yards, and how much of it is there (it comes and goes at the ends), so many seconds after it left.
+export function flown(p: Path, seconds: number): { far: number; there: number } {
+  if (p.round) return { far: ((seconds % p.seconds) / p.seconds) * p.long, there: 1 };
+  const left = p.seconds + HASTE - seconds, up = (s: number) => (s * s) / (2 * HASTE);       // (what one loses in getting up to speed)
+  return { far: seconds < HASTE ? up(seconds) * SPEED : left < HASTE ? p.long - up(left) * SPEED : (seconds - HASTE / 2) * SPEED, there: Math.max(0, Math.min(1, seconds / COMES, left / COMES)) };
 }
+
+// All the flights of a continent one after another, each from where the last came down if any goes on from there. Its flyers
+// are spread evenly over that and go through it at one pace, so there are always as many, and one that lands flies on.
+export type Rota = { flights: Path[]; starts: number[]; whole: number };
+export function rotas(paths: Path[]): Rota[] {
+  const sides: Path[][] = [[], []];
+  for (const p of paths) if (!p.round) sides[p.at[0]! < BETWEEN * 512 * YARD ? 0 : 1]!.push(p);
+  return sides.filter((side) => side.length > 0).map((side) => {
+    const left = new Set(side), flights: Path[] = [], starts: number[] = [];
+    let whole = 0, last: Path | null = null;
+    while (left.size > 0) {
+      const end = last && [last.at[last.n * 5 - 5]!, last.at[last.n * 5 - 4]!], home = last && [last.at[0]!, last.at[1]!];
+      const close = (p: Path, i: number, to: number[]) => Math.hypot(p.at[i * 5]! - to[0]!, p.at[i * 5 + 1]! - to[1]!) < 80;
+      // (not straight back, if there is anywhere else to go)
+      const on = end ? [...left].filter((p) => p.kind === last!.kind && close(p, 0, end)) : [], away = on.filter((p) => !close(p, p.n - 1, home!));
+      const from = away.length > 0 ? away : on.length > 0 ? on : [...left], next: Path = from[(flights.length * 7) % from.length]!;
+      left.delete(next);
+      flights.push(next);
+      starts.push(whole);
+      whole += next.seconds + HASTE + RESTS;
+      last = next;
+    }
+    return { flights, starts, whole };
+  });
+}
+// Who is in the air just now: on which path, how far along, and which of them all it is.
+export function aloft({ flights, starts, whole }: Rota, seconds: number): { p: Path; far: number; there: number; nth: number }[] {
+  return Array.from({ length: ALOFT }, (_, nth) => {
+    const at = (seconds + (nth * whole) / ALOFT) % whole;
+    let low = 0, high = flights.length - 1;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      if (starts[middle]! <= at) low = middle;
+      else high = middle - 1;
+    }
+    return { p: flights[low]!, ...flown(flights[low]!, at - starts[low]!), nth };
+  }).filter((one) => one.there > 0);
+}
+// How much of one can be seen there: it goes behind a roof or into a hill little by little, but in at a mouth at once, or it
+// would be seen on the wall over it.
+export function clear(p: Path, far: number): number {
+  const mouth = p.mouths.find((m) => Math.abs(far - m) < HIDES * 2);
+  if (mouth !== undefined) return smooth(-3, 5, mouth < p.long / 2 ? far - mouth : mouth - far);
+  return (spot(p, far - HIDES)[4] + spot(p, far)[4] + spot(p, far + HIDES)[4]) / 3;
+}
+// How near one is to the size it goes through a mouth at: 1 in the mouth it goes through, 0 well off it.
+export const trueness = (p: Path, far: number) => 1 - smooth(0, 1, Math.min(MOUTH, ...p.mouths.map((m) => Math.abs(far - m))) / MOUTH);
 
 // A path's place that far along, on a curve through its points.
 export function spot(p: Path, far: number): [number, number, number, number, number] {
@@ -84,7 +135,11 @@ export function poise(p: Path, far: number): { yaw: number; pitch: number; roll:
 }
 
 // The pixels of the page its wings are wide: more than their true size, which close by would be a few dozen and from any further off a speck.
-const widthAt = (per: number, wide: number) => Math.max(wide / YARD / per, (wide > 20 ? 105 : 58) * per ** -0.4);         // (a dragon is still one next to a gryphon)
+// Through a gate or an arch it goes near that, though, or it would cover the wall round it.
+function widthAt(per: number, wide: number, trueness = 0) {
+  const own = wide / YARD / per, large = Math.max(own, (wide > 20 ? 105 : 58) * per ** -0.4);         // (a dragon is still one next to a gryphon)
+  return large * Math.min(1, (own * FITS) / large) ** trueness;
+}
 
 const HEAD = "#version 300 es\nprecision highp float;\nprecision highp isampler2D;\n";
 const VERTEX = `${HEAD}uniform isampler2D places, faces; layout(location=0) in vec2 skin;
@@ -113,7 +168,7 @@ type Creature = { shape: Shape; vertices: WebGLVertexArrayObject; places: WebGLT
 
 export function createFlyers(folder: string, again: () => void) {
   const canvas = document.createElement("canvas"), still = matchMedia("(prefers-reduced-motion: reduce)");
-  let gl: WebGL2RenderingContext | null = null, program: WebGLProgram | null = null, paths: Path[] = [], asked = false;
+  let gl: WebGL2RenderingContext | null = null, program: WebGLProgram | null = null, rounds: Path[] = [], fly: Rota[] = [], asked = false;
   const creatures = new Map<string, Creature | null>(), names = new Map<string, WebGLUniformLocation | null>();
   // How far through its steps each on foot is. They go by the ground it covers, however large it is drawn, or its feet would slide.
   const steps = new Map<number, { at: number; when: number }>();
@@ -152,11 +207,13 @@ export function createFlyers(folder: string, again: () => void) {
     if (!asked) {
       asked = true;
       if (begin()) for (const name of ["paths.json", "rounds.json?devilsaws"]) void fetch(`${folder}/flyers/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((file: PathFile) => {
-        paths = [...paths, ...readPaths(file)];
+        const paths = readPaths(file);
+        rounds = [...rounds, ...paths.filter((p) => p.round)];
+        fly = [...fly, ...rotas(paths)];
         again();
       }).catch((e) => console.warn("The flight paths did not load:", e));
     }
-    return paths.length > 0;
+    return rounds.length + fly.length > 0;
   }
   // A creature, once one of its kind is in view; null until it is here.
   function creature(kind: Kind, coat: string): Creature | null {
@@ -217,17 +274,16 @@ export function createFlyers(folder: string, again: () => void) {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return false;
       const time = now(), room = 200 / k, x1 = x0 + w / k, y1 = y0 + h / k, seen = [];
-      for (const p of paths) {
+      for (const is of [...rounds.map((p) => ({ p, ...flown(p, time), nth: 0 })), ...fly.flatMap((one) => aloft(one, time))]) {
+        const { p } = is;
         if (p.box[0] > x1 + room || p.box[2] < x0 - room || p.box[1] > y1 + room || p.box[3] < y0 - room) continue;
-        for (const is of flown(p, time)) {
-          const [east, south, up, ground] = spot(p, is.far), x = east / YARD, y = place(south, up);
-          if (x < x0 - room || x > x1 + room || y < y0 - room || y > y1 + room) continue;
-          const pit = open.find((c) => PITS.includes(c.name) && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h)?.open ?? 0;
-          const free = (spot(p, is.far - HIDES)[4] + spot(p, is.far)[4] + spot(p, is.far + HIDES)[4]) / 3, there = shown * is.there * Math.max(free, pit);
-          if (there < 0.01) continue;
-          const one = creature(p.kind, p.coat);
-          if (one) seen.push({ p, one, far: is.far, own: p.id + is.nth * 7.3, x: (x - x0) * k, y: (y - y0) * k, high: Math.max(0, up - ground), there });
-        }
+        const [east, south, up, ground] = spot(p, is.far), x = east / YARD, y = place(south, up);
+        if (x < x0 - room || x > x1 + room || y < y0 - room || y > y1 + room) continue;
+        const pit = open.find((c) => PITS.includes(c.name) && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h)?.open ?? 0;
+        const free = clear(p, is.far), there = shown * is.there * Math.max(free, pit);
+        if (there < 0.01) continue;
+        const one = creature(p.kind, p.coat);
+        if (one) seen.push({ p, one, far: is.far, own: p.id + is.nth * 7.3, x: (x - x0) * k, y: (y - y0) * k, high: Math.max(0, up - ground), there });
       }
       if (seen.length === 0) return false;
       const g = gl!;
@@ -246,7 +302,7 @@ export function createFlyers(folder: string, again: () => void) {
       seen.sort((a, b) => a.y - b.y);
       const paces = seen.map(({ p, one: { shape } }) => (shape.stride ? stepping(p, time, (shape.stride * widthAt(per, shape.wide) * p.large * per * YARD) / shape.wide) : 0));
       for (const shadow of [true, false]) seen.forEach(({ p, one, far, own, x, y, high, there }, i) => {
-        const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide) * p.large * dpr, beat = time + own * 0.37;
+        const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide, trueness(p, far)) * p.large * dpr, beat = time + own * 0.37;
         // It beats its wings to climb, and by turns on the level; going down it glides.
         const calm = Math.sin(time * 0.45 + own * 1.7) * 0.5 + 0.5, glides = p.walks ? 0 : smooth(0.35, 0.65, calm * 0.75 - is.climb * 2.2) * (p.round ? 1 : Math.min(1, far / 120));
         const flap = shape.stride ? paces[i]! : (beat / shape.seconds[0]) % 1, glide = (beat / shape.seconds[1]) % 1, a = flap * shape.flap, b = glide * shape.glide;
