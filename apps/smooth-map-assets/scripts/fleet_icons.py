@@ -1,10 +1,12 @@
 """From fleet_render.py's pictures to what living.py's fleet step packs, in build/fleet/:
 
-  python scripts/fleet_icons.py <pictures' folder>
+  python scripts/fleet_icons.py <pictures' folder> [folder of those by night]
 
 <kind>_<heading>.png, turned so that heading 0 is east (the models' bows point west), and the boats'
-wake. The website's map is given the same (apps/web/scripts/relief/fleet.py)."""
+wake; and <kind>_<heading>_night.png, what their lamps give (fleet_render.py's "night"), for the website only.
+The website's map is given the same (apps/web/scripts/relief/fleet.py)."""
 import math
+import shutil
 import sys
 from pathlib import Path
 
@@ -60,5 +62,7 @@ if __name__ == "__main__":
     for kind, model in KINDS.items():
         for n in range(32):
             softened(Image.open(Path(sys.argv[1]) / f"{model}_{(n + 16) % 32}.png")).save(out / f"{kind}_{n}.png")
+            if len(sys.argv) > 2:
+                shutil.copy(Path(sys.argv[2]) / f"{model}_{(n + 16) % 32}.png", out / f"{kind}_{n}_night.png")
     for n in range(32):
         wake(n).save(out / f"wake_{n}.png")
