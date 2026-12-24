@@ -1,6 +1,8 @@
 // Puts the map's art in the timeline's public bucket, for a live site to load:
 //   bun scripts/map-upload.ts <folder in the bucket, such as art-1>        lists what would go
 //   bun scripts/map-upload.ts <folder> --upload                            sends it
+//   bun scripts/map-upload.ts <folder> --only relief-live/fleet [--upload]   only what is new there, into a folder in use: never what
+//                                                                          a page has loaded before, as browsers keep that
 // Then build the site with PUBLIC_MAP_ART=https://map.roadtosixty.online/<folder>.
 // New art goes in a new folder: browsers keep a folder's for a month, and a
 // page open meanwhile keeps a whole set. It sends through wrangler, signed in
@@ -26,19 +28,21 @@ const ART = [
   { type: "application/json", what: ["relief-live/**/*.json", "relief.json"] },
 ];
 
-const [folder, go] = Bun.argv.slice(2), root = `${import.meta.dir}/../public/map`;
+const args = Bun.argv.slice(2), folder = args[0], go = args.includes("--upload"), only = args.includes("--only") ? args[args.indexOf("--only") + 1] ?? "" : "";
+const root = `${import.meta.dir}/../public/map`;
 if (!folder || !/^art-[\w-]+$/.test(folder)) throw new Error("name the folder, such as art-1");
+if (!only && args.includes("--only")) throw new Error("--only needs the part of public/map/ to send");
 const parts = ART.map(({ type, what }) => ({
   type,
   files: what.flatMap((w) => {
     const found = [...new Glob(w).scanSync(root)].map((f) => f.replaceAll("\\", "/"));
     if (found.length === 0) throw new Error(`no ${w} in public/map/: make the art first (relief/webworld.py, map-game.py)`);
-    return found;
+    return found.filter((f) => f.startsWith(only));
   }),
 }));
 const all = parts.flatMap((p) => p.files), size = all.reduce((n, f) => n + Bun.file(`${root}/${f}`).size, 0);
 console.log(`${all.length} files, ${(size / 1e6).toFixed(0)} MB, for ${BUCKET}/${folder}/`);
-if (go !== "--upload") {
+if (!go) {
   console.log("Nothing sent: add --upload to send them.");
   process.exit();
 }

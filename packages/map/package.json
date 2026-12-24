@@ -11,6 +11,7 @@
     "./columns": "./src/columns.ts",
     "./files": "./src/files.ts",
     "./ground": "./src/ground.ts",
+    "./fleet": "./src/fleet.ts",
     "./font": "./src/font.ts",
     "./stage": "./src/stage.ts",
     "./view": "./src/view.ts",

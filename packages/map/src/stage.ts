@@ -6,6 +6,7 @@
 // pixels a grid tile.
 import type { World } from "./journey";
 import { createNames } from "./names";
+import type { Fleet } from "./fleet";
 import { createLiving, type LightSwitches } from "./living";
 import { createPictures } from "./pictures";
 import { fromBlocks } from "./tiles";
@@ -46,6 +47,7 @@ export type Stage = {
   resting: boolean;             // off the screen: nothing is drawn until it is back
   readonly sheet: HTMLCanvasElement;      // what the roads and names are drawn on
   readonly switches: LightSwitches;       // what of the sky and the living world shows
+  readonly fleet: Fleet;        // the boats and zeppelins: what of them is under the pointer
   readonly camera: { x: number; y: number; scale: number };
   readonly zoom: number;        // 1 when the whole world just fits
   readonly size: { width: number; height: number; dpr: number };
@@ -236,11 +238,13 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const spots = layer.spots?.(stage) ?? [];
+    const sight = { x: camera.x * 512, y: camera.y * 512, per: 512 / camera.scale, width, height }, ports = stage.named && stage.switches.fleet;
+    const spots = [...(layer.spots?.(stage) ?? []), ...(ports ? living.fleet.spots(sight) : [])];
     if (stage.named && stage.switches.lands) names().wide(ctx, stage);
     layer.lines(ctx, stage);
     if (stage.named && names().near(ctx, stage, stage.switches, spots)) redraw();
     layer.marks(ctx, stage);
+    if (ports) living.fleet.signs(ctx, sight);
     const place = `${camera.x},${camera.y},${camera.scale},${layer.stamp()}`;
     if (place !== moved) onMove();      // (not for a picture come in)
     moved = place;
@@ -356,6 +360,9 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     sheet,
     get switches() {
       return living.switches;
+    },
+    get fleet() {
+      return living.fleet;
     },
     camera,
     get zoom() {

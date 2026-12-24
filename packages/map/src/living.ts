@@ -7,6 +7,7 @@
 import type { World } from "./journey";
 import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky } from "./night";
 import { easing } from "./easing";
+import { createFleet, type Stirs } from "./fleet";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
 import { createPictures } from "./pictures";
@@ -19,7 +20,7 @@ const EYE = [29300, 15700], RISES = 7000;       // the Maelstrom's place, and ho
 const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
 const SOON = 0.18;              // of the page's width: a city this wide is fetched before the pointer is on it
 
-type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
+type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; boats?: Stirs[]; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
 type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number };
@@ -38,6 +39,7 @@ export type LightSwitches = {
   waves: boolean;
   lands: boolean;               // the names (names.ts)
   towns: boolean;
+  fleet: boolean;               // boats, zeppelins, and where they stop (fleet.ts)
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
@@ -51,11 +53,18 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   page.before(holder);
   const still = matchMedia("(prefers-reduced-motion: reduce)"), sea = (world.ground.sea.match(/\d+/g) ?? []).map(Number);
   let night: ReturnType<typeof createNight> | null = null;
-  const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true };
+  const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true, fleet: true };
   const light = easing(9);      // the sky's five numbers, the three of where its light comes from, and the morning's mist
   let sky: Sky = NOON, skyWas = 0, told = 0, toldDark = 0;
   const pictures = createPictures(24, () => paint(true));
   let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
+  // Under the mist and the night, as the ground is.
+  const boats = document.createElement("canvas"), fleet = createFleet(folder, UNIT, () => {
+    paint(true);
+    turned();
+  });
+  boats.style.cssText = `${whole};display:none`;
+  top.after(boats);
   const pace = createPace();
   let risen = 0;                            // how far the Maelstrom has opened
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
@@ -84,7 +93,8 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     await breath();       // (the land first)
     const found = fetch(`${folder}/cities.json`).then((r) => r.json()).then((list: City[]) => (cities = list.map((c) => ({ ...c, open: 0 }))));
     found.catch(() => {});
-    await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js", "fog/isle.js", "fog/islefog.js"].map(script));
+    // (what follows a ? is a new one each time a script changes in the art's folder, or browsers would keep the last for a month)
+    await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?boats", "fog/isle.js", "fog/islefog.js"].map(script));
     await ready;
     const canvases = await nightCanvases(breath, layerSize());
     const all = window as unknown as Scripts, again = () => paint(true);
@@ -99,7 +109,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     if (mist) {
       mist.sea = sea;
       mist.canvas.style.position = "absolute";
-      top.after(mist.canvas);         // (under the night)
+      boats.after(mist.canvas);       // (under the night)
     }
     paint(true);
     await breath();
@@ -153,13 +163,18 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     for (const part of holder.children) (part as HTMLElement).style.transform = "";
     const { x, y, dpr } = view, w = Math.round((view.width + MARGIN * 2) * dpr), h = Math.round((view.height + MARGIN * 2) * dpr);
     const cx = x * UNIT, cy = y * UNIT, scale = (view.scale * dpr) / UNIT, seconds = still.matches || frozen ? 100 : 100 + now / 1000;
+    let stirred = false;
     if (water) {
+      // (one from before it knew of boats has none)
+      if (water.boats) water.boats = switches.fleet ? fleet.stirs(w, h, cx - w / 2 / scale, cy - h / 2 / scale, scale, dpr) : [];
       water.quality = Math.min(1, (1.5 / dpr) * fine);
       water.risen = rise(water, Math.abs(EYE[0] - cx) < w / 2 / scale && Math.abs(EYE[1] - cy) < h / 2 / scale, since, Boolean(frozen));
       water.canvas.style.display = switches.waves && water.draw(cx, cy, scale, w, h, seconds, 0) ? "block" : "none";
+      stirred = Boolean(water.boats) && water.canvas.style.display === "block";
     }
     const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
     openCities(x0, y0, scale, w, h, dpr, since);
+    boats.style.display = switches.fleet && fleet.draw(boats, w, h, x0, y0, scale, dpr, stirred) ? "block" : "none";
     if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
     turnSky(now);
     // (the names are lit by it)
@@ -279,6 +294,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   return {
     switches,
     pace,
+    fleet,
     dark: () => sky[3],
     // What is open just now, on the grid, and how far.
     opened: () => cities.filter((c) => c.open > 0).map((c) => ({ x0: c.x / UNIT, y0: c.y / UNIT, x1: (c.x + c.w) / UNIT, y1: (c.y + c.h) / UNIT, share: c.open })),
