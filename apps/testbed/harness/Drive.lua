@@ -4,9 +4,18 @@
 local Drive = {}
 Testbed.Drive = Drive
 
+-- While a scenario runs the mouse is its own; once it has ended it is the player's again, in a window (testbed.ts open).
 local cursor, down = { 0, 0 }, {}
-function GetCursorPosition() return cursor[1], cursor[2] end
-function IsMouseButtonDown(button) return down[button or "LeftButton"] == true end
+local driving = true
+local RealCursor, RealDown = GetCursorPosition, IsMouseButtonDown
+function GetCursorPosition()
+    if driving then return cursor[1], cursor[2] end
+    return RealCursor()
+end
+function IsMouseButtonDown(button)
+    if driving then return down[button or "LeftButton"] == true end
+    return RealDown(button)
+end
 
 function Drive.Wait(seconds)
     local till = GetTime() + seconds
@@ -141,6 +150,10 @@ function Drive.Start(name, scenario)
         thread = coroutine.create(scenario)
         local function Step()        -- (from a timer, which isn't stopped)
             local ok, err = coroutine.resume(thread, Drive, Testbed.World)
+            if coroutine.status(thread) == "dead" then
+                driving = false
+                Testbed.hardware = Testbed.byHand       -- (a reload by the player's own click is let through)
+            end
             if not ok then
                 Testbed.Say("failed", name, err, (debugstack(thread) or ""):sub(1, 400))
             elseif coroutine.status(thread) == "dead" then
@@ -149,6 +162,14 @@ function Drive.Start(name, scenario)
                 C_Timer.After(0, Step)
             end
         end
-        C_Timer.After(0, Step)
+        -- The simulator closes every window as the last of its start-up, after this event, and once more as its own window
+        -- comes up: a map opened before that was shut again.
+        local closings, from = Testbed.byHand and 2 or 1, GetTime()
+        hooksecurefunc("CloseAllWindows", function() closings = closings - 1 end)
+        local function Begin()
+            if closings > 0 and GetTime() - from < (Testbed.byHand and 12 or 3) then return C_Timer.After(0.1, Begin) end
+            C_Timer.After(0.5, Step)
+        end
+        C_Timer.After(0, Begin)
     end)
 end
