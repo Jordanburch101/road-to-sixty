@@ -104,19 +104,21 @@ def waves():
 def water_piece(folder, level, x0, y0, n):
     """How much of the waves each pixel of a level has: none on land, in lava and slime, and at the very shore, all of them
     a few yards out to sea, and on lakes and rivers, which are calmer, some."""
-    out = np.ones((n, n), np.float32)                   # (past the maps of it, open sea)
+    wide, high = int(WIDTH * 2 ** (level - 8)), int(HEIGHT * 2 ** (level - 8))
+    out = np.ones((n, n), np.float32)                   # (past the picture's edge, open sea)
+    out[max(-y0, 0):max(high - y0, 0), max(-x0, 0):max(wide - x0, 0)] = 0
     for ty in range(y0 // 256, (y0 + n - 1) // 256 + 1):
         for tx in range(x0 // 256, (x0 + n - 1) // 256 + 1):
             path = Path(folder) / "water" / str(level) / f"{tx}_{ty}.webp"
             if tx < 0 or ty < 0 or not path.exists():
-                continue
+                continue                                # (inside it, no file: no water)
             im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
             kind = im[..., 2] // 32
             much = np.where(kind == 2, 1.0, np.where((kind == 1) | (kind == 6), 0.42, 0)) * smooth(-0.5, 5, (im[..., 0] - 128) / 8)
             ax, ay = tx * 256 - x0, ty * 256 - y0
             l, t = max(ax, 0), max(ay, 0)
-            r = min(ax + im.shape[1], n, int(WIDTH * 2 ** (level - 8)) - x0)        # (its files are whole squares: black past the edge)
-            b = min(ay + im.shape[0], n, int(HEIGHT * 2 ** (level - 8)) - y0)
+            r = min(ax + im.shape[1], n, wide - x0)     # (its files are whole squares: black past the edge)
+            b = min(ay + im.shape[0], n, high - y0)
             if l >= r or t >= b:
                 continue
             out[t:b, l:r] = much[t - ay:b - ay, l - ax:r - ax]

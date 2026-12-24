@@ -15,7 +15,7 @@ local ZOOM_STEP, ZOOM_SPEED = 1.35, 11
 local GLIDE = 5                 -- how fast a map let go of comes to rest
 local ARROW = "Interface\\WorldMap\\WorldMapArrow"
 
-local frame, canvas, content, overlay, arrow, readout, clock
+local frame, canvas, content, overlay, arrow, where, clock
 local layers, names = {}, {}
 local view = { x = 0, y = 0, zoom = 0.03 }      -- the picture's place at the middle, and frame units a picture unit
 local zoomTo, anchor            -- the zoom on its way, and the pointer's place on the canvas, from its middle
@@ -43,6 +43,38 @@ local function Under()
     local x, y = Cursor()
     if math.abs(x) > canvas:GetWidth() / 2 or math.abs(y) > canvas:GetHeight() / 2 then return end
     return view.x + x / view.zoom, view.y + y / view.zoom
+end
+
+-- The zone at a place on the picture and the coordinates in it, as text. A
+-- place is drawn further up the higher it lies, so its position is found by
+-- trying the height of the ground there until the two agree.
+local CONTINENTS = { [0] = 1415, [1] = 1414, [2991] = 2521 }
+local YARDS, COS, SIN = 1600 / 3, math.cos(math.rad(35)), math.sin(math.rad(35))
+local function ZoneAt(px, py)
+    for c, uiMap in pairs(CONTINENTS) do
+        local x, y, off = ns.Relief:ToPicture(c, 0, 0, 0)
+        if x then
+            local wy, wx = (x - px) * YARDS / 512, nil
+            local high = 0
+            for _ = 1, 6 do
+                wx = ((y - py) - high * SIN * 512 / YARDS) * YARDS / 512 / COS
+                high, off = ns.Relief:Height(c, wx, wy), high
+                if math.abs(high - off) < 1 then break end
+            end
+            local _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), uiMap)
+            if at and at.x > 0 and at.x < 1 and at.y > 0 and at.y < 1 then
+                local zone = C_Map.GetMapInfoAtPosition(uiMap, at.x, at.y)
+                if zone and zone.mapID ~= uiMap then
+                    _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), zone.mapID)
+                elseif c ~= 2991 then
+                    zone, at = nil, nil
+                else
+                    zone = C_Map.GetMapInfo(uiMap)
+                end
+                if zone and at then return ("%s  %.0f, %.0f"):format(zone.name, at.x * 100, at.y * 100) end
+            end
+        end
+    end
 end
 
 local function Character()
@@ -111,6 +143,7 @@ local function CreateNames()
     table.sort(names, function(a, b) return a.width > b.width end)
 end
 
+local askedX, askedY           -- the place last looked up under the pointer
 local function Step(_, elapsed)
     local moved
     if drag then
@@ -150,6 +183,10 @@ local function Step(_, elapsed)
         arrow:SetRotation(GetPlayerFacing() or 0)
     end
     local ux, uy = Under()
+    if ux ~= askedX or uy ~= askedY then
+        askedX, askedY = ux, uy
+        where:SetText(ux and ZoneAt(ux, uy) or "")
+    end
     local w = canvas:GetWidth() / view.zoom
     local city = ux and ns.Relief:CityAt(ux, uy)
     if not city and px and math.abs(px - view.x) < w / 2 and math.abs(py - view.y) < canvas:GetHeight() / 2 / view.zoom then
@@ -237,11 +274,31 @@ local function Create()
 
     clock = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     clock:SetPoint("BOTTOM", 0, 13)
-    readout = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    readout:SetSize(90, 22)
-    readout:SetText("Find me")
-    readout:SetPoint("BOTTOMLEFT", 10, 8)
-    readout:SetScript("OnClick", function() Map:FindMe() end)
+    local find = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+    find:SetSize(90, 22)
+    find:SetText("Find me")
+    find:SetPoint("BOTTOMLEFT", 10, 8)
+    find:SetScript("OnClick", function() Map:FindMe() end)
+    where = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    where:SetPoint("LEFT", find, "RIGHT", 12, 0)
+    where:SetJustifyH("LEFT")
+
+    -- As large as the screen, and back.
+    local large = CreateFrame("Frame", nil, frame, "MaximizeMinimizeButtonFrameTemplate")
+    large:SetPoint("RIGHT", frame.CloseButton, "LEFT", 0, 0)
+    local small
+    large:SetOnMaximizedCallback(function()
+        small = { frame:GetSize() }
+        frame:ClearAllPoints()
+        frame:SetPoint("CENTER")
+        frame:SetSize(UIParent:GetWidth(), UIParent:GetHeight())
+    end)
+    large:SetOnMinimizedCallback(function()
+        if small then frame:SetSize(small[1], small[2]) end
+        frame:ClearAllPoints()
+        frame:SetPoint("CENTER")
+    end)
+    large:Minimize(true, true)      -- (its look alone)
 
     local grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
     grip:SetPoint("BOTTOMRIGHT", -4, 4)
