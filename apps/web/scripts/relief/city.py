@@ -25,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 import adt
 import gpu
 import finish
-from opened import BLUFF, CITIES
+from opened import CITIES
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
@@ -205,7 +205,7 @@ def render(c):
     v = (vx_ - fx, vy_ - fy, vw_, vh_)
     r = dict(R)
     r.update(px=px, name="city", wowexport=ex, block=[fx, fy], map=folder_, min_size=4.0 if "--try" in sys.argv and not c.get("cut") else 2.0, building_props=1,
-             city=dict(model=c.get("model", ""), models=sorted({z["model"] for z in BLUFF}) if c["name"] == "thunderbluff" else [], cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
+             city=dict(model=c.get("model", ""), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
     if c.get("cut"):
         r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5))
     else:
