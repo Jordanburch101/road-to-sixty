@@ -1641,7 +1641,7 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
         bm.free()
     went_ = 0
     for o in [o for o in scene.objects if o.type in ("MESH", "LIGHT") and o is not ground and o not in inside_c and o not in face_ and o.name not in ("water", "holebed")]:
-        at_ = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]).mean(0) if o.type == "MESH" else np.array(o.matrix_world.translation)
+        at_ = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]).mean(0) if o.type == "MESH" else np.array(o.location)      # (a light just made has no matrix yet: read from it, each lay at the corner, and shone through the rock)
         cell_ = (int(at_[0] // 8), int(at_[1] // 8))
         if cell_ not in grid_: continue
         if at_[2] < lands_.get(cell_, -1e9) - 3 or o.type == "LIGHT": o.hide_render = True              # (what stands in the cave is in its own picture)
