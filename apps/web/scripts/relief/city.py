@@ -91,6 +91,15 @@ def model_json(c):
     return next((export / "world" / "wmo").rglob(Path(c["model"]).with_suffix(".json").name))
 
 
+def lifted(a, on, aim):
+    """A picture (0 to 255) brought up where it is too dim to make out: so that the middle of what `on` marks is `aim` bright, by a curve
+    that leaves its lights be, and by no more than makes it look lit. One bright enough is as it was."""
+    if not on.any(): return a
+    mid = float(np.median(a[on].mean(1))) / 255
+    if mid >= aim / 255 or mid <= 0: return a
+    v = np.maximum(a.max(-1, keepdims=True) / 255, 1e-3); return a * v ** (max(0.6, np.log(aim / 255) / np.log(mid)) - 1)
+
+
 def glowing(im, px, tint):
     """A soft light over what lies round the brightest slime (CITIES' halo, its colour): the render lights the walls
     beside it, and this is the haze over it, as an eye would see it glow."""
@@ -309,6 +318,8 @@ def render(c):
             for name_ in [c["set_in"]] if isinstance(c["set_in"], str) else c["set_in"]:
                 e = work / name_; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
                 ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
+                if c.get("cave"):               # (a few have no lamps at all, and floors near black)
+                    a_ = np.asarray(ci).astype(np.float32); a_ = np.dstack([lifted(a_[..., :3], a_[..., 3] > 200, 64), a_[..., 3]]); ci = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
                 on = Image.new("RGBA", ci.size, (44, 40, 37, 255)); on.alpha_composite(ci)
                 halo = c.get("halo") or next(q for q in CITIES + CAVES if q["name"] == name_).get("halo")
                 if halo: on = glowing(on, px, halo)
@@ -369,6 +380,7 @@ def render(c):
                 lip = np.clip(np.asarray(Image.fromarray(255 - alpha).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2.0, 0, 1) * (full > .02)       # (under the edge it is darkest)
                 a_ = np.asarray(rgb).astype(np.float32); v_ = a_.max(2, keepdims=True); pit_ = (full > .5)[..., None]
                 a_ = np.where(pit_, a_ * np.where(v_ > 105, (105 + (v_ - 105) * .4) / np.maximum(v_, 1), 1), a_)          # (sunlit rock beside lamplit rooms drew the eye from them)
+                a_ = np.where(pit_, lifted(a_, pit_[..., 0], 52), a_)                                                    # (black rock was a hole with nothing in it)
                 a_ *= (1 - .55 * lip)[..., None]
                 # and a narrow band of rock round all of it, in shade: where the hillside ends at a room's wall, the room stood on the grass
                 band = np.asarray(ca.filter(ImageFilter.MaxFilter(2 * int((3.2 if far_ > 15 else 1.8) * px / T) + 1)).filter(ImageFilter.GaussianBlur(1.1 * px / T))).astype(np.float32) / 255; band = np.clip(band * 1.6 - .3, 0, 1)
