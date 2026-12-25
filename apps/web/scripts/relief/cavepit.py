@@ -92,7 +92,9 @@ def field(rooms, land, tall, seed, tilt, opts):
     own, crack = chunks(rng, shape, cs, 8.5 * max(size, .7)); own2, crack2 = chunks(rng, shape, cs, 3.6 * max(size, .7)); soft = fbm(rng, shape, cs, ((34, .5), (13, .3), (5, .2)))
     t = d / (wide * (.5 + .55 * soft + .4 * blur(own, .5 / cs) + .1 * blur(own2, .4 / cs)))                     # 0 at the rooms, 1 at the hole's edge
     # the land itself may be lower than all that, as it is by the way in: there is less to dig, and at the floor nothing
-    ground = land(ox + (u + .5) * cs, oy + (v + .5) * cs).astype(np.float32); deep = ground - lie; gentle = blur(np.clip(deep, 0, 40), 5.0 * max(size, .75) / cs); tall_ = tall_ * step(gentle, 3, 30) ** .8       # (and its walls come down with it, all the way there: they stood up like horns)
+    ground = land(ox + (u + .5) * cs, oy + (v + .5) * cs).astype(np.float32)
+    # (but not behind the rooms: seen leaning, what shows there is the hill's near side, whatever the land does beyond it. The rock closes round them)
+    ground = np.maximum(ground, lie + 45 * step(s, .15, .6)); deep = ground - lie; gentle = blur(np.clip(deep, 0, 40), 5.0 * max(size, .75) / cs); tall_ = tall_ * step(gentle, 3, 30) ** .8       # (and its walls come down with it, all the way there: they stood up like horns)
     t = np.maximum(t, np.where(high, 0, 1.6 * (1 - step(deep, 1.5, 7.0)))); t = blur(t.astype(np.float32), .45 / cs)
     # a scrap of land left standing between rooms: rock too, unless it is wide enough to be a hill of its own
     out_, seen = t >= 1, np.zeros(shape, bool); r0, c0 = nearest(~out_); far = np.hypot(r0 - v, c0 - u) * cs * out_; peak = far > 17; seen[0] = seen[-1] = seen[:, 0] = seen[:, -1] = True; peak |= seen

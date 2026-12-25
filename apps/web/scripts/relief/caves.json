@@ -2020,7 +2020,7 @@
 "name": "",
 "continent": 0,
 "model": "md_ogremound1room_set2.obj",
-"whole": true,
+"whole": "all",
 "uid": 342189,
 "rect": [
 34.392,

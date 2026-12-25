@@ -28,6 +28,20 @@ def mouth(c, size, x, y, px):
     m = m.resize((max(1, round(m.width * k)), max(1, round(m.height * k))), Image.BILINEAR); on.paste(m, (round(((rx + DX - gx0) * MP - x) * px / MP), round(((top + DY - gy0) * MP * cos_t - y) * px / MP))); return on
 
 
+def whole(a, least):
+    """Where the pieces of a picture's shape are that hold at least that share of it: its scraps are nothing."""
+    k = 4; h, w = a.shape; s = F(Image.fromarray((a * 255).astype(np.uint8)).resize((max(1, w // k), max(1, h // k)), Image.BOX)) > 110; left, best, all_ = s.copy(), np.zeros_like(s), s.sum()
+    while left.any():
+        here = np.zeros_like(s); here[tuple(np.argwhere(left)[0])] = True
+        while True:
+            grown = (F(Image.fromarray((here * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0) & s
+            if (grown == here).all(): break
+            here = grown
+        left &= ~here
+        if here.sum() > least * all_: best |= here
+    return F(Image.fromarray((best * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).resize((w, h), Image.BILINEAR)) / 255 > .3
+
+
 def lay(name):
     c = next(q for q in CAVES if q["name"] == name); e = work / (name + "-in"); px = c["px"]; yd = px / T
     v, had = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text()); im = Image.open(e / "city.png").convert("RGBA"); parts = Image.open(e / "city_parts.png").convert("RGBA").resize(im.size)
@@ -36,17 +50,7 @@ def lay(name):
     gy, gx = np.gradient(F(G(Image.fromarray(np.clip(edge * 180, 0, 255).astype(np.uint8)), .8)) / 180); cut = np.clip((1 - edge) / np.maximum(np.hypot(gx, gy), .004) + .5, 0, 1); solid = np.where(rock > room, solid * cut, solid); rock = rock * cut
     way = mouth(c, im.size, x, y, px); rgb = a[..., :3]; rgb = np.where((room > .5)[..., None], city.lifted(rgb, room > .9, 74, .42), rgb)
     rgb = F(finish.finish(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)), px))
-    # the largest piece alone: a lamp's or a boulder's own scrap of hole went with it
-    k = 4; s = F(Image.fromarray((solid * 255).astype(np.uint8)).resize((im.width // k, im.height // k), Image.BOX)) > 110; left, best = s.copy(), np.zeros_like(s)
-    while left.any():
-        here = np.zeros_like(s); here[tuple(np.argwhere(left)[0])] = True
-        while True:
-            grown = (F(Image.fromarray((here * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))) > 0) & s
-            if (grown == here).all(): break
-            here = grown
-        left &= ~here
-        if here.sum() > .06 * s.sum(): best |= here
-    solid = solid * (F(Image.fromarray((best * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).resize(im.size, Image.BILINEAR)) / 255 > .3)
+    solid = solid * whole(solid, .06)          # (a lamp's or a boulder's own scrap of hole goes)
     # the turf bends into the hole: towards the sun, in the north-west, its edge is lit, and away from it in shade; and under it the rock is darkest
     A = Image.fromarray((solid * 255).astype(np.uint8)); w = 1.5 * yd; near = F(G(A, w * .7)) / 255; gy, gx = np.gradient(F(G(A, w * .6)) / 255); n = np.hypot(gx, gy) + 1e-6; sun = (-gx - gy) / n / 1.414        # (into the hole is up its slope: turf that faces that way)
     ring = np.clip(near * 2.4, 0, 1) * (1 - solid); lit = np.clip(-sun, 0, 1); dim = np.clip(sun, 0, 1) * .55 + .28
@@ -55,8 +59,10 @@ def lay(name):
     under = np.clip((1 - F(G(A, .9 * yd)) / 255) * 1.8, 0, 1) * rock; rgb = rgb * (1 - .5 * under)[..., None]
     al = solid + over[..., 3] * (1 - solid); rgb = (rgb * solid[..., None] + over[..., :3] * (over[..., 3] * (1 - solid))[..., None]) / np.maximum(al, 1e-4)[..., None]
     a_ = room > .5; share = float((F(way) > 128)[a_].mean()) if a_.any() else 0
-    if share > .45 or c.get("whole"): way = ImageChops.darker(way, Image.fromarray(255 - np.clip(F(G(Image.fromarray((room * 255).astype(np.uint8)), 1.6 * yd)) * 5, 0, 255).astype(np.uint8)))
-    keep = 1 - F(G(way.filter(ImageFilter.MaxFilter(3)), 1)) / 255; al *= keep; d = work / name; d.mkdir(exist_ok=True)
+    if c.get("whole") == "all": way = Image.new("L", im.size, 0)           # (its mouth is under trees on the map)
+    elif share > .45 or c.get("whole"): way = ImageChops.darker(way, Image.fromarray(255 - np.clip(F(G(Image.fromarray((room * 255).astype(np.uint8)), 1.6 * yd)) * 5, 0, 255).astype(np.uint8)))
+    keep = 1 - F(G(way.filter(ImageFilter.MaxFilter(3)), 1)) / 255; seen = solid * keep; kept = whole(seen, .025); near_ = F(G(Image.fromarray((kept * 255).astype(np.uint8)), 1.5 * yd)) / 255; keep = keep * np.where(kept, 1, np.where(seen > .5, 0, np.clip(near_ * 3, 0, 1)))      # (nor what shows of the hole past its mouth)
+    al *= keep; d = work / name; d.mkdir(exist_ok=True)
     Image.fromarray(np.dstack([np.clip(rgb, 0, 255), al * 255]).astype(np.uint8), "RGBA").save(d / "over_plain.png", compress_level=3); Image.fromarray((room * keep * solid * 255).astype(np.uint8)).save(d / "rooms.png"); (d / "over_plain.json").write_text(json.dumps([x, y]))
     print(name, "laid,", im.size, "; its mouth before", round(share * 100), "% of it")
 
