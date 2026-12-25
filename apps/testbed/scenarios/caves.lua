@@ -55,6 +55,14 @@ return function(Drive, World)
     indoors = false
     Drive.Wait(2)
     assert(places:Share(cave.id) == 0, "it stayed open")
+    -- In a city, by the game's own map: outdoors too.
+    for id, at in pairs({ ironhill = { 0, -4900, -1000 }, stormwind = { 0, -8830, 620 } }) do
+        local city = places:Find(id)
+        World.Stand(at[1], at[2], at[3], 0.6)
+        map:Look(city.x + city.w / 2, city.y + city.h / 2, 0.6)
+        Drive.Wait(3.5)
+        assert(places:Share(id) == 1, id .. " did not open to one in it")
+    end
     -- Pointed at, by night, and left half open for the picture.
     Drive.Slash("/sm time 23")
     World.Stand(0, -8900, 100, 0.6)

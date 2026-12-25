@@ -197,13 +197,14 @@ local function CreateOpen(parent)
         -- A city's pictures, and its lights by night.
         o.pics[i] = ns.Ground.CreatePool(art, "BACKGROUND", "BLEND")
         o.lamps[i] = ns.Ground.CreatePool(over, "ARTWORK", "ADD")
-        o.pics[i].masks, o.pics[i].sub = { o.masks[1][i], o.masks[1].cover }, i
-        o.lamps[i].masks = { o.masks[2][i], o.masks[2].cover }
+        -- (the shape first: the simulator goes by the first mask only)
+        o.pics[i].masks = { o.masks[1].cover, o.masks[1][i] }
+        o.lamps[i].masks = { o.masks[2].cover, o.masks[2][i] }
         -- A cave's one picture, and that once more for its rooms, which the night leaves light.
         o.whole[i], o.rooms[i] = Soft(art:CreateTexture(nil, "BACKGROUND", nil, i)), Soft(art:CreateTexture(nil, "BACKGROUND", nil, i + 2))
         o.whole[i]:AddMaskTexture(o.masks[1][i])
-        o.rooms[i]:AddMaskTexture(o.masks[1][i])
         o.rooms[i]:AddMaskTexture(o.room)
+        o.rooms[i]:AddMaskTexture(o.masks[1][i])
         -- The warm light that goes ahead.
         o.glow[i] = Soft(over:CreateTexture(nil, "OVERLAY"))
         o.glow[i]:SetBlendMode("ADD")
