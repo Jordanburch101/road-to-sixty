@@ -157,6 +157,18 @@ local function Unscale()
     if math.abs(canvas:GetScale() - scale) > 0.0001 then canvas:SetScale(scale) end
 end
 
+-- In a window of another shape than the flat map's the game scrolls that to the middle, and ours with it, as it lies on it:
+-- while ours shows, that is taken back.
+local scrolled
+local function Unscroll()
+    local container = world.ScrollContainer
+    local x, y = container:GetHorizontalScroll(), container:GetVerticalScroll()
+    if issecretvalue and (issecretvalue(x) or issecretvalue(y)) or x == 0 and y == 0 then return end
+    scrolled = { x, y }
+    container:SetHorizontalScroll(0)
+    container:SetVerticalScroll(0)
+end
+
 -- The largest zones' first, and none over another's name.
 local taken = {}
 local function PlaceNames(w, h)
@@ -292,6 +304,7 @@ local told, toldSet             -- the time the clock shows, in minutes, and whe
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 local function Step(_, elapsed)
     local moved
+    Unscroll()
     if drag then
         local x, y = Cursor()
         local nx, ny = drag.vx - (x - drag.x) / view.zoom, drag.vy - (y - drag.y) / view.zoom
@@ -421,6 +434,7 @@ end
 
 function Map:Refresh()
     if up then Apply() end
+    ns.Window:Refresh()
 end
 
 -- For the test: where a place on the picture is on the screen, in pixels
@@ -489,6 +503,11 @@ local function Decide()
     if want ~= up then
         up = want
         canvas:SetShown(up)
+        if not up and scrolled then
+            world.ScrollContainer:SetHorizontalScroll(scrolled[1])
+            world.ScrollContainer:SetVerticalScroll(scrolled[2])
+            scrolled = nil
+        end
         ns.Markers:Set(up)
         if up then
             Unscale()
@@ -498,9 +517,11 @@ local function Decide()
             view.x, view.y, view.zoom = x, y, zoom
             Apply()
         end
+        ns.Window:Refresh()
         return true
     end
 end
+function Map:Painted() return up end
 function Map:Switch()
     if canvas then Decide() end
 end
@@ -508,7 +529,7 @@ end
 local function Changed()
     local id = world:GetMapID()
     local ours = id == asked
-    asked = nil
+    asked, scrolled = nil, nil          -- (the game has scrolled this one anew)
     if Decide() or not up then return end
     ns.Markers:Changed()
     if not ours then FlyTo(id) end
@@ -519,7 +540,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers = Map, ns.Fleet, ns.Places, ns.Flyers        -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window        -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -585,8 +606,11 @@ local function Create()
     canvas:SetScript("OnSizeChanged", function(_, w)
         w = w * canvas:GetEffectiveScale()
         if up and wide and w > 0 then
-            view.zoom = view.zoom * w / wide
-            if fly then fly[3] = fly[3] * w / wide end
+            -- (dragged larger by hand it shows more of the map, at the same size)
+            if not ns.Window.sizing then
+                view.zoom = view.zoom * w / wide
+                if fly then fly[3] = fly[3] * w / wide end
+            end
             resized = true          -- (laid out in the next frame: it is told of each step of the way)
         end
         wide = w > 0 and w or wide
@@ -600,7 +624,9 @@ local function Create()
 
     local bar = CreateFrame("Frame", nil, top)
     bar:SetSize(300, 24)
-    bar:SetPoint("BOTTOMRIGHT", -76, 4)       -- (the game's own button is in the corner, and RXPGuides' beside it)
+    -- (the game's own button is in the corner, and RXPGuides' beside it; Leatrix Maps has a bar over the map's lower edge)
+    local over = C_AddOns.IsAddOnLoaded("Leatrix_Maps") and 24 or 0
+    bar:SetPoint("BOTTOMRIGHT", -76, 4 + over)
     local settings = ns.Settings:Create(top, bar)
     settings:SetPoint("RIGHT")
     local find = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
@@ -611,7 +637,7 @@ local function Create()
     clock = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
     clock:SetPoint("RIGHT", find, "LEFT", -8, 0)
     where = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-    where:SetPoint("BOTTOM", 0, 32)
+    where:SetPoint("BOTTOM", 0, 32 + over)
 
     hooksecurefunc(world, "OnMapChanged", Changed)
 end
@@ -628,6 +654,7 @@ local function Open()
         end
         ns.Places:Use(SmoothMapAssets.places, SmoothMapAssets.cities)
         Create()
+        ns.Window:Start(world)
     end
     opened = GetTime()
     if not Decide() and up then

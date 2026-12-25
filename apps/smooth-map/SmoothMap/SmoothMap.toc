@@ -5,7 +5,7 @@
 ## IconTexture: 236759
 ## Version: @project-version@
 ## SavedVariables: SmoothMapDB
-## OptionalDeps: SmoothMapAssets
+## OptionalDeps: SmoothMapAssets, Leatrix_Maps
 
 Core.lua
 Relief.lua
@@ -19,6 +19,7 @@ Wisps.lua
 Fleet.lua
 Flyers.lua
 Markers.lua
+Window.lua
 Map.lua
 Settings.lua
 #@debug@

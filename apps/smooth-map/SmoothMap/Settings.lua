@@ -15,7 +15,7 @@ local SLIDERS = {
     { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "Sun and moon on slopes", "slopes" }, { "How dark nights are", "night" },
 }
 
-local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" } }
+local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
 
 local function Button(text, width, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -56,10 +56,14 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 614)
-    panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, 32)
+    panel:SetSize(250, 640)
+    panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, C_AddOns.IsAddOnLoaded("Leatrix_Maps") and 56 or 32)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)
+    -- (no taller than the map: the small window is lower than all of it)
+    local function Fit() panel:SetScale(math.min(1, math.max(0.5, (canvas:GetHeight() - 64) / panel:GetHeight()))) end
+    panel:SetScript("OnShow", Fit)
+    canvas:HookScript("OnSizeChanged", Fit)
     panel:Hide()
     local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     title:SetPoint("TOPLEFT", 16, -14)
@@ -101,10 +105,16 @@ local function CreatePanel(parent, canvas)
             ns.db[c[2]] = self:GetChecked() and true or false
             ns.Map:Refresh()
         end)
-        parts[#parts + 1] = function() check:SetChecked(ns.db[c[2]]) end
+        parts[#parts + 1] = function()
+            local other = c[2] == "window" and ns.Window.other
+            check:SetChecked(ns.db[c[2]] and not other)
+            check:SetEnabled(not other)
+            if other then label:SetText(("%s moves the window"):format(other)) end
+        end
     end
     Button("Defaults", 90, function()
         for key, value in pairs(ns.defaults) do ns.db[key] = value end
+        ns.Window:Reset()
         Settings:Refresh()
     end):SetPoint("BOTTOMLEFT", 12, 12)
 end

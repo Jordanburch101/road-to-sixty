@@ -79,6 +79,9 @@ function real:CreateMaskTexture() return New("Mask", self) end
 function real:CreateFontString() return New("FontString", self) end
 function real:CreateLine() return New("Line", self) end
 function real:AddMaskTexture(m) self.mask = m end
+function real:GetHorizontalScroll() return 0 end
+function real:GetVerticalScroll() return 0 end
+function real:IsMaximized() return false end
 function real:IsMouseWheelEnabled() return true end
 function real:RemoveMaskTexture() self.mask = nil end
 local method = {}
@@ -157,7 +160,8 @@ for continent, list in pairs(zones) do
     end
 end
 local shownMap = 1415
-C_AddOns = { LoadAddOn = function() end }
+C_AddOns = { LoadAddOn = function() end, IsAddOnLoaded = function() return false end }
+UIParent = screen
 C_Map = {
     GetWorldPosFromMapPos = Counted("C_Map", function(id, at)
         local m = maps[id]
@@ -187,6 +191,7 @@ local canvas = New("Frame", screen)
 canvas.w, canvas.h = WIDE, HIGH
 WorldMapFrame = New("Frame", screen)
 WorldMapFrame.ScrollContainer = canvas
+WorldMapFrame.BorderFrame, WorldMapFrame.QuestLog, WorldMapFrame.SidePanelToggle, WorldMapFrame.BlackoutFrame = New("Frame", WorldMapFrame), false, false, false
 rawset(WorldMapFrame, "GetCanvas", function() return canvas end)
 rawset(WorldMapFrame, "GetMapID", function() return shownMap end)
 SmoothMapDB = nil
@@ -201,7 +206,7 @@ for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true, window = true, rects = {} }
 ns.defaults, ns.Print = {}, print
 ns.Map:Start()
 local from = Clock()

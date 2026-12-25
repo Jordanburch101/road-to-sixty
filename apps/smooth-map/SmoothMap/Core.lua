@@ -19,13 +19,15 @@ local _, ns = ...
 --   flyers     what flies the flight paths, Onyxia, and the devilsaws
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by
+--   window     the window can be moved and resized, with no black round it
+--   rects      where it was put, and how large (Window.lua)
 --   bench      developer only: what /sm bench last measured, as text
 --   look       LOOK: which looks those strengths were chosen for
 
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true, window = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
@@ -49,6 +51,7 @@ loader:SetScript("OnEvent", function(self, _, name)
     for key, value in pairs(DEFAULTS) do
         if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
     end
+    if type(ns.db.rects) ~= "table" then ns.db.rects = {} end
     ns.Map:Start()
 end)
 
@@ -61,6 +64,7 @@ SlashCmdList.SMOOTHMAP = function(text)
     elseif command == "on" or command == "off" then
         ns.db.on = command == "on"
         ns.Map:Switch()
+        ns.Window:Refresh()
     elseif command == "time" and (rest == "server" or rest == "cycle") then
         ns.db.time = rest
         ns.Settings:Refresh()

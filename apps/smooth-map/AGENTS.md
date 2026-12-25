@@ -24,6 +24,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
+| Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings panel |
 | Bench.lua | developers only, left out of releases: `/sm bench` measures frame times in the game |
 
@@ -57,6 +58,12 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   so that one step covers its box. Two steps show at once, the next fading in
   over the last whole one; what is added (its lamps, the warm glow) is shared
   between the two instead, or it would be twice as bright.
+- The game goes on placing and sizing its window; ours is put back after it by
+  hooks (`Window.lua`). Two addons doing that would fight, so with one in
+  `OTHERS` loaded nothing there touches the window.
+- Our picture hangs on the flat map's scroll child: in a window of another
+  shape than the flat map the game scrolls that, which is taken back each
+  frame while ours shows (`Unscroll`).
 - An addon has no shaders. What moves is a baked picture slid, turned or
   swapped under a mask (`living.py` in the assets makes them). Not possible:
   waves that bend what is under them.
@@ -111,7 +118,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run window`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that
