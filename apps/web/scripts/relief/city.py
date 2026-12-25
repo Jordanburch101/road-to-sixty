@@ -418,6 +418,8 @@ def render(c):
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
         pic = pic.crop(box)
+        if c.get("cave"):                       # (which of it is the rooms: they are lit from within, night or day. cavepack.py)
+            Image.fromarray(np.minimum(np.asarray(ca), alpha)).crop(box).save(d / "rooms.png")
     if "--try" in sys.argv:                 # only to look at: into the work folder, nothing on the map changes
         on = Image.new("RGB", pic.size, (30, 62, 82)); on.paste(pic, (0, 0), pic); on.save(d / f"try_{variant or 'plain'}.png"); pic.save(d / f"over_{variant or 'plain'}.png")
         (d / f"over_{variant or 'plain'}.json").write_text(json.dumps([(v[0] + fx + DX - gx0) * map_px + box[0] * map_px / px, (v[1] + fy + DY - gy0) * map_px * cos_t + box[1] * map_px / px]))

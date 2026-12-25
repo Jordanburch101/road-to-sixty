@@ -3013,6 +3013,7 @@
 "name": "Sunken Hollow",
 "continent": 0,
 "model": "md_mountaincave_medium_set0.obj",
+"closed": true,
 "uid": 68222883,
 "rect": [
 29.971,
@@ -3149,6 +3150,7 @@
 "name": "Sunken Hollow",
 "continent": 0,
 "model": "md_mountaincave_medium_set0.obj",
+"closed": true,
 "uid": 70920303,
 "rect": [
 27.676,
