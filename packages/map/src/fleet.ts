@@ -308,7 +308,7 @@ export function createFleet(folder: string, again: () => void) {
       return routes.flatMap((r): Lit[] => {
         const { x, y, turn } = along(r, whereabouts(r, time).far), size = sizeOf(r, per) * per, [right, down] = middle(r.kind, turn, size), [kind, reach, strong, under] = LAMPS[r.kind];
         const a = x + right, b = y + down + size * under, times = size / (WIDE[r.kind] / YARD);
-        return a > x0 - size && b > y0 - size && a < x0 + w / k + size && b < y0 + h / k + size ? [[kind, a / 512, b / 512, reach * times, strong * shown, 0]] : [];
+        return a > x0 - size && b > y0 - size && a < x0 + w / k + size && b < y0 + h / k + size ? [[kind, a / 512, b / 512, reach * times, strong * shown, -1, 0]] : [];
       });
     },
     // What the page shows just now, for at().
