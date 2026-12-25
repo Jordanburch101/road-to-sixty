@@ -1,0 +1,26 @@
+[
+ {
+  "id": "cave-fargodeep",
+  "continent": 0,
+  "model": "md_goldmine_varianta_set0.obj",
+  "uid": 210351
+ },
+ {
+  "id": "cave-jasperlode",
+  "continent": 0,
+  "model": "md_spidermine_set1.obj",
+  "uid": 71446
+ },
+ {
+  "id": "cave-thelgen",
+  "continent": 0,
+  "model": "md_mushroomcave04_set0.obj",
+  "uid": 68442253
+ },
+ {
+  "id": "cave-banethil",
+  "continent": 1,
+  "model": "barrowdens_set0.obj",
+  "uid": 173805
+ }
+]

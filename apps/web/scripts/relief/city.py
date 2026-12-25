@@ -26,6 +26,7 @@ import adt
 import gpu
 import finish
 from opened import CITIES
+from caves import CAVES
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
@@ -69,7 +70,8 @@ def locate(c):
     folder = adt.tiles.CONTINENTS[c["continent"]][0]
     for f in glob.glob(str(export / "maps" / folder / "adt_*_ModelPlacementInformation.csv")):
         for r in csv.DictReader(open(f, encoding="utf-8"), delimiter=";"):
-            if os.path.basename(r["ModelFile"]).lower() == c["model"].lower():
+            # (one model stands in many places: a cave is one of them, by the number the game gave it)
+            if os.path.basename(r["ModelFile"]).lower() == c["model"].lower() and r["ModelId"] == str(c.get("uid", r["ModelId"])):
                 p = os.path.normpath(os.path.join(os.path.dirname(f), r["ModelFile"]))
                 meta = json.load(open(os.path.splitext(p)[0] + ".json", encoding="utf-8"))
                 lo, hi = meta["boundingBox1"], meta["boundingBox2"]
@@ -205,7 +207,7 @@ def render(c):
     v = (vx_ - fx, vy_ - fy, vw_, vh_)
     r = dict(R)
     r.update(px=px, name="city", wowexport=ex, block=[fx, fy], map=folder_, min_size=4.0 if "--try" in sys.argv and not c.get("cut") else 2.0, building_props=1,
-             city=dict(model=c.get("model", ""), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
+             city=dict(model=c.get("model", ""), uid=str(c.get("uid", "")), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
     if c.get("cut"):
         r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5))
     else:
@@ -377,7 +379,7 @@ def main():
                 have[place["name"]] = place
                 js.write_text("window.RELIEF_CITIES = " + json.dumps(list(have.values())) + ";\n")
         return have
-    for c in CITIES:
+    for c in CITIES + CAVES:
         if names and c["name"] not in names:
             continue
         if c.get("trial") and "--try" not in sys.argv:          # (not chosen yet: never onto the map)

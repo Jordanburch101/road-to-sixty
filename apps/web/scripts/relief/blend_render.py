@@ -1032,6 +1032,7 @@ if S.get("wowexport"):
             model_path = os.path.normpath(os.path.join(base, row["ModelFile"]))
             # a city cut away keeps nothing but the city (and its own props, placed with it): nothing else is loaded
             if CITY.get("cut") and os.path.basename(model_path).lower() != CITY["model"].lower(): continue
+            if CITY.get("cut") and CITY.get("uid") and uid[1] != CITY["uid"]: continue
             # S["game_trees"]: the game's own trees and bushes stand where it places them, their leaves cut out by alpha and
             # toned as our scattered trees are (grass, flowers and the like still left out: specks from above)
             own_tree = False
