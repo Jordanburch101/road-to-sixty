@@ -52,7 +52,7 @@ def lay(name):
     rgb = F(finish.finish(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)), px))
     # the rock ends at its mouth, and does not go round behind it: what is nearer the mouth than any room stays land (not a crypt's house, which stands over its rooms)
     if not c["model"].startswith("md_crypt") and c.get("whole") != "all":
-        k = 4; small = lambda m: F(Image.fromarray((m * 255).astype(np.uint8)).resize((max(1, im.width // k), max(1, im.height // k)), Image.BOX)) > 100; gate, halls = small(F(way) / 255), small(room)
+        k = 4; small = lambda m: F(Image.fromarray((m * 255).astype(np.uint8)).resize((max(1, im.width // k), max(1, im.height // k)), Image.BOX)) > 100; gate, halls = small(F(way) / 255), small(room * whole(room, .3) if c.get("gates") else room)
         # (of a den's, only where that is over the hill behind it: one at its side goes into the wall, and cut off there it left a horn)
         top_, foot_ = np.nonzero(halls.any(1))[0][[0, -1]] if halls.any() else (0, 0); rest, gate_ = gate.copy(), np.zeros_like(gate)
         while rest.any():                                     # (each of its gates by itself: a tunnel has one at either end)
@@ -62,7 +62,7 @@ def lay(name):
                 if (grown == here).all(): break
                 here = grown
             rest &= ~here
-            if here.sum() > 12 and (px < 4096 or np.median(np.nonzero(here)[0]) < top_ + .1 * (foot_ - top_)): gate_ |= here
+            if here.sum() > 12 and (px < 4096 or c.get("gates") or np.median(np.nonzero(here)[0]) < top_ + .1 * (foot_ - top_)): gate_ |= here
         gate = gate_
         if gate.sum() > 30 and halls.any():
             v_, u_ = np.mgrid[0:gate.shape[0], 0:gate.shape[1]]; far = lambda m: np.hypot(*(a_ - b_ for a_, b_ in zip(cavepit.nearest(m), (v_, u_)))) * k / yd

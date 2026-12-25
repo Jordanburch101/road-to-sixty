@@ -51,5 +51,5 @@ CAVES = []
 for c in json.loads(_list.read_text(encoding="utf-8")) if _list.exists() else []:
     same = dict(continent=c["continent"], model=c["model"], uid=c["uid"])
     CAVES += [dict(name=c["id"] + "-in", cut=True, part=True, pit=c["rect"], look=dict(LOOK, **({"lid": "stu_pipe"} if c["model"] == "md_crypt_c_set0.obj" else {}), **({"liquids": 0} if c.get("dry") else {})), px=c.get("px", 2048), **same),
-              dict(name=c["id"], rect=c["rect"], height=c["height"], low=c["low"], north=c.get("north", 0.12), high=600, px=c.get("px", 2048), set_in=c["id"] + "-in", cave=True, hug=c.get("hug", 0), whole=c.get("whole", False), clip="line", wet=False,
+              dict(name=c["id"], rect=c["rect"], height=c["height"], low=c["low"], north=c.get("north", 0.12), high=600, px=c.get("px", 2048), set_in=c["id"] + "-in", cave=True, hug=c.get("hug", 0), whole=c.get("whole", False), gates=c.get("gates", False), clip="line", wet=False,
                    look=dict(roof_shade=0, cave=TALL, unroof="barrowdens" in c["model"]), render=dict(holes=0), **same)]

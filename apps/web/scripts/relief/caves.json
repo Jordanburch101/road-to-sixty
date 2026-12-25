@@ -1804,6 +1804,7 @@
 "name": "",
 "continent": 0,
 "model": "md_warmden_water_set0.obj",
+"gates": true,
 "uid": 66782752,
 "rect": [
 37.343,
