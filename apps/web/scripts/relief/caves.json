@@ -5,14 +5,15 @@
   "model": "md_goldmine_varianta_set0.obj",
   "uid": 210351,
   "rect": [
-   31.499,
-   50.09,
-   0.495,
-   0.541
+   31.434,
+   50.025,
+   0.625,
+   0.671
   ],
   "height": 45,
   "north": 0.162,
-  "hug": 20
+  "hug": 20,
+  "low": 1
  },
  {
   "id": "cave-jasperlode",
@@ -20,14 +21,15 @@
   "model": "md_spidermine_set1.obj",
   "uid": 71446,
   "rect": [
-   32.88,
-   48.777,
-   0.432,
-   0.565
+   32.815,
+   48.712,
+   0.562,
+   0.695
   ],
   "height": 75,
   "north": 0.309,
-  "hug": 20
+  "hug": 20,
+  "low": 52
  },
  {
   "id": "cave-thelgen",
@@ -35,14 +37,15 @@
   "model": "md_mushroomcave04_set0.obj",
   "uid": 68442253,
   "rect": [
-   36.126,
-   38.879,
-   0.864,
-   0.727
+   36.061,
+   38.814,
+   0.994,
+   0.857
   ],
   "height": 71,
   "north": 0.397,
-  "hug": 20
+  "hug": 20,
+  "low": 17
  },
  {
   "id": "cave-banethil",
@@ -50,13 +53,126 @@
   "model": "barrowdens_set0.obj",
   "uid": 173805,
   "rect": [
-   28.795,
-   13.303,
-   0.604,
-   0.637
+   28.73,
+   13.238,
+   0.734,
+   0.767
   ],
   "height": 1340,
   "north": 0.337,
-  "hug": 20
+  "hug": 20,
+  "low": 1253
+ },
+ {
+  "id": "cave-rolandsdoom",
+  "continent": 0,
+  "model": "md_goldmine_1room_set0.obj",
+  "uid": 183554,
+  "rect": [
+   33.938,
+   52.583,
+   0.439,
+   0.507
+  ],
+  "height": 53,
+  "north": 0.17,
+  "hug": 13,
+  "low": 38
+ },
+ {
+  "id": "cave-shimmerridge",
+  "continent": 0,
+  "model": "md_iceden_set0.obj",
+  "uid": 66629,
+  "rect": [
+   32.193,
+   41.235,
+   0.395,
+   0.384
+  ],
+  "height": 464,
+  "north": 0.171,
+  "hug": 13,
+  "low": 444
+ },
+ {
+  "id": "cave-vice",
+  "continent": 0,
+  "model": "md_ogremound1room_set2.obj",
+  "uid": 562507,
+  "rect": [
+   35.837,
+   52.308,
+   0.411,
+   0.401
+  ],
+  "height": 146,
+  "north": 0.161,
+  "hug": 13,
+  "low": 116
+ },
+ {
+  "id": "cave-agamandcrypt",
+  "continent": 0,
+  "model": "md_crypt_set0.obj",
+  "uid": 126417,
+  "rect": [
+   30.522,
+   26.081,
+   0.433,
+   0.426
+  ],
+  "height": 90,
+  "north": 0.151,
+  "hug": 13,
+  "low": 58
+ },
+ {
+  "id": "cave-theden",
+  "continent": 1,
+  "model": "md_hordemine1room_set0.obj",
+  "uid": 175999,
+  "rect": [
+   39.517,
+   32.92,
+   0.515,
+   0.408
+  ],
+  "height": 60,
+  "north": 0.162,
+  "hug": 13,
+  "low": 38
+ },
+ {
+  "id": "cave-growless",
+  "continent": 0,
+  "model": "md_mushroomden_set0.obj",
+  "uid": 197582,
+  "rect": [
+   32.308,
+   31.319,
+   0.388,
+   0.397
+  ],
+  "height": 164,
+  "north": 0.161,
+  "hug": 13,
+  "low": 144
+ },
+ {
+  "id": "cave-fireplume",
+  "continent": 1,
+  "model": "md_volcanicden_set0.obj",
+  "uid": 454613,
+  "rect": [
+   34.418,
+   45.312,
+   0.389,
+   0.397
+  ],
+  "height": -214,
+  "north": 0.168,
+  "hug": 13,
+  "low": -233
  }
 ]

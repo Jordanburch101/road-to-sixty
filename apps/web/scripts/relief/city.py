@@ -172,6 +172,8 @@ def render(c):
     # (and only a little of the way down to its foot: Darnassus' lies 1300 yards below it)
     north = c.get("north", 0)
     vx_, vy_, vw_, vh_ = x, y - rise - north - 0.1, w, h + north + min(rise, 0.3) + 0.1
+    if c.get("cave"):                         # (from its highest floor in the north to its lowest in the south, which may lie under the sea)
+        lean_ = R["exag"] * tan_t / T; top_ = y - z * lean_ - north; vy_, vh_ = top_, y + h - c["low"] * lean_ - top_
     # the ground prepared: the whole grid tiles under the view, and one round them, as continent.py's blocks
     g0x, g0y = math.floor(vx_) + DX, math.floor(vy_) + DY
     n = max(math.ceil(vx_ + vw_) + DX - g0x, math.ceil(vy_ + vh_) + DY - g0y)
@@ -350,7 +352,14 @@ def render(c):
                 e_ = np.clip((far_ * yd_ * (.55 + .9 * wave) - d_) / 1.5 + .5, 0, 1); e_ = np.asarray(Image.fromarray((e_ * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
                 full = alpha.astype(np.float32) / 255; alpha = (np.minimum(full, e_) * 255).astype(np.uint8)
                 lip = np.clip(np.asarray(Image.fromarray(255 - alpha).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2.0, 0, 1) * (full > .5)       # (under the edge it is darkest)
-                rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - .55 * lip)[..., None], 0, 255).astype(np.uint8))
+                a_ = np.asarray(rgb).astype(np.float32); v_ = a_.max(2, keepdims=True); pit_ = (full > .5)[..., None]
+                a_ = np.where(pit_, a_ * np.where(v_ > 105, (105 + (v_ - 105) * .4) / np.maximum(v_, 1), 1), a_)          # (sunlit rock beside lamplit rooms drew the eye from them)
+                a_ *= (1 - .55 * lip)[..., None]
+                # and a narrow band of rock round all of it, in shade: where the hillside ends at a room's wall, the room stood on the grass
+                band = np.asarray(ca.filter(ImageFilter.MaxFilter(2 * int((3.2 if far_ > 15 else 1.8) * px / T) + 1)).filter(ImageFilter.GaussianBlur(1.1 * px / T))).astype(np.float32) / 255; band = np.clip(band * 1.6 - .3, 0, 1)
+                stone = np.median(a_[full > .5], 0) if (full > .5).any() else np.array([60, 54, 48]); grain = np.asarray(Image.fromarray((rng.random((H_ // 5 + 2, W_ // 5 + 2)) * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC)).astype(np.float32)[..., None] / 255
+                own_ = (alpha.astype(np.float32) / 255)[..., None]; a_ = a_ * own_ + (1 - own_) * np.where(band[..., None] > 0, stone * (.62 + .34 * grain), a_)
+                alpha = np.maximum(alpha, (band * 255).astype(np.uint8)); rgb = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
             for ci, on, at, ca in layers:
                 shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
                 warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them

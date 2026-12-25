@@ -532,7 +532,7 @@ if S.get("wowexport"):
     restyled = set()
     _fm = {}
     def finished_material(spec):
-        key = (spec["wall"], spec["top"], spec.get("broken"))
+        key = (spec["wall"], spec["top"], spec.get("broken"), spec.get("dim"))
         if key in _fm: return _fm[key]
         m = bpy.data.materials.new("finished"); m.use_nodes = True
         t = m.node_tree; b = t.nodes["Principled BSDF"]
@@ -573,7 +573,7 @@ if S.get("wowexport"):
             two = t.nodes.new("ShaderNodeMix"); two.data_type = "RGBA"
             t.links.new(patches(spec["wall_size"] * 0.8, 0.44, 0.56, 0.0, 1.0), two.inputs["Factor"]); t.links.new(out, two.inputs[6]); t.links.new(other.outputs["Color"], two.inputs[7])
             tone = t.nodes.new("ShaderNodeHueSaturation"); tone.inputs["Saturation"].default_value = 0.9
-            t.links.new(patches(110.0, 0.35, 0.65, 0.62, 1.12), tone.inputs["Value"]); t.links.new(two.outputs[2], tone.inputs["Color"]); out = tone.outputs["Color"]
+            t.links.new(patches(110.0, 0.35, 0.65, 0.62 * spec.get("dim", 1.0), 1.12 * spec.get("dim", 1.0)), tone.inputs["Value"]); t.links.new(two.outputs[2], tone.inputs["Color"]); out = tone.outputs["Color"]
         t.links.new(out, b.inputs["Base Color"])
         b.inputs["Roughness"].default_value = 0.85
         _fm[key] = m; return m
@@ -1586,7 +1586,7 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
         a_, b_ = v_.astype(int), u_.astype(int); fv_, fu_ = (v_ - a_)[:, None], (u_ - b_)[None]; fv_, fu_ = fv_ * fv_ * (3 - 2 * fv_), fu_ * fu_ * (3 - 2 * fu_)
         rough_ += much_ * ((q_[a_][:, b_] * (1 - fu_) + q_[a_][:, b_ + 1] * fu_) * (1 - fv_) + (q_[a_ + 1][:, b_] * (1 - fu_) + q_[a_ + 1][:, b_ + 1] * fu_) * fv_)
     rough_ = np.clip((rough_ - .5) * 2.6 + .5, 0, 1)
-    up_ = np.where(near_, 0.0, 1e6); back_, side_, front_ = (float(v) * cs_ * (.35 + 1.3 * rough_) for v in CITY.get("rise", (7.0, 6.0, 1.5))); front_ = np.minimum(front_, 1.15 * cs_)
+    up_ = np.where(near_, 0.0, 1e6); back_, side_, front_ = (float(v) * cs_ * (.35 + 1.3 * rough_) for v in CITY.get("rise", (7.0, 6.0, 0.8))); front_ = np.minimum(front_, 0.95 * cs_)
     for _ in range(int(margin_ / cs_)):                         # (rows go north: a cell's north side is before the cave's south wall)
         p_ = np.pad(up_, 1, constant_values=1e6)
         up_ = np.minimum.reduce([up_, p_[1:-1, :-2] + side_, p_[1:-1, 2:] + side_, p_[:-2, 1:-1] + back_, p_[2:, 1:-1] + front_, p_[:-2, :-2] + 1.414 * (back_ + side_) / 2, p_[:-2, 2:] + 1.414 * (back_ + side_) / 2,
@@ -1621,7 +1621,7 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
         hm_ = bpy.data.meshes.new("hill"); hm_.from_pydata(gv0_[u_].tolist(), [], inv_.reshape(f5.shape).tolist()); ho_ = bpy.data.objects.new("hill", hm_); scene.collection.objects.link(ho_); ghosts.append(ho_)
         # bare rock all through, the zone's own
         steep_ = low_v[f4].any(1)
-        gm_.materials.append(finished_material(dict(wall=CITY["rock"], top=CITY["rock"], wall_size=52.0, top_size=52.0, broken=True)))
+        gm_.materials.append(finished_material(dict(wall=CITY["rock"], top=CITY["rock"], wall_size=52.0, top_size=52.0, broken=True, dim=0.72)))
         mi_ = np.empty(len(gm_.polygons), np.int32); gm_.polygons.foreach_get("material_index", mi_); mi_[steep_] = len(gm_.materials) - 1; gm_.polygons.foreach_set("material_index", mi_); gm_.update()
     mark("cave dug"); print("cave: floor from", round(float(Q_[:, 2].min())), "to", round(float(Q_[:, 2].max())), "; land down by up to", round(float(fell_.max())), "yards;", len(in_), "rooms' pieces,", len(CAVE_FACE), "of its mouth,", went_, "things gone")
 
