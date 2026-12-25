@@ -79,6 +79,7 @@ function real:CreateMaskTexture() return New("Mask", self) end
 function real:CreateFontString() return New("FontString", self) end
 function real:CreateLine() return New("Line", self) end
 function real:AddMaskTexture(m) self.mask = m end
+function real:IsMouseWheelEnabled() return true end
 function real:RemoveMaskTexture() self.mask = nil end
 local method = {}
 Object.__index = function(_, name)
@@ -135,6 +136,7 @@ GetPlayerFacing = function() return 1 end
 InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
 IsInRaid = function() return false end
+IsIndoors = function() return false end
 GetNumGroupMembers = function() return 0 end
 IsModifierKeyDown = function() return false end
 hooksecurefunc = function() end
@@ -193,13 +195,13 @@ SmoothMapDB = nil
 local function Load(file, ...) assert(loadfile(file), file)(...) end
 local before = collectgarbage("count")
 Load(ASSETS .. "Data.lua", "SmoothMapAssets", {})
-Load(ASSETS .. "Living.lua", "SmoothMapAssets", {})
+for _, file in ipairs({ "Living", "Places", "Flyers" }) do Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true }
 ns.defaults, ns.Print = {}, print
 ns.Map:Start()
 local from = Clock()
@@ -326,6 +328,13 @@ Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
 Scene("close, noon", 12, stormwind[1], stormwind[2], 1.8)
 Scene("close, night", 23, stormwind[1], stormwind[2], 1.8)
+local mine
+for _, p in ipairs(ns.Places.list) do if p.name == "Fargodeep Mine" then mine = p end end
+Scene("cave, night", 23, mine.x + mine.w / 2, mine.y + mine.h / 2, 3)
+Scene("cave opening, night", 23, mine.x + mine.w / 2, mine.y + mine.h / 2, 3, function(i)
+    if i % 100 == 0 then cursor[1] = cursor[1] + 4000 elseif i % 100 == 50 then cursor[1] = WIDE / 2 * SCALE end
+end)
+Scene("isle, night", 23, 28900, 9400, 0.8)
 Scene("coast, noon", 12, booty[1], booty[2], 0.8)
 Scene("lava, night", 23, steppes[1], steppes[2], 0.5)
 Scene("maelstrom, noon", 12, 29300, 15700, 0.25)

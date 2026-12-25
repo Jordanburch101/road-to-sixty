@@ -7,7 +7,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua` (the table), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua` and `Flyers.lua` (the tables), `Tiles/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes
@@ -22,10 +22,17 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
   `cells` step (5 seconds) lists which parts of each square hold any water,
   lava or mist, so that Smooth Map draws those only: run it again after a
   change of the water, lava or mist.
+- `scripts/places.py` makes the places that open (`Places/`, `Places.lua`):
+  the caves from the website's renders (`cavelay.py`'s folder), packed on
+  sheets, the steps of the light that runs through each place, and where
+  their floors lie. Run it after any cave is rendered anew, and after
+  `build.py open` for the cities.
+- `scripts/flyers.py` draws what flies (`Living/flyers/`, `Flyers.lua`) from
+  the website's own creatures and paths. Run it when those change.
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
-  game's models, Zephras Isle's skyships too, which only the website has yet), `fleet_render.py` (Blender, 32 headings of each,
-  and again with `night` for their lamps and windows, which only the website shows),
+  game's models, Zephras Isle's skyships too), `fleet_render.py` (Blender, 32 headings of each,
+  and again with `night` for their lamps and windows),
   `fleet_icons.py` (turned to our headings, and a plain wake for the website) and
   `fleet.py` (the courses: the game's `TaxiPathNode` near land, and a way
   found over open sea between the continents). `fleet_wake.mjs` draws the
@@ -40,6 +47,8 @@ python scripts/build.py <sharp folder> <relief scripts> <download cache>     # a
 python scripts/build.py <the same three> heights tests                       # once, in a new copy
 python scripts/build.py <the same three> open                                # the cities' open views; also floors and flights, see its header
 python scripts/living.py <the website's relief-live folder>                 # after build.py and its open step
+python scripts/places.py <sharp folder> <relief-live folder> <pits> <wow.export folder> <WMOAreaTable.csv>
+python scripts/flyers.py <the website's relief-live folder>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
@@ -47,9 +56,10 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 ## Sizes (DXT1 without mipmaps)
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
-whole world and is by far the largest: 540 MB of 752. The open cities take
-34 MB, and `Living/` about 470: the Maelstrom 170, the night's lights 150, the
-sea 67 and the surf 36.
+whole world and is by far the largest: 540 MB. The open cities take 41 MB,
+`Places/` 170 (the caves 115), and `Living/` about 650: the Maelstrom 170,
+the night's lights 160, the ships 133, the sea 67, the flyers 46 and the
+surf 36.
 
 The Maelstrom is filmed from the website's own first (`scripts/film.mjs`, a
 quarter of an hour), and only again when that changes; the sea is worked out

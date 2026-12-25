@@ -22,8 +22,15 @@ local TURNS = 32
 local CELLS = { 64, 128, 256, 512 }     -- pixels each heading has on the sheets; the largest have a file each
 -- From the game's models (the assets' fleet_render.py says them): the yards each picture is wide, and where its middle is
 -- from the model's own, which is what goes along the course: forward of it by -x, to its right by y, and up.
-local WIDE = { ship = 150.56, elf = 135.57, zeppelin = 93.41 }
-local MIDDLE = { ship = { -7.07, 0.62, 26.01 }, elf = { -1.11, -3.94, 24.03 }, zeppelin = { -7.65, -7.78, 1.24 } }
+local WIDE = { ship = 150.56, elf = 135.57, zeppelin = 93.41, skyblue = 105.24, skywhite = 105.24 }
+local MIDDLE = { ship = { -7.07, 0.62, 26.01 }, elf = { -1.11, -3.94, 24.03 }, zeppelin = { -7.65, -7.78, 1.24 }, skyblue = { -4.1, 0, 14.82 }, skywhite = { -4.1, 0, 14.82 } }
+local SAYS = { ship = "Boat", elf = "Boat", zeppelin = "Zeppelin", skyblue = "Skyship", skywhite = "Skyship" }
+local FLIES = { zeppelin = true, skyblue = true, skywhite = true }
+-- The light its lamps throw round it by night: colour, how far in yards, how strong, and how far under its picture's middle (in
+-- parts of that).
+local WARM, COLD = { 1, 0.74, 0.42 }, { 0.66, 0.8, 1 }
+local LAMPS = { ship = { WARM, 62, 0.3, 0.08 }, elf = { COLD, 58, 0.25, 0.08 }, zeppelin = { WARM, 42, 0.2, 0.16 }, skyblue = { COLD, 44, 0.21, 0.05 }, skywhite = { COLD, 44, 0.21, 0.05 } }
+local GLOW = "Interface\\AddOns\\SmoothMapAssets\\Living\\whirl\\flash"
 local LEAST = 0.4               -- screen pixels a yard of them is at least: from far off they are over their true size
 local STEP, SWING = 15, 3       -- yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
 local ROUNDS = 24               -- yards to each side by which a corner of its course is rounded off
@@ -45,8 +52,8 @@ local ROUTES = {
     [285] = { "zeppelin", "Horde", "Grom'gol", "Orgrimmar" },
     [301] = { "zeppelin", "Horde", "Grom'gol", "Undercity" },
     [302] = { "zeppelin", "Horde", "Orgrimmar", "Undercity" },
-    [11398] = { "zeppelin", "Alliance", "Dalaran", "Valanaar Skydocks" },
-    [11457] = { "zeppelin", "Horde", "Thunder Bluff", "Valanaar" },
+    [11398] = { "skyblue", "Alliance", "Dalaran", "Valanaar Skydocks" },
+    [11457] = { "skywhite", "Horde", "Thunder Bluff", "Valanaar" },
 }
 
 local routes, places = {}, {}
@@ -167,8 +174,6 @@ end
 
 -- Tooltips -------------------------------------------------------------------------
 
-local GOES = { ship = "boat", elf = "boat", zeppelin = "zeppelin" }
-
 -- Where one gets to from a stop of a route: "Southshore, then Auberdine".
 local function Onward(r, stop)
     local out = {}
@@ -184,7 +189,7 @@ local function StopTip(self)
     GameTooltip:SetText(self.place.name)
     local lead = {}
     for _, s in ipairs(self.place.stops) do
-        local line = ("%s to %s"):format(GOES[s.route.kind] == "boat" and "Boat" or "Zeppelin", Onward(s.route, s.stop))
+        local line = ("%s to %s"):format(SAYS[s.route.kind], Onward(s.route, s.stop))
         if not lead[line] then
             lead[line] = true
             GameTooltip:AddLine(line, 1, 1, 1)
@@ -198,7 +203,7 @@ local function ShipTip(self)
     local r = self.route
     local _, at, to = Whereabouts(r, Fleet.now)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(r.kind == "zeppelin" and "Zeppelin" or "Boat")
+    GameTooltip:SetText(SAYS[r.kind])
     if at then
         GameTooltip:AddLine(("At %s, next to %s"):format(r.names[at], r.names[to]), 1, 1, 1)
     else
@@ -222,7 +227,7 @@ local function Picture(parent, layer)
 end
 
 local function CreateShip(r)
-    local flies = r.kind == "zeppelin"
+    local flies = FLIES[r.kind]
     local ship = CreateFrame("Frame", nil, flies and sky or boats)
     ship.route = r
     if flies then
@@ -241,6 +246,19 @@ local function CreateShip(r)
     ship.next:SetPoint("CENTER")
     ship.next:SetAlpha(UNSEEN)
     ship.over = ship.next
+    -- Its lamps and windows by night, over each of the two, and what they throw round it.
+    for i, tex in ipairs({ ship.art, ship.next }) do
+        tex.lit = Picture(ship, "OVERLAY")
+        tex.lit:SetDrawLayer("OVERLAY", i)
+        tex.lit:SetPoint("CENTER")
+        tex.lit:Hide()
+    end
+    ship.pool = Picture(ship, "BACKGROUND")
+    ship.pool:SetDrawLayer("BACKGROUND", 3)
+    ship.pool:SetTexture(GLOW)
+    ship.pool:SetBlendMode("ADD")
+    ship.pool:Hide()
+    if r.kind:find("^sky") then ns.Wisps:Give(ship) end
     ship:SetMouseMotionEnabled(true)
     ship:SetMouseClickEnabled(false)
     ship:SetScript("OnEnter", ShipTip)
@@ -303,13 +321,14 @@ local function Show(ship, route, far, turn, now)
     if ship.ready then
         local come = math.min(1, (now - ship.ready) / FADES)
         if come == 1 then
-            ship.art, ship.next, ship.ready = next, art, nil
+            ship.art, ship.next, ship.ready, ship.come = next, art, nil, nil
             next:SetAlpha(1)
             art:SetAlpha(UNSEEN)
             art, next = next, art
         elseif come > 0 then
             -- (the one that lies under is there whole, or the sea would show through both)
             if next == ship.over then next:SetAlpha(come) else next:SetAlpha(1) art:SetAlpha(1 - come) end
+            ship.come = come
         end
     else
         local _, _, soon = Along(route, far + SPEED * 0.4)
@@ -326,6 +345,45 @@ local function Show(ship, route, far, turn, now)
     if ship.shadow then
         if ship.shadow.file ~= art.file or ship.shadow.turn ~= art.turn then Take(ship.shadow, route.kind, art.cell, art.turn) end
         Turn(ship.shadow, turn)
+    end
+end
+
+-- By night: over the picture there is, and over the one that comes in.
+local function Lights(ship, route, turn)
+    local dark, come = Fleet.dark or 0, ship.come or 0
+    for i, tex in ipairs({ ship.art, ship.next }) do
+        local lit, much = tex.lit, dark * (i == 1 and 1 - come or come)
+        -- (the next one's is loaded with it, before it is seen)
+        local on = dark > 0 and tex.file ~= nil and (i == 1 or ship.ready ~= nil)
+        if lit.on ~= on then
+            lit.on = on
+            lit:SetShown(on)
+        end
+        if on then
+            if lit.of ~= tex.file or lit.turn ~= tex.turn then
+                lit.of = tex.file
+                Take(lit, route.kind .. "_lit", tex.cell, tex.turn)
+            end
+            if lit.size ~= ship.size then
+                lit.size = ship.size
+                lit:SetSize(ship.size, ship.size)
+            end
+            Turn(lit, turn)
+            lit:SetAlpha(math.max(much, UNSEEN))
+        end
+    end
+    local lamp, pool = LAMPS[route.kind], ship.pool
+    local much = dark * lamp[3]
+    if pool.much ~= much then
+        pool.much = much
+        pool:SetShown(much > 0)
+        pool:SetVertexColor(lamp[1][1], lamp[1][2], lamp[1][3], much)
+    end
+    if pool.size ~= ship.size then
+        pool.size = ship.size
+        local wide = lamp[2] * 2.8 * ship.size / WIDE[route.kind]
+        pool:SetSize(wide, wide * 0.84)
+        pool:SetPoint("CENTER", 0, -ship.size * lamp[4])
     end
 end
 
@@ -399,6 +457,8 @@ local function Make()
     if view then Fleet:Update(view[1], view[2], view[3], view[4], view.perPixel) end
 end
 
+Fleet.Along, Fleet.Whereabouts, Fleet.wide = Along, Whereabouts, WIDE          -- (for Wisps.lua)
+
 -- For the test: where one is that many seconds into its round, and the stop it is at, if any.
 function Fleet:Where(r, t)
     local far, at = Whereabouts(r, t - r.first)
@@ -424,6 +484,7 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         if not r.near and r.ship.seen then
             r.ship.seen = false
             r.ship:Hide()
+            if r.ship.wisps then ns.Wisps:Show(r.ship, false) end
         end
     end
     for _, p in ipairs(places) do
@@ -436,7 +497,9 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     end
 end
 
-function Fleet:Draw(now, elapsed, r, g, b)
+-- dark: how far into the night it is, 0 to 1.
+function Fleet:Draw(now, elapsed, r, g, b, dark)
+    self.dark = dark
     -- (the server's clock counts whole seconds: ours goes on from where that was when the map opened)
     self.ahead = self.ahead or GetServerTime() % 1000000 - now
     self.now = now + self.ahead
@@ -458,6 +521,7 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
     if ship.seen ~= seen then
         ship.seen = seen
         ship:SetShown(seen)
+        if ship.wisps then ns.Wisps:Show(ship, seen) end
     end
     -- (one out of sight is looked for again before it can have come into it; from far off one in sight needs a while to get
     -- a quarter of a pixel further. Not while one picture passes into the next.)
@@ -479,6 +543,8 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
             end
         end
         Show(ship, route, far, turn, now)
+        Lights(ship, route, turn)
+        if ship.wisps then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b) end
         if ship.r ~= r or ship.g ~= g or ship.b ~= b then
             ship.r, ship.g, ship.b = r, g, b
             ship.art:SetVertexColor(r, g, b)

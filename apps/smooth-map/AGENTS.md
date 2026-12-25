@@ -14,10 +14,13 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
-| Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night, the open city |
+| Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
+| Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens |
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
-| Fleet.lua | the boats and zeppelins on their courses, an icon at each place they stop, their tooltips; a click leads to the other end |
+| Wisps.lua | the mist the skyships float on |
+| Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop, their tooltips; a click leads to the other end |
+| Flyers.lua | what flies the flight paths, Onyxia, Un'Goro's devilsaws: the website's, at the same places |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
@@ -40,6 +43,18 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   through the world position and the ground's height (`Markers:Spot`).
 - Known not to work: Questie's "Cursor" coordinates in the title are the flat
   map's (ours are at the bottom), and its routes don't light up when hovered.
+- The game doesn't say how high the character is, only whether they are
+  indoors (`IsIndoors`). So one is in a cave when a floor of it lies under
+  the land there and the game says indoors; `air` in the table marks those it
+  takes for outdoors all through (from the models' own flags and
+  `WMOAreaTable`). A cave's mouth counts as outdoors, so it shuts there.
+  Cities go by the game's own map. `/sm where` (developers) says all of it.
+- In a cave the character stands on its floor, not on the land over it: always
+  take their place from `Character()` in Map.lua.
+- What an opening place shows is baked in steps on one sheet, laid as a mask
+  so that one step covers its box. Two steps show at once, the next fading in
+  over the last whole one; what is added (its lamps, the warm glow) is shared
+  between the two instead, or it would be twice as bright.
 - An addon has no shaders. What moves is a baked picture slid, turned or
   swapped under a mask (`living.py` in the assets makes them). Not possible:
   waves that bend what is under them.
@@ -77,7 +92,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 - A picture drawn much smaller or larger than it is looks poor, as textures
   have no mipmaps: the ships come in four sizes (`CELLS`). The simulator
   holds only four textures over 512 px and shrinks the rest, so judge no
-  sharpness by those there.
+  sharpness by those there: a cave's sheets are 2048 px.
 - Ships have 32 headings' pictures and turn through all ways between: the
   picture is turned as the leaning ground is (`Turn`), and the next loads
   unseen, then fades in (`Show`). `fleet.ts` does the same: change both.
@@ -93,8 +108,8 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 ## Trying it
 
 ```
-luajit tests/sky_test.lua               # from here
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; and `run fleet` for the boats
+luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that
@@ -114,7 +129,9 @@ The simulator before Jordan's own build blended see-through layers in linear
 light in its pictures, which made faint ones far too bright: judge mist and
 water only with `TESTBED_SIM` set to that build.
 
-Seen only in the test bed so far. To check in game: repeating textures under
+Seen only in the test bed so far. To check in game: `/sm where` in a cave, at
+its mouth, on the hill over it, in Ironforge and in the Undercity; whether
+three masks on one texture work, and mask textures moved each step; repeating textures under
 a mask (DXT5), a picture faded into its next without a flicker (the sea,
 the Maelstrom's 2048 px ones above all), speed with Questie's icons over a continent, opening the map and
 clicking pins in combat, whether anything is reported blocked, quest areas'

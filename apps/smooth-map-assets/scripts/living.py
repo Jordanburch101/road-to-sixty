@@ -17,7 +17,9 @@ so each part is baked and then moved, blended and masked by the game:
   mist   Living/mist/<thick, thin, ash, haze>.blp: how thick each lies, over the whole picture; <thick, thin>_<fine, far>,
          low and clouds: what they are made of, which repeats; and puff, for chimney smoke
   slopes Living/slopes/<east, west, north, south, steep>.blp: how much the ground faces each way, over the whole picture
-  fleet  Living/fleet/<ship, elf, zeppelin, wake1, wake2>_<pixels>.blp: each in 32 headings, in several sizes.
+  fleet  Living/fleet/<ship, elf, zeppelin, skyblue, skywhite, wake1, wake2>_<pixels>.blp: each in 32 headings, in several
+         sizes, and <kind>_lit_<pixels>.blp, their lamps and windows by night; and wisp_<n>.blp, the
+         mist the skyships float on.
          fleet.py (their courses) and fleet_render.py (their pictures) come first
   whirl  Living/whirl/<near, far>/<n>.blp: the site's own Maelstrom, filmed (film.mjs, run first): its funnel from near and
          all of it with its storm, FRAMES pictures each that go round; round, their soft edge; and flash, for the lightning
@@ -30,7 +32,7 @@ import os
 import shutil
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -47,11 +49,14 @@ LIVING = ADDON / "Living"
 FRAMES = sea.FRAMES
 WATER_LEVELS = (2, 4, 6)            # 6 is as fine as the water's own map (128 px a game tile)
 NIGHT_LEVELS = (4, 5, 6, 7, 8)
+HALO = 4.5                          # how many times as wide as a flame the air round it glows
 YARD = 512 * 3 / 1600               # picture units
 SKY = np.float32([0.34, 0.43, 0.68])            # the darkest the map gets (Sky.lua): lit ground is never brighter than by day
-KINDS = {       # colour, the flame's size in yards (packages/map's night.ts)
+KINDS = {       # colour, the flame's size in yards (packages/map's night.ts). The game's own colour for a light wins, where it is known
     "fire": ((1, 0.56, 0.22), 4.5), "torch": ((1, 0.6, 0.27), 2.6), "lamp": ((1, 0.74, 0.42), 2.4), "moon": ((0.66, 0.8, 1), 2.6),
     "blue": ((0.36, 0.62, 1), 2.8), "green": ((0.5, 1, 0.32), 2.8), "purple": ((0.72, 0.4, 1), 3.2), "wisp": ((0.66, 0.92, 1), 1.6),
+    "glow": ((1, 0.74, 0.42), 2.4), "ring": ((0.42, 0.2, 1), -6),         # what the game sets down by a thing whose name says nothing; and the magic in the
+    # ground round Dalaran, which has no flame but makes the air glow (so its size is below 0)
 }
 
 
@@ -431,15 +436,46 @@ def wake_picture(name):
     return Image.fromarray((a * smooth(1.0, 0.72, np.hypot(x, y))[..., None]).round().astype(np.uint8), "RGBa")
 
 
+def ship_picture(kind, n):
+    """A ship in one heading, or by night (_lit) what its lamps and windows give and the haze round them: as much there as it is
+    bright, to lay over the dark. (The website's: apps/web/scripts/relief/fleet.py's lit.)"""
+    if "wake" in kind:
+        return wake_picture(f"{kind}_{n}")
+    if not kind.endswith("_lit"):
+        return Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBa")
+    a = np.asarray(Image.open(BUILD / "fleet" / f"{kind[:-4]}_{n}_night.png").convert("RGBA").resize((512, 512), Image.LANCZOS)).astype(np.float32)
+    # (the skyships' white decks throw back far more than the others')
+    a = a[..., :3] * a[..., 3:] / 255 * (0.42 if kind.startswith("sky") else 1.0)
+    soft = lambda by: np.asarray(Image.fromarray(a.clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(by))).astype(np.float32)
+    a = (a + 0.55 * soft(3) + 0.6 * soft(11) + 0.6 * soft(36)).clip(0, 255)
+    return Image.fromarray(np.dstack([a, a.max(-1)]).astype(np.uint8), "RGBa")
+
+
+def wisp(n):
+    """One of the four shapes of the mist the skyships float on (packages/map's wisps.ts): many soft rounds strewn about a line,
+    a small bank of cloud, thin at its ends."""
+    def chance(a, b):
+        v = math.sin(a * 127.1 + b * 311.7) * 43758.5453
+        return v - math.floor(v)
+    v, u = (np.mgrid[0:128, 0:128] + 0.5) / 128
+    clear = np.ones((128, 128))
+    for i in range(30):
+        t = i / 29
+        thick = math.sin(math.pi * t)
+        x, y, r = 0.2 + 0.6 * t, 0.5 + 0.05 * math.sin(t * 5 + n * 1.9) + 0.3 * thick * (chance(n, i) - 0.5), 0.06 + 0.15 * thick * (0.5 + chance(i, n + 9))
+        clear *= 1 - np.interp(np.hypot(u - x, v - y) / r, (0, 0.5, 1), (0.17, 0.08, 0))
+    return write(LIVING / "fleet" / f"wisp_{n + 1}.blp", blp.encode_cover(cover(1 - clear, (240, 247, 254))))
+
+
 def fleet(folder):
     """fleet_render.py's pictures (build/fleet/<kind>_<heading>.png) as sheets for each kind, eight across and four down from
     heading 0, east, round to the north; in several sizes, as a picture drawn much smaller than it is flickers and one
     drawn larger is blurred. The largest are pictures of their own (<kind>_512_<heading>), so that only the one seen is loaded."""
     shutil.rmtree(LIVING / "fleet", ignore_errors=True)
     size = 0
-    for kind, cells in (("ship", (64, 128, 256, 512)), ("elf", (64, 128, 256, 512)), ("zeppelin", (64, 128, 256, 512)), ("wake1", (64, 256, 512)), ("wake2", (64, 256, 512))):
-        pictures = [wake_picture(f"{kind}_{n}") if "wake" in kind else Image.open(BUILD / "fleet" / f"{kind}_{n}.png").convert("RGBa")
-                    for n in range(32)]
+    for kind, cells in [(kind + by, (64, 128, 256, 512)) for by in ("", "_lit") for kind in ("ship", "elf", "zeppelin", "skyblue", "skywhite")] + [("wake1", (64, 256, 512)), ("wake2", (64, 256, 512))]:
+        with ThreadPoolExecutor(4) as pool:
+            pictures = list(pool.map(lambda n: ship_picture(kind, n), range(32)))
         for cell in cells:
             across, each = (1, 1) if cell == 512 else (8, 32)
             for first in range(0, 32, each):
@@ -449,23 +485,41 @@ def fleet(folder):
                     sheet.paste(one, (i % across * cell, i // across * cell))
                 name = f"{kind}_{cell}" + (f"_{first}" if each == 1 else "")
                 size += write(LIVING / "fleet" / f"{name}.blp", blp.encode_cover(np.asarray(sheet)))
+    size += sum(wisp(n) for n in range(4))
     print(f"fleet: {size / 1e6:.1f} MB")
 
 
 # Night ----------------------------------------------------------------------------------------------------------------
 
 def lights_of(folder):
-    """[x, y (picture units), reach (yards), strength, red, green, blue, flame (yards)] of every light that stands, and
+    """[x, y (picture units), reach (yards), strength, red, green, blue, flame (yards), its red, green, blue] of every light that stands, and
     those a city has once it is open. What stands over an open city goes out as it opens (gone). One whose flame is out of
     sight, under a roof, has a last 0 in the list, and no flame here: only the light it lets out."""
-    data = json.loads((Path(folder) / "lamps.json").read_text())
+    data = json.loads((Path(folder) / "lamps-2.json").read_text())
 
     def rows(of):
-        return np.float32([[x * 512, y * 512, reach, strength, *KINDS[kind][0], 0 if hid else KINDS[kind][1]]
-                           for kind, x, y, reach, strength, *hid in of if kind in KINDS]).reshape(-1, 8)
+        out = []
+        for one in of:
+            if one[0] in KINDS:
+                light, flame, size = coloured(one, data["colours"])
+                out.append([one[1] * 512, one[2] * 512, one[3], one[4], *light, size, *flame])
+        return np.float32(out).reshape(-1, 11)
     stands = [(kind, *one) for kind in KINDS for one in data.get(kind, [])]
     gone = [one for of in data["gone"].values() for one in of]
     return rows(stands + gone), {city: rows(of) for city, of in data["inside"].items()}, rows(stands)
+
+
+def lamp_colour(rgb):
+    return tuple(0.06 + v / 255 * 0.94 for v in rgb)
+
+
+def coloured(one, colours):
+    """The colour a light throws, that its flame has, and the flame's size in yards (0 for one out of sight), as night.ts has
+    them: [kind, x, y, reach, strength, number of its colour, 0 for no flame or one more than the number of its flame's]."""
+    own = one[5] if len(one) > 5 else -1
+    flame = one[6] if len(one) > 6 else None
+    of = lambda n: lamp_colour(colours[n]) if 0 <= n < len(colours) else KINDS[one[0]][0]
+    return of(own), of(flame - 1 if flame else own), 0 if flame == 0 else KINDS[one[0]][1]
 
 
 def shine_piece(folder, x0, y0, n, k):
@@ -497,10 +551,10 @@ def lit(folder, lights, level, col, row, ground):
     x, y = lights[:, 0] / k - x0, lights[:, 1] / k - y0
     reach = lights[:, 2] * 1.4 * YARD / k
     near = (x > -reach - 9) & (x < SIZE + reach + 9) & (y > -reach - 9) & (y < SIZE + reach + 9)
-    for px, py, r, (_, _, _, strength, *colour, flame) in zip(x[near], y[near], reach[near], lights[near]):
-        colour = np.float32(colour) * strength
-        for size, tall, on in ((r, 0.84, light), (flame * YARD / k, 1.0, flames)):
-            if not size:
+    for px, py, r, (_, _, _, strength, *colour, flame, fr, fg, fb) in zip(x[near], y[near], reach[near], lights[near]):
+        burns = np.float32([fr, fg, fb]) * strength
+        for size, tall, on, colour, air in ((r, 0.84, light, np.float32(colour) * strength, 0), (flame * YARD / k, 1.0, flames, burns, 0), (abs(flame) * HALO * YARD / k, 1.0, flames, burns, 1)):
+            if size <= 0 or air and size < 2:
                 continue
             grown = max(1.0, 1.6 / size)                    # from far off it is never less than a speck
             size *= grown
@@ -513,6 +567,8 @@ def lit(folder, lights, level, col, row, ground):
             if on is light:                                 # two lamps together are brighter than one, never white
                 add = colour * d * d * 0.5 / grown ** 1.4
                 on[t:b, l:rr] = 1 - (1 - np.minimum(on[t:b, l:rr], 1)) * (1 - add)
+            elif air:                                       # (round a flame the air glows too, faintly)
+                on[t:b, l:rr] += colour * np.clip(1 - np.sqrt(1 - d), 0, 1) ** 2 * 0.17
             else:
                 on[t:b, l:rr] += colour * (d * d * 0.22 + d ** 6 * 0.45) / grown ** 0.62
     light = np.minimum(light * 2.6 * snow_piece(folder, x0, y0, SIZE, k), 1 - SKY * 0.7)
@@ -566,18 +622,19 @@ def night(folder):
 def by_place(folder):
     """The flames and the chimneys, by squares of a game tile: "x,y,colour,flame,strength;..." in picture units from the
     square's corner, the flame in picture units too; for a chimney "x,y;..."."""
-    data = json.loads((Path(folder) / "lamps.json").read_text())
-    kinds = list(KINDS)
-    flames, smoke = {}, {}
-    stands = [(k, *one) for k in kinds for one in data.get(k, [])] + [tuple(one) for of in data["gone"].values() for one in of if one[0] in KINDS]
-    for kind, x, y, _, strength, *hid in stands:
-        if hid:
+    data = json.loads((Path(folder) / "lamps-2.json").read_text())
+    flames, smoke, tints = {}, {}, {}
+    stands = [(k, *one) for k in KINDS for one in data.get(k, [])] + [tuple(one) for of in data["gone"].values() for one in of if one[0] in KINDS]
+    for one in stands:
+        _, x, y, _, strength, *_ = one
+        _, colour, size = coloured(one, data["colours"])
+        if size <= 0:
             continue
-        at = int(x), int(y)
-        flames.setdefault(at, []).append(f"{(x % 1) * 512:.1f},{(y % 1) * 512:.1f},{kinds.index(kind) + 1},{KINDS[kind][1] * YARD:.1f},{strength:.2f}")
+        at, tint = (int(x), int(y)), tuple(round(float(v), 2) for v in colour)
+        flames.setdefault(at, []).append(f"{(x % 1) * 512:.1f},{(y % 1) * 512:.1f},{tints.setdefault(tint, len(tints) + 1)},{size * YARD:.1f},{strength:.2f}")
     for x, y, *_ in data["smoke"]:
         smoke.setdefault((int(x), int(y)), []).append(f"{(x % 1) * 512:.1f},{(y % 1) * 512:.1f}")
-    return {name: {f"{x}_{y}": ";".join(v) for (x, y), v in of.items()} for name, of in (("flames", flames), ("smoke", smoke))}
+    return {name: {f"{x}_{y}": ";".join(v) for (x, y), v in of.items()} for name, of in (("flames", flames), ("smoke", smoke))}, list(tints)
 
 
 def grids(levels, pad):
@@ -625,8 +682,9 @@ def table():
     for city, levels in lights.items():
         if city:
             lines += [f"        {city} = {{"] + grids(levels, "            ") + ["        },"]
-    lines += ["    },", "    colours = { " + ", ".join("{ %g, %g, %g }" % c for c, _ in KINDS.values()) + " },"]
-    for name, squares in by_place(sys.argv[1]).items():
+    lamps, tints = by_place(sys.argv[1])
+    lines += ["    },", "    colours = { " + ", ".join("{ %g, %g, %g }" % c for c in tints) + " },"]
+    for name, squares in lamps.items():
         lines += [f"    {name} = {{"] + [f'        ["{at}"] = "{text}",' for at, text in squares.items()] + ["    },"]
     lines += ["}", ""]
     write(BUILD / "Living.new", "\n".join(lines).encode("ascii"))

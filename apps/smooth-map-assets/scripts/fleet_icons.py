@@ -3,7 +3,7 @@
   python scripts/fleet_icons.py <pictures' folder> [folder of those by night]
 
 <kind>_<heading>.png, turned so that heading 0 is east (the models' bows point west), and the boats'
-wake; and <kind>_<heading>_night.png, what their lamps give (fleet_render.py's "night"), for the website only.
+wake; and <kind>_<heading>_night.png, what their lamps give (fleet_render.py's "night").
 The website's map is given the same (apps/web/scripts/relief/fleet.py)."""
 import math
 import shutil

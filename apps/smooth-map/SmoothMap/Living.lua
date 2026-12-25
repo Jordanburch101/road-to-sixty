@@ -623,6 +623,7 @@ function Living:Update(...)
     ns.Whirl:Update(...)
     ns.Flames:Update(...)
     ns.Fleet:Update(...)
+    ns.Flyers:Update(...)
 end
 
 -- Every frame the map is shown. True when the view has to be drawn again.
@@ -660,13 +661,15 @@ function Living:Step(elapsed)
     -- Flames are never quite still.
     local flicker = 0.94 + 0.04 * math.sin(now * 7.1) + 0.02 * math.sin(now * 16.7 + 1)
     local again = ns.Ground:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1))
+    ns.Places:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1), light[4] * deep)
     again = ns.Ground:Slant(light[6], light[7], light[8]) or again
     water:Draw(now, light[1], light[2], light[3], lit)
     surf:Draw(now, light[1], light[2], light[3], lit)
     molten:Draw(now)
     air:Draw(now, light[1], light[2], light[3], light[5], light[4], light[4] * deep, lit)
     ns.Whirl:Draw(now, elapsed, light[1], light[2], light[3])
-    ns.Fleet:Draw(now, elapsed, light[1], light[2], light[3])
+    ns.Fleet:Draw(now, elapsed, light[1], light[2], light[3], light[4] * db.lights * deep)
+    ns.Flyers:Draw(now, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
     return ns.Flames:Again() or again
 end

@@ -7,3 +7,6 @@ SmoothMapAssets/Data.lua
 build/
 SmoothMapAssets/Living/
 SmoothMapAssets/Living.lua
+SmoothMapAssets/Places/
+SmoothMapAssets/Places.lua
+SmoothMapAssets/Flyers.lua

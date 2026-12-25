@@ -16,13 +16,16 @@ local _, ns = ...
 --   night      how dark the night is, 0 to 1
 --   names      zones' names shown
 --   fleet      the boats and zeppelins shown, and where they stop
+--   flyers     what flies the flight paths, Onyxia, and the devilsaws
+--   inside     opened under the ground, the map shows the cave the
+--              character is in from close by
 --   bench      developer only: what /sm bench last measured, as text
 --   look       LOOK: which looks those strengths were chosen for
 
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
@@ -65,6 +68,8 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.db.time, ns.db.hour = "hour", hour
         ns.Settings:Refresh()
     --@debug@
+    elseif command == "where" then
+        ns.Map:Where()
     elseif command == "bench" then
         ns.Bench:Start()
     --@end-debug@

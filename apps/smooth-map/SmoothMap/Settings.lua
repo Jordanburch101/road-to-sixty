@@ -15,7 +15,7 @@ local SLIDERS = {
     { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "Sun and moon on slopes", "slopes" }, { "How dark nights are", "night" },
 }
 
-local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" } }
+local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" } }
 
 local function Button(text, width, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -56,7 +56,7 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 562)
+    panel:SetSize(250, 614)
     panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, 32)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)

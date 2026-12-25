@@ -1,8 +1,8 @@
 local _, ns = ...
 
 -- The map's own textures on a frame laid out in picture units (Relief.lua):
--- the land, its lights by night over it, and the city that is open. Each has
--- its frame, one over the other, with the water between the land and the city.
+-- the land, the low sun and moon on its slopes, and its lights by night over
+-- it. (What opens on it is in Places.lua, on a frame over the water.)
 
 local Ground = {}
 ns.Ground = Ground
@@ -59,8 +59,8 @@ function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom)
     tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", right, -bottom)
     tex:SetVertexColor(self.r or 1, self.g or 1, self.b or 1)
     tex:SetAlpha(self.alpha or 1)
-    if self.mask and not tex.masked then
-        tex:AddMaskTexture(self.mask)
+    if self.masks and not tex.masked then
+        for _, mask in ipairs(self.masks) do tex:AddMaskTexture(mask) end
         tex.masked = true
     end
     tex:Show()
@@ -96,21 +96,11 @@ function Pool:Fade(alpha)
     for _, tex in pairs(self.active) do tex:SetAlpha(alpha) end
 end
 
--- land, city: the frames.
-function Ground:Create(land, city)
+function Ground:Create(land)
     self.land = Ground.CreatePool(land, "BACKGROUND")
-    local lights, cityLights = Over(land), Over(city)
+    local lights = Over(land)
     self.lights = Ground.CreatePool(lights, "ARTWORK", "ADD")
     self.lights.whole = lights
-    self.city = Ground.CreatePool(city, "BACKGROUND", "BLEND")
-    self.cityLights = Ground.CreatePool(cityLights, "ARTWORK", "ADD")
-    self.cityLights.whole = cityLights
-    -- An open city's pictures have the land and the water round it in them,
-    -- which would lie still over the moving water: cut to the city's own shape.
-    if SmoothMapAssets.living then
-        self.cover, self.lampCover = city:CreateMaskTexture(), cityLights:CreateMaskTexture()
-        self.city.mask, self.cityLights.mask = self.cover, self.lampCover
-    end
     self:CreateSlopes(land)
     self.sea = land:CreateTexture(nil, "BACKGROUND", nil, -8)
     self.sea:SetTexture(ns.Relief:SeaFile())
@@ -141,7 +131,7 @@ function Ground:CreateSlopes(land)
         mask:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         OverAll(mask, land)
         local pool = Ground.CreatePool(land, "BORDER", "ADD")
-        pool.mask, pool.alpha = mask, 0
+        pool.masks, pool.alpha = { mask }, 0
         self.shine[i] = pool
     end
     for i, way in ipairs({ "west", "east", "north", "steep" }) do
@@ -176,7 +166,7 @@ function Ground:Slant(side, east, north)
 end
 
 -- The night level that goes with a level of the land: the nearest there is.
-local function NightLevel(levels, level)
+function Ground.NightLevel(levels, level)
     if not levels then return end
     for n = level, 0, -1 do
         if levels[n] then return n end
@@ -196,7 +186,7 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     seen[1], seen[2], seen[3], seen[4] = x1, y1, x2, y2
     x1, y1, x2, y2 = x1 - w * AHEAD, y1 - h * AHEAD, x2 + w * AHEAD, y2 + h * AHEAD
     local view = self.view or {}
-    self.view, self.moved = view, true
+    self.view = view
     view[1], view[2], view[3], view[4] = x1, y1, x2, y2
     self:Uncover()
     local same = Ground.Same(self.wants, best, Side(best), x1, y1, x2, y2)
@@ -206,7 +196,7 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     if not same or self.more or self.anew then self:Shine(best, seen[1], seen[2], seen[3], seen[4]) end
 
     -- The lights are drawn only by night, one level at a time as they add up.
-    local level = self.dark > 0 and living and NightLevel(living.night, best)
+    local level = self.dark > 0 and living and Ground.NightLevel(living.night, best)
     if not level then
         self.lights:Keep()
         self.lamps.level = nil
@@ -310,7 +300,6 @@ end
 function Ground:Light(r, g, b, dark)
     if self.land.r ~= r or self.land.g ~= g or self.land.b ~= b then self.sea:SetVertexColor(r, g, b) end
     self.land:Tint(r, g, b)
-    self.city:Tint(r, g, b)
     -- (the light of a side never makes a colour brighter than by day: at dawn there is no more red to give, so those slopes
     -- turn cooler. FACING is how much a slope that faces the light does so, more or less.)
     for _, pool in ipairs(self.shine) do
@@ -320,74 +309,5 @@ function Ground:Light(r, g, b, dark)
     local began = (self.dark > 0) ~= (dark > 0)
     self.dark = dark
     self.lights:Fade(dark)
-    self.cityLights:Fade(dark * (self.share or 0))
     return began                -- (the view has to be drawn again: lights to show, or none any more)
-end
-
--- Open cities --------------------------------------------------------------------
--- A city, or a great tree or mountain with rooms in it, opens while the
--- pointer is on it and while the character is in it, once it is wide enough
--- on screen. All of it shows at once, faded in and out together.
-
-local OPEN_WIDTH = 0.2          -- of the view's width: from further off it stays shut
-local OPEN_SECONDS = 0.25
-
--- wanted: the city to have open, or nil.
-function Ground:Open(elapsed, wanted, viewWidth, perPixel)
-    local R, living = ns.Relief, SmoothMapAssets.living
-    if wanted and wanted.w < viewWidth * OPEN_WIDTH then wanted = nil end
-    -- One at a time: the one shown closes before another opens.
-    if not self.opened and wanted then
-        self.opened, self.share = wanted, 0
-        if self.cover then
-            for _, cover in ipairs({ self.cover, self.lampCover }) do
-                cover:SetTexture(LIVING .. "cover\\" .. wanted.name, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-                cover:ClearAllPoints()
-                cover:SetPoint("TOPLEFT", self.city.parent, "TOPLEFT", wanted.x, -wanted.y)
-                cover:SetPoint("BOTTOMRIGHT", self.city.parent, "TOPLEFT", wanted.x + wanted.w, -(wanted.y + wanted.h))
-            end
-        end
-    end
-    local city = self.opened
-    if not city then return end
-    local share = math.max(0, math.min(1, self.share + (city == wanted and elapsed or -elapsed) / OPEN_SECONDS))
-    if share == 0 and city ~= wanted then
-        self.city:Keep()
-        self.cityLights:Keep()
-        self.opened, self.cityLevel, self.share = nil, nil, 0
-        return
-    end
-    local level = R:CityLevel(city, perPixel)
-    if level ~= self.cityLevel or self.moved then
-        self.cityLevel, self.moved = level, nil
-        -- Only what of it is in view: the largest are a hundred textures.
-        local v = self.view
-        local x1, y1 = math.max(city.x, v[1]), math.max(city.y, v[2])
-        local x2, y2 = math.min(city.x + city.w, v[3]), math.min(city.y + city.h, v[4])
-        local shown, lamps = {}, {}
-        R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
-            local key = level .. ":" .. col .. ":" .. row
-            shown[key] = true
-            if not self.city.active[key] then
-                local file, near, far = R:File(level, col, row, city)
-                self.city:Place(key, file, near, far, 0, ...)
-            end
-        end, city)
-        self.city:Keep(shown)
-        local lights = living and living.open[city.name]
-        local lit = NightLevel(lights, level)
-        if lit then
-            R:ForTextures(lit, x1, y1, x2, y2, function(col, row, ...)
-                local key = lit .. ":" .. col .. ":" .. row
-                lamps[key] = true
-                if self.cityLights.active[key] then return end
-                local _, near, far = R:File(lit, col, row)
-                self.cityLights:Place(key, ("%sopen\\%s\\%d\\%d_%d"):format(NIGHT, city.name, lit, col, row), near, far, 0, ...)
-            end, { levels = lights })
-        end
-        self.cityLights:Keep(lamps)
-    end
-    self.share = share
-    self.city:Fade(share)
-    self.cityLights:Fade(self.dark * share)
 end

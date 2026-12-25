@@ -8,3 +8,5 @@
 
 Data.lua
 Living.lua
+Places.lua
+Flyers.lua

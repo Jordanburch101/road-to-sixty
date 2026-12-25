@@ -55,6 +55,8 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - With Questie loaded there is always one error of the simulator's own,
   "string at argument 2 is not valid UTF-8", with or without our addons, so
   such a run ends in FAILED: read what it said.
+- `IsMouseOver` goes by the simulator's own mouse, not by `Drive`'s: a
+  scenario that points at something answers it itself (`caves`).
 - `open` is for using the addon by hand: the scenario plays, then the mouse
   is yours. There (`Testbed.byHand`) the addon's own heavy handlers go
   through a timer, a frame late, so that 200 ms limit doesn't cut them;

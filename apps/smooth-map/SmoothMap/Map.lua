@@ -21,7 +21,8 @@ local _, ns = ...
 local Map = {}
 ns.Map = Map
 
-local MAX_ZOOM = 3.2            -- frame units a picture unit
+local MAX_ZOOM = 6              -- frame units a picture unit
+local CLOSE, FILLS = 4, 0.45    -- how close it goes to a cave by itself, and how much of the view that then takes
 local ZOOM_STEP, ZOOM_SPEED = 1.35, 11
 local GLIDE = 5                 -- how fast a map let go of comes to rest
 local FLY = 5                   -- how fast it goes to a map asked for
@@ -100,7 +101,17 @@ local function Stands(unit)
     local spot = mapID and C_Map.GetPlayerMapPosition(mapID, unit)
     if spot then return ns.Markers:Spot(mapID, spot.x, spot.y) end
 end
-local function Character() return Stands("player") end
+-- The character, and the place they are in, if any: in a cave they stand on its floor, not on the land over it.
+local function Character()
+    local mapID = C_Map.GetBestMapForUnit("player")
+    local spot = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+    if not spot then return end
+    local c, at = C_Map.GetWorldPosFromMapPos(mapID, spot)
+    if not (c and at) then return end
+    local place, height = ns.Places:Within(mapID, c, at.x, at.y)
+    local x, y = ns.Relief:ToPicture(c, at.x, at.y, height)
+    return x, y, place
+end
 
 -- The view that shows a map whole.
 local function Fit(mapID)
@@ -110,8 +121,21 @@ local function Fit(mapID)
         Clamp(math.min(canvas:GetWidth() / (x2 - x1), canvas:GetHeight() / (y2 - y1)), MinZoom(), MAX_ZOOM)
 end
 
+-- The view that shows the cave the character is in from close by, when the map is opened there. (A city has a map of its own.)
+local opened = 0
+local function Inside(mapID)
+    if not ns.db.inside or GetTime() - opened > 0.2 or mapID ~= C_Map.GetBestMapForUnit("player") then return end
+    local x, y, place = Character()
+    if not place or place.town then return end
+    local zoom = Clamp(math.min(canvas:GetWidth() / place.w, canvas:GetHeight() / place.h) * FILLS, MinZoom(), CLOSE)
+    -- (all of it where it fits, and them in the middle where it doesn't)
+    if place.w * zoom < canvas:GetWidth() * 0.6 then x, y = place.x + place.w / 2, place.y + place.h / 2 end
+    return x, y, zoom
+end
+
 local function FlyTo(mapID)
-    local x, y, zoom = Fit(mapID)
+    local x, y, zoom = Inside(mapID)
+    if not x then x, y, zoom = Fit(mapID) end
     if x then drag, glide, zoomTo, fly = nil, nil, nil, { x, y, zoom } end
 end
 
@@ -179,6 +203,7 @@ local function Apply()
     perPixel = PerPixel()
     local began = debugprofilestop()
     ns.Ground:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
+    ns.Places:Update()
     -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
     if late == 0 then ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel) end
@@ -313,7 +338,8 @@ local function Step(_, elapsed)
     located = located + elapsed
     if located > 0.1 then
         located = 0
-        local x, y = Character()
+        local x, y, place = Character()
+        me.place = place
         if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
     end
     local px, py = me.x, me.y
@@ -354,11 +380,8 @@ local function Step(_, elapsed)
     end
 
     local w = canvas:GetWidth() / view.zoom
-    local city = ux and ns.Relief:CityAt(ux, uy)
-    if not city and px and math.abs(px - view.x) < w / 2 and math.abs(py - view.y) < canvas:GetHeight() / 2 / view.zoom then
-        city = ns.Relief:CityAt(px, py)
-    end
-    ns.Ground:Open(elapsed, city, w, perPixel)
+    local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom
+    ns.Places:Step(elapsed, ux and ns.Places:At(ux, uy), near and me.place or nil, w, perPixel, ns.Ground.view)
     local hour = ns.Living.hour
     local minutes, set = math.floor(hour * 60 + 0.001), ns.db.time ~= "server"
     if minutes ~= told or set ~= toldSet then
@@ -377,6 +400,19 @@ end
 function Map:GoTo(x, y)
     drag, glide, zoomTo, fly = nil, nil, nil, { x, y, Clamp(view.zoom, 0.12, 0.6) }
 end
+
+--@debug@
+-- What the game says of where the character is, to try in a cave, on the hill over it, and in a city.
+function Map:Where()
+    if not ns.Places.list then return ns.Print("Open the map once first.") end
+    local mapID = C_Map.GetBestMapForUnit("player")
+    local spot = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+    local _, _, place = Character()
+    ns.Print(("map %s, at %s, indoors %s, outdoors %s, zone %s, subzone %s: %s, floor %s"):format(tostring(mapID),
+        spot and ("%.1f, %.1f"):format(spot.x * 100, spot.y * 100) or "nowhere", tostring(IsIndoors()), tostring(IsOutdoors()),
+        GetZoneText(), GetSubZoneText(), place and ("in %s %s"):format(place.id, place.name or "") or "in no place", tostring(ns.Places.height)))
+end
+--@end-debug@
 
 function Map:Refresh()
     if up then Apply() end
@@ -452,7 +488,8 @@ local function Decide()
         if up then
             Unscale()
             fly, glide, zoomTo, drag = nil, nil, nil, nil
-            local x, y, zoom = Fit(world:GetMapID())
+            local x, y, zoom = Inside(world:GetMapID())
+            if not x then x, y, zoom = Fit(world:GetMapID()) end
             view.x, view.y, view.zoom = x, y, zoom
             Apply()
         end
@@ -477,7 +514,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet = Map, ns.Fleet        -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers = Map, ns.Fleet, ns.Places, ns.Flyers        -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -507,12 +544,14 @@ local function Create()
     arrow:SetSnapToPixelGrid(false)
     arrow:SetTexelSnappingBias(0)
 
-    ns.Ground:Create(layers.land, layers.city)
+    ns.Ground:Create(layers.land)
+    ns.Places:Create(layers.city)
     ns.Living:Create(layers.water, layers.air)
     local stops = CreateFrame("Frame", nil, canvas)
     stops:SetAllPoints()
     stops:SetFrameLevel(canvas:GetFrameLevel() + 24)
     ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
+    ns.Flyers:Create(layers.boats)
     CreateNames()
     ns.Markers:Create(world, canvas, content)
 
@@ -582,8 +621,10 @@ local function Open()
             ready = false
             return ns.Print("Smooth Map Assets is missing or of another version: update both.")
         end
+        ns.Places:Use(SmoothMapAssets.places, SmoothMapAssets.cities)
         Create()
     end
+    opened = GetTime()
     if not Decide() and up then
         ns.Markers:Changed()
         FlyTo(world:GetMapID())

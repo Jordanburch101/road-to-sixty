@@ -11,10 +11,13 @@ Core.lua
 Relief.lua
 Sky.lua
 Ground.lua
+Places.lua
 Whirl.lua
 Flames.lua
 Living.lua
+Wisps.lua
 Fleet.lua
+Flyers.lua
 Markers.lua
 Map.lua
 Settings.lua
