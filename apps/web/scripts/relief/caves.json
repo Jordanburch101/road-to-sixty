@@ -4579,6 +4579,7 @@
 "name": "The Writhing Deep",
 "continent": 1,
 "model": "mini-hive_b_set0.obj",
+"dry": true,
 "uid": 337630,
 "rect": [
 31.526,
