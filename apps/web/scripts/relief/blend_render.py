@@ -1727,6 +1727,13 @@ if CITY.get("cut"):
         meta_ = json.load(open(os.path.splitext(f_)[0] + ".json", encoding="utf-8"))
         name_ = {t["fileDataID"]: t.get("mtlName") for t in meta_["textures"]}
         CUTOUT |= {name_.get(m.get("texture1")) for m in meta_["materials"] if m.get("blendMode", 0) == 1}
+    if CITY.get("lid"):                         # (a black sheet the game lays over a tunnel, so that nobody sees past it: by its picture)
+        import bmesh
+        for o in shells:
+            k_ = {i for i, m in enumerate(o.data.materials) if m and CITY["lid"] in m.name.lower()}
+            if not k_: continue
+            bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in k_], context="FACES"); bm.to_mesh(o.data); bm.free()
+        shells = [o for o in shells if len(o.data.polygons)]
     pieces = {}
     for o in shells:
         P_ = read(o); o.data.calc_loop_triangles()

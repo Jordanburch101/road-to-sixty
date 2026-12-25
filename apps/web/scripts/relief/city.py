@@ -383,6 +383,16 @@ def render(c):
                 a_ = np.where(pit_, lifted(a_, pit_[..., 0], 52), a_)                                                    # (black rock was a hole with nothing in it)
                 a_ *= (1 - .55 * lip)[..., None]
                 # and a narrow band of rock round all of it, in shade: where the hillside ends at a room's wall, the room stood on the grass
+                # (a cave deep inside a mountain, another slope before it: hardly any of its hole is seen, and its rooms lay on the grass. A wide rim of the rock there)
+                ring_ = np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX).filter(ImageFilter.GaussianBlur(5 * yd_))).astype(np.float32) / 255; ring_ = (ring_ > .12) & (np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX)) < 60)
+                lone = float((np.asarray(Image.fromarray((full * 255).astype(np.uint8)).resize((W_ // k_, H_ // k_), Image.BOX))[ring_] > 90).mean()) < .3 if ring_.any() else False
+                if lone:
+                    r_ = 11 * yd_ * (.6 + .8 * wave); rim = np.clip((r_ - d_) / 1.5 + .5, 0, 1)
+                    rim = np.asarray(Image.fromarray((rim * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
+                    tile = Image.open(rock(c, d)).convert("RGB"); n_ = max(8, int(52 * px / T)); tile = np.asarray(tile.resize((n_, n_), Image.LANCZOS)).astype(np.float32)
+                    tile = np.tile(tile, (H_ // n_ + 1, W_ // n_ + 1, 1))[:H_, :W_] * .5
+                    dark = np.clip(np.asarray(Image.fromarray(((1 - rim) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2, 0, 1)
+                    own_ = (alpha.astype(np.float32) / 255)[..., None]; a_ = a_ * own_ + (1 - own_) * np.where(rim[..., None] > 0, tile * (1 - .55 * dark)[..., None], a_); alpha = np.maximum(alpha, (rim * 255).astype(np.uint8)); full = np.maximum(full, rim)
                 band = np.asarray(ca.filter(ImageFilter.MaxFilter(2 * int((3.2 if far_ > 15 else 1.8) * px / T) + 1)).filter(ImageFilter.GaussianBlur(1.1 * px / T))).astype(np.float32) / 255; band = np.clip(band * 1.6 - .3, 0, 1)
                 stone = np.median(a_[full > .5], 0) if (full > .5).any() else np.array([60, 54, 48]); grain = np.asarray(Image.fromarray((rng.random((H_ // 5 + 2, W_ // 5 + 2)) * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC)).astype(np.float32)[..., None] / 255
                 own_ = (alpha.astype(np.float32) / 255)[..., None]; a_ = a_ * own_ + (1 - own_) * np.where(band[..., None] > 0, stone * (.62 + .34 * grain), a_)
