@@ -53,7 +53,9 @@ def lay(name):
     # the rock ends at its mouth, and does not go round behind it: what is nearer the mouth than any room stays land (not a crypt's house, which stands over its rooms)
     if not c["model"].startswith("md_crypt") and c.get("whole") != "all":
         k = 4; small = lambda m: F(Image.fromarray((m * 255).astype(np.uint8)).resize((max(1, im.width // k), max(1, im.height // k)), Image.BOX)) > 100; gate, halls = small(F(way) / 255), small(room)
-        if gate.sum() > 30 and halls.any():
+        # (of a den's, only where that is over the hill behind it: one at its side goes into the wall, and cut off there it left a horn)
+        top_, foot_ = np.nonzero(halls.any(1))[0][[0, -1]] if halls.any() else (0, 0); over_ = gate.any() and np.median(np.nonzero(gate)[0]) < top_ + .1 * (foot_ - top_)
+        if gate.sum() > 30 and halls.any() and (over_ or px < 4096):
             v_, u_ = np.mgrid[0:gate.shape[0], 0:gate.shape[1]]; far = lambda m: np.hypot(*(a_ - b_ for a_, b_ in zip(cavepit.nearest(m), (v_, u_)))) * k / yd
             rough = cavepit.fbm(np.random.default_rng(int(c["uid"])), gate.shape, k / yd, ((7, .6), (2.5, .4))); land = np.clip((far(halls) - far(gate) - 1.5 + (rough - .5) * 5) / .8 + .5, 0, 1)
             solid = np.where(rock > room, solid * (1 - F(Image.fromarray((land * 255).astype(np.uint8)).resize(im.size, Image.BICUBIC)) / 255), solid); rock = np.minimum(rock, solid)
