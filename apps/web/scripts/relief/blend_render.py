@@ -1061,7 +1061,7 @@ if S.get("wowexport"):
                 if not own_tree: continue
             # great trees made as buildings (the world tree over Quel'Danil): their leaves are cards cut out by alpha,
             # which buildings ignore, so they would stand as solid shells
-            if skip_veg and row["Type"] == "wmo" and great_tree(model_path) and not wooded: continue
+            if skip_veg and row["Type"] == "wmo" and great_tree(model_path) and not wooded and uid[1] != CITY.get("uid"): continue      # (a jungle cave, hung with vines, is none)
             px, py, pz = float(row["PositionX"]), float(row["PositionY"]), float(row["PositionZ"])
             east, north = px - c0 * TILE_, -(pz - r0 * TILE_)
             if row["Type"] == "m2" and effect(model_path):
