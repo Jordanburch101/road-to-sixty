@@ -12,10 +12,11 @@ import { createFlyers } from "./flyers";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
 import { createPictures } from "./pictures";
+import { createReveals, type Style } from "./reveal";
 
 const UNIT = 512;               // the viewer's picture pixels a grid tile, which those scripts count in
 const MARGIN = 64;              // pixels of all this drawn beyond the page's edges, to slide in as the map moves
-const OPENS = 110;              // milliseconds in which a city opens most of the way
+const OPENS: Record<Style, number> = { fade: 300, crumble: 1300, lift: 950, torch: 1500 }, SHUTS = 0.45;        // milliseconds in which a place opens, and the share of that in which it closes
 const ARRIVES = 1200;           // and a layer to come in when it is first there
 const EYE = [29300, 15700], RISES = 7000;       // the Maelstrom's place, and how long it takes to open (whirl.js has both)
 const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
@@ -25,7 +26,7 @@ const SOON = 0.18;              // of the page's width: a city this wide is fetc
 type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; boats?: Stirs[]; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
-type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; cave?: boolean };
+type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; come: number; from: [number, number]; cave?: boolean };
 type Cave = [file: string, name: string, x: number, y: number, w: number, h: number];
 const CAVE = 1 << 20;           // a piece larger than any cave: each is one picture
 type Scripts = {
@@ -47,7 +48,7 @@ export type LightSwitches = {
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
-export function createLiving(world: World, folder: string, page: HTMLCanvasElement, resting: () => boolean, turned: () => void) {
+export function createLiving(world: World, folder: string, page: HTMLCanvasElement, resting: () => boolean, turned: () => void, ground: HTMLCanvasElement) {
   const holder = document.createElement("div"), top = document.createElement("canvas"), pen = top.getContext("2d")!;
   holder.setAttribute("aria-hidden", "true");
   holder.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
@@ -77,7 +78,8 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const flyers = createFlyers(folder, () => paint(true));
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
-  const pace = createPace();
+  const pace = createPace(), reveals = createReveals();
+  let style: Style = "crumble", opening = false, openedAt = 0;
   let risen = 0;                            // how far the Maelstrom has opened
   let shown = "";                           // which of the switches it was last drawn with
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
@@ -104,11 +106,11 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   async function fill() {
     const ready = warmed();
     await breath();       // (the land first)
-    const found = fetch(`${folder}/cities.json?gnomedoor`).then((r) => r.json()).then((list: City[]) => (cities = list.map((c) => ({ ...c, open: 0 }))));
+    const found = fetch(`${folder}/cities.json?gnomedoor`).then((r) => r.json()).then((list: City[]) => (cities = list.map((c) => ({ ...c, open: 0, come: 0, from: [0.5, 0.5] }))));
     found.catch(() => {});
     // (after the cities, or theirs would take the place of these)
     found.then(() => fetch(`${folder}/caves.json`)).then((r) => (r.ok ? r.json() : [])).then((list: Cave[]) => {
-      cities = [...cities, ...list.map(([file, name, x, y, w, h]) => ({ name: `cave ${name}`, x, y, w, h, folder: `caves/${file}`, cut: false, piece: CAVE, pixels: [w, h] as [number, number], pieces: [[0, 0]] as [number, number][], open: 0, cave: true }))];
+      cities = [...cities, ...list.map(([file, name, x, y, w, h]) => ({ name: `cave ${name}`, x, y, w, h, folder: `caves/${file}`, cut: false, piece: CAVE, pixels: [w, h] as [number, number], pieces: [[0, 0]] as [number, number][], open: 0, come: 0, from: [0.5, 0.5] as [number, number], cave: true }))];
     }).catch((e) => console.warn("The caves did not load:", e));
     // (what follows a ? is a new one each time a script changes in the art's folder, or browsers would keep the last for a month)
     await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?wake", "fog/isle.js", "fog/islefog.js"].map(script));
@@ -178,6 +180,10 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     if (since < (moved ? moving : calm) && slid()) {
       // (they are few and light to draw, and what flies is seen to jump long before the sea is: so at every chance)
       if (!moved && fine === 1 && drawn === view && flew) fly();
+      if (!moved && opening && drawn === view) {
+        const { x, y, dpr } = view, w = Math.round((view.width + MARGIN * 2) * dpr), h = Math.round((view.height + MARGIN * 2) * dpr), scale = (view.scale * dpr) / UNIT;
+        openCities(x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, w, h, dpr);
+      }
       return;
     }
     last = now;
@@ -195,7 +201,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       stirred = Boolean(water.boats) && water.canvas.style.display === "block";
     }
     const x0 = cx - w / 2 / scale, y0 = cy - h / 2 / scale;
-    openCities(x0, y0, scale, w, h, dpr, since);
+    openCities(x0, y0, scale, w, h, dpr);
     const sail = switches.fleet && fleet.draw(boats, w, h, x0, y0, scale, dpr, stirred, lamps, sky[3]);
     boats.style.display = sail ? "block" : "none";
     lamps.style.display = sail && sky[3] > 0 ? "block" : "none";
@@ -280,8 +286,10 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     m.draw(a, b, c, d, step(w), step(h), seconds);
   }
 
-  function openCities(x0: number, y0: number, scale: number, w: number, h: number, dpr: number, since: number) {
-    const some = cities.some((c) => c.open > 0), opens = still.matches || pace.level.frozen ? 1 : 1 - Math.exp(-Math.min(since, 100) / OPENS);
+  function openCities(x0: number, y0: number, scale: number, w: number, h: number, dpr: number) {
+    const now = performance.now(), since = Math.min(50, now - openedAt), some = cities.some((c) => c.come > 0), how = still.matches || pace.level.frozen ? "fade" : style;
+    openedAt = now;
+    opening = false;
     if (top.width !== w || top.height !== h) Object.assign(top, { width: w, height: h });
     else if (some) pen.clearRect(0, 0, w, h);
     const at = pointer && [x0 + ((pointer[0] + MARGIN) * dpr) / scale, y0 + ((pointer[1] + MARGIN) * dpr) / scale];
@@ -296,32 +304,44 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       const inView = left < w && up < h && left + wide > 0 && up + c.h * scale > 0;
       const wanted = (c === over || c === entered) && wide > w * 0.05;          // (from far off a city is a speck, and the pointer is always on one)
       if (!inView || (!wanted && c.open === 0 && wide < w * SOON)) {
-        c.open = 0;
+        c.open = c.come = 0;
         continue;
       }
       const parts = c.pieces.map(([i, j]) => ({ i, j, picture: pictures.get(c.cave ? `${folder}/${c.folder}.webp` : `${folder}/${c.folder}/${i}_${j}.webp`) }));
       if (parts.some((p) => !p.picture)) continue;           // it opens whole, once all of it is there
-      c.open += ((wanted ? 1 : 0) - c.open) * opens;
-      if (c.open < 0.01) c.open = 0;
-      if (c.open === 0) continue;
-      pen.globalAlpha = Math.min(1, c.open);
-      const k = wide / c.pixels[0];
-      for (const { i, j, picture } of parts) {
-        // edges on whole pixels, or the joins show
-        const a = Math.round(left + i * c.piece * k), b = Math.round(up + j * c.piece * k);
-        const right = Math.round(left + Math.min(c.pixels[0], (i + 1) * c.piece) * k), low = Math.round(up + Math.min(c.pixels[1], (j + 1) * c.piece) * k);
-        pen.drawImage(picture!, a, b, right - a, low - b);
+      // (from where it is pointed at, or gone into)
+      if (c.come === 0 && wanted) {
+        const p = c === over ? (at ?? tapped)! : within!;
+        c.from = [Math.max(0, Math.min(1, (p[0] - c.x) / c.w)), Math.max(0, Math.min(1, (p[1] - c.y) / c.h))];
       }
-      pen.globalAlpha = 1;
-      const within = c.cave && dark > 0 && pictures.get(`${folder}/${c.folder}-lit.webp`);
-      if (within) {
+      const by = still.matches || pace.level.frozen ? 1 : since / OPENS[how];
+      c.come = Math.max(0, Math.min(1, c.come + (wanted ? by : -by / SHUTS)));
+      c.open = c.come * c.come * (3 - 2 * c.come);
+      if (c.come === 0) continue;
+      if (c.come < 1) opening = true;
+      const k = wide / c.pixels[0];
+      const picture = (to: CanvasRenderingContext2D) => {
+        for (const { i, j, picture } of parts) {
+          // edges on whole pixels, or the joins show
+          const a = Math.round(left + i * c.piece * k), b = Math.round(up + j * c.piece * k);
+          const right = Math.round(left + Math.min(c.pixels[0], (i + 1) * c.piece) * k), low = Math.round(up + Math.min(c.pixels[1], (j + 1) * c.piece) * k);
+          to.drawImage(picture!, a, b, right - a, low - b);
+        }
+      };
+      const way = c.cave && how === "torch" ? pictures.get(`${folder}/${c.folder}-lit.webp`) : null;
+      reveals.draw(pen, { key: c.folder + (way ? "" : "?"), left, top: up, wide, tall: c.h * scale, from: c.from, picture, way, dark }, { canvas: ground, x: MARGIN * dpr, y: MARGIN * dpr }, how, how === "fade" ? c.open : c.come);
+      const glow = c.cave && dark > 0 && pictures.get(`${folder}/${c.folder}-lit.webp`);
+      if (glow) {
         if (!lit) {
           if (rooms.width !== w || rooms.height !== h) Object.assign(rooms, { width: w, height: h });
           else roomPen.clearRect(0, 0, w, h);
           lit = true;
         }
-        roomPen.globalAlpha = c.open * dark * WITHIN;
-        roomPen.drawImage(within, Math.round(left), Math.round(up), Math.round(left + wide) - Math.round(left), Math.round(up + c.h * scale) - Math.round(up));
+        const rooms_ = (to: CanvasRenderingContext2D) => to.drawImage(glow, Math.round(left), Math.round(up), Math.round(left + wide) - Math.round(left), Math.round(up + c.h * scale) - Math.round(up));
+        if (how === "fade" || c.come === 1) {
+          roomPen.globalAlpha = c.open * dark * WITHIN;
+          rooms_(roomPen);
+        } else reveals.glow(roomPen, rooms_, dark * WITHIN);
       }
     }
     rooms.style.display = lit ? "block" : "none";
@@ -343,6 +363,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   return {
     switches,
     pace,
+    set reveal(to: Style) { style = to; },          // (while it is being chosen)
     fleet,
     dark: () => sky[3],
     // What is open just now, on the grid, and how far.

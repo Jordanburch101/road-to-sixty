@@ -396,7 +396,12 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
       redraw();
     },
   };
-  const living = createLiving(world, `${base}/${world.ground.living}`, canvas, () => stage.resting, redraw);
+  const living = createLiving(world, `${base}/${world.ground.living}`, canvas, () => stage.resting, redraw, under);
+  // (while it is being chosen: 1 to 4 on the keyboard)
+  window.addEventListener("keydown", (e) => {
+    const to = ({ 1: "crumble", 2: "lift", 3: "torch", 4: "fade" } as const)[e.key as "1"];
+    if (to) living.reveal = to;
+  });
   canvas.before(sheet);       // (over all of that)
   return stage;
 }
