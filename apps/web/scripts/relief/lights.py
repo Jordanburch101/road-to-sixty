@@ -318,6 +318,12 @@ def brighter(out, cities):
                     q[2] = round(max(q[2], min(q[2] * far, 22)), 1); q[3] = round(max(q[3], min(q[3] * strong, 1.1)), 2)
 
 
+def ringed():
+    """The violet magic in the ground round Dalaran, a light for each patch of it that shows (ring.json: glow.py's glow.json
+    for the city, as places in the leaning picture where that is violet, and how much there is: what runs behind the citadel is out)."""
+    return [[x, y, 20, round(.16 + .3 * much, 2)] for x, y, much in json.loads(Path(__file__).with_name("ring.json").read_text())]
+
+
 def heights(path, lean):
     from PIL import Image
     a = np.asarray(Image.open(path)).astype(np.float32); return (a[..., 0] * 256 + a[..., 1]) / lean["fine"] - lean["low"]
@@ -327,5 +333,5 @@ if __name__ == "__main__":
     w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities.json"
     slopes(up, w["lean"], to.parent / "slopes.webp")
     cities_ = json.loads(there.read_text()) if there.exists() else ()
-    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); brighter(all_, cities_); all_["gone"] = covered(all_, to.parent, cities_)
+    all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); brighter(all_, cities_); all_["ring"] = ringed(); all_["gone"] = covered(all_, to.parent, cities_)
     print("gone with the ground:", {k: len(v) for k, v in all_["gone"].items()}); to.write_text(json.dumps(all_, separators=(",", ":")))
