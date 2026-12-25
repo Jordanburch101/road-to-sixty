@@ -11,7 +11,7 @@ from PIL import Image, ImageChops, ImageFilter
 
 work, out, hills, ids = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4:]
 sys.argv = ["city.py", str(work), str(out)]
-import city, finish
+import cavepit, city, finish
 from caves import CAVES
 T, cos_t = city.T, city.cos_t
 man = json.loads((out / "manifest.js").read_text().split("=", 1)[1].rstrip().rstrip(";")); gx0, gy0, MP = *man["grid"], man["px"]
@@ -50,6 +50,13 @@ def lay(name):
     gy, gx = np.gradient(F(G(Image.fromarray(np.clip(edge * 180, 0, 255).astype(np.uint8)), .8)) / 180); cut = np.clip((1 - edge) / np.maximum(np.hypot(gx, gy), .004) + .5, 0, 1); solid = np.where(rock > room, solid * cut, solid); rock = rock * cut
     way = mouth(c, im.size, x, y, px); rgb = a[..., :3]; rgb = np.where((room > .5)[..., None], city.lifted(rgb, room > .9, 74, .42), rgb)
     rgb = F(finish.finish(Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)), px))
+    # the rock ends at its mouth, and does not go round behind it: what is nearer the mouth than any room stays land (not a crypt's house, which stands over its rooms)
+    if not c["model"].startswith("md_crypt") and c.get("whole") != "all":
+        k = 4; small = lambda m: F(Image.fromarray((m * 255).astype(np.uint8)).resize((max(1, im.width // k), max(1, im.height // k)), Image.BOX)) > 100; gate, halls = small(F(way) / 255), small(room)
+        if gate.sum() > 30 and halls.any():
+            v_, u_ = np.mgrid[0:gate.shape[0], 0:gate.shape[1]]; far = lambda m: np.hypot(*(a_ - b_ for a_, b_ in zip(cavepit.nearest(m), (v_, u_)))) * k / yd
+            rough = cavepit.fbm(np.random.default_rng(int(c["uid"])), gate.shape, k / yd, ((7, .6), (2.5, .4))); land = np.clip((far(halls) - far(gate) - 1.5 + (rough - .5) * 5) / .8 + .5, 0, 1)
+            solid = np.where(rock > room, solid * (1 - F(Image.fromarray((land * 255).astype(np.uint8)).resize(im.size, Image.BICUBIC)) / 255), solid); rock = np.minimum(rock, solid)
     solid = solid * whole(solid, .06)          # (a lamp's or a boulder's own scrap of hole goes)
     # the turf bends into the hole: towards the sun, in the north-west, its edge is lit, and away from it in shade; and under it the rock is darkest
     A = Image.fromarray((solid * 255).astype(np.uint8)); w = 1.5 * yd; near = F(G(A, w * .7)) / 255; gy, gx = np.gradient(F(G(A, w * .6)) / 255); n = np.hypot(gx, gy) + 1e-6; sun = (-gx - gy) / n / 1.414        # (into the hole is up its slope: turf that faces that way)
