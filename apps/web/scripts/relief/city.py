@@ -411,7 +411,7 @@ def render(c):
                 # (a mouth that faces the view stands before most of a den behind it: there the room is cut into it, and only its arch is left)
                 a_ = np.asarray(ca) > 128; over_ = float((np.asarray(mouth) > 128)[a_].mean()) if a_.any() else 0
                 if over_ > .1: log(c["name"], "its mouth is before", round(100 * over_), "% of it")
-                if over_ > .45: mouth = ImageChops.darker(mouth, Image.fromarray(255 - np.clip(np.asarray(ca.filter(ImageFilter.GaussianBlur(1.6 * px / T))).astype(np.float32) * 5, 0, 255).astype(np.uint8)))
+                if over_ > .45 or c.get("whole"): mouth = ImageChops.darker(mouth, Image.fromarray(255 - np.clip(np.asarray(ca.filter(ImageFilter.GaussianBlur(1.6 * px / T))).astype(np.float32) * 5, 0, 255).astype(np.uint8)))
                 alpha = np.minimum(alpha, 255 - np.asarray(mouth.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))      # (the mouth is on the map, and stands over the way in)
             if stands: alpha = np.where(np.asarray(stands[1]) > 0, 0, alpha).astype(np.uint8)
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))

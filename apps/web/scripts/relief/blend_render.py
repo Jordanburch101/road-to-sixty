@@ -1649,6 +1649,9 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
         if cell_ not in grid_: continue
         if at_[2] < lands_.get(cell_, -1e9) - 3 or o.type == "LIGHT": o.hide_render = True              # (what stands in the cave is in its own picture)
         elif o.type == "MESH" and np.ptp(np.array([o.matrix_world @ Vector(b) for b in o.bound_box])[:, :2], axis=0).max() < 120: ghosts.append(o); o["city"] = 3; went_ += 1
+    # (nor do the lamps outside it light its hole: a purple brazier by the way in lay as a blot on the rock. The map has them where they stand)
+    for o in scene.objects:
+        if (o.type == "LIGHT" and o.data.type != "SUN") or o.name.startswith(("flame", "fire")): o.hide_render = True
     if "water" in bpy.data.objects:                             # (a pool on the hill goes with it; its bed is the map's water table)
         import bmesh
         wo_ = bpy.data.objects["water"]; bm = bmesh.new(); bm.from_mesh(wo_.data); fc_ = np.array([wo_.matrix_world @ f.calc_center_median() for f in bm.faces]).reshape(-1, 3)

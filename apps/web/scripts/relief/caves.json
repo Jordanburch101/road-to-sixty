@@ -2020,6 +2020,7 @@
 "name": "",
 "continent": 0,
 "model": "md_ogremound1room_set2.obj",
+"whole": true,
 "uid": 342189,
 "rect": [
 34.392,
@@ -2038,6 +2039,7 @@
 "name": "Gordunni Outpost",
 "continent": 1,
 "model": "md_ogremound1room_set2.obj",
+"whole": true,
 "uid": 245558,
 "rect": [
 31.392,
