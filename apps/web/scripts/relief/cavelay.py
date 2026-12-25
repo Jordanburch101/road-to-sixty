@@ -51,7 +51,7 @@ def lay(name):
     A = Image.fromarray((solid * 255).astype(np.uint8)); w = 1.5 * yd; near = F(G(A, w * .7)) / 255; gy, gx = np.gradient(F(G(A, w * .6)) / 255); n = np.hypot(gx, gy) + 1e-6; sun = (-gx - gy) / n / 1.414        # (into the hole is up its slope: turf that faces that way)
     ring = np.clip(near * 2.4, 0, 1) * (1 - solid); lit = np.clip(-sun, 0, 1); dim = np.clip(sun, 0, 1) * .55 + .28
     # (as black and white laid thinly over the map)
-    over = np.zeros((*solid.shape, 4), np.float32); black, white = ring * dim * .62, ring ** 2 * lit * .22; both = black + white * (1 - black); over[..., :3] = (255 * white * (1 - black) / np.maximum(both, 1e-4))[..., None]; over[..., 3] = both
+    over = np.zeros((*solid.shape, 4), np.float32); black, white = ring * dim * .62, ring ** 2 * lit * .1; both = black + white * (1 - black); over[..., :3] = (255 * white * (1 - black) / np.maximum(both, 1e-4))[..., None]; over[..., 3] = both
     under = np.clip((1 - F(G(A, .9 * yd)) / 255) * 1.8, 0, 1) * rock; rgb = rgb * (1 - .5 * under)[..., None]
     al = solid + over[..., 3] * (1 - solid); rgb = (rgb * solid[..., None] + over[..., :3] * (over[..., 3] * (1 - solid))[..., None]) / np.maximum(al, 1e-4)[..., None]
     a_ = room > .5; share = float((F(way) > 128)[a_].mean()) if a_.any() else 0

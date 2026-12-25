@@ -119,7 +119,7 @@ def build(bpy, scene, F, picture, hue, opts):
     """The rock as a mesh, with its stone, its kerb round the rooms and its own sun."""
     rock, t, d, cs = F["rock"], F["t"], F["d"], F["cs"]; h, w = rock.shape
     # the kerb: one line of stone round every room, on the rock's inner edge
-    kerb = float(opts.get("kerb", 1.15)) * max(F["size"], .75); on = (d > 0) & (d < kerb) & ~F["inside"]; z = np.where(on, np.minimum(rock, F["first"]) + .35, rock)
+    kerb = float(opts.get("kerb", .95)) * max(F["size"], .75); on = (d > 0) & (d < kerb) & ~F["inside"]; z = np.where(on, np.minimum(rock, F["first"]) + .35, rock)
     v, u = np.mgrid[0:h, 0:w]; co = np.stack([F["ox"] + (u + .5) * cs, F["oy"] + (v + .5) * cs, z], -1).reshape(-1, 3); idx = np.arange(h * w).reshape(h, w)
     face = np.stack([idx[:-1, :-1], idx[:-1, 1:], idx[1:, 1:], idx[1:, :-1]], -1).reshape(-1, 4); tq = t.reshape(-1); face = face[tq[face].min(1) < 1.12]
     used, face = np.unique(face, return_inverse=True); face = face.reshape(-1, 4); me = bpy.data.meshes.new("pit"); me.from_pydata(co[used].tolist(), [], face.tolist()); me.update()
@@ -152,7 +152,7 @@ def build(bpy, scene, F, picture, hue, opts):
     foot_ = N("ShaderNodeMix"); foot_.data_type = "RGBA"; foot_.blend_type = "MULTIPLY"; L(number("MULTIPLY", ramp(edge, 0.05, .75, 1.0, 0.0), sep.outputs[2]), foot_.inputs["Factor"]); L(out, foot_.inputs[6]); foot_.inputs[7].default_value = (.5, .5, .54, 1); out = foot_.outputs[2]
     # earth at the top, under the turf
     soil = N("ShaderNodeMix"); soil.data_type = "RGBA"; L(ramp(number("ADD", edge, wob), .8, .93), soil.inputs["Factor"]); L(out, soil.inputs[6]); so = N("ShaderNodeMix"); so.data_type = "RGBA"; so.blend_type = "MULTIPLY"; so.inputs["Factor"].default_value = 1; L(out, so.inputs[6]); so.inputs[7].default_value = (.62, .5, .4, 1); L(so.outputs[2], soil.inputs[7]); out = soil.outputs[2]
-    pale = opts.get("cap", (.42, .36, .30)); cap = N("ShaderNodeMix"); cap.data_type = "RGBA"; stone = N("ShaderNodeMix"); stone.data_type = "RGBA"; stone.blend_type = "MULTIPLY"; stone.inputs["Factor"].default_value = .45; stone.inputs[6].default_value = (*pale, 1); L(gy.outputs[0], stone.inputs[7])
+    pale = opts.get("cap", (.31, .27, .225)); cap = N("ShaderNodeMix"); cap.data_type = "RGBA"; stone = N("ShaderNodeMix"); stone.data_type = "RGBA"; stone.blend_type = "MULTIPLY"; stone.inputs["Factor"].default_value = .45; stone.inputs[6].default_value = (*pale, 1); L(gy.outputs[0], stone.inputs[7])
     L(number("MULTIPLY", ramp(dist, .02, .16), ramp(dist, kerb * .82, kerb, 1.0, 0.0)), cap.inputs["Factor"]); L(out, cap.inputs[6]); L(stone.outputs[2], cap.inputs[7]); L(cap.outputs[2], b.inputs["Base Color"])
     bump = N("ShaderNodeBump"); bump.inputs["Strength"].default_value = float(opts.get("bump", .55)); bump.inputs["Distance"].default_value = 1.1 * F["size"]; L(lum, bump.inputs["Height"]); L(bump.outputs["Normal"], b.inputs["Normal"])
     me.materials.append(m); ob = bpy.data.objects.new("pit", me); scene.collection.objects.link(ob)
