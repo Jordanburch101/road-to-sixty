@@ -1943,6 +1943,19 @@ if CITY.get("cut"):
     # as a low kerb with its outer face, so a room is closed all round and still open to the eye.
     wide, kerb = float(CITY.get("wall", 1.6)), level + float(CITY.get("kerb", 3.0))
     if not CITY.get("cave"): wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide)
+    pit_ob = None
+    if CITY.get("pit") and lowered:
+        # the rock it lies in, with a kerb round its rooms (cavepit.py)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cavepit
+        rooms_ = []
+        for g_, tris_g in lowered.items():
+            for k_, (t2, n2) in tris_g.items():
+                ok_ = roofless[k_] & (n2[:, 2] > -.5 * np.linalg.norm(n2, axis=1)); rooms_.append((pieces[k_][1][ok_], t2[ok_][:, :, 2]))
+        def land_(x, y):
+            i_, j_ = np.clip(x / c, 0, N - 1.001), np.clip(-y / c, 0, N - 1.001); a_, b_ = j_.astype(int), i_.astype(int); fv_, fu_ = j_ - a_, i_ - b_; Zq = np.nan_to_num(Z)
+            a2, b2 = np.minimum(a_ + 1, N - 1), np.minimum(b_ + 1, N - 1); return (Zq[a_, b_] * (1 - fu_) + Zq[a_, b2] * fu_) * (1 - fv_) + (Zq[a2, b_] * (1 - fu_) + Zq[a2, b2] * fu_) * fv_
+        F_ = cavepit.field(rooms_, land_, tall_c, int(CITY.get("uid") or 1), tilt_, CITY["pit"]); pit_ob, co = cavepit.build(bpy, scene, F_, CITY["pit"]["picture"], CITY["pit"]["hue"], CITY["pit"]); ext.append(co)
+        mark("pit built"); print("pit:", F_["rock"].shape, "cells of", round(F_["cs"], 2), "yards;", len(co), "corners"); lowered = {}
     for g_, tris_g in lowered.items():
         was_ = set(scene.objects); wall_strips(tris_g, roofless, tall_c, float(CITY.get("kerb", 3.0)), to_cam, wide, CITY.get("cap", (0.42, 0.36, 0.30)), 0.12, inside=lambda q, kd_=floor_of[g_][0]: kd_.find((q[0], q[1], 0))[2] < 1.6)
         for o in [o for o in scene.objects if o not in was_]:
@@ -2088,7 +2101,7 @@ if CITY.get("cut"):
         lo = bpy.data.objects.new("lamp", ld); z_ = float(drawn(p_[2])); lo.location = (p_[0], p_[1] + float(slid(z_)), z_ + (float(lifted(np.array([p_]))[0]) if back_ and fall_ else 0)); scene.collection.objects.link(lo); lit_n += 1
     print("lamps:", lit_n)
     # the view drawn in to the city itself (its corners as the tilted camera sees them), so its pixels all go on it
-    allp = np.concatenate(ext); edge_ = 24.0
+    allp = np.concatenate(ext); edge_ = 4.0 if pit_ob else 24.0
     seen_n = allp[:, 1] + allp[:, 2] * math.tan(tilt_)
     vx, vy = (allp[:, 0].min() - edge_) / TILE, -(seen_n.max() + edge_) / TILE
     vw, vh = (allp[:, 0].max() + edge_) / TILE - vx, -(seen_n.min() - edge_) / TILE - vy
@@ -2164,6 +2177,21 @@ def one_material(me, m, done={}):
     done[me.name] = m.name
     me.materials.clear(); me.materials.append(m)
     me.polygons.foreach_set("material_index", np.zeros(len(me.polygons), np.int32)); me.update()
+
+# The parts pass (a cave in its pit): red its rooms, green the rock, by how near the hole's edge it is (none at the rooms, 0.8 at the edge).
+if CITY.get("cut") and CITY.get("pit") and pit_ob:
+    def told(rgb=None):
+        m_ = bpy.data.materials.new("told"); m_.use_nodes = True; tt = m_.node_tree; tt.nodes.clear(); e_ = tt.nodes.new("ShaderNodeEmission"); o_ = tt.nodes.new("ShaderNodeOutputMaterial"); tt.links.new(e_.outputs[0], o_.inputs["Surface"])
+        if rgb: e_.inputs["Color"].default_value = (*rgb, 1); return m_
+        a_ = tt.nodes.new("ShaderNodeAttribute"); a_.attribute_name = "pit"; s_ = tt.nodes.new("ShaderNodeSeparateColor"); tt.links.new(a_.outputs["Color"], s_.inputs[0]); c_ = tt.nodes.new("ShaderNodeCombineColor")
+        k_ = tt.nodes.new("ShaderNodeMath"); k_.operation = "MULTIPLY"; k_.inputs[1].default_value = 1.6; tt.links.new(s_.outputs[1], k_.inputs[0]); tt.links.new(k_.outputs[0], c_.inputs[1]); c_.inputs[2].default_value = 1.0; tt.links.new(c_.outputs[0], e_.inputs["Color"]); return m_
+    red_, rock_ = told((1, 0, 0)), told()
+    for ob in scene.objects:
+        if ob.type == "MESH": one_material(ob.data, rock_ if ob is pit_ob else red_)
+        elif ob.type == "LIGHT": ob.hide_render = True
+    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
+    cy_.samples = 8; cy_.use_denoising = False; scene.view_settings.view_transform = "Raw"; scene.view_settings.look = "None"; scene.view_settings.use_curve_mapping = False; r.dither_intensity = 0
+    r.filepath = f"{folder}/" + S.get("name", "render") + "_parts.png"; bpy.ops.render.render(write_still=True); print("wrote", r.filepath); mark("pass")
 
 # The where pass (S["where"]): the same view again, each pixel's world spot as colour (red east, green north, blue
 # height, across the block), for finish.py's mist and cloud shadows. One sample, every surface the

@@ -27,7 +27,7 @@ import cont            # (gives Zephras Isle its place on the grid)
 import gpu
 import finish
 from opened import CITIES
-from caves import CAVES, rock
+from caves import CAVES, CRAGS, hue, rock
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
@@ -220,6 +220,8 @@ def render(c):
     r = dict(R)
     r.update(px=px, name="city", wowexport=ex, block=[fx, fy], map=folder_, min_size=4.0 if "--try" in sys.argv and not c.get("cut") else 2.0, building_props=1,
              city=dict(model=c.get("model", ""), uid=str(c.get("uid", "")), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
+    if c.get("pit"):                          # (a cave's rooms and the rock round them in one: cavepit.py)
+        r["city"]["pit"] = dict(picture=(export / CRAGS).as_posix(), hue=hue(dict(c, rect=c["pit"]), d), **json.loads(os.environ.get("RELIEF_PIT", "{}")))
     if c.get("cut"):
         r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5), high=max(400.0, z + 200.0))      # (Teldrassil's dens, 1300 yards up, leaned out of view)
     else:

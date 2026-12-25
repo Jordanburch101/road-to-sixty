@@ -34,12 +34,22 @@ def rock(c, folder):
     Image.open(io.BytesIO(adt.tiles.casc(best))).convert("RGB").save(folder / "rock.png"); return (folder / "rock.png").as_posix()
 
 
+def hue(c, folder):
+    """The colour of the zone's rock for the crags of a cave's pit: the hue of the ground's own, a little greyer, always as light."""
+    import numpy as np
+    from PIL import Image
+    a = np.asarray(Image.open(rock(c, folder)).resize((64, 64), Image.BOX)).astype(np.float32) / 255; a = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).reshape(-1, 3).mean(0)
+    g = float(a @ (.2126, .7152, .0722)); a = a / max(g, 1e-4); a = 1 + (np.clip(a, .3, 2.2) - 1) * .5; return [round(float(q * .125), 4) for q in a]
+
+
+# the stone the pits are made of, tinted by the zone's: the Undercity's, painted in big crags
+CRAGS = "dungeons/textures/rock/jlo_udercity_rock.png"
 TALL = 9.0          # yards over its floor that a cave is cut at
 LOOK = dict(cave=TALL, clip=9000.0, squeeze=1.0, lamp=1500, ambient=0.12, key=0.7, bake=1.0)
 _list = Path(__file__).with_name("caves.json")
 CAVES = []
 for c in json.loads(_list.read_text(encoding="utf-8")) if _list.exists() else []:
     same = dict(continent=c["continent"], model=c["model"], uid=c["uid"])
-    CAVES += [dict(name=c["id"] + "-in", cut=True, part=True, look=dict(LOOK, lid="stu_pipe") if c["model"] == "md_crypt_c_set0.obj" else LOOK, px=c.get("px", 2048), **same),
+    CAVES += [dict(name=c["id"] + "-in", cut=True, part=True, pit=c["rect"], look=dict(LOOK, lid="stu_pipe") if c["model"] == "md_crypt_c_set0.obj" else LOOK, px=c.get("px", 2048), **same),
               dict(name=c["id"], rect=c["rect"], height=c["height"], low=c["low"], north=c.get("north", 0.12), high=600, px=c.get("px", 2048), set_in=c["id"] + "-in", cave=True, hug=c.get("hug", 0), whole=c.get("whole", False), clip="line", wet=False,
                    look=dict(roof_shade=0, cave=TALL, unroof="barrowdens" in c["model"]), render=dict(holes=0), **same)]
