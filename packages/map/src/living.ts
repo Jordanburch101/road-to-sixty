@@ -218,7 +218,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     const open = cities.filter((c) => c.open > 0).map((c) => ({ name: c.name, share: c.open }));
     // (the roads in it show as it opens)
     const most = Math.max(0, ...cities.map(roadsIn));
-    if (Math.abs(most - told) > 0.02 || (most === 0) !== (told === 0)) {
+    if (most !== told) {
       told = most;
       turned();
     }
@@ -288,9 +288,9 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     m.draw(a, b, c, d, step(w), step(h), seconds);
   }
 
-  // How far the roads in a place show. A city has so many that to draw them again for each step of its opening held up every
-  // frame of it: they come once it is open.
-  const roadsIn = (c: City) => (c.cave ? c.open : c.come === 1 ? 1 : 0);
+  // Whether the roads in a place show in full. To draw them again for each step of its opening held up every frame of it, where there
+  // are many: they come once it is open.
+  const roadsIn = (c: City) => (c.come === 1 ? 1 : 0);
   function openCities(x0: number, y0: number, scale: number, w: number, h: number, dpr: number) {
     const now = performance.now(), since = Math.min(50, now - openedAt), some = cities.some((c) => c.come > 0), atOnce = still.matches || Boolean(pace.level.frozen);
     openedAt = now;
@@ -373,6 +373,8 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     pace,
     fleet,
     dark: () => sky[3],
+    // Whether a place is opening or closing just now.
+    opening: () => opening,
     // What is open just now, on the grid, and how far.
     opened: () => cities.filter((c) => roadsIn(c) > 0).map((c) => ({ x0: c.x / UNIT, y0: c.y / UNIT, x1: (c.x + c.w) / UNIT, y1: (c.y + c.h) / UNIT, share: roadsIn(c) })),
     // Told of every view the ground is drawn for, in the same frame.
