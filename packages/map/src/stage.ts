@@ -233,6 +233,11 @@ export function createStage(canvas: HTMLCanvasElement, world: World, base: strin
     warmNext();
     living.view({ ...camera, width, height, dpr }, layer.within?.() ?? null);
     if (!all) return;
+    // Over a map at rest nothing else is drawn while a place opens: the roads, which are worked on for seconds after each move, held up its light.
+    if (sheetAt && living.opening() && moved === `${camera.x},${camera.y},${camera.scale},${layer.stamp()}`) {
+      redraw();
+      return;
+    }
     const wait = living.pace.step > 0 ? Math.min(SLIDES, living.pace.level.moving) : 0, k = sheetAt ? camera.scale / sheetAt.scale : 0;
     if (sheetAt && time - sheetWhen < wait && k > 0.8 && k < 1.25) {
       sheet.style.transform = `translate(${(sheetAt.x - camera.x) * camera.scale}px, ${(sheetAt.y - camera.y) * camera.scale}px) scale(${k})`;
