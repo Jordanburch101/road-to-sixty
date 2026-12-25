@@ -12,11 +12,11 @@ import { createFlyers } from "./flyers";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
 import { createPictures } from "./pictures";
-import { createReveals, type Style } from "./reveal";
+import { createReveal } from "./reveal";
 
 const UNIT = 512;               // the viewer's picture pixels a grid tile, which those scripts count in
 const MARGIN = 64;              // pixels of all this drawn beyond the page's edges, to slide in as the map moves
-const OPENS: Record<Style, number> = { fade: 300, crumble: 1300, lift: 950, torch: 1500 }, SHUTS = 0.45;        // milliseconds in which a place opens, and the share of that in which it closes
+const OPENS = 1500, SHUTS = 0.45;        // milliseconds in which a place opens, and the share of that in which it closes
 const ARRIVES = 1200;           // and a layer to come in when it is first there
 const EYE = [29300, 15700], RISES = 7000;       // the Maelstrom's place, and how long it takes to open (whirl.js has both)
 const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
@@ -26,7 +26,7 @@ const SOON = 0.18;              // of the page's width: a city this wide is fetc
 type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; boats?: Stirs[]; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
-type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; come: number; from: [number, number]; cave?: boolean };
+type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; cave?: boolean; come: number; from: [number, number]; asked?: number };       // come: how far it has opened, evenly; open: the same, eased
 type Cave = [file: string, name: string, x: number, y: number, w: number, h: number];
 const CAVE = 1 << 20;           // a piece larger than any cave: each is one picture
 type Scripts = {
@@ -48,7 +48,7 @@ export type LightSwitches = {
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
-export function createLiving(world: World, folder: string, page: HTMLCanvasElement, resting: () => boolean, turned: () => void, ground: HTMLCanvasElement) {
+export function createLiving(world: World, folder: string, page: HTMLCanvasElement, resting: () => boolean, turned: () => void) {
   const holder = document.createElement("div"), top = document.createElement("canvas"), pen = top.getContext("2d")!;
   holder.setAttribute("aria-hidden", "true");
   holder.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none";
@@ -61,7 +61,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const switches: LightSwitches = { night: false, hour: null, depth: 1, clouds: true, mists: true, waves: true, lands: true, towns: true, fleet: true };
   const light = easing(9);      // the sky's five numbers, the three of where its light comes from, and the morning's mist
   let sky: Sky = NOON, skyWas = 0, told = 0, toldDark = 0;
-  const pictures = createPictures(24, () => paint(true));
+  const pictures = createPictures(40, () => paint(true));
   let water: Water | null = null, mist: Mist | null = null, cities: City[] = [];
   // Under the mist and the night, as the ground is.
   const boats = document.createElement("canvas"), fleet = createFleet(folder, () => {
@@ -73,13 +73,14 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const lamps = document.createElement("canvas");       // the boats' and zeppelins' lit windows and lamps, over the night
   lamps.style.cssText = `${whole};display:none`;
   // The rooms of an opened cave, over the night: under the ground it is as light then as by day.
-  const rooms = document.createElement("canvas"), roomPen = rooms.getContext("2d")!;
-  rooms.style.cssText = `${whole};display:none`;
+  const underLight = document.createElement("canvas"), roomPen = underLight.getContext("2d")!;
+  underLight.style.cssText = `${whole};display:none`;
   const flyers = createFlyers(folder, () => paint(true));
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
-  const pace = createPace(), reveals = createReveals();
-  let style: Style = "torch", opening = false, openedAt = 0;
+  const pace = createPace(), reveal = createReveal();
+  let lets: Record<string, { in: [number, number][]; way?: string }> = {};       // the ways into each, and for a city the file of its rooms (relief/ways.py)
+  let opening = false, openedAt = 0;        // whether one is on its way, and when they were last drawn
   let risen = 0;                            // how far the Maelstrom has opened
   let shown = "";                           // which of the switches it was last drawn with
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
@@ -112,6 +113,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     found.then(() => fetch(`${folder}/caves.json`)).then((r) => (r.ok ? r.json() : [])).then((list: Cave[]) => {
       cities = [...cities, ...list.map(([file, name, x, y, w, h]) => ({ name: `cave ${name}`, x, y, w, h, folder: `caves/${file}`, cut: false, piece: CAVE, pixels: [w, h] as [number, number], pieces: [[0, 0]] as [number, number][], open: 0, come: 0, from: [0.5, 0.5] as [number, number], cave: true }))];
     }).catch((e) => console.warn("The caves did not load:", e));
+    fetch(`${folder}/ways.json`).then((r) => (r.ok ? r.json() : {})).then((w: typeof lets) => (lets = w)).catch((e) => console.warn("The ways into the caves did not load:", e));
     // (what follows a ? is a new one each time a script changes in the art's folder, or browsers would keep the last for a month)
     await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?wake", "fog/isle.js", "fog/islefog.js"].map(script));
     await ready;
@@ -138,7 +140,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       canvas.style.cssText += `;${whole}`;
       holder.append(canvas);
     }
-    if (night) holder.append(rooms, lamps);
+    if (night) holder.append(underLight, lamps);
     paint(true);
     await night?.loading.catch(() => {});
   }
@@ -215,7 +217,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     }
     const open = cities.filter((c) => c.open > 0).map((c) => ({ name: c.name, share: c.open }));
     // (the roads in it show as it opens)
-    const most = Math.max(0, ...open.map((o) => o.share));
+    const most = Math.max(0, ...cities.map(roadsIn));
     if (Math.abs(most - told) > 0.02 || (most === 0) !== (told === 0)) {
       told = most;
       turned();
@@ -286,8 +288,11 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     m.draw(a, b, c, d, step(w), step(h), seconds);
   }
 
+  // How far the roads in a place show. A city has so many that to draw them again for each step of its opening held up every
+  // frame of it: they come once it is open.
+  const roadsIn = (c: City) => (c.cave ? c.open : c.come === 1 ? 1 : 0);
   function openCities(x0: number, y0: number, scale: number, w: number, h: number, dpr: number) {
-    const now = performance.now(), since = Math.min(50, now - openedAt), some = cities.some((c) => c.come > 0), how = still.matches || pace.level.frozen ? "fade" : style;
+    const now = performance.now(), since = Math.min(50, now - openedAt), some = cities.some((c) => c.come > 0), atOnce = still.matches || Boolean(pace.level.frozen);
     openedAt = now;
     opening = false;
     if (top.width !== w || top.height !== h) Object.assign(top, { width: w, height: h });
@@ -305,46 +310,49 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       const wanted = (c === over || c === entered) && wide > w * 0.05;          // (from far off a city is a speck, and the pointer is always on one)
       if (!inView || (!wanted && c.open === 0 && wide < w * SOON)) {
         c.open = c.come = 0;
+        c.asked = undefined;
         continue;
       }
       const parts = c.pieces.map(([i, j]) => ({ i, j, picture: pictures.get(c.cave ? `${folder}/${c.folder}.webp` : `${folder}/${c.folder}/${i}_${j}.webp`) }));
       if (parts.some((p) => !p.picture)) continue;           // it opens whole, once all of it is there
-      // (from where it is pointed at, or gone into)
+      const ways = c.cave ? c.folder.split("/")[1].split("-")[0] : c.name, { in: gates, way: rooms_ } = lets[ways] ?? {};
       if (c.come === 0 && wanted) {
-        const p = c === over ? (at ?? tapped)! : within!;
-        c.from = [Math.max(0, Math.min(1, (p[0] - c.x) / c.w)), Math.max(0, Math.min(1, (p[1] - c.y) / c.h))];
+        // (by the gate nearest to where it is pointed at, or gone into; there itself if none is known)
+        const p = c === over ? (at ?? tapped)! : within!, [px, py] = [Math.max(0, Math.min(1, (p[0] - c.x) / c.w)), Math.max(0, Math.min(1, (p[1] - c.y) / c.h))];
+        const to = (g: [number, number]) => Math.hypot((g[0] - px) * c.w, (g[1] - py) * c.h);
+        c.from = gates?.reduce((a, b) => (to(b) < to(a) ? b : a)) ?? [px, py];
       }
-      const by = still.matches || pace.level.frozen ? 1 : since / OPENS[how];
-      c.come = Math.max(0, Math.min(1, c.come + (wanted ? by : -by / SHUTS)));
+      const inside = wanted || c.come > 0 ? (c.cave ? `${c.folder}-lit.webp` : rooms_) : undefined, rooms = inside ? pictures.get(`${folder}/${inside}`) : null;
+      // (its rooms are waited for, but not for ever)
+      if (c.come === 0 && inside && !rooms && !atOnce && now - (c.asked ??= now) < 1500) continue;
+      c.come = Math.max(0, Math.min(1, c.come + (atOnce ? 1 : since / OPENS) * (wanted ? 1 : -1 / SHUTS)));
       c.open = c.come * c.come * (3 - 2 * c.come);
       if (c.come === 0) continue;
-      if (c.come < 1) opening = true;
       const k = wide / c.pixels[0];
-      const picture = (to: CanvasRenderingContext2D) => {
+      const coming = reveal.draw(pen, { key: c.folder, left, top: up, wide, tall: c.h * scale, from: c.from, rooms, picture(to) {
         for (const { i, j, picture } of parts) {
           // edges on whole pixels, or the joins show
           const a = Math.round(left + i * c.piece * k), b = Math.round(up + j * c.piece * k);
           const right = Math.round(left + Math.min(c.pixels[0], (i + 1) * c.piece) * k), low = Math.round(up + Math.min(c.pixels[1], (j + 1) * c.piece) * k);
           to.drawImage(picture!, a, b, right - a, low - b);
         }
-      };
-      const way = c.cave && how === "torch" ? pictures.get(`${folder}/${c.folder}-lit.webp`) : null;
-      reveals.draw(pen, { key: c.folder + (way ? "" : "?"), left, top: up, wide, tall: c.h * scale, from: c.from, picture, way, dark }, { canvas: ground, x: MARGIN * dpr, y: MARGIN * dpr }, how, how === "fade" ? c.open : c.come);
-      const glow = c.cave && dark > 0 && pictures.get(`${folder}/${c.folder}-lit.webp`);
-      if (glow) {
+      } }, c.come);
+      opening ||= coming;
+      if (c.cave && dark > 0 && rooms) {
         if (!lit) {
-          if (rooms.width !== w || rooms.height !== h) Object.assign(rooms, { width: w, height: h });
+          if (underLight.width !== w || underLight.height !== h) Object.assign(underLight, { width: w, height: h });
           else roomPen.clearRect(0, 0, w, h);
           lit = true;
         }
-        const rooms_ = (to: CanvasRenderingContext2D) => to.drawImage(glow, Math.round(left), Math.round(up), Math.round(left + wide) - Math.round(left), Math.round(up + c.h * scale) - Math.round(up));
-        if (how === "fade" || c.come === 1) {
-          roomPen.globalAlpha = c.open * dark * WITHIN;
-          rooms_(roomPen);
-        } else reveals.glow(roomPen, rooms_, dark * WITHIN);
+        const lay = (to: CanvasRenderingContext2D) => to.drawImage(rooms, Math.round(left), Math.round(up), Math.round(left + wide) - Math.round(left), Math.round(up + c.h * scale) - Math.round(up));
+        if (coming) reveal.byNight(roomPen, lay, dark * WITHIN);
+        else {
+          roomPen.globalAlpha = dark * WITHIN;
+          lay(roomPen);
+        }
       }
     }
-    rooms.style.display = lit ? "block" : "none";
+    underLight.style.display = lit ? "block" : "none";
   }
 
   // On by itself while it is on the screen. With less movement asked for, only until nothing is opening or closing.
@@ -363,11 +371,10 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   return {
     switches,
     pace,
-    set reveal(to: Style) { style = to; },          // (while it is being chosen)
     fleet,
     dark: () => sky[3],
     // What is open just now, on the grid, and how far.
-    opened: () => cities.filter((c) => c.open > 0).map((c) => ({ x0: c.x / UNIT, y0: c.y / UNIT, x1: (c.x + c.w) / UNIT, y1: (c.y + c.h) / UNIT, share: c.open })),
+    opened: () => cities.filter((c) => roadsIn(c) > 0).map((c) => ({ x0: c.x / UNIT, y0: c.y / UNIT, x1: (c.x + c.w) / UNIT, y1: (c.y + c.h) / UNIT, share: roadsIn(c) })),
     // Told of every view the ground is drawn for, in the same frame.
     // inside: where a replay's road is under the land just now, which opens over it.
     view(v: View, inside: { x: number; y: number } | null = null) {

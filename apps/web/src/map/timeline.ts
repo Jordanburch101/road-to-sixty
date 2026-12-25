@@ -60,20 +60,6 @@ async function start() {
   const stage = createStage(canvas, world, ART, shown.layer, () => moved());
   if (import.meta.env.DEV) window.mapStage = stage;
   wireWorld(stage);
-  // ONLY FOR TRYING THEM: which way a cave opens (stage.ts listens for the keys). Goes, with those, once one is chosen.
-  const ways = document.createElement("div");
-  ways.style.cssText = "opacity:1!important;position:fixed;left:12px;top:50%;transform:translateY(-50%);z-index:50;display:flex;flex-direction:column;gap:6px";
-  for (const [key, name] of [["3", "Torchlight"], ["1", "Crumble"], ["2", "Lift"], ["4", "Fade"]] as const) {
-    const button = document.createElement("button");
-    button.textContent = name;
-    button.style.cssText = `padding:10px 14px;border-radius:8px;border:1px solid #ffffff33;background:${key === "3" ? "#b45309" : "#0b0b10dd"};color:#fff;font:600 14px system-ui;cursor:pointer`;
-    button.onclick = () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key }));
-      for (const other of ways.children) (other as HTMLElement).style.background = other === button ? "#b45309" : "#0b0b10dd";
-    };
-    ways.append(button);
-  }
-  document.body.append(ways);
   stage.named = false;          // (out of focus behind the bar they are only smears)
   await drawn();
   await drawn();        // (it has its size, and has asked for what it draws)
