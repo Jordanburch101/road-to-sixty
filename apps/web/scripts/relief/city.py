@@ -23,6 +23,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
 HERE = Path(__file__).resolve().parent
 import adt
+import cont            # (gives Zephras Isle its place on the grid)
 import gpu
 import finish
 from opened import CITIES
