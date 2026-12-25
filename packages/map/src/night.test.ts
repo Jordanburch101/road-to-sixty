@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { lightFrom, NOON, skyOver } from "./night";
+import { lampColour, lightFrom, NOON, skyOver } from "./night";
 
 test("the relief is as rendered by day, and darkest at midnight", () => {
   expect(skyOver(12)).toEqual(NOON);
@@ -19,4 +19,11 @@ test("the light changes little by little all day, and never jumps", () => {
   const all = (h: number) => [...skyOver(h), ...lightFrom(h)];
   // (at the clock's fastest, 4 hours a second, a sixtieth of a second is 0.07 of an hour)
   for (let h = 0; h < 24; h += 0.01) for (const [i, v] of all(h).entries()) expect(Math.abs(v - all(h + 0.01)[i])).toBeLessThan(0.02);
+});
+
+test("a lamp keeps the game's colour, and no light leaves a colour of the ground out altogether", () => {
+  const [r, g, b] = lampColour([255, 193, 0]);
+  expect(r).toBeCloseTo(1);
+  expect(g).toBeLessThan(r);
+  expect(b).toBeGreaterThan(0);
 });

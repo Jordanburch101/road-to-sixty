@@ -9,6 +9,24 @@ import contextlib, os, tempfile, time
 @contextlib.contextmanager
 def turn(poll=0, name="gpu", wait=True):
     poll = poll or (15 if os.environ.get("RELIEF_FILL") == "1" else 0.1 if os.environ.get("RELIEF_FIRST") == "1" else 3)
+    # (RELIEF_SLOTS: so many at once. A cave's render is small and mostly the loading of models, and left the card idle)
+    many = int(os.environ.get("RELIEF_SLOTS", "1")) if name == "gpu" and os.name == "nt" and wait else 1
+    if many > 1:
+        import msvcrt
+        files = [open(os.path.join(tempfile.gettempdir(), f"relief-{name}{k or ''}.lock"), "a+b") for k in range(many)]
+        try:
+            while True:
+                for f in files:
+                    try:
+                        f.seek(0); msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1); break
+                    except OSError: continue
+                else:
+                    time.sleep(1); continue
+                break
+            yield
+        finally:
+            for f in files: f.close()
+        return
     f = open(os.path.join(tempfile.gettempdir(), f"relief-{name}.lock"), "a+b")
     try:
         if os.name == "nt":

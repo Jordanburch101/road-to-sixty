@@ -48,6 +48,8 @@ def liquids(file_id, bank):
             # the group's kind: a LiquidType id (adt.liquid_kinds), or the old numbering
             if use_ids or group_liquid >= 20:
                 kind = bank.get(group_liquid, 0)
+            elif group_liquid == 15:           # (none of its own: its tiles say what it is, or the Pools of Vision were lava)
+                own = flags[(flags & 0x0F) != 0x0F] & 3; kind = {2: 1, 3: 2}.get(int(np.bincount(own).argmax()), 0) if len(own) else 0
             else:
                 kind = {2: 1, 3: 2}.get((group_liquid - 1) & 3, 0) if group_liquid else 0
             jj, ii = np.nonzero((flags & 0x0F) != 0x0F)                  # 0x0F: no liquid on this tile

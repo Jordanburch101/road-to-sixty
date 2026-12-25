@@ -4,7 +4,9 @@
 // Where each is just now the game tells nobody: they keep a timetable of ours
 // by the clock, the same as the Smooth Map addon's (its Fleet.lua), so a boat
 // is at the same place in both.
+import type { Lit } from "./night";
 import { createPictures } from "./pictures";
+import { lay as layWisp, wisps } from "./wisps";
 
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture (living.ts's UNIT)
 const LEAN = Math.cos((35 * Math.PI) / 180);
@@ -12,16 +14,19 @@ const SPEED = 30, STOP = 60;            // yards a second, and seconds at a pier
 const TURNS = 32, ACROSS = 8, SMALL = 128, FOAM = 256;    // headings, how many side by side on a sheet, and its pixels for each
 // From the game's models (fleet_render.py says them): the yards each picture is wide, and where its middle is from the
 // model's own, which is what goes along the course: forward of it by -x, to its right by y, and up.
-const WIDE = { ship: 150.56, elf: 135.57, zeppelin: 93.41 };
-const MIDDLE = { ship: [-7.07, 0.62, 26.01], elf: [-1.11, -3.94, 24.03], zeppelin: [-7.65, -7.78, 1.24] };
+const WIDE = { ship: 150.56, elf: 135.57, zeppelin: 93.41, skyblue: 105.24, skywhite: 105.24 };
+const MIDDLE = { ship: [-7.07, 0.62, 26.01], elf: [-1.11, -3.94, 24.03], zeppelin: [-7.65, -7.78, 1.24], skyblue: [-4.1, 0, 14.82], skywhite: [-4.1, 0, 14.82] };
 const LEAST = 0.4;                      // pixels of the page a yard of them is at least: from far off they are over their true size
-const WAKE = { ship: 2, elf: 2.2, zeppelin: 0 };          // how many times as wide the wake's picture is
+const WAKE = { ship: 2, elf: 2.2, zeppelin: 0, skyblue: 0, skywhite: 0 };          // how many times as wide the wake's picture is
 const SHOWS = [17, 22];                 // units a pixel covers: all there from the first, none from the second
 const STEP = 15, SWING = 3;             // yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
 const ROUNDS = 24;                      // yards to each side by which a corner of its course is rounded off
+const UNDER = 3;                        // yards down the page from a skyship's middle that its mist lies: about its keel
 const FADES = 260;                      // milliseconds one heading's picture takes to pass into the next's
 
 type Kind = keyof typeof WIDE;
+// What goes through the air: the goblins' zeppelins, and the skyships of Zephras Isle, with blue sails or white.
+const flying = (kind: Kind) => kind === "zeppelin" || kind === "skyblue" || kind === "skywhite";
 // By the game's number for each path: what goes there, and its stops in order.
 const ROUTES: Record<number, [Kind, ...string[]]> = {
   241: ["ship", "Ratchet", "Booty Bay"],
@@ -34,8 +39,8 @@ const ROUTES: Record<number, [Kind, ...string[]]> = {
   285: ["zeppelin", "Grom'gol", "Orgrimmar"],
   301: ["zeppelin", "Grom'gol", "Undercity"],
   302: ["zeppelin", "Orgrimmar", "Undercity"],
-  11398: ["zeppelin", "Dalaran", "Valanaar Skydocks"],
-  11457: ["zeppelin", "Thunder Bluff", "Valanaar"],
+  11398: ["skyblue", "Dalaran", "Valanaar Skydocks"],
+  11457: ["skywhite", "Thunder Bluff", "Valanaar"],
 };
 
 // The file: by path, its stops (which of the points) and its points, in the picture's units.
@@ -140,7 +145,13 @@ export function stirs(r: Route, seconds: number, size: number): Stirs {
   return { x, y, on, size, going, bend: (was[0] * -on[1] + was[1] * on[0]) / size, come: 20 + (lies ? leg : is.since * SPEED) / size };
 }
 
-const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : "Boat");
+// The light its lamps throw round it by night, for night.ts: what kind, how far in yards, how strong, and how far under its
+// picture's middle (in parts of that): a zeppelin's hang on its gondola, under the balloon.
+const LAMPS: Record<Kind, [string, number, number, number]> = { ship: ["lamp", 62, 0.5, 0.08], elf: ["moon", 58, 0.42, 0.08], zeppelin: ["lamp", 42, 0.34, 0.16], skyblue: ["moon", 44, 0.36, 0.05], skywhite: ["moon", 44, 0.36, 0.05] };
+
+const misty = (kind: Kind) => kind === "skyblue" || kind === "skywhite";
+
+const goes = (r: Route) => (r.kind === "zeppelin" ? "Zeppelin" : flying(r.kind) ? "Skyship" : "Boat");
 // What is under the pointer: where on the page, how large, and what to say of it.
 export type Found = { x: number; y: number; r: number; title: string; lines: string[] };
 // The page: its middle in units, how many a pixel covers, and its size.
@@ -148,7 +159,7 @@ type Sight = { x: number; y: number; per: number; width: number; height: number 
 
 // again: something has come, and all is to be drawn anew.
 export function createFleet(folder: string, again: () => void) {
-  const pictures = createPictures(48, again), still = matchMedia("(prefers-reduced-motion: reduce)");
+  const pictures = createPictures(96, again), still = matchMedia("(prefers-reduced-motion: reduce)");
   let routes: Route[] = [], asked = false, sight: Sight | null = null;
   const opened = Date.now() / 1000, now = () => (still.matches ? opened : Date.now() / 1000) % 1000000;
   const strength = (per: number) => Math.min(1, Math.max(0, (SHOWS[1]! - per) / (SHOWS[1]! - SHOWS[0]!)));
@@ -157,14 +168,14 @@ export function createFleet(folder: string, again: () => void) {
   function ready(): boolean {
     if (!asked) {
       asked = true;
-      void fetch(`${folder}/fleet/courses.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((courses: Courses) => {
+      void fetch(`${folder}/fleet/courses.json?storm`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((courses: Courses) => {
         routes = readCourses(courses);
         again();
       }).catch((e) => console.warn("The boats did not load:", e));
     }
     return routes.length > 0;
   }
-  const sheet = (name: string, load = true) => pictures.get(`${folder}/fleet/${name}.webp`, load);
+  const sheet = (name: string, load = true) => pictures.get(`${folder}/fleet/${name}.webp${name.startsWith("elf") ? "?sail" : ""}`, load);        // (its sail was drawn anew)
   // A picture all in black, for a shadow, made once.
   const blacks = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
   function black(of: HTMLCanvasElement) {
@@ -196,6 +207,18 @@ export function createFleet(folder: string, again: () => void) {
     pen.transform(Math.cos(a), -LEAN * Math.sin(a), Math.sin(a) / LEAN, Math.cos(a), 0, 0);
   }
   const sizeOf = (r: Route, per: number) => WIDE[r.kind] * Math.max(LEAST, 1 / YARD / per);     // pixels of the page
+  // The mist about a skyship, on the canvas: each wisp's place and size there, and whether it lies before the hull.
+  function mistOf(r: Route, i: number, is: ReturnType<typeof whereabouts>, time: number, size: number, x0: number, y0: number, k: number) {
+    const yard = size / WIDE[r.kind], real = (yard / k) * YARD, long = r.far.at(-1)!;         // pixels a yard of the ship, and how many of the land's that is
+    const lies = is.at !== null, come = lies ? Infinity : (is.since * SPEED) / real, going = lies ? Math.exp(-is.since / 4) : 1;
+    const here = along(r, is.far);
+    return wisps(i + 1, time, is.far / real, come, going).map((w) => {
+      // (the trail hangs along the way it came; what is about the hull goes with it)
+      const at = w.trails ? along(r, (is.far - w.back * real + long * 2) % long) : here, a = (2 * Math.PI * at.turn) / TURNS, back = w.trails ? 0 : w.back;
+      const east = -Math.cos(a) * back + Math.sin(a) * w.aside, south = Math.sin(a) * back + Math.cos(a) * w.aside;
+      return { ...w, x: (at.x - x0) * k + east * yard, y: (at.y - y0) * k + (south * LEAN + UNDER) * yard, px: w.wide * yard, way: -a, over: !w.trails && south > 4 };
+    });
+  }
   function cell(pen: CanvasRenderingContext2D, from: HTMLCanvasElement, side: number, turn: number, x: number, y: number, size: number) {
     pen.drawImage(from, (turn % ACROSS) * side, Math.floor(turn / ACROSS) * side, side, side, x - size / 2, y - size / 2, size, size);
   }
@@ -203,8 +226,8 @@ export function createFleet(folder: string, again: () => void) {
   return {
     // The boats and zeppelins, on a canvas whose left top corner is at x0, y0, with k of its pixels a unit and dpr one of the page's.
     // False when there are none in it, and nothing was drawn.
-    // stirred: the sea has their wakes already.
-    draw(canvas: HTMLCanvasElement, w: number, h: number, x0: number, y0: number, k: number, dpr: number, stirred: boolean): boolean {
+    // stirred: the sea has their wakes already. lit: a canvas over the night, for their lamps and windows, and dark: how far into it it is.
+    draw(canvas: HTMLCanvasElement, w: number, h: number, x0: number, y0: number, k: number, dpr: number, stirred: boolean, lit: HTMLCanvasElement, dark: number): boolean {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return false;
       const time = now(), seen = routes.flatMap((r, i) => {
@@ -212,23 +235,30 @@ export function createFleet(folder: string, again: () => void) {
         return left > -size * 2 && top > -size * 2 && left < w + size * 2 && top < h + size * 2 ? [{ r, i, at, turn, size, left, top }] : [];
       });
       if (seen.length === 0) return false;
-      const pen = canvas.getContext("2d")!;
-      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-      else pen.clearRect(0, 0, w, h);
-      pen.imageSmoothingQuality = "high";
-      for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(a.r.kind === "zeppelin") - Number(b.r.kind === "zeppelin"))) {
-        const flies = r.kind === "zeppelin", foam = flies || stirred ? null : sheet("wake");
+      const clean = (on: HTMLCanvasElement) => {
+        const pen = on.getContext("2d")!;
+        if (on.width !== w || on.height !== h) Object.assign(on, { width: w, height: h });
+        else pen.clearRect(0, 0, w, h);
+        pen.imageSmoothingQuality = "high";
+        return pen;
+      };
+      const pen = clean(canvas), glow = dark > 0 ? clean(lit) : null;
+      for (const { r, i, at, turn, size, left, top } of seen.sort((a, b) => Number(flying(a.r.kind)) - Number(flying(b.r.kind)))) {
+        const flies = flying(r.kind), foam = flies || stirred ? null : sheet("wake");
         if (foam) {
           // (it comes as the boat gets under way, and dies down at the pier)
           pen.globalAlpha = shown * 0.8 * (at.at === null ? 1 - Math.exp(-0.7 * at.since) : Math.exp(-0.7 * at.since));
           cell(pen, foam, FOAM, Math.round(turn) % TURNS, left, top, size * WAKE[r.kind]);
         }
         // (the small one until the large one has come, so none is ever missing)
-        const large = size > SMALL * 1.1, small = sheet(r.kind), is = showing(r, at.far, (n) => (large ? sheet(`${r.kind}_${n}`) : small) !== null);
+        const large = size > SMALL * 1.1, small = sheet(r.kind), is = showing(r, at.far, (n) => {
+          if (large && glow) sheet(`${r.kind}_${n}_lit`);       // (on its way too, by the time it turns so)
+          return (large ? sheet(`${r.kind}_${n}`) : small) !== null;
+        });
         // A zeppelin hangs in the wind; a boat rides the swell, a little up and down and from side to side.
         const up = still.matches ? 0 : flies ? 0.02 * Math.sin(time * 1.1 + i) : 0.004 * Math.sin(time * 0.9 + i * 2), lean = still.matches || flies ? 0 : 0.014 * Math.sin(time * 0.7 + i) + 0.006 * Math.sin(time * 1.7 + i * 3);
-        const lay = (n: number, x: number, y: number, wide: number, strong: number, shade: boolean) => {
-          const near = large ? sheet(`${r.kind}_${n}`) : null, from = near ?? small;
+        const lay = (n: number, x: number, y: number, wide: number, strong: number, shade: boolean, pen: CanvasRenderingContext2D, of = "") => {
+          const near = large ? sheet(`${r.kind}_${n}${of}`) : null, from = near ?? (of ? sheet(r.kind + of) : small);
           if (!from || strong <= 0) return;
           const picture = shade ? black(from) : from;
           pen.save();
@@ -240,9 +270,23 @@ export function createFleet(folder: string, again: () => void) {
           else cell(pen, picture, SMALL, n, 0, 0, wide);
           pen.restore();
         };
-        if (flies) lay(is.turn, left + size * 0.22, top + size * 0.42, size * 0.8, shown * 0.25, true);
-        if (is.was !== null) lay(is.was, left, top + size * up, size, shown * Math.min(1, 3 - 3 * is.come), false);
-        lay(is.turn, left, top + size * up, size, shown * is.come, false);
+        const mist = misty(r.kind) ? mistOf(r, i, at, time, size, x0, y0, k) : [];
+        const wreathe = (over: boolean) => {
+          for (const w of mist) {
+            if (w.over !== over) continue;
+            pen.globalAlpha = Math.min(1, shown * w.strong * (over ? 0.42 : 1));
+            layWisp(pen, w, w.x, w.y + size * up, w.px, w.way, LEAN);
+          }
+          pen.globalAlpha = 1;
+        };
+        if (flies) lay(is.turn, left + size * 0.22, top + size * 0.42, size * 0.8, shown * 0.25, true, pen);
+        wreathe(false);
+        for (const [on, of, much] of [[pen, "", shown], [glow, "_lit", shown * dark]] as const) {
+          if (!on) continue;
+          if (is.was !== null) lay(is.was, left, top + size * up, size, much * Math.min(1, 3 - 3 * is.come), false, on, of);
+          lay(is.turn, left, top + size * up, size, much * is.come, false, on, of);
+          if (on === pen) wreathe(true);
+        }
       }
       pen.globalAlpha = 1;
       return true;
@@ -252,9 +296,20 @@ export function createFleet(folder: string, again: () => void) {
       const per = dpr / k, shown = strength(per);
       if (shown === 0 || !ready()) return [];
       const size = Math.max(1, LEAST * per * YARD), room = (420 * size) / YARD, time = now();
-      return routes.filter((r) => r.kind !== "zeppelin").map((r) => stirs(r, time, size))
+      return routes.filter((r) => !flying(r.kind)).map((r) => stirs(r, time, size))
         .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room)
         .map((b) => ({ ...b, going: b.going * shown }));
+    },
+    // What their lamps light round them, for the night.
+    lamps(w: number, h: number, x0: number, y0: number, k: number, dpr: number): Lit[] {
+      const per = dpr / k, shown = strength(per);
+      if (shown === 0 || !ready()) return [];
+      const time = now();
+      return routes.flatMap((r): Lit[] => {
+        const { x, y, turn } = along(r, whereabouts(r, time).far), size = sizeOf(r, per) * per, [right, down] = middle(r.kind, turn, size), [kind, reach, strong, under] = LAMPS[r.kind];
+        const a = x + right, b = y + down + size * under, times = size / (WIDE[r.kind] / YARD);
+        return a > x0 - size && b > y0 - size && a < x0 + w / k + size && b < y0 + h / k + size ? [[kind, a / 512, b / 512, reach * times, strong * shown, -1, 0]] : [];
+      });
     },
     // What the page shows just now, for at().
     look(at: Sight) {

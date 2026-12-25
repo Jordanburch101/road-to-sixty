@@ -33,8 +33,14 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   without a zoom belongs in `prepare()`, or it pops in.
 - `living.ts` lays what moves over the ground: the relief viewer's own sea,
   Maelstrom and mist, loaded as they are, and the cities that open under
-  the pointer. `night.ts` is the light over all of it: the sky by the hour,
-  the moon on the slopes, and the game's own lamps, fires and
+  the pointer. The mines and caves open the same way (`caves.json`, made by
+  `scripts/relief/cavepack.py`), fetched one by one as the pointer or a road comes to
+  them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day.
+  Each opens by a light that goes in at its gate and runs through its rooms
+  (`reveal.ts`, Jordan's choice of three; `ways.json` has the gates and the cities' rooms), and
+  while it does nothing else is drawn over a map at rest: the roads are worked on for seconds after
+  each move, and held it up. Time it in real Chrome: the headless shell draws the roads many times slower. `night.ts` is the light over all of it: the sky by the hour,
+  the moon on the slopes, and the game's own lamps (each in its own colours, from the game), fires and
   chimney smoke. The light has no jump at any hour (tested), and `easing.ts`
   brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that
   have it, and clouds as thin as it. There is no rain, snow or storm, and
@@ -42,15 +48,23 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `flyers.ts` draws the gryphons, wyverns, hippogryphs and bats on the
   game's flight paths: its creatures in WebGL 2, on a canvas over the
   boats', at every frame while the map rests (the sea is drawn half as
-  often). They go by a timetable of ours, and by `scripts/relief/flyers.py`
-  go behind roofs and hills. The Ships and flights switch is theirs too
-- `fleet.ts` has the boats and zeppelins: each on the game's own course, by a
+  often). They go by a timetable of ours, ten to a continent (`rotas`: all its
+  flights end to end, each from where the last came down), and by
+  `scripts/relief/flyers.py` go behind roofs and hills. They are drawn larger
+  than life, but small where a path goes in at a gate or an arch (`mouths`). Onyxia flies round her lair the same way
+  (`rounds.json`), and Un'Goro's devilsaws walk: their steps go by the
+  ground they cover, or their feet would slide, and they keep one size on the land at every zoom. The Ships and flights switch is theirs too
+- `fleet.ts` has the boats, zeppelins and Zephras Isle's skyships: each on the game's own course, by a
   timetable of ours, as the game tells nobody where one is, with
   what a page says of them (`stage.fleet.at`). The signs where they stop are
   for the addon's map only, by choice. The Smooth Map addon's `Fleet.lua` (#295)
   keeps the same timetable: change both. The sea has their waves in its own
   shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
-  wake's picture is only for where no sea is drawn. They don't show from far
+  wake's picture is only for where no sea is drawn. By night their lamps and
+  windows are a second picture (`<kind>_<heading>_lit.webp`) on a canvas over the
+  night, and `lamps()` gives `night.ts` the light they throw round them. The
+  skyships float on mist and leave a trail of it (`wisps.ts`): each wisp of the
+  trail hangs where it was left. They don't show from far
   off, nor on the home page, and their courses are never drawn as lines, by
   choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the

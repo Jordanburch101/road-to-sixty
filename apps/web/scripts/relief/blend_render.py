@@ -21,16 +21,18 @@ ghosts, inside_ = [], []             # what an opened city has had taken off, ke
 CITY_PARTS = {}                      # and, of a city of many models (city's models: Thunder Bluff), each by its name
 
 
-def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 0.30), glow=0.22):
+def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 0.30), glow=0.22, inside=None):
     """The stone tops of walls cut open (a city's model is sheets, its walls have no thickness): along each wall's cut a
     strip, away from its room; the walls turned from the camera, which are gone, as a kerb with its outer face, if kerb
-    is their height. tris_of: a name to triangles and their normals, in the world; wanted: a name to which of them."""
+    is their height. tris_of: a name to triangles and their normals, in the world; wanted: a name to which of them. inside: whether a place is
+    in the room; a wall with the room on both sides is a boulder, and gets no top."""
     drop_ = float(CITY.get("kerb", 3.0)) + 1.5
-    qv, qf, qm = [], [], []
+    qv, qf, qm, runs = [], [], [], []
     for name_, (t_, n_) in tris_of.items():
         mi = wanted.get(name_)
         ln = np.linalg.norm(n_, axis=1); u_ = n_ / np.maximum(ln, 1e-9)[:, None]
-        wall_ = (np.abs(u_[:, 2]) < 0.35) & (ln > 1e-6) & (mi if mi is not None else True)
+        # (a cave's walls lean and bulge)
+        wall_ = (np.abs(u_[:, 2]) < (0.8 if CITY.get("cave") else 0.35)) & (ln > 1e-6) & (mi if mi is not None else True)
         far_ = u_ @ to_cam > 0.01
         for h, sel, outer in ((plane, wall_ & far_, False), (kerb, wall_ & ~far_, True)):
             if h is None: continue
@@ -45,13 +47,34 @@ def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 
                 if len(ends) != 2: continue
                 a_, b_ = ends; run_ = b_ - a_; L_ = np.linalg.norm(run_)
                 if L_ < 0.05: continue
-                run_ /= L_; a_ = a_ - run_ * wide * 0.4; b_ = b_ + run_ * wide * 0.4         # past the corners, to close them
+                if inside:
+                    o_ = np.array([nn[0], nn[1]]); o_ /= max(np.linalg.norm(o_), 1e-6); m_ = (a_ + b_)[:2] / 2
+                    if any(inside(m_ - o_ * d) for d in (3.5, 6.0)): continue
+                run_ /= L_; runs.append((a_.copy(), b_.copy(), L_, len(qf), 2 if outer else 1)); a_ = a_ - run_ * wide * 0.4; b_ = b_ + run_ * wide * 0.4         # past the corners, to close them
                 out_ = -np.array([nn[0], nn[1], 0.0]); out_ /= max(np.linalg.norm(out_), 1e-6); out_ *= wide
                 k = len(qv); qv += [a_, b_, b_ + out_, a_ + out_]; qf.append((k, k + 1, k + 2, k + 3)); qm.append(0)
                 if outer:
                     dn = np.array([0, 0, -drop_])
                     k = len(qv); qv += [a_ + out_, b_ + out_, b_ + out_ + dn, a_ + out_ + dn]; qf.append((k, k + 1, k + 2, k + 3)); qm.append(1)
-    if qv:
+    if CITY.get("cave") and runs:
+        # a cave's boulders reach the cut too, and each got a scrap of wall top: only runs that go on for some way are walls
+        up_r = list(range(len(runs))); at_r = {}
+        def root_r(k):
+            while up_r[k] != k: up_r[k] = up_r[up_r[k]]; k = up_r[k]
+            return k
+        for k, (a_, b_, *_) in enumerate(runs):
+            for p_ in (a_, b_):
+                cell_ = (int(p_[0] // 1.5), int(p_[1] // 1.5))
+                for i in (-1, 0, 1):
+                    for j in (-1, 0, 1):
+                        for o_ in at_r.get((cell_[0] + i, cell_[1] + j), ()): up_r[root_r(k)] = root_r(o_)
+                at_r.setdefault(cell_, []).append(k)
+        long_ = {}
+        for k, r_ in enumerate(runs): long_.setdefault(root_r(k), []).extend((r_[0], r_[1]))
+        keep_r = {k for k, ps in long_.items() if np.ptp(np.array(ps)[:, :2], axis=0).max() > 13.0}
+        stay = [q for k, r_ in enumerate(runs) if root_r(k) in keep_r for q in range(r_[3], r_[3] + r_[4])]
+        qf, qm = [qf[q] for q in stay], [qm[q] for q in stay]
+    if qf:
         wme = bpy.data.meshes.new("walls"); wme.from_pydata([tuple(v) for v in qv], [], qf)
         for nm, col, glow_ in (("walltop", colour, glow), ("wallside", (0.16, 0.13, 0.11), 0.05)):
             m = bpy.data.materials.new(nm); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
@@ -531,7 +554,7 @@ if S.get("wowexport"):
     restyled = set()
     _fm = {}
     def finished_material(spec):
-        key = (spec["wall"], spec["top"], spec.get("broken"))
+        key = (spec["wall"], spec["top"], spec.get("broken"), spec.get("dim"))
         if key in _fm: return _fm[key]
         m = bpy.data.materials.new("finished"); m.use_nodes = True
         t = m.node_tree; b = t.nodes["Principled BSDF"]
@@ -572,7 +595,7 @@ if S.get("wowexport"):
             two = t.nodes.new("ShaderNodeMix"); two.data_type = "RGBA"
             t.links.new(patches(spec["wall_size"] * 0.8, 0.44, 0.56, 0.0, 1.0), two.inputs["Factor"]); t.links.new(out, two.inputs[6]); t.links.new(other.outputs["Color"], two.inputs[7])
             tone = t.nodes.new("ShaderNodeHueSaturation"); tone.inputs["Saturation"].default_value = 0.9
-            t.links.new(patches(110.0, 0.35, 0.65, 0.62, 1.12), tone.inputs["Value"]); t.links.new(two.outputs[2], tone.inputs["Color"]); out = tone.outputs["Color"]
+            t.links.new(patches(110.0, 0.35, 0.65, 0.62 * spec.get("dim", 1.0), 1.12 * spec.get("dim", 1.0)), tone.inputs["Value"]); t.links.new(two.outputs[2], tone.inputs["Color"]); out = tone.outputs["Color"]
         t.links.new(out, b.inputs["Base Color"])
         b.inputs["Roughness"].default_value = 0.85
         _fm[key] = m; return m
@@ -731,7 +754,7 @@ if S.get("wowexport"):
                 if "loading" not in bpy.data.scenes: bpy.data.scenes.new("loading")
                 ls_ = bpy.data.scenes["loading"]
                 with bpy.context.temp_override(scene=ls_, view_layer=ls_.view_layers[0], collection=ls_.collection):
-                    bpy.ops.wm.obj_import(filepath=path, use_split_groups=bool(drop or restyle or only or cut_ or (CITY.get("open") and os.path.basename(path).lower() in (CITY["model"].lower(), *CITY.get("models", [])))))
+                    bpy.ops.wm.obj_import(filepath=path, use_split_groups=bool(drop or restyle or only or cut_ or ((CITY.get("open") or CITY.get("cave")) and os.path.basename(path).lower() in (CITY["model"].lower(), *CITY.get("models", [])))))
             except Exception as e:
                 print("cannot import", path, e); models[path] = None; return None
             made_ = sorted(ls_.objects, key=lambda o: o.name)
@@ -749,10 +772,34 @@ if S.get("wowexport"):
                            if not g_.get("flags", 0) & 0x2000 and g_.get("groupName")
                            # (CITY["also"]: outdoor groups that belong all the same, as the Undercity's sewers do)
                            and not any(k in g_["groupName"].lower() for k in CITY.get("also", []))]
-                gone = [o for o in made_ if o.type == "MESH" and any(re.search(r"(^|_)" + re.escape(p) + r"\d*(\.\d+)?$", o.name.lower()) for p in outdoor)]
+                # (a piece is of the longest group name it starts with: Gnomeregan's outdoor "entrance" is not its hall, "entrance01")
+                all_ = sorted({g_["groupName"].lower() for g_ in meta_.get("groups", []) if g_.get("groupName")}, key=len, reverse=True)
+                def group_of(nm): return next((g_ for g_ in all_ if re.search(r"(^|_)" + re.escape(g_) + r"\d*(\.\d+)?$", nm)), "")
+                gone = [o for o in made_ if o.type == "MESH" and group_of(o.name.lower()) in outdoor]
                 for o in gone: bpy.data.objects.remove(o, do_unlink=True)
                 made_ = [o for o in made_ if o not in gone]
+                if CITY.get("only"):
+                    # one level of a city by itself: these groups, and of them what lies over a height in the model's yards
+                    import bmesh
+                    gone += (off_ := [o for o in made_ if o.type == "MESH" and not re.search(CITY["only"], group_of(o.name.lower()))])
+                    for o in off_: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
+                    for o in [o for o in made_ if o.type == "MESH"]:
+                        bm = bmesh.new(); bm.from_mesh(o.data); low_ = [f for f in bm.faces if max((o.matrix_world @ v.co).z for v in f.verts) < CITY["over"]]
+                        if low_: bmesh.ops.delete(bm, geom=low_, context="FACES"); bm.to_mesh(o.data)
+                        bm.free()
+                    for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
                 print("city cut away:", len(gone), "outdoor pieces left out of", os.path.basename(path), outdoor[:8])
+            if CITY.get("past") and os.path.basename(path).lower() == CITY["model"].lower():
+                # what the game sets out of reach past a portal, for a backdrop: every face that goes over all the lines
+                # (each x, y, how far, in the model's yards)
+                import bmesh
+                lines_ = CITY["past"]
+                for o in [o for o in made_ if o.type == "MESH"]:
+                    bm = bmesh.new(); bm.from_mesh(o.data); at_ = [o.matrix_world @ v.co for v in bm.verts]
+                    over = [f for f in bm.faces if any(all(at_[v.index].x * a_ + at_[v.index].y * b_ > c_ for a_, b_, c_ in lines_) for v in f.verts)]
+                    if over: bmesh.ops.delete(bm, geom=over, context="FACES"); bm.to_mesh(o.data)
+                    bm.free()
+                for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
             if only:
                 # just these groups of the model (a tower's finished top, without the tower under it)
                 gone = [o for o in made_ if o.type == "MESH" and not any(re.search(r"(^|_)" + p + r"(\.\d+)?$", o.name.lower()) for p in only)]
@@ -1008,6 +1055,7 @@ if S.get("wowexport"):
             model_path = os.path.normpath(os.path.join(base, row["ModelFile"]))
             # a city cut away keeps nothing but the city (and its own props, placed with it): nothing else is loaded
             if CITY.get("cut") and os.path.basename(model_path).lower() != CITY["model"].lower(): continue
+            if CITY.get("cut") and CITY.get("uid") and uid[1] != CITY["uid"]: continue
             # S["game_trees"]: the game's own trees and bushes stand where it places them, their leaves cut out by alpha and
             # toned as our scattered trees are (grass, flowers and the like still left out: specks from above)
             own_tree = False
@@ -1063,7 +1111,7 @@ if S.get("wowexport"):
             R = half @ Euler((math.radians(rz), math.radians(rx), math.radians(90 + ry)), "XYZ").to_matrix().to_4x4()
             M = Matrix.Translation((east, north, pz * 0 + py * S["exag"])) @ Matrix.Diagonal((1, 1, up_, 1)) @ R @ Matrix.Diagonal((s_, s_, s_, 1))
             nm_c = os.path.basename(model_path).lower()
-            in_city[0] = 2 if CITY and nm_c in (CITY["model"].lower(), *CITY.get("models", [])) else 0
+            in_city[0] = 2 if CITY and nm_c in (CITY["model"].lower(), *CITY.get("models", [])) and CITY.get("uid") in (None, "", uid[1]) else 0
             in_city[1] = nm_c
             if in_city[0]: CITY_AT.append(M); CITY_PARTS[nm_c] = M
             place(parts, M, ghost=cleared)
@@ -1513,6 +1561,111 @@ if CITY.get("open") and CITY_AT:
         props_o = [o for o in scene.objects if o.type == "MESH" and o.get("city") == 1]
         print("open:", z_["groups"][:50], taken, "pieces cut at", round(plane_, 1), ";", gone_, "props off")
 
+# A mine or a cave (S["city"]["cave"], how high over its floor it is cut, in yards): its hill is dug open down to it, as
+# Ironforge's mountain is, but by the cave's own floor, which climbs and winds. Over the cave and "slice" yards round it the
+# land lies as high as its walls are cut, and rises from there to where it was: a crag behind it and beside it, so that the hole
+# is little wider than the cave, and gently before it, so that the leaning view sees over. Where the cave comes out, land and floor meet, and nothing is cut. The cave itself
+# is a picture of its own (cut, with cave), which city.py sets in.
+CAVE_FACE = []
+if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
+    meta_ = json.load(open(next(os.path.splitext(k)[0] + ".json" for k in models if os.path.basename(k).lower() == CITY["model"].lower()), encoding="utf-8"))
+    outdoors_ = sorted({g_["groupName"].lower() for g_ in meta_["groups"] if g_.get("groupName") and not g_["flags"] & 0x2000}, key=len, reverse=True)
+    known_ = sorted({g_["groupName"].lower() for g_ in meta_["groups"] if g_.get("groupName")}, key=len, reverse=True)
+    tall_, slice_, margin_, cs_ = float(CITY["cave"]) - 0.8, float(CITY.get("slice", 5.0)), 300.0, 2.0
+    in_ = []; floor_ = []
+    for o in [o for o in scene.objects if o.type == "MESH" and o.get("city") == 2]:
+        name_ = next((k for k in known_ if re.match(r"(.*_)?" + re.escape(k) + r"\d*(\.\d+)?$", o.data.name.lower())), "")
+        if name_ in outdoors_: CAVE_FACE.append(o); continue
+        in_.append(o); me_ = o.data; me_.calc_loop_triangles(); vi = np.empty(len(me_.loop_triangles) * 3, np.int64); me_.loop_triangles.foreach_get("vertices", vi)
+        co = np.empty(len(me_.vertices) * 3); me_.vertices.foreach_get("co", co); Mw = np.array(o.matrix_world); t_ = (co.reshape(-1, 3) @ Mw[:3, :3].T + Mw[:3, 3])[vi.reshape(-1, 3)]
+        n_ = np.cross(t_[:, 1] - t_[:, 0], t_[:, 2] - t_[:, 0]); floor_.append(t_[n_[:, 2] > 0.7 * np.maximum(np.linalg.norm(n_, axis=1), 1e-9)])
+    floor_ = np.concatenate(floor_); Q_ = []
+    for q in floor_:                                            # points across its floors, one a yard or so
+        k = int(np.clip(np.ceil(np.linalg.norm(q - np.roll(q, 1, axis=0), axis=1).max() / 1.4), 1, 60)); ij = np.array([(i, j) for i in range(k + 1) for j in range(k + 1 - i)], float) / k
+        Q_.append(q[0] + ij[:, :1] * (q[1] - q[0]) + ij[:, 1:] * (q[2] - q[0]))
+    Q_ = np.concatenate(Q_); ox, oy = Q_[:, 0].min() - margin_, Q_[:, 1].min() - margin_
+    shape_ = (int((Q_[:, 1].max() + margin_ - oy) / cs_) + 1, int((Q_[:, 0].max() + margin_ - ox) / cs_) + 1); lie_ = np.full(shape_, np.inf)
+    np.minimum.at(lie_, (((Q_[:, 1] - oy) / cs_).astype(int), ((Q_[:, 0] - ox) / cs_).astype(int)), Q_[:, 2])
+    own_ = np.isfinite(lie_)
+    def beside_(a, fill): p = np.pad(a, 1, constant_values=fill); return np.stack([p[1:-1, :-2], p[1:-1, 2:], p[:-2, 1:-1], p[2:, 1:-1]])
+    known_c = own_.copy(); lie_ = np.where(own_, lie_, 0.0)
+    while not known_c.all():                                    # everywhere else, the floor nearest to it
+        many_ = beside_(known_c.astype(float), 0.0); sum_ = (beside_(lie_, 0.0) * many_).sum(0); n_ = many_.sum(0); new_ = ~known_c & (n_ > 0)
+        lie_ = np.where(new_, sum_ / np.maximum(n_, 1), lie_); known_c |= new_
+    for _ in range(14): p_ = np.pad(lie_, 1, mode="edge"); lie_ = (p_[1:-1, 1:-1] * 4 + p_[1:-1, :-2] + p_[1:-1, 2:] + p_[:-2, 1:-1] + p_[2:, 1:-1]) / 8
+    near_ = own_.copy()
+    for _ in range(int(round(slice_ / cs_))): near_ |= beside_(near_, False).any(0)
+    out_c = np.zeros_like(near_); out_c[0] = out_c[-1] = out_c[:, 0] = out_c[:, -1] = True      # (what its tunnels go round goes too, or stumps of the hill stood in it)
+    while True:
+        g_ = (beside_(out_c, False).any(0) | out_c) & ~near_
+        if (g_ == out_c).all(): break
+        out_c = g_
+    near_ = ~out_c
+    # how steep, uneven as rock is: a few sizes of noise, the same for the same cave
+    rng_ = np.random.default_rng(int(CITY.get("uid") or 1)); rough_ = np.zeros(shape_)
+    for yards_, much_ in ((46, .5), (20, .32), (9, .18)):
+        k_ = yards_ / cs_; q_ = rng_.random((int(shape_[0] / k_) + 3, int(shape_[1] / k_) + 3)); v_, u_ = np.arange(shape_[0]) / k_, np.arange(shape_[1]) / k_
+        a_, b_ = v_.astype(int), u_.astype(int); fv_, fu_ = (v_ - a_)[:, None], (u_ - b_)[None]; fv_, fu_ = fv_ * fv_ * (3 - 2 * fv_), fu_ * fu_ * (3 - 2 * fu_)
+        rough_ += much_ * ((q_[a_][:, b_] * (1 - fu_) + q_[a_][:, b_ + 1] * fu_) * (1 - fv_) + (q_[a_ + 1][:, b_] * (1 - fu_) + q_[a_ + 1][:, b_ + 1] * fu_) * fv_)
+    rough_ = np.clip((rough_ - .5) * 2.6 + .5, 0, 1)
+    up_ = np.where(near_, 0.0, 1e6); back_, side_, front_ = (float(v) * cs_ * (.35 + 1.3 * rough_) for v in CITY.get("rise", (7.0, 6.0, 0.8))); front_ = np.minimum(front_, 0.95 * cs_)
+    for _ in range(int(margin_ / cs_)):                         # (rows go north: a cell's north side is before the cave's south wall)
+        p_ = np.pad(up_, 1, constant_values=1e6)
+        up_ = np.minimum.reduce([up_, p_[1:-1, :-2] + side_, p_[1:-1, 2:] + side_, p_[:-2, 1:-1] + back_, p_[2:, 1:-1] + front_, p_[:-2, :-2] + 1.414 * (back_ + side_) / 2, p_[:-2, 2:] + 1.414 * (back_ + side_) / 2,
+                                 p_[2:, :-2] + 1.414 * (front_ + side_) / 2, p_[2:, 2:] + 1.414 * (front_ + side_) / 2])
+    top_ = lie_ + tall_ + np.minimum(up_, 2000.0)
+    for _ in range(5): p_ = np.pad(top_, 1, mode="edge"); top_ = (p_[1:-1, 1:-1] * 4 + p_[1:-1, :-2] + p_[1:-1, 2:] + p_[:-2, 1:-1] + p_[2:, 1:-1]) / 8
+    def cut_at(P):
+        """How high the land may lie at a place now."""
+        u, v = (P[:, 0] - ox) / cs_ - 0.5, (P[:, 1] - oy) / cs_ - 0.5; i, j = np.floor(u).astype(int), np.floor(v).astype(int); ok = (i >= 0) & (j >= 0) & (i < shape_[1] - 1) & (j < shape_[0] - 1)
+        out_ = np.full(len(P), 1e6); i, j, u, v = i[ok], j[ok], (u - np.floor(u))[ok], (v - np.floor(v))[ok]
+        out_[ok] = (top_[j, i] * (1 - u) + top_[j, i + 1] * u) * (1 - v) + (top_[j + 1, i] * (1 - u) + top_[j + 1, i + 1] * u) * v; return out_
+    gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); gv = gv.reshape(-1, 3); gv0_ = gv.copy()
+    gv[:, 2] = np.fmin(gv[:, 2], cut_at(gv)) if not np.isnan(gv[:, 2]).any() else np.where(np.isnan(gv[:, 2]), gv[:, 2], np.fmin(gv[:, 2], cut_at(gv))); fell_ = np.nan_to_num(gv0_[:, 2] - gv[:, 2]); ground.data.vertices.foreach_set("co", gv.reshape(-1)); ground.data.update()
+    # where the land has gone down, by eight yards, and how high it was
+    down_ = gv0_[fell_ > 2.0]; grid_ = {(int(a), int(b)): z for a, b, z in np.c_[np.floor(down_[:, :2] / 8), down_[:, 2]]}; lands_ = grid_
+    inside_c = set(in_); face_ = set(CAVE_FACE)
+    for o in in_: o.hide_render = True
+    # of its mouth, what the hill buried goes with the hill: the back of its rock stood in the pit as pale glass
+    import bmesh
+    hill_z = gv0_[:, 2].reshape(N, N)
+    lean_ = math.radians(S["tilt"]); to_cam = np.array([0.0, -math.sin(lean_), math.cos(lean_)])
+    for o in list(CAVE_FACE):
+        me_ = o.data.copy(); bm = bmesh.new(); bm.from_mesh(me_); Mw = o.matrix_world; gone_f = []
+        for f in bm.faces:
+            q = Mw @ f.calc_center_median()             # (in the hill, or behind it from where one looks)
+            for far_ in range(0, 90, 3):
+                j, i = int(round(-(q.y + to_cam[1] * far_) / c)), int(round(q.x / c))
+                if 0 <= i < N and 0 <= j < N and q.z + to_cam[2] * far_ < hill_z[j, i] + (1.0 if far_ == 0 else 0.0): gone_f.append(f); break
+        if gone_f: bmesh.ops.delete(bm, geom=gone_f, context="FACES"); bm.to_mesh(me_); o.data = me_
+        bm.free()
+    if CITY.get("unroof"):                                      # (a way in that stands over the middle of the cave goes with the hill, as a roof does: the barrow dens' great roots)
+        for o in CAVE_FACE: ghosts.append(o); o["city"] = 3
+        CAVE_FACE.clear()
+    went_ = 0
+    for o in [o for o in scene.objects if o.type in ("MESH", "LIGHT") and o is not ground and o not in inside_c and o not in face_ and o.name not in ("water", "holebed")]:
+        at_ = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]).mean(0) if o.type == "MESH" else np.array(o.location)      # (a light just made has no matrix yet: read from it, each lay at the corner, and shone through the rock)
+        cell_ = (int(at_[0] // 8), int(at_[1] // 8))
+        if cell_ not in grid_: continue
+        if at_[2] < lands_.get(cell_, -1e9) - 3 or o.type == "LIGHT": o.hide_render = True              # (what stands in the cave is in its own picture)
+        elif o.type == "MESH" and np.ptp(np.array([o.matrix_world @ Vector(b) for b in o.bound_box])[:, :2], axis=0).max() < 120: ghosts.append(o); o["city"] = 3; went_ += 1
+    # (nor do the lamps outside it light its hole: a purple brazier by the way in lay as a blot on the rock. The map has them where they stand)
+    for o in scene.objects:
+        if (o.type == "LIGHT" and o.data.type != "SUN") or o.name.startswith(("flame", "fire")): o.hide_render = True
+    if "water" in bpy.data.objects:                             # (a pool on the hill goes with it; its bed is the map's water table)
+        import bmesh
+        wo_ = bpy.data.objects["water"]; bm = bmesh.new(); bm.from_mesh(wo_.data); fc_ = np.array([wo_.matrix_world @ f.calc_center_median() for f in bm.faces]).reshape(-1, 3)
+        bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[k] for k in np.flatnonzero(cut_at(fc_) < fc_[:, 2] - 0.5)], context="FACES") if len(fc_) else None; bm.to_mesh(wo_.data); bm.free()
+    low_v = fell_ > 1.5; gm_ = ground.data; lt_ = np.empty(len(gm_.polygons), np.int64); gm_.polygons.foreach_get("loop_total", lt_); lv2 = np.empty(len(gm_.loops), np.int64); gm_.loops.foreach_get("vertex_index", lv2)
+    if low_v.any():
+        f4 = lv2.reshape(-1, int(lt_[0])); f5 = f4[low_v[f4].any(1)]; u_, inv_ = np.unique(f5, return_inverse=True)
+        hm_ = bpy.data.meshes.new("hill"); hm_.from_pydata(gv0_[u_].tolist(), [], inv_.reshape(f5.shape).tolist()); ho_ = bpy.data.objects.new("hill", hm_); scene.collection.objects.link(ho_); ghosts.append(ho_)
+        # bare rock all through, the zone's own
+        steep_ = low_v[f4].any(1)
+        gm_.materials.append(finished_material(dict(wall=CITY["rock"], top=CITY["rock"], wall_size=52.0, top_size=52.0, broken=True, dim=0.72)))
+        mi_ = np.empty(len(gm_.polygons), np.int32); gm_.polygons.foreach_get("material_index", mi_); mi_[steep_] = len(gm_.materials) - 1; gm_.polygons.foreach_set("material_index", mi_); gm_.update()
+    mark("cave dug"); print("cave: floor from", round(float(Q_[:, 2].min())), "to", round(float(Q_[:, 2].max())), "; land down by up to", round(float(fell_.max())), "yards;", len(in_), "rooms' pieces,", len(CAVE_FACE), "of its mouth,", went_, "things gone")
+
 # What was taken off goes on casting its shadow, unseen, so that nothing changes but the things removed: on the streets, the
 # land and the other houses, though not in the rooms, which a roof would leave dark. A second sun, for the rooms alone,
 # shines past it (Cycles' light linking). city.py draws the opened picture only where something was removed (the "gone"
@@ -1559,6 +1712,9 @@ if CITY.get("cut"):
         bpy.data.objects.remove(o, do_unlink=True)
     for o in [o for o in scene.objects if o.type == "LIGHT"]:
         bpy.data.objects.remove(o, do_unlink=True)
+    if CITY.get("only"):                       # (and what stands in the levels under it)
+        low_ = float((np.array(CITY_AT[0]) @ np.array([0, 0, CITY["over"], 1]))[2])
+        for o in [o for o in keep if o.get("city") == 1 and max((o.matrix_world @ Vector(b)).z for b in o.bound_box) < low_]: keep.remove(o); bpy.data.objects.remove(o, do_unlink=True)
     clip = float(CITY.get("clip", 14.0)); squeeze = float(CITY.get("squeeze", 0.25)); shallow = float(CITY.get("shallow", 12.0))
     tilt_ = math.radians(S["tilt"])
     to_cam = np.array([0.0, -math.sin(tilt_), math.cos(tilt_)])
@@ -1574,6 +1730,13 @@ if CITY.get("cut"):
         meta_ = json.load(open(os.path.splitext(f_)[0] + ".json", encoding="utf-8"))
         name_ = {t["fileDataID"]: t.get("mtlName") for t in meta_["textures"]}
         CUTOUT |= {name_.get(m.get("texture1")) for m in meta_["materials"] if m.get("blendMode", 0) == 1}
+    if CITY.get("lid"):                         # (a black sheet the game lays over a tunnel, so that nobody sees past it: by its picture)
+        import bmesh
+        for o in shells:
+            k_ = {i for i, m in enumerate(o.data.materials) if m and CITY["lid"] in m.name.lower()}
+            if not k_: continue
+            bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in k_], context="FACES"); bm.to_mesh(o.data); bm.free()
+        shells = [o for o in shells if len(o.data.polygons)]
     pieces = {}
     for o in shells:
         P_ = read(o); o.data.calc_loop_triangles()
@@ -1584,7 +1747,7 @@ if CITY.get("cut"):
            for _, t_, n_ in pieces.values()]
     hz, ha = np.concatenate([u[0] for u in ups]), np.concatenate([u[1] for u in ups])
     hist, edges = np.histogram(hz, bins=np.arange(hz.min() - 1, hz.max() + 2, 1.0), weights=ha)
-    level = float(CITY["level"]) if "level" in CITY else float(edges[hist.argmax()] + 0.5)
+    level = float(np.percentile(hz, 1)) if CITY.get("cave") else float(CITY["level"]) if "level" in CITY else float(edges[hist.argmax()] + 0.5)
     plane = level + clip
     print("city: main floor at", round(level, 1), "cut at", round(plane, 1), "; floors by area:",
           [(round(float(edges[k])), int(hist[k] / 2)) for k in np.argsort(-hist)[:8]])
@@ -1608,6 +1771,19 @@ if CITY.get("cut"):
         _, t_, n_ = pieces[o.name]
         steps.append(t_[n_[:, 2] > 0.7 * np.linalg.norm(n_, axis=1)].mean(1))
     steps = np.concatenate(steps) if steps else np.zeros((0, 3))
+    if CITY.get("cave"):
+        # (points all over the floor, not a face's middle: a big face beside small ones had no say)
+        fine = []
+        for _, t_, n_ in pieces.values():
+            for q in t_[n_[:, 2] > 0.7 * np.linalg.norm(n_, axis=1)]:
+                k = int(np.clip(np.ceil(np.linalg.norm(q - np.roll(q, 1, axis=0), axis=1).max() / 3.0), 1, 40)); ij = np.array([(i, j) for i in range(k + 1) for j in range(k + 1 - i)], float) / k
+                fine.append(q[0] + ij[:, :1] * (q[1] - q[0]) + ij[:, 1:] * (q[2] - q[0]))
+        steps = np.concatenate(fine); steps = steps[np.unique(np.round(steps / 1.5).astype(int), axis=0, return_index=True)[1]]
+        for o in list(keep):
+            if o.get("city") == 1:
+                m_ = np.array(o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8)); d_ = np.abs(steps - m_)
+                if not ((np.hypot(d_[:, 0], d_[:, 1]) < 5) & (d_[:, 2] < 14)).any(): keep.remove(o); bpy.data.objects.remove(o, do_unlink=True)
+        steps = steps[:0]                        # (nothing is let down to one floor here)
     if len(steps):
         ground_ = KDTree(len(steps))
         for k, q in enumerate(steps): ground_.insert((q[0], q[1], 0), k)
@@ -1634,7 +1810,8 @@ if CITY.get("cut"):
     # opened, it is put back where it was (CITY["back"]): it climbs in the picture as it does in the game, up to its mouth
     back_ = bool(CITY.get("back")) and bool(climbs_)
     def lifted(P):
-        """How far up it goes back: from nothing where it leaves the city (there it would lie over the halls) to all of it 150 yards on."""
+        """How far up it goes back: from nothing where it leaves the city (there it would lie over the halls) to all of it 150 yards on ("whole": all of it everywhere)."""
+        if CITY["back"] == "whole": return let_down(P)
         on_ = np.clip((steps[:, 0].max() - P[:, 0]) / 150.0, 0, 1); return let_down(P) * on_ * on_ * (3 - 2 * on_)
 
     # the baked light, by place: each corner takes its own (corners shared by faces lit apart, their mean); eased so the
@@ -1706,6 +1883,31 @@ if CITY.get("cut"):
     print("roof materials:", sum(1 for f in fam.values() if f[1] > 5 * f[0] and f[1] > 0.35 * f[2]), "of", len(fam))
     hits = tot = gone_n = 0
     ext = []
+    # A cave (CITY["cave"]) has no main floor: each of its rooms is cut that high over its own floor, wherever that is, as one
+    # room may lie over another. For the cut its walls are let down by the floor under them, and lifted again after
+    room_of, floor_of, lowered = {}, {}, {}
+    if CITY.get("cave"):
+        names_g = sorted({g_["groupName"].lower() for g_ in meta_["groups"] if g_.get("groupName")}, key=len, reverse=True)
+        for o in shells: room_of[o.name] = next((k for k in names_g if re.match(r"(.*_)?" + re.escape(k) + r"\d*(\.\d+)?$", o.data.name.lower())), o.data.name.lower())
+        for g_ in set(room_of.values()):
+            pts = []
+            for o in shells:
+                if room_of[o.name] != g_: continue
+                _, t_, n_ = pieces[o.name]
+                for q in t_[n_[:, 2] > 0.7 * np.linalg.norm(n_, axis=1)]:
+                    k = int(np.clip(np.ceil(np.linalg.norm(q - np.roll(q, 1, axis=0), axis=1).max() / 3.0), 1, 40)); ij = np.array([(i, j) for i in range(k + 1) for j in range(k + 1 - i)], float) / k
+                    pts.append(q[0] + ij[:, :1] * (q[1] - q[0]) + ij[:, 1:] * (q[2] - q[0]))
+            if not pts: continue
+            pts = np.concatenate(pts); pts = pts[np.unique(np.round(pts / 1.5).astype(int), axis=0, return_index=True)[1]]; kd_ = KDTree(len(pts))
+            for k, q in enumerate(pts): kd_.insert((q[0], q[1], 0), k)
+            kd_.balance(); floor_of[g_] = (kd_, pts)
+        tall_c = float(CITY["cave"])
+    def floor_under(P, g_):
+        """How high the floor of a room lies under each place, evened over the nearest of it."""
+        kd_, pts = floor_of[g_]; out_ = np.empty(len(P))
+        for k, q in enumerate(P):
+            near_ = [(pts[i_][2], 1 / (d_ + 1.5)) for _, i_, d_ in kd_.find_n((q[0], q[1], 0), 8)]; out_[k] = sum(a * w for a, w in near_) / sum(w for _, w in near_)
+        return out_
     for o in shells:
         P_, t_, n_ = pieces[o.name]; me_ = o.data
         for m in me_.materials:
@@ -1724,7 +1926,13 @@ if CITY.get("cut"):
         bm.normal_update()
         away = [f for f in bm.faces if (id_roof.get((o.name, f.material_index)) or 0) or (f.normal.dot(Vector(to_cam)) < 0.01 and f.calc_area() > 1e-6)]
         gone_n += len(away); bmesh.ops.delete(bm, geom=away, context="FACES")
-        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, plane), plane_no=(0, 0, 1), clear_outer=True)
+        in_room = room_of.get(o.name) in floor_of
+        if in_room and bm.verts:
+            for v, z in zip(bm.verts, floor_under([v.co for v in bm.verts], room_of[o.name])): v.co.z -= z
+            t2 = t_.copy().reshape(-1, 3); t2[:, 2] -= floor_under(t2, room_of[o.name]); t2 = t2.reshape(-1, 3, 3); lowered.setdefault(room_of[o.name], {})[o.name] = (t2, np.cross(t2[:, 1] - t2[:, 0], t2[:, 2] - t2[:, 0]))
+        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, tall_c if in_room else plane), plane_no=(0, 0, 1), clear_outer=True)
+        if in_room and bm.verts:
+            for v, z in zip(bm.verts, floor_under([v.co for v in bm.verts], room_of[o.name])): v.co.z += z
         bm.to_mesh(me_); bm.free()
         co = np.empty(len(me_.vertices) * 3); me_.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
         if not len(co): continue
@@ -1734,7 +1942,24 @@ if CITY.get("cut"):
     # yards wide, away from its room. The far walls are cut at the plane; the near ones, turned away and gone, come back
     # as a low kerb with its outer face, so a room is closed all round and still open to the eye.
     wide, kerb = float(CITY.get("wall", 1.6)), level + float(CITY.get("kerb", 3.0))
-    wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide)
+    if not CITY.get("cave"): wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide)
+    pit_ob = None
+    if CITY.get("pit") and lowered:
+        # the rock it lies in, with a kerb round its rooms (cavepit.py)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cavepit
+        rooms_ = []
+        for g_, tris_g in lowered.items():
+            for k_, (t2, n2) in tris_g.items():
+                ok_ = roofless[k_] & (n2[:, 2] > -.5 * np.linalg.norm(n2, axis=1)); rooms_.append((pieces[k_][1][ok_], t2[ok_][:, :, 2]))
+        def land_(x, y):
+            i_, j_ = np.clip(x / c, 0, N - 1.001), np.clip(-y / c, 0, N - 1.001); a_, b_ = j_.astype(int), i_.astype(int); fv_, fu_ = j_ - a_, i_ - b_; Zq = np.nan_to_num(Z)
+            a2, b2 = np.minimum(a_ + 1, N - 1), np.minimum(b_ + 1, N - 1); return (Zq[a_, b_] * (1 - fu_) + Zq[a_, b2] * fu_) * (1 - fv_) + (Zq[a2, b_] * (1 - fu_) + Zq[a2, b2] * fu_) * fv_
+        F_ = cavepit.field(rooms_, land_, tall_c, int(CITY.get("uid") or 1), tilt_, CITY["pit"]); pit_ob, co = cavepit.build(bpy, scene, F_, CITY["pit"]["picture"], CITY["pit"]["hue"], CITY["pit"]); ext.append(co)
+        mark("pit built"); print("pit:", F_["rock"].shape, "cells of", round(F_["cs"], 2), "yards;", len(co), "corners"); lowered = {}
+    for g_, tris_g in lowered.items():
+        was_ = set(scene.objects); wall_strips(tris_g, roofless, tall_c, float(CITY.get("kerb", 3.0)), to_cam, wide, CITY.get("cap", (0.42, 0.36, 0.30)), 0.12, inside=lambda q, kd_=floor_of[g_][0]: kd_.find((q[0], q[1], 0))[2] < 1.6)
+        for o in [o for o in scene.objects if o not in was_]:
+            co = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3); co[:, 2] += floor_under(co, g_); o.data.vertices.foreach_set("co", co.reshape(-1)); o.data.update()
     if back_:
         was_ = set(scene.objects); wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if k in climbs_}, roofless, plane, kerb, to_cam, wide)
         for o in [o for o in scene.objects if o not in was_]:
@@ -1876,7 +2101,7 @@ if CITY.get("cut"):
         lo = bpy.data.objects.new("lamp", ld); z_ = float(drawn(p_[2])); lo.location = (p_[0], p_[1] + float(slid(z_)), z_ + (float(lifted(np.array([p_]))[0]) if back_ and fall_ else 0)); scene.collection.objects.link(lo); lit_n += 1
     print("lamps:", lit_n)
     # the view drawn in to the city itself (its corners as the tilted camera sees them), so its pixels all go on it
-    allp = np.concatenate(ext); edge_ = 24.0
+    allp = np.concatenate(ext); edge_ = 4.0 if pit_ob else 24.0
     seen_n = allp[:, 1] + allp[:, 2] * math.tan(tilt_)
     vx, vy = (allp[:, 0].min() - edge_) / TILE, -(seen_n.max() + edge_) / TILE
     vw, vh = (allp[:, 0].max() + edge_) / TILE - vx, -(seen_n.min() - edge_) / TILE - vy
@@ -1953,6 +2178,21 @@ def one_material(me, m, done={}):
     me.materials.clear(); me.materials.append(m)
     me.polygons.foreach_set("material_index", np.zeros(len(me.polygons), np.int32)); me.update()
 
+# The parts pass (a cave in its pit): red its rooms, green the rock, by how near the hole's edge it is (none at the rooms, 0.8 at the edge).
+if CITY.get("cut") and CITY.get("pit") and pit_ob:
+    def told(rgb=None):
+        m_ = bpy.data.materials.new("told"); m_.use_nodes = True; tt = m_.node_tree; tt.nodes.clear(); e_ = tt.nodes.new("ShaderNodeEmission"); o_ = tt.nodes.new("ShaderNodeOutputMaterial"); tt.links.new(e_.outputs[0], o_.inputs["Surface"])
+        if rgb: e_.inputs["Color"].default_value = (*rgb, 1); return m_
+        a_ = tt.nodes.new("ShaderNodeAttribute"); a_.attribute_name = "pit"; s_ = tt.nodes.new("ShaderNodeSeparateColor"); tt.links.new(a_.outputs["Color"], s_.inputs[0]); c_ = tt.nodes.new("ShaderNodeCombineColor")
+        k_ = tt.nodes.new("ShaderNodeMath"); k_.operation = "MULTIPLY"; k_.inputs[1].default_value = 1.6; tt.links.new(s_.outputs[1], k_.inputs[0]); tt.links.new(k_.outputs[0], c_.inputs[1]); c_.inputs[2].default_value = 1.0; tt.links.new(c_.outputs[0], e_.inputs["Color"]); return m_
+    red_, rock_ = told((1, 0, 0)), told()
+    for ob in scene.objects:
+        if ob.type == "MESH": one_material(ob.data, rock_ if ob is pit_ob else red_)
+        elif ob.type == "LIGHT": ob.hide_render = True
+    scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
+    cy_.samples = 8; cy_.use_denoising = False; scene.view_settings.view_transform = "Raw"; scene.view_settings.look = "None"; scene.view_settings.use_curve_mapping = False; r.dither_intensity = 0
+    r.filepath = f"{folder}/" + S.get("name", "render") + "_parts.png"; bpy.ops.render.render(write_still=True); print("wrote", r.filepath); mark("pass")
+
 # The where pass (S["where"]): the same view again, each pixel's world spot as colour (red east, green north, blue
 # height, across the block), for finish.py's mist and cloud shadows. One sample, every surface the
 # same flat emission, nothing else changed.
@@ -2018,13 +2258,14 @@ if ghosts:
         m_ = bpy.data.materials.new("flat2"); m_.use_nodes = True; tt = m_.node_tree; tt.nodes.clear()
         e_ = tt.nodes.new("ShaderNodeEmission"); e_.inputs["Color"].default_value = (*rgb, 1)
         o_ = tt.nodes.new("ShaderNodeOutputMaterial"); tt.links.new(e_.outputs["Emission"], o_.inputs["Surface"]); return m_
-    b2, w2, tr2 = flat2((0, 0, 0)), flat2((1, 1, 1)), flat2((0, 0, 1)); own = {}; gset = set(ghosts)
+    b2, w2, tr2, gr2 = flat2((0, 0, 0)), flat2((1, 1, 1)), flat2((0, 0, 1)), flat2((0, 1, 0));       # (green: a cave's own mouth, which stays)
+    own = {}; gset = set(ghosts)
     for o in ghosts:                                                    # (their meshes may be other things' too)
         k_ = o.data.name
         if k_ not in own: own[k_] = o.data.copy()
         o.data = own[k_]; o.visible_camera = True
     for ob in scene.objects:
-        if ob.type == "MESH": one_material(ob.data, (tr2 if ob.get("tree") else w2) if ob in gset else b2)   # (blue: a tree cleared for the view)
+        if ob.type == "MESH": one_material(ob.data, gr2 if ob in CAVE_FACE else (tr2 if ob.get("tree") else w2) if ob in gset else b2)   # (blue: a tree cleared for the view)
     for ob in [o for o in scene.objects if o.type == "LIGHT"]: ob.hide_render = True
     dark2 = bpy.data.worlds.new("dark2"); dark2.use_nodes = True
     dark2.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
