@@ -91,13 +91,13 @@ def model_json(c):
     return next((export / "world" / "wmo").rglob(Path(c["model"]).with_suffix(".json").name))
 
 
-def lifted(a, on, aim):
+def lifted(a, on, aim, least=0.6):
     """A picture (0 to 255) brought up where it is too dim to make out: so that the middle of what `on` marks is `aim` bright, by a curve
     that leaves its lights be, and by no more than makes it look lit. One bright enough is as it was."""
     if not on.any(): return a
     mid = float(np.median(a[on].mean(1))) / 255
     if mid >= aim / 255 or mid <= 0: return a
-    v = np.maximum(a.max(-1, keepdims=True) / 255, 1e-3); return a * v ** (max(0.6, np.log(aim / 255) / np.log(mid)) - 1)
+    v = np.maximum(a.max(-1, keepdims=True) / 255, 1e-3); return a * v ** (max(least, np.log(aim / 255) / np.log(mid)) - 1)
 
 
 def glowing(im, px, tint):
@@ -319,7 +319,7 @@ def render(c):
                 e = work / name_; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
                 ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
                 if c.get("cave"):               # (a few have no lamps at all, and floors near black)
-                    a_ = np.asarray(ci).astype(np.float32); a_ = np.dstack([lifted(a_[..., :3], a_[..., 3] > 200, 64), a_[..., 3]]); ci = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
+                    a_ = np.asarray(ci).astype(np.float32); a_ = np.dstack([lifted(a_[..., :3], a_[..., 3] > 200, 64, 0.42), a_[..., 3]]); ci = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
                 on = Image.new("RGBA", ci.size, (44, 40, 37, 255)); on.alpha_composite(ci)
                 halo = c.get("halo") or next(q for q in CITIES + CAVES if q["name"] == name_).get("halo")
                 if halo: on = glowing(on, px, halo)

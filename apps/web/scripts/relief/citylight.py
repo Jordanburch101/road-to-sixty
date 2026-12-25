@@ -33,10 +33,11 @@ def baked(file_id):
             n = s // 12
             P.append(np.frombuffer(data, np.float32, n * 3, a).reshape(-1, 3))
             C.append(np.frombuffer(data, np.uint8, n * 4, sub["MOCV"][0]).reshape(-1, 4)[:, [2, 1, 0]] / 255.0)
-    return np.concatenate(P), np.concatenate(C).astype(np.float32)
+    return (np.concatenate(P), np.concatenate(C).astype(np.float32)) if P else (None, None)
 
 
 if __name__ == "__main__":
     P, C = baked(json.load(open(ARGS[1], encoding="utf-8"))["fileDataID"])
+    if P is None: print("citylight: none baked into it"); sys.exit()       # (the Caverns of Time's way down: its lamps alone)
     np.savez(f"{ARGS[0]}/baked.npz", at=P, colour=C)
     print("citylight:", len(P), "vertices")

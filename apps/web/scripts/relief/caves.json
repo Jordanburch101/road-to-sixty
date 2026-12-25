@@ -4690,23 +4690,6 @@
 "hug": 20
 },
 {
-"id": "cave-426735",
-"name": "",
-"continent": 1,
-"model": "cavernsoftimeentrance_set0.obj",
-"uid": 426735,
-"rect": [
-40.23,
-47.04,
-1.07,
-0.755
-],
-"height": 73,
-"low": -28,
-"north": 0.125,
-"hug": 20
-},
-{
 "id": "cave-68121825",
 "name": "Deadwood Den",
 "continent": 1,
