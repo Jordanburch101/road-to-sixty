@@ -285,8 +285,9 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     if (top.width !== w || top.height !== h) Object.assign(top, { width: w, height: h });
     else if (some) pen.clearRect(0, 0, w, h);
     const at = pointer && [x0 + ((pointer[0] + MARGIN) * dpr) / scale, y0 + ((pointer[1] + MARGIN) * dpr) / scale];
-    // (of several there, a small one: a den's place may lie within a long tunnel's)
-    const under = (p: number[] | null) => p && cities.filter((c) => p[0] >= c.x && p[0] <= c.x + c.w && p[1] >= c.y && p[1] <= c.y + c.h).sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    // (of several there, the one it is nearest the middle of, for its size: caves lie side by side, and their boxes overlap)
+    const off = (c: City, p: number[]) => Math.max(Math.abs((p[0] - c.x) / c.w - 0.5), Math.abs((p[1] - c.y) / c.h - 0.5));
+    const under = (p: number[] | null) => p && cities.reduce<City | null>((best, c) => (off(c, p) <= 0.5 && (!best || off(c, p) < off(best, p)) ? c : best), null);
     const over = under(at ?? tapped), entered = under(within);
     const dark = sky[3];
     let lit = false;
