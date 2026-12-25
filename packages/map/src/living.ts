@@ -79,7 +79,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
   const pace = createPace(), reveals = createReveals();
-  let style: Style = "crumble", opening = false, openedAt = 0;
+  let style: Style = "torch", opening = false, openedAt = 0;
   let risen = 0;                            // how far the Maelstrom has opened
   let shown = "";                           // which of the switches it was last drawn with
   let judged = Infinity;                    // from when: a page still loading stutters on any computer
