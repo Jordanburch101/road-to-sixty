@@ -1639,6 +1639,9 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
                 if 0 <= i < N and 0 <= j < N and q.z + to_cam[2] * far_ < hill_z[j, i] + (1.0 if far_ == 0 else 0.0): gone_f.append(f); break
         if gone_f: bmesh.ops.delete(bm, geom=gone_f, context="FACES"); bm.to_mesh(me_); o.data = me_
         bm.free()
+    if CITY.get("unroof"):                                      # (a way in that stands over the middle of the cave goes with the hill, as a roof does: the barrow dens' great roots)
+        for o in CAVE_FACE: ghosts.append(o); o["city"] = 3
+        CAVE_FACE.clear()
     went_ = 0
     for o in [o for o in scene.objects if o.type in ("MESH", "LIGHT") and o is not ground and o not in inside_c and o not in face_ and o.name not in ("water", "holebed")]:
         at_ = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]).mean(0) if o.type == "MESH" else np.array(o.location)      # (a light just made has no matrix yet: read from it, each lay at the corner, and shone through the rock)
