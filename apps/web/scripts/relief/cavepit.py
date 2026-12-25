@@ -38,6 +38,7 @@ def nearest(mask):
             for j in (-step, 0, step):
                 if not i and not j: continue
                 a0, a1, b0, b1 = max(0, -i), min(h, h - i), max(0, -j), min(w, w - j)
+                if a0 >= a1 or b0 >= b1: continue
                 r2, c2 = r[a0 + i:a1 + i, b0 + j:b1 + j], c[a0 + i:a1 + i, b0 + j:b1 + j]
                 d = (r2.astype(np.int64) - v[a0:a1, b0:b1]) ** 2 + (c2.astype(np.int64) - u[a0:a1, b0:b1]) ** 2; s = (r2 >= 0) & (d < best[a0:a1, b0:b1])
                 r[a0:a1, b0:b1] = np.where(s, r2, r[a0:a1, b0:b1]); c[a0:a1, b0:b1] = np.where(s, c2, c[a0:a1, b0:b1]); best[a0:a1, b0:b1] = np.where(s, d, best[a0:a1, b0:b1])
@@ -72,8 +73,8 @@ def spread(tris, over, cs):
 
 def field(rooms, land, tall, seed, tilt, opts):
     """rooms: [(triangles in the world, their corners' heights over the floor)]; land(x, y): the land's height. The rock as a grid."""
-    P = np.concatenate([spread(t, h, .7) for t, h in rooms if len(t)]); P = P[(P[:, 3] < tall - .4) & (P[:, 3] > -3)]
-    big = max(np.ptp(P[:, 0]), np.ptp(P[:, 1])); size = float(np.clip(big / 70, .62, 1.0)); back, side, front = (v * size for v in opts.get("wide", (10.0, 11.0, 9.0))); up_b, up_s, up_f = (v * size for v in opts.get("up", (17.0, 11.0, 6.0)))
+    P = np.concatenate([spread(t, h, .7) for t, h in rooms if len(t)]); P = P[(P[:, 3] < tall - .4) & (P[:, 3] > -60)]
+    big = max(np.ptp(P[:, 0]), np.ptp(P[:, 1])); size = float(np.clip(big / 70, .62, 1.0)); grown = size * (1 + .55 * float(np.clip((big - 130) / 300, 0, 1))); back, side, front = (v * grown for v in opts.get("wide", (10.0, 11.0, 9.0))); up_b, up_s, up_f = (v * grown for v in opts.get("up", (17.0, 11.0, 6.0)))
     margin = max(back, side, front) * 1.6 + 6; cs = float(np.clip((big + 2 * margin) / 900, .3, .8)); ox, oy = P[:, 0].min() - margin, P[:, 1].min() - margin
     shape = (int((np.ptp(P[:, 1]) + 2 * margin) / cs) + 1, int((np.ptp(P[:, 0]) + 2 * margin) / cs) + 1); rng = np.random.default_rng(seed)
     j, i = ((P[:, 1] - oy) / cs).astype(int), ((P[:, 0] - ox) / cs).astype(int); over = np.full(shape, np.inf, np.float32); np.minimum.at(over, (j, i), P[:, 3].astype(np.float32))
@@ -110,7 +111,7 @@ def field(rooms, land, tall, seed, tilt, opts):
     cap = np.where(low, lie - .5, np.where(np.isfinite(roof), np.maximum(roof - .5, lie - .5), np.inf)).astype(np.float32); rise = cs / math.tan(tilt)
     line = np.where(low, lie + .9, np.inf).astype(np.float32)
     for k in range(shape[0] - 2, -1, -1): line[k] = np.minimum(line[k], line[k + 1] + rise * .92)
-    rock = np.minimum(rock, line); inside = (dl == 0) | (dh == 0); rock = np.where(inside, np.minimum(rock, cap), rock); rock = np.where(inside, np.minimum(rock, least - .45), rock); rock = np.where(low, np.minimum(lie - .6, least - .45), rock)
+    rock = np.minimum(rock, line); inside = (dl == 0) | (dh == 0); rock = np.where(inside, np.minimum(rock, cap), rock); r1, c1 = nearest(np.isfinite(roof)); rock = np.where(inside, np.minimum(rock, roof[r1, c1] - .4), rock); rock = np.where(low, np.minimum(lie - .6, least - .45), rock)
     return dict(rock=rock.astype(np.float32), t=t.astype(np.float32), d=d.astype(np.float32), inside=inside, cs=cs, ox=ox, oy=oy, size=size, behind=behind, first=(lie + first).astype(np.float32))
 
 
@@ -125,7 +126,7 @@ def build(bpy, scene, F, picture, hue, opts):
     me.polygons.foreach_set("use_smooth", np.ones(len(face), bool))
     # (told to the shader as numbers, so its lines are smooth between the grid's corners)
     at = me.color_attributes.new("pit", "FLOAT_COLOR", "POINT"); dd = np.where(F["inside"], -1.0, d); at.data.foreach_set("color", np.stack([dd / 20 + .5, np.clip(t, 0, 2) / 2, F["behind"], np.ones_like(t)], -1).reshape(-1, 4)[used].astype(np.float32).reshape(-1))
-    m = bpy.data.materials.new("pitrock"); m.use_nodes = True; T = m.node_tree; N, L = T.nodes.new, T.links.new; b = T.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .82
+    m = bpy.data.materials.new("pitrock"); m.use_nodes = True; T = m.node_tree; N, L = T.nodes.new, T.links.new; b = T.nodes["Principled BSDF"]; b.inputs["Roughness"].default_value = .95; b.inputs["Specular IOR Level"].default_value = .12
     def number(op, a, c, clamp=False):
         n = N("ShaderNodeMath"); n.operation = op; n.use_clamp = clamp
         for k, q in enumerate((a, c)):
@@ -160,5 +161,5 @@ def build(bpy, scene, F, picture, hue, opts):
     from mathutils import Vector
     lo.rotation_euler = Vector((math.sin(az) * math.cos(al), math.cos(az) * math.cos(al), math.sin(al))).to_track_quat("Z", "Y").to_euler(); scene.collection.objects.link(lo)
     only = bpy.data.collections.new("pitonly"); only.objects.link(ob); lo.light_linking.receiver_collection = only
-    b.inputs["Emission Color"].default_value = (0, 0, 0, 1); L(cap.outputs[2], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = float(opts.get("fill", .16))      # (the sky's light in its shadows)
+    b.inputs["Emission Color"].default_value = (0, 0, 0, 1); L(cap.outputs[2], b.inputs["Emission Color"]); b.inputs["Emission Strength"].default_value = float(opts.get("fill", .27))      # (the sky's light in its shadows)
     return ob, co[used]
