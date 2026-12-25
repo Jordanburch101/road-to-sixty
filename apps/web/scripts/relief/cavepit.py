@@ -92,7 +92,8 @@ def field(rooms, land, tall, seed, tilt, opts):
     own, crack = chunks(rng, shape, cs, 8.5 * max(size, .7)); own2, crack2 = chunks(rng, shape, cs, 3.6 * max(size, .7)); soft = fbm(rng, shape, cs, ((34, .5), (13, .3), (5, .2)))
     t = d / (wide * (.5 + .55 * soft + .4 * blur(own, .5 / cs) + .1 * blur(own2, .4 / cs)))                     # 0 at the rooms, 1 at the hole's edge
     # the land itself may be lower than all that, as it is by the way in: there is less to dig, and at the floor nothing
-    ground = land(ox + (u + .5) * cs, oy + (v + .5) * cs).astype(np.float32); deep = ground - lie; t = np.maximum(t, np.where(high, 0, 1.6 * (1 - step(deep, 1.5, 7.0)))); t = blur(t.astype(np.float32), .45 / cs)
+    ground = land(ox + (u + .5) * cs, oy + (v + .5) * cs).astype(np.float32); deep = ground - lie; gentle = blur(np.clip(deep, 0, 40), 5.0 * max(size, .75) / cs); tall_ = tall_ * step(gentle, 3, 30) ** .8       # (and its walls come down with it, all the way there: they stood up like horns)
+    t = np.maximum(t, np.where(high, 0, 1.6 * (1 - step(deep, 1.5, 7.0)))); t = blur(t.astype(np.float32), .45 / cs)
     # a scrap of land left standing between rooms: rock too, unless it is wide enough to be a hill of its own
     out_, seen = t >= 1, np.zeros(shape, bool); r0, c0 = nearest(~out_); far = np.hypot(r0 - v, c0 - u) * cs * out_; peak = far > 17; seen[0] = seen[-1] = seen[:, 0] = seen[:, -1] = True; peak |= seen
     reach = peak & out_
@@ -101,8 +102,11 @@ def field(rooms, land, tall, seed, tilt, opts):
         if (g_ == reach).all(): break
         reach = g_
     t = np.where(out_ & ~reach, .72, t)
+    # no horns: where the hole runs out to a point, as by the way in where the land comes down, it ends rounder
+    r0, c0 = nearest(t >= 1); core = np.hypot(r0 - v, c0 - u) * cs > 2.2 * max(size, .75); core |= inside_ if (inside_ := (dl == 0) | (dh == 0)).any() else core; r0, c0 = nearest(core); t = np.where((t < 1) & (np.hypot(r0 - v, c0 - u) * cs > 2.4 * max(size, .75)), 1.2, t); t = blur(t.astype(np.float32), .4 / cs)
     first = 1.0 + (tall - 1.8) * behind; q = np.clip(t, 0, 1.15) + .16 * (own - .5) * step(t, .05, .3) * (1 - step(t, .9, 1.05)); ledge = q * 3; ledge = (np.floor(ledge) + step(ledge - np.floor(ledge), .45, 1)) / 3
-    rock = lie + first + tall_ * (.4 * q + .6 * ledge) + (.9 * (own2 - .5) + 1.6 * (soft - .5)) * step(d, .8, 3) - 1.3 * (1 - step(crack, 0, 1.0)) * step(d, 1.2, 3) - .25 * (1 - step(crack2, 0, .5)) * step(d, 1.2, 3)
+    even = 1 - .62 * step(t, .72, .95)              # (cracks and blocks end before the edge, or it is all thorns)
+    rock = lie + first + tall_ * (.4 * q + .6 * ledge) + (.9 * (own2 - .5) * even + 1.6 * (soft - .5)) * step(d, .8, 3) - (1.3 * (1 - step(crack, 0, 1.0)) + .25 * (1 - step(crack2, 0, .5))) * even * step(d, 1.2, 3)
     rock = np.minimum(rock, np.maximum(ground, lie + 1.0))
     # it may stand before no room: seen leaning, what is higher hides what lies behind it
     least = roof.copy()                      # (the lowest of the floor round about: it is not even)
