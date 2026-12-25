@@ -35,7 +35,11 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   Maelstrom and mist, loaded as they are, and the cities that open under
   the pointer. The mines and caves open the same way (`caves.json`, made by
   `scripts/relief/cavepack.py`), fetched one by one as the pointer or a road comes to
-  them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day. `night.ts` is the light over all of it: the sky by the hour,
+  them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day.
+  Each opens by a light that goes in at its gate and runs through its rooms
+  (`reveal.ts`, Jordan's choice of three; `ways.json` has the gates and the cities' rooms), and
+  while it does nothing else is drawn over a map at rest: the roads are worked on for seconds after
+  each move, and held it up. Time it in real Chrome: the headless shell draws the roads many times slower. `night.ts` is the light over all of it: the sky by the hour,
   the moon on the slopes, and the game's own lamps (each in its own colours, from the game), fires and
   chimney smoke. The light has no jump at any hour (tested), and `easing.ts`
   brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that
