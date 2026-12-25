@@ -37,6 +37,8 @@ local OPENS, SHUTS = 1.5, 0.45  -- seconds, and the share of them in which it cl
 local WIDTH = 0.05              -- of the view's width: from further off one stays shut under the pointer
 local LEAST = 24                -- screen pixels: and one the character is in, when it is narrower
 local WAITS = 1.5               -- seconds its pictures are waited for
+local HOLDS = 2                 -- seconds one is still taken to be in a cave after the game has said otherwise
+local BESIDE = 2                -- cells beside a floor that count as on it
 local WITHIN = 0.85             -- how much of a cave's light is left by night
 local UNSEEN = 0.004            -- so faint a picture is loaded, but not seen
 local TILE, CELLS = 512, 128
@@ -122,12 +124,12 @@ function Places:FloorsOf(place)
 end
 
 -- The height of a place's floor at a cell or next to it, and how far off
--- that is (0 to 2): of floors over one another the one nearest to a height.
+-- that is: of floors over one another the one nearest to a height.
 local function FloorAt(place, col, row, height)
     local f, known = place.floors, Places:FloorsOf(place)
     local best, off, far
-    for v = -1, 1 do
-        for u = -1, 1 do
+    for v = -BESIDE, BESIDE do
+        for u = -BESIDE, BESIDE do
             local c, r = col + u - f[1], row + v - f[2]
             local here = c >= 0 and c < f[3] and r >= 0 and known[r * f[3] + c]
             for _, z in ipairs(here or {}) do
@@ -158,7 +160,10 @@ end
 -- and x, y: where they are in the world. The game doesn't say how high one
 -- is, but whether one is indoors, which over a cave one is not.
 function Places:Within(uiMap, continent, x, y)
-    if towns[uiMap] then return towns[uiMap] end
+    if towns[uiMap] then
+        self.inside, self.height = towns[uiMap], nil
+        return towns[uiMap]
+    end
     local map = ns.Relief.maps[continent]
     if not map then return end
     local indoors = IsIndoors()
@@ -178,7 +183,14 @@ function Places:Within(uiMap, continent, x, y)
             if line and px >= p.x and line:sub(floor((px - p.x) / p.w * #line) + 1):sub(1, 1) == "#" then best = p end
         end
     end
+    local now, was = GetTime(), self.inside
+    -- (some corners of a cave count as outdoors: one is still in it for a moment, or it would shut and open again)
+    if not best and was and was.floors and self.height and now - self.seen < HOLDS then
+        local f = was.floors
+        if col > f[1] and col < f[1] + f[3] and row > f[2] and row < f[2] + f[4] then return was, self.height end
+    end
     self.inside, self.height = best, height
+    if best then self.seen = now end
     return best, height
 end
 
@@ -368,10 +380,10 @@ function Open:Step(elapsed, wanted, perPixel, view)
     local share = at - n
     local first, second = max(n, 1) - 1, min(n, data.steps - 1)
     local a, b = n == 0 and UNSEEN or 1, self.come == 1 and 0 or max(share, UNSEEN)
-    for k, frame in ipairs({ self.art, self.over }) do
-        Lay(self.masks[k][1], frame, p, first)
-        Lay(self.masks[k][2], frame, p, second)
-    end
+    Lay(self.masks[1][1], self.art, p, first)
+    Lay(self.masks[1][2], self.art, p, second)
+    Lay(self.masks[2][1], self.over, p, first)
+    Lay(self.masks[2][2], self.over, p, second)
     local r, g, bl, lamps, dark = Places.r or 1, Places.g or 1, Places.b or 1, Places.lamps or 0, (Places.dark or 0) * WITHIN
     if p.art then
         self:Tiles(b > 0, perPixel, view)
@@ -382,8 +394,8 @@ function Open:Step(elapsed, wanted, perPixel, view)
         self.lamps[1]:Fade(n == 0 and 0 or lamps * (1 - (b > 0 and share or 0)))
         self.lamps[2]:Fade(lamps * share)
     else
-        for i, alpha in ipairs({ a, b }) do
-            local tex = self.whole[i]
+        for i = 1, 2 do
+            local tex, alpha = self.whole[i], i == 1 and a or b
             if tex.r ~= r or tex.g ~= g or tex.b ~= bl then
                 tex.r, tex.g, tex.b = r, g, bl
                 tex:SetVertexColor(r, g, bl)
@@ -392,7 +404,8 @@ function Open:Step(elapsed, wanted, perPixel, view)
             Show(self.rooms[i], alpha * dark)
         end
     end
-    for i, picture in ipairs({ first, second }) do
+    for i = 1, 2 do
+        local picture = i == 1 and first or second
         local glow, strong = self.glow[i], self.come == 1 and 0 or i == 1 and (n == 0 and 0 or 1 - share) or share
         if glow.n ~= picture and strong > 0 then
             glow.n = picture
@@ -421,6 +434,15 @@ function Places:Light(r, g, b, lamps, dark)
     self.r, self.g, self.b, self.lamps, self.dark = r, g, b, lamps, dark
 end
 
+local function Turn(open, wanted, elapsed, perPixel, view)
+    -- One at a time: the one shown closes before another opens.
+    if not open.place and wanted then
+        open.asked = nil
+        open:Take(wanted)
+    end
+    if open.place then open:Step(elapsed, open.place == wanted, perPixel, view) end
+end
+
 -- Every frame: over is the place pointed at, inside the one the character is in, or nil.
 function Places:Step(elapsed, over, inside, viewWidth, perPixel, view)
     if not self.data then return end
@@ -431,15 +453,8 @@ function Places:Step(elapsed, over, inside, viewWidth, perPixel, view)
     if inside and self.pointed.place == inside or over and self.under.place == over then
         self.under, self.pointed = self.pointed, self.under
     end
-    for _, one in ipairs({ { self.under, inside }, { self.pointed, over } }) do
-        local open, wanted = one[1], one[2]
-        -- One at a time: the one shown closes before another opens.
-        if not open.place and wanted then
-            open.asked = nil
-            open:Take(wanted)
-        end
-        if open.place then open:Step(elapsed, open.place == wanted, perPixel, view) end
-    end
+    Turn(self.under, inside, elapsed, perPixel, view)
+    Turn(self.pointed, over, elapsed, perPixel, view)
 end
 
 function Places:Find(id)

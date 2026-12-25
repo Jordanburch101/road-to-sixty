@@ -106,8 +106,10 @@ local function Character()
     local mapID = C_Map.GetBestMapForUnit("player")
     local spot = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
     if not spot then return end
-    local c, at = C_Map.GetWorldPosFromMapPos(mapID, spot)
-    if not (c and at) then return end
+    local c, at
+    if mapID ~= AZEROTH then c, at = C_Map.GetWorldPosFromMapPos(mapID, spot) end
+    -- (out at sea the game may have the whole world's map only)
+    if not (c and at) then return ns.Markers:Spot(mapID, spot.x, spot.y) end
     local place, height = ns.Places:Within(mapID, c, at.x, at.y)
     local x, y = ns.Relief:ToPicture(c, at.x, at.y, height)
     return x, y, place

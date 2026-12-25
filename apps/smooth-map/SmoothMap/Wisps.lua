@@ -42,6 +42,12 @@ function Wisps:Show(ship, on)
     for i = ROUND + 1, ROUND + TRAIL do ship.wisps[i]:SetShown(on) end
 end
 
+function Wisps:Clear(ship)
+    if not ship.wisps.now then return end
+    for _, tex in ipairs(ship.wisps) do tex:SetAlpha(0) end
+    ship.wisps.now = nil
+end
+
 local function Lay(tex, shape, x, y, wide, turn, strong, r, g, b)
     if tex.shape ~= shape then
         tex.shape = shape

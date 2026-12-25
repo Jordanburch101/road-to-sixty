@@ -486,6 +486,8 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
             r.ship:Hide()
             if r.ship.wisps then ns.Wisps:Show(r.ship, false) end
         end
+        -- (from so far off its mist can't be made out)
+        if r.ship.wisps and r.size / perPixel <= 36 then ns.Wisps:Clear(r.ship) end
     end
     for _, p in ipairs(places) do
         local seen = show and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
@@ -544,7 +546,7 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
         end
         Show(ship, route, far, turn, now)
         Lights(ship, route, turn)
-        if ship.wisps then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b) end
+        if ship.wisps and room / view.perPixel > 36 then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b) end
         if ship.r ~= r or ship.g ~= g or ship.b ~= b then
             ship.r, ship.g, ship.b = r, g, b
             ship.art:SetVertexColor(r, g, b)

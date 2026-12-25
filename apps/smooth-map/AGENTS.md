@@ -47,7 +47,8 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   indoors (`IsIndoors`). So one is in a cave when a floor of it lies under
   the land there and the game says indoors; `air` in the table marks those it
   takes for outdoors all through (from the models' own flags and
-  `WMOAreaTable`). A cave's mouth counts as outdoors, so it shuts there.
+  `WMOAreaTable`). A cave's mouth counts as outdoors, so it
+  shuts there, after a moment (`HOLDS`), for corners that count so too.
   Cities go by the game's own map. `/sm where` (developers) says all of it.
 - In a cave the character stands on its floor, not on the land over it: always
   take their place from `Character()` in Map.lua. While they are in it, the

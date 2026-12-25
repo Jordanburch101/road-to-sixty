@@ -18,7 +18,8 @@ local _, ns = ...
 --     each { id, kind, seconds, text }; rounds = those that end where they
 --     began { ..., coat, large, walks }. The text has a path's points evenly
 --     apart: x and y on the ground plan, the height and the ground's, in half
---     yards, each less the one before, and how much of it can be seen there
+--     yards, each less the one before; sees has how much of it can be seen,
+--     at more places, evenly apart too
 
 local Flyers = {}
 ns.Flyers = Flyers
@@ -61,6 +62,8 @@ local function Read(p)
     if p.n then return p end
     local text, at, row, n = p[1], 1, { 0, 0, 0, 0 }, 0
     p.x, p.y, p.up, p.ground, p.clear = {}, {}, {}, {}, {}
+    local m = #p.sees
+    for i = 1, m do p.clear[i] = DIGIT[p.sees:byte(i)] / 90 end
     local lists = { p.x, p.y, p.up, p.ground }
     while at <= #text do
         n = n + 1
@@ -71,9 +74,8 @@ local function Read(p)
             row[k], at = row[k] + v - floor(93 ^ long / 2), at + long
             lists[k][n] = row[k] / 2
         end
-        p.clear[n], at = DIGIT[text:byte(at)] / 90, at + 1
     end
-    p.n = n
+    p.n, p.m = n, m
     p.coat = p.coat or p.kind
     p.long = p.seconds * SPEED
     if p.round then
@@ -83,10 +85,10 @@ local function Read(p)
     -- Where it comes out into the open and goes in at its end: Stormwind's arches, Ironforge's gate.
     p.mouths = {}
     if not p.round then
-        for _, way in ipairs({ { 1, 1 }, { n, -1 } }) do
+        for _, way in ipairs({ { 1, 1 }, { m, -1 } }) do
             local i = way[1]
             while p.clear[i] == 0 do i = i + way[2] end
-            if i ~= way[1] and p.clear[i] then p.mouths[#p.mouths + 1] = (i - 1 - way[2] / 2) / (n - 1) * p.long end
+            if i ~= way[1] and p.clear[i] then p.mouths[#p.mouths + 1] = (i - 1 - way[2] / 2) / (m - 1) * p.long end
         end
     end
     p.left, p.top, p.right, p.bottom = math.huge, math.huge, -math.huge, -math.huge
@@ -94,7 +96,7 @@ local function Read(p)
         local x, y = p.x[i] / YARD, (p.y[i] * COS - p.up[i] * SIN) / YARD
         p.left, p.top, p.right, p.bottom = min(p.left, x), min(p.top, y), max(p.right, x), max(p.bottom, y)
     end
-    p[1] = nil
+    p[1], p.sees = nil, nil
     return p
 end
 
@@ -109,8 +111,16 @@ local function Curve(list, i, t, n, round)
     return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
 end
 
+-- How much of one can be seen that far along.
+local function Seen(p, far)
+    if p.round then far = far % p.long end
+    local at = max(0, min(1, far / p.long)) * (p.m - 1)
+    local i = min(floor(at), p.m - 2)
+    return p.clear[i + 1] + (p.clear[i + 2] - p.clear[i + 1]) * (at - i)
+end
+
 -- A path's place that far along, on a curve through its points: x and y on the ground plan, its height; and with all the
--- ground's height too, and how much of it can be seen.
+-- ground's height too.
 local function Spot(p, far, all)
     if p.round then far = far % p.long end
     local at = max(0, min(1, far / p.long)) * (p.n - 1)
@@ -119,7 +129,7 @@ local function Spot(p, far, all)
     i = i + 1
     local x, y, up = Curve(p.x, i, t, p.n, p.round), Curve(p.y, i, t, p.n, p.round), Curve(p.up, i, t, p.n, p.round)
     if not all then return x, y, up end
-    return x, y, up, p.ground[i] + (p.ground[i + 1] - p.ground[i]) * t, p.clear[i] + (p.clear[i + 1] - p.clear[i]) * t
+    return x, y, up, p.ground[i] + (p.ground[i + 1] - p.ground[i]) * t
 end
 
 -- How far along a flight one is, so many seconds after it left, and how much of it is there.
@@ -137,12 +147,7 @@ local function Clear(p, far)
     for _, mouth in ipairs(p.mouths) do
         if abs(far - mouth) < HIDES * 2 then return Smooth(-3, 5, mouth < p.long / 2 and far - mouth or mouth - far) end
     end
-    local sum = 0
-    for i = -1, 1 do
-        local _, _, _, _, clear = Spot(p, far + i * HIDES, true)
-        sum = sum + clear
-    end
-    return sum / 3
+    return (Seen(p, far - HIDES) + Seen(p, far) + Seen(p, far + HIDES)) / 3
 end
 
 -- Which way it faces, in radians from east round to the north, and how steeply it climbs.

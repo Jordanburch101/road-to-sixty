@@ -6,6 +6,8 @@ function ns.Relief:ToPicture(_, x, y, height)
     return (32 - y / (1600 / 3) + 28 + 17) * 512, (32 - x / (1600 / 3) - 14 + 6) * 512 * 0.8192 - (height or LAND) * 0.5507
 end
 local indoors
+local clock = 0
+GetTime = function() return clock end
 IsIndoors = function() return indoors end
 assert(loadfile("SmoothMap/Places.lua"))("SmoothMap", ns)
 local Places = ns.Places
@@ -62,9 +64,14 @@ local x, y = In(60)
 check(Places:Floor(0, x, y) == 30, "what is marked in the cave one is in lies on its floor")
 check(Places:Floor(0, In(60, 9)) == nil, "and what is beside it on the land")
 indoors = false
+check(At(50) == tunnel, "a corner of it that counts as outdoors: for a moment one is still in it")
+clock = 5
 At(50)
 check(Places:Floor(0, x, y) == nil, "from outside all of it lies on the land")
+indoors = true
+At(50)
 check(Places:Within(1453, 0, 0, 0) == town, "in a city by the game's own map")
+check(Places:Floor(0, x, y) == nil, "and out of the cave one was in before")
 check(Places:At(20, 20) == far and Places:At(47, 20) == beside and Places:At(48, 20) == beside and Places:At(41, 20) == far, "of two places the one whose middle is nearer")
 check(Places:At(300, 300) == nil, "no place there")
 print("places: all right")
