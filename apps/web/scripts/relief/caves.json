@@ -3,24 +3,60 @@
   "id": "cave-fargodeep",
   "continent": 0,
   "model": "md_goldmine_varianta_set0.obj",
-  "uid": 210351
+  "uid": 210351,
+  "rect": [
+   31.499,
+   50.09,
+   0.495,
+   0.541
+  ],
+  "height": 45,
+  "north": 0.162,
+  "hug": 20
  },
  {
   "id": "cave-jasperlode",
   "continent": 0,
   "model": "md_spidermine_set1.obj",
-  "uid": 71446
+  "uid": 71446,
+  "rect": [
+   32.88,
+   48.777,
+   0.432,
+   0.565
+  ],
+  "height": 75,
+  "north": 0.309,
+  "hug": 20
  },
  {
   "id": "cave-thelgen",
   "continent": 0,
   "model": "md_mushroomcave04_set0.obj",
-  "uid": 68442253
+  "uid": 68442253,
+  "rect": [
+   36.126,
+   38.879,
+   0.864,
+   0.727
+  ],
+  "height": 71,
+  "north": 0.397,
+  "hug": 20
  },
  {
   "id": "cave-banethil",
   "continent": 1,
   "model": "barrowdens_set0.obj",
-  "uid": 173805
+  "uid": 173805,
+  "rect": [
+   28.795,
+   13.303,
+   0.604,
+   0.637
+  ],
+  "height": 1340,
+  "north": 0.337,
+  "hug": 20
  }
 ]

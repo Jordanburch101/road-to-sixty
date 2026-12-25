@@ -26,7 +26,7 @@ import adt
 import gpu
 import finish
 from opened import CITIES
-from caves import CAVES
+from caves import CAVES, rock
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
@@ -224,9 +224,11 @@ def render(c):
                      tower_top={"model": (export / look["tower_top"]).as_posix(), "groups": ["towerexterior15", "towerexterior7"],
                                 "floor": "towerexterior7", "floor_tex": pave})
     r.update(c.get("render", {}))
+    if c.get("cave"):
+        r["city"]["rock"] = rock(c, d)
     if flat:
         r.update(tilt=0)
-    if c.get("open") or variant:                      # the buildings opened, as picked, or a variant to look at
+    if (c.get("open") or variant) and not c.get("cave"):                      # the buildings opened, as picked, or a variant to look at
         r["city"]["open"] = c["variants"][variant] if variant else c["open"]
     t = time.time()
     if "--finish" not in sys.argv:            # (--finish: the last render graded and laid again, without Blender)
@@ -269,10 +271,10 @@ def render(c):
         fy_ = np.clip(np.minimum(np.arange(H_), H_ - 1 - np.arange(H_)) / (FADE * H_), 0, 1)
         alpha = (np.minimum(fy_[:, None], fx_[None, :]) ** 0.7 * 255).astype(np.uint8)
         # drawn only where something was taken off (blend_render's gone pass), so that nothing else changes as it comes in
-        if (d / "city_gone.png").exists() and (c.get("open") or variant):
+        if (d / "city_gone.png").exists() and (c.get("open") or c.get("cave") or variant):
             off = np.asarray(Image.open(d / "city_gone.png").convert("RGB"))
             # a tree cleared for the view (blue) goes only where it hides an opened building: the rest stay as on the map
-            built, tree = off[..., 0] > 40, (off[..., 2] > 40) & (off[..., 0] <= 40)
+            built, tree = off[..., 0] > 40, (off[..., 2] > 40) & (off[..., 0] <= 40); mouth = Image.fromarray(((off[..., 1] > 90) & (off[..., 0] < 90)).astype(np.uint8) * 255)
             near = built
             for _ in range(24 * px // 1024):
                 grown = np.asarray(Image.fromarray((near * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
@@ -305,7 +307,7 @@ def render(c):
                 e = work / name_; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
                 ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
                 on = Image.new("RGBA", ci.size, (44, 40, 37, 255)); on.alpha_composite(ci)
-                halo = c.get("halo") or next(q for q in CITIES if q["name"] == name_).get("halo")
+                halo = c.get("halo") or next(q for q in CITIES + CAVES if q["name"] == name_).get("halo")
                 if halo: on = glowing(on, px, halo)
                 at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
                 one = Image.new("L", rgb.size, 0); one.paste(ci.getchannel("A"), at); ca = ImageChops.lighter(ca, one); layers.append((ci, on, at, one))
@@ -336,12 +338,26 @@ def render(c):
                 # (north of the city stand the ruins, taken off tower by tower: there by their own outlines, or their tops were left behind)
                 north = ca.getbbox()[1]; own = np.where(np.asarray(Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.NEAREST).filter(ImageFilter.MaxFilter(2 * k_ + 1))) > 0, alpha, 0)
                 alpha = even if c["clip"] == "line" else np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
+            if c.get("hug"):
+                # a deep cave's hole kept close round it: from the leaning view the whole height of the wall behind it showed, more bare
+                # rock than cave. Only so many yards of it, the hill itself again from there, its edge uneven and in the hole's shade
+                k_ = 4; far_, yd_ = float(c["hug"]), px / T / k_; near = np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX).filter(ImageFilter.GaussianBlur(2 * yd_))).astype(np.float32) / 255 > .5
+                d_ = np.where(near, 0.0, 1e6)
+                for _ in range(int(far_ * 2.2 * yd_)):          # (twice as far up, where its wall is seen, as to the sides)
+                    p_ = np.pad(d_, 1, constant_values=1e6)
+                    d_ = np.minimum.reduce([d_, p_[1:-1, :-2] + 1, p_[1:-1, 2:] + 1, p_[2:, 1:-1] + .5, p_[:-2, 1:-1] + 1, p_[2:, :-2] + 1.15, p_[2:, 2:] + 1.15, p_[:-2, :-2] + 1.41, p_[:-2, 2:] + 1.41])
+                rng = np.random.default_rng(int(c.get("uid") or 1)); wave = sum(w * np.asarray(Image.fromarray((rng.random((int(H_ / px * T / s) + 2, int(W_ / px * T / s) + 2)) * 255).astype(np.uint8)).resize((d_.shape[1], d_.shape[0]), Image.BICUBIC)).astype(np.float32) / 255 for s, w in ((22, .6), (8, .4)))
+                e_ = np.clip((far_ * yd_ * (.55 + .9 * wave) - d_) / 1.5 + .5, 0, 1); e_ = np.asarray(Image.fromarray((e_ * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
+                full = alpha.astype(np.float32) / 255; alpha = (np.minimum(full, e_) * 255).astype(np.uint8)
+                lip = np.clip(np.asarray(Image.fromarray(255 - alpha).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2.0, 0, 1) * (full > .5)       # (under the edge it is darkest)
+                rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - .55 * lip)[..., None], 0, 255).astype(np.uint8))
             for ci, on, at, ca in layers:
                 shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
                 warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them
                 warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)
                 rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
                 rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
+            if c.get("cave"): alpha = np.minimum(alpha, 255 - np.asarray(mouth.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))      # (the mouth is on the map, and stands over the way in)
             if stands: alpha = np.where(np.asarray(stands[1]) > 0, 0, alpha).astype(np.uint8)
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
