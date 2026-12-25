@@ -1061,7 +1061,7 @@ if S.get("wowexport"):
                 if not own_tree: continue
             # great trees made as buildings (the world tree over Quel'Danil): their leaves are cards cut out by alpha,
             # which buildings ignore, so they would stand as solid shells
-            if skip_veg and row["Type"] == "wmo" and great_tree(model_path) and not wooded and uid[1] != CITY.get("uid"): continue      # (a jungle cave, hung with vines, is none)
+            if skip_veg and row["Type"] == "wmo" and great_tree(model_path) and not wooded: continue
             px, py, pz = float(row["PositionX"]), float(row["PositionY"]), float(row["PositionZ"])
             east, north = px - c0 * TILE_, -(pz - r0 * TILE_)
             if row["Type"] == "m2" and effect(model_path):
@@ -1599,7 +1599,7 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
         out_ = np.full(len(P), 1e6); i, j, u, v = i[ok], j[ok], (u - np.floor(u))[ok], (v - np.floor(v))[ok]
         out_[ok] = (top_[j, i] * (1 - u) + top_[j, i + 1] * u) * (1 - v) + (top_[j + 1, i] * (1 - u) + top_[j + 1, i + 1] * u) * v; return out_
     gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); gv = gv.reshape(-1, 3); gv0_ = gv.copy()
-    gv[:, 2] = np.minimum(gv[:, 2], cut_at(gv)); fell_ = gv0_[:, 2] - gv[:, 2]; ground.data.vertices.foreach_set("co", gv.reshape(-1)); ground.data.update()
+    gv[:, 2] = np.fmin(gv[:, 2], cut_at(gv)) if not np.isnan(gv[:, 2]).any() else np.where(np.isnan(gv[:, 2]), gv[:, 2], np.fmin(gv[:, 2], cut_at(gv))); fell_ = np.nan_to_num(gv0_[:, 2] - gv[:, 2]); ground.data.vertices.foreach_set("co", gv.reshape(-1)); ground.data.update()
     # where the land has gone down, by eight yards, and how high it was
     down_ = gv0_[fell_ > 2.0]; grid_ = {(int(a), int(b)): z for a, b, z in np.c_[np.floor(down_[:, :2] / 8), down_[:, 2]]}; lands_ = grid_
     inside_c = set(in_); face_ = set(CAVE_FACE)

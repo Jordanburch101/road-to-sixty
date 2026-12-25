@@ -211,7 +211,7 @@ def render(c):
     r.update(px=px, name="city", wowexport=ex, block=[fx, fy], map=folder_, min_size=4.0 if "--try" in sys.argv and not c.get("cut") else 2.0, building_props=1,
              city=dict(model=c.get("model", ""), uid=str(c.get("uid", "")), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
     if c.get("cut"):
-        r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5))
+        r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5), high=max(400.0, z + 200.0))      # (Teldrassil's dens, 1300 yards up, leaned out of view)
     else:
         r.update(colour="colour_hi.png", where=1, water_mask=1, wooded=look["wooded"], clearing=[x, y, x + w, y + h], high=max(400.0, z + c.get("high", 200.0)), game_trees="bushes")
         if (d / "fill_ModelPlacementInformation.csv").exists():
