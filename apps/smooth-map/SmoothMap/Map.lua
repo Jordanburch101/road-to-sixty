@@ -339,7 +339,10 @@ local function Step(_, elapsed)
     if located > 0.1 then
         located = 0
         local x, y, place = Character()
-        me.place = place
+        if place ~= me.place then
+            me.place = place
+            ns.Markers:Moved()
+        end
         if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
     end
     local px, py = me.x, me.y

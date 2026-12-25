@@ -50,7 +50,8 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   `WMOAreaTable`). A cave's mouth counts as outdoors, so it shuts there.
   Cities go by the game's own map. `/sm where` (developers) says all of it.
 - In a cave the character stands on its floor, not on the land over it: always
-  take their place from `Character()` in Map.lua.
+  take their place from `Character()` in Map.lua. While they are in it, the
+  group and what is marked over its floors go down there too (`Places:Floor`).
 - What an opening place shows is baked in steps on one sheet, laid as a mask
   so that one step covers its box. Two steps show at once, the next fading in
   over the last whole one; what is added (its lamps, the warm glow) is shared

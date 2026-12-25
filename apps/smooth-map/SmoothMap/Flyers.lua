@@ -99,11 +99,13 @@ local function Read(p)
 end
 
 local function Curve(list, i, t, n, round)
-    local function At(k)
-        if round then return list[(k - 1) % (n - 1) + 1] end
-        return list[max(1, min(n, k))]
+    local before, after = i - 1, i + 2
+    if round then
+        before, after = (i - 2) % (n - 1) + 1, (i + 1) % (n - 1) + 1
+    elseif i == 1 then
+        before = 1
     end
-    local a, b, c, d = At(i - 1), At(i), At(i + 1), At(i + 2)
+    local a, b, c, d = list[before], list[i], list[i + 1], list[not round and after > n and n or after]
     return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
 end
 

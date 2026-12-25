@@ -63,7 +63,7 @@ function Markers:Spot(mapID, x, y)
         return
     end
     local c, at = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
-    if c and at then return ns.Relief:ToPicture(c, at.x, at.y) end
+    if c and at then return ns.Relief:ToPicture(c, at.x, at.y, ns.Places:Floor(c, at.x, at.y)) end
 end
 
 -- A map's box on the picture: left, top, right, bottom, or nil. Its ground
@@ -383,6 +383,16 @@ function Markers:Changed()
     again = 0.5
     Look()
     Scan(true)
+end
+
+-- The character went into a cave or came out: what lies in it goes to its floor, or back onto the land.
+function Markers:Moved()
+    if not on then return end
+    for _, own in pairs(placed) do
+        if own.anchor and own.x and not own.away then Lay(own.anchor, own.map, own.x, own.y) end
+    end
+    for _, route in pairs(routes) do route.map = nil end
+    again = 0                   -- (and those are drawn anew with the next frame)
 end
 
 local since = 0

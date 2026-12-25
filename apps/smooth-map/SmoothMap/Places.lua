@@ -139,6 +139,20 @@ local function FloorAt(place, col, row, height)
     return best, off
 end
 
+-- The cell of the floors' grid that a position in the world is in, and how far into it.
+local function Cell(map, x, y)
+    return (32 - y / YARDS + map.dx + GRID_X) * CELLS, (32 - x / YARDS + map.dy + GRID_Y) * CELLS
+end
+
+-- While the character is in a cave: the height of its floor at a position in the world, or nil where it has none. (Whoever
+-- is there with them, and what is marked there, is taken to be in it too: the game doesn't say.)
+function Places:Floor(continent, x, y)
+    local p, map = self.inside, ns.Relief.maps[continent]
+    if not (p and p.floors and self.height and map) then return end
+    local col, row = Cell(map, x, y)
+    return (FloorAt(p, floor(col), floor(row), self.height))
+end
+
 -- The place the character is in, and the height of its floor there where
 -- that lies under the land. uiMap: the map the game has for them; continent
 -- and x, y: where they are in the world. The game doesn't say how high one
@@ -148,7 +162,7 @@ function Places:Within(uiMap, continent, x, y)
     local map = ns.Relief.maps[continent]
     if not map then return end
     local indoors = IsIndoors()
-    local col, row = (32 - y / YARDS + map.dx + GRID_X) * CELLS, (32 - x / YARDS + map.dy + GRID_Y) * CELLS
+    local col, row = Cell(map, x, y)
     local best, height, nearest
     for _, p in ipairs(grounds[floor(col / CELLS) * 1000 + floor(row / CELLS)] or {}) do
         if indoors or p.air then
