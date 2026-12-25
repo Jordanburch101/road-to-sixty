@@ -21,12 +21,13 @@ ghosts, inside_ = [], []             # what an opened city has had taken off, ke
 CITY_PARTS = {}                      # and, of a city of many models (city's models: Thunder Bluff), each by its name
 
 
-def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 0.30), glow=0.22):
+def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 0.30), glow=0.22, inside=None):
     """The stone tops of walls cut open (a city's model is sheets, its walls have no thickness): along each wall's cut a
     strip, away from its room; the walls turned from the camera, which are gone, as a kerb with its outer face, if kerb
-    is their height. tris_of: a name to triangles and their normals, in the world; wanted: a name to which of them."""
+    is their height. tris_of: a name to triangles and their normals, in the world; wanted: a name to which of them. inside: whether a place is
+    in the room; a wall with the room on both sides is a boulder, and gets no top."""
     drop_ = float(CITY.get("kerb", 3.0)) + 1.5
-    qv, qf, qm = [], [], []
+    qv, qf, qm, runs = [], [], [], []
     for name_, (t_, n_) in tris_of.items():
         mi = wanted.get(name_)
         ln = np.linalg.norm(n_, axis=1); u_ = n_ / np.maximum(ln, 1e-9)[:, None]
@@ -46,13 +47,34 @@ def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 
                 if len(ends) != 2: continue
                 a_, b_ = ends; run_ = b_ - a_; L_ = np.linalg.norm(run_)
                 if L_ < 0.05: continue
-                run_ /= L_; a_ = a_ - run_ * wide * 0.4; b_ = b_ + run_ * wide * 0.4         # past the corners, to close them
+                if inside:
+                    o_ = np.array([nn[0], nn[1]]); o_ /= max(np.linalg.norm(o_), 1e-6); m_ = (a_ + b_)[:2] / 2
+                    if any(inside(m_ - o_ * d) for d in (3.5, 6.0)): continue
+                run_ /= L_; runs.append((a_.copy(), b_.copy(), L_, len(qf), 2 if outer else 1)); a_ = a_ - run_ * wide * 0.4; b_ = b_ + run_ * wide * 0.4         # past the corners, to close them
                 out_ = -np.array([nn[0], nn[1], 0.0]); out_ /= max(np.linalg.norm(out_), 1e-6); out_ *= wide
                 k = len(qv); qv += [a_, b_, b_ + out_, a_ + out_]; qf.append((k, k + 1, k + 2, k + 3)); qm.append(0)
                 if outer:
                     dn = np.array([0, 0, -drop_])
                     k = len(qv); qv += [a_ + out_, b_ + out_, b_ + out_ + dn, a_ + out_ + dn]; qf.append((k, k + 1, k + 2, k + 3)); qm.append(1)
-    if qv:
+    if CITY.get("cave") and runs:
+        # a cave's boulders reach the cut too, and each got a scrap of wall top: only runs that go on for some way are walls
+        up_r = list(range(len(runs))); at_r = {}
+        def root_r(k):
+            while up_r[k] != k: up_r[k] = up_r[up_r[k]]; k = up_r[k]
+            return k
+        for k, (a_, b_, *_) in enumerate(runs):
+            for p_ in (a_, b_):
+                cell_ = (int(p_[0] // 1.5), int(p_[1] // 1.5))
+                for i in (-1, 0, 1):
+                    for j in (-1, 0, 1):
+                        for o_ in at_r.get((cell_[0] + i, cell_[1] + j), ()): up_r[root_r(k)] = root_r(o_)
+                at_r.setdefault(cell_, []).append(k)
+        long_ = {}
+        for k, r_ in enumerate(runs): long_.setdefault(root_r(k), []).extend((r_[0], r_[1]))
+        keep_r = {k for k, ps in long_.items() if np.ptp(np.array(ps)[:, :2], axis=0).max() > 9.0}
+        stay = [q for k, r_ in enumerate(runs) if root_r(k) in keep_r for q in range(r_[3], r_[3] + r_[4])]
+        qf, qm = [qf[q] for q in stay], [qm[q] for q in stay]
+    if qf:
         wme = bpy.data.meshes.new("walls"); wme.from_pydata([tuple(v) for v in qv], [], qf)
         for nm, col, glow_ in (("walltop", colour, glow), ("wallside", (0.16, 0.13, 0.11), 0.05)):
             m = bpy.data.materials.new(nm); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
@@ -1604,6 +1626,19 @@ if CITY.get("cave") and not CITY.get("cut") and CITY_AT:
     down_ = gv0_[fell_ > 2.0]; grid_ = {(int(a), int(b)): z for a, b, z in np.c_[np.floor(down_[:, :2] / 8), down_[:, 2]]}; lands_ = grid_
     inside_c = set(in_); face_ = set(CAVE_FACE)
     for o in in_: o.hide_render = True
+    # of its mouth, what the hill buried goes with the hill: the back of its rock stood in the pit as pale glass
+    import bmesh
+    hill_z = gv0_[:, 2].reshape(N, N)
+    lean_ = math.radians(S["tilt"]); to_cam = np.array([0.0, -math.sin(lean_), math.cos(lean_)])
+    for o in list(CAVE_FACE):
+        me_ = o.data.copy(); bm = bmesh.new(); bm.from_mesh(me_); Mw = o.matrix_world; gone_f = []
+        for f in bm.faces:
+            q = Mw @ f.calc_center_median()             # (in the hill, or behind it from where one looks)
+            for far_ in range(0, 90, 3):
+                j, i = int(round(-(q.y + to_cam[1] * far_) / c)), int(round(q.x / c))
+                if 0 <= i < N and 0 <= j < N and q.z + to_cam[2] * far_ < hill_z[j, i] + (1.0 if far_ == 0 else 0.0): gone_f.append(f); break
+        if gone_f: bmesh.ops.delete(bm, geom=gone_f, context="FACES"); bm.to_mesh(me_); o.data = me_
+        bm.free()
     went_ = 0
     for o in [o for o in scene.objects if o.type in ("MESH", "LIGHT") and o is not ground and o not in inside_c and o not in face_ and o.name not in ("water", "holebed")]:
         at_ = np.array([o.matrix_world @ Vector(b) for b in o.bound_box]).mean(0) if o.type == "MESH" else np.array(o.matrix_world.translation)
@@ -1896,7 +1931,7 @@ if CITY.get("cut"):
     wide, kerb = float(CITY.get("wall", 1.6)), level + float(CITY.get("kerb", 3.0))
     if not CITY.get("cave"): wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide)
     for g_, tris_g in lowered.items():
-        was_ = set(scene.objects); wall_strips(tris_g, roofless, tall_c, float(CITY.get("kerb", 3.0)), to_cam, wide, CITY.get("cap", (0.42, 0.36, 0.30)), 0.12)
+        was_ = set(scene.objects); wall_strips(tris_g, roofless, tall_c, float(CITY.get("kerb", 3.0)), to_cam, wide, CITY.get("cap", (0.42, 0.36, 0.30)), 0.12, inside=lambda q, kd_=floor_of[g_][0]: kd_.find((q[0], q[1], 0))[2] < 1.6)
         for o in [o for o in scene.objects if o not in was_]:
             co = np.empty(len(o.data.vertices) * 3); o.data.vertices.foreach_get("co", co); co = co.reshape(-1, 3); co[:, 2] += floor_under(co, g_); o.data.vertices.foreach_set("co", co.reshape(-1)); o.data.update()
     if back_:

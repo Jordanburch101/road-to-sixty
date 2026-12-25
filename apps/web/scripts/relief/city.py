@@ -312,6 +312,18 @@ def render(c):
                 halo = c.get("halo") or next(q for q in CITIES + CAVES if q["name"] == name_).get("halo")
                 if halo: on = glowing(on, px, halo)
                 at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
+                if c.get("cave"):
+                    # (a lamp by the way in, away from every room, had a pit of its own: only what hangs together with the rooms)
+                    a_ = np.asarray(ci.getchannel("A")); k_ = 4; s_ = np.asarray(Image.fromarray(a_).resize((max(1, ci.width // k_), max(1, ci.height // k_)), Image.BOX)) > 60; left_ = s_.copy(); best_ = np.zeros_like(s_); all_a = s_.sum()
+                    while left_.any():
+                        here = np.zeros_like(s_); here[tuple(np.argwhere(left_)[0])] = True
+                        while True:
+                            grown = (np.asarray(Image.fromarray((here * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0) & s_
+                            if (grown == here).all(): break
+                            here = grown
+                        left_ &= ~here
+                        if here.sum() > .05 * all_a: best_ |= here
+                    best_ = Image.fromarray((best_ * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).resize(ci.size, Image.BILINEAR); ci.putalpha(ImageChops.darker(ci.getchannel("A"), best_.point(lambda q: 255 if q > 40 else q * 6)))
                 one = Image.new("L", rgb.size, 0); one.paste(ci.getchannel("A"), at); ca = ImageChops.lighter(ca, one); layers.append((ci, on, at, one))
             # (what stays as the map has it: a box the pit does not go into, and one that nothing set in goes into either)
             stands = []
@@ -351,7 +363,9 @@ def render(c):
                 rng = np.random.default_rng(int(c.get("uid") or 1)); wave = sum(w * np.asarray(Image.fromarray((rng.random((int(H_ / px * T / s) + 2, int(W_ / px * T / s) + 2)) * 255).astype(np.uint8)).resize((d_.shape[1], d_.shape[0]), Image.BICUBIC)).astype(np.float32) / 255 for s, w in ((22, .6), (8, .4)))
                 e_ = np.clip((far_ * yd_ * (.55 + .9 * wave) - d_) / 1.5 + .5, 0, 1); e_ = np.asarray(Image.fromarray((e_ * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
                 full = alpha.astype(np.float32) / 255; alpha = (np.minimum(full, e_) * 255).astype(np.uint8)
-                lip = np.clip(np.asarray(Image.fromarray(255 - alpha).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2.0, 0, 1) * (full > .5)       # (under the edge it is darkest)
+                # (slivers of the far slope beyond the edge: gone, by drawing in and out again)
+                r_ = 2 * int(1.6 * px / T) + 1; alpha = np.minimum(alpha, np.asarray(Image.fromarray(alpha).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))
+                lip = np.clip(np.asarray(Image.fromarray(255 - alpha).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2.0, 0, 1) * (full > .02)       # (under the edge it is darkest)
                 a_ = np.asarray(rgb).astype(np.float32); v_ = a_.max(2, keepdims=True); pit_ = (full > .5)[..., None]
                 a_ = np.where(pit_, a_ * np.where(v_ > 105, (105 + (v_ - 105) * .4) / np.maximum(v_, 1), 1), a_)          # (sunlit rock beside lamplit rooms drew the eye from them)
                 a_ *= (1 - .55 * lip)[..., None]
