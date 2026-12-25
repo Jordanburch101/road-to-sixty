@@ -71,7 +71,7 @@ def wall_strips(tris_of, wanted, plane, kerb, to_cam, wide, colour=(0.42, 0.36, 
                 at_r.setdefault(cell_, []).append(k)
         long_ = {}
         for k, r_ in enumerate(runs): long_.setdefault(root_r(k), []).extend((r_[0], r_[1]))
-        keep_r = {k for k, ps in long_.items() if np.ptp(np.array(ps)[:, :2], axis=0).max() > 9.0}
+        keep_r = {k for k, ps in long_.items() if np.ptp(np.array(ps)[:, :2], axis=0).max() > 13.0}
         stay = [q for k, r_ in enumerate(runs) if root_r(k) in keep_r for q in range(r_[3], r_[3] + r_[4])]
         qf, qm = [qf[q] for q in stay], [qm[q] for q in stay]
     if qf:
