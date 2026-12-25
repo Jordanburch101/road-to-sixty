@@ -54,11 +54,24 @@ def lay(name):
     if not c["model"].startswith("md_crypt") and c.get("whole") != "all":
         k = 4; small = lambda m: F(Image.fromarray((m * 255).astype(np.uint8)).resize((max(1, im.width // k), max(1, im.height // k)), Image.BOX)) > 100; gate, halls = small(F(way) / 255), small(room)
         # (of a den's, only where that is over the hill behind it: one at its side goes into the wall, and cut off there it left a horn)
-        top_, foot_ = np.nonzero(halls.any(1))[0][[0, -1]] if halls.any() else (0, 0); over_ = gate.any() and np.median(np.nonzero(gate)[0]) < top_ + .1 * (foot_ - top_)
-        if gate.sum() > 30 and halls.any() and (over_ or px < 4096):
+        top_, foot_ = np.nonzero(halls.any(1))[0][[0, -1]] if halls.any() else (0, 0); rest, gate_ = gate.copy(), np.zeros_like(gate)
+        while rest.any():                                     # (each of its gates by itself: a tunnel has one at either end)
+            here = np.zeros_like(gate); here[tuple(np.argwhere(rest)[0])] = True
+            while True:
+                grown = (F(Image.fromarray((here * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0) & gate
+                if (grown == here).all(): break
+                here = grown
+            rest &= ~here
+            if here.sum() > 12 and (px < 4096 or np.median(np.nonzero(here)[0]) < top_ + .1 * (foot_ - top_)): gate_ |= here
+        gate = gate_
+        if gate.sum() > 30 and halls.any():
             v_, u_ = np.mgrid[0:gate.shape[0], 0:gate.shape[1]]; far = lambda m: np.hypot(*(a_ - b_ for a_, b_ in zip(cavepit.nearest(m), (v_, u_)))) * k / yd
             rough = cavepit.fbm(np.random.default_rng(int(c["uid"])), gate.shape, k / yd, ((7, .6), (2.5, .4))); land = np.clip((far(halls) - far(gate) - 1.5 + (rough - .5) * 5) / .8 + .5, 0, 1)
-            solid = np.where(rock > room, solid * (1 - F(Image.fromarray((land * 255).astype(np.uint8)).resize(im.size, Image.BICUBIC)) / 255), solid); rock = np.minimum(rock, solid)
+            # (only past the cave: between a mouth on the near side and the rooms behind it the rock stays)
+            wide = F(Image.fromarray((halls * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(2 * max(1, round(6 * yd / k)) + 1))) > 0; land = np.where(np.maximum.accumulate(wide, 0), 0, land)
+            # nor may what is left be a sliver
+            left_ = (small(rock) & (land < .5)) | halls; thin = far(~left_) > 1.7; thin |= halls; land = np.where(left_ & ~halls & (far(thin) > 2.2), 1, land)
+            solid = np.where(rock > room, solid * (1 - np.clip((F(Image.fromarray((land * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6)).resize(im.size, Image.BICUBIC)) / 255 - .5) * 6 + .5, 0, 1)), solid); rock = np.minimum(rock, solid)
     solid = solid * whole(solid, .06)          # (a lamp's or a boulder's own scrap of hole goes)
     # the turf bends into the hole: towards the sun, in the north-west, its edge is lit, and away from it in shade; and under it the rock is darkest
     A = Image.fromarray((solid * 255).astype(np.uint8)); w = 1.5 * yd; near = F(G(A, w * .7)) / 255; gy, gx = np.gradient(F(G(A, w * .6)) / 255); n = np.hypot(gx, gy) + 1e-6; sun = (-gx - gy) / n / 1.414        # (into the hole is up its slope: turf that faces that way)
