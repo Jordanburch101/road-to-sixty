@@ -369,9 +369,13 @@ def render(c):
                 # rock than cave. Only so many yards of it, the hill itself again from there, its edge uneven and in the hole's shade
                 k_ = 4; far_, yd_ = float(c["hug"]), px / T / k_; near = np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX).filter(ImageFilter.GaussianBlur(2 * yd_))).astype(np.float32) / 255 > .5
                 d_ = np.where(near, 0.0, 1e6)
+                # (a den whose way in is over the hill, on the far side: past the wall behind it one looked out of its mouth, at the back of its rocks and
+                # what stands before it. There the hill closes again right behind the room)
+                rows = np.nonzero(np.asarray(mouth) > 128)[0]; top_, foot_ = np.nonzero(near.any(1))[0][[0, -1]] * k_ if near.any() else (0, 0)
+                away = c["hug"] < 15 and (len(rows) < 30 or np.median(rows) < top_ + .2 * (foot_ - top_)); up_, slant_ = (3.0, 2.2) if away else (.5, 1.15)
                 for _ in range(int(far_ * 2.2 * yd_)):          # (twice as far up, where its wall is seen, as to the sides)
                     p_ = np.pad(d_, 1, constant_values=1e6)
-                    d_ = np.minimum.reduce([d_, p_[1:-1, :-2] + 1, p_[1:-1, 2:] + 1, p_[2:, 1:-1] + .5, p_[:-2, 1:-1] + 1, p_[2:, :-2] + 1.15, p_[2:, 2:] + 1.15, p_[:-2, :-2] + 1.41, p_[:-2, 2:] + 1.41])
+                    d_ = np.minimum.reduce([d_, p_[1:-1, :-2] + 1, p_[1:-1, 2:] + 1, p_[2:, 1:-1] + up_, p_[:-2, 1:-1] + 1, p_[2:, :-2] + slant_, p_[2:, 2:] + slant_, p_[:-2, :-2] + 1.41, p_[:-2, 2:] + 1.41])
                 rng = np.random.default_rng(int(c.get("uid") or 1)); wave = sum(w * np.asarray(Image.fromarray((rng.random((int(H_ / px * T / s) + 2, int(W_ / px * T / s) + 2)) * 255).astype(np.uint8)).resize((d_.shape[1], d_.shape[0]), Image.BICUBIC)).astype(np.float32) / 255 for s, w in ((22, .6), (8, .4)))
                 e_ = np.clip((far_ * yd_ * (.55 + .9 * wave) - d_) / 1.5 + .5, 0, 1); e_ = np.asarray(Image.fromarray((e_ * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
                 full = alpha.astype(np.float32) / 255; alpha = (np.minimum(full, e_) * 255).astype(np.uint8)
