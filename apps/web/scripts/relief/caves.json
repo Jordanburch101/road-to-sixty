@@ -1,178 +1,5287 @@
 [
- {
-  "id": "cave-fargodeep",
-  "continent": 0,
-  "model": "md_goldmine_varianta_set0.obj",
-  "uid": 210351,
-  "rect": [
-   31.434,
-   50.025,
-   0.625,
-   0.671
-  ],
-  "height": 45,
-  "north": 0.162,
-  "hug": 20,
-  "low": 1
- },
- {
-  "id": "cave-jasperlode",
-  "continent": 0,
-  "model": "md_spidermine_set1.obj",
-  "uid": 71446,
-  "rect": [
-   32.815,
-   48.712,
-   0.562,
-   0.695
-  ],
-  "height": 75,
-  "north": 0.309,
-  "hug": 20,
-  "low": 52
- },
- {
-  "id": "cave-thelgen",
-  "continent": 0,
-  "model": "md_mushroomcave04_set0.obj",
-  "uid": 68442253,
-  "rect": [
-   36.061,
-   38.814,
-   0.994,
-   0.857
-  ],
-  "height": 71,
-  "north": 0.397,
-  "hug": 20,
-  "low": 17
- },
- {
-  "id": "cave-banethil",
-  "continent": 1,
-  "model": "barrowdens_set0.obj",
-  "uid": 173805,
-  "rect": [
-   28.73,
-   13.238,
-   0.734,
-   0.767
-  ],
-  "height": 1340,
-  "north": 0.337,
-  "hug": 20,
-  "low": 1253
- },
- {
-  "id": "cave-rolandsdoom",
-  "continent": 0,
-  "model": "md_goldmine_1room_set0.obj",
-  "uid": 183554,
-  "rect": [
-   33.938,
-   52.583,
-   0.439,
-   0.507
-  ],
-  "height": 53,
-  "north": 0.17,
-  "hug": 13,
-  "low": 38
- },
- {
-  "id": "cave-shimmerridge",
-  "continent": 0,
-  "model": "md_iceden_set0.obj",
-  "uid": 66629,
-  "rect": [
-   32.193,
-   41.235,
-   0.395,
-   0.384
-  ],
-  "height": 464,
-  "north": 0.171,
-  "hug": 13,
-  "low": 444
- },
- {
-  "id": "cave-vice",
-  "continent": 0,
-  "model": "md_ogremound1room_set2.obj",
-  "uid": 562507,
-  "rect": [
-   35.837,
-   52.308,
-   0.411,
-   0.401
-  ],
-  "height": 146,
-  "north": 0.161,
-  "hug": 13,
-  "low": 116
- },
- {
-  "id": "cave-agamandcrypt",
-  "continent": 0,
-  "model": "md_crypt_set0.obj",
-  "uid": 126417,
-  "rect": [
-   30.522,
-   26.081,
-   0.433,
-   0.426
-  ],
-  "height": 90,
-  "north": 0.151,
-  "hug": 13,
-  "low": 58
- },
- {
-  "id": "cave-theden",
-  "continent": 1,
-  "model": "md_hordemine1room_set0.obj",
-  "uid": 175999,
-  "rect": [
-   39.517,
-   32.92,
-   0.515,
-   0.408
-  ],
-  "height": 60,
-  "north": 0.162,
-  "hug": 13,
-  "low": 38
- },
- {
-  "id": "cave-growless",
-  "continent": 0,
-  "model": "md_mushroomden_set0.obj",
-  "uid": 197582,
-  "rect": [
-   32.308,
-   31.319,
-   0.388,
-   0.397
-  ],
-  "height": 164,
-  "north": 0.161,
-  "hug": 13,
-  "low": 144
- },
- {
-  "id": "cave-fireplume",
-  "continent": 1,
-  "model": "md_volcanicden_set0.obj",
-  "uid": 454613,
-  "rect": [
-   34.418,
-   45.312,
-   0.389,
-   0.397
-  ],
-  "height": -214,
-  "north": 0.168,
-  "hug": 13,
-  "low": -233
- }
+{
+"id": "cave-350091",
+"name": "Owl Wing Thicket",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 350091,
+"rect": [
+40.988,
+21.25,
+0.375,
+0.374
+],
+"height": 823,
+"low": 805,
+"north": 0.147,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-69361585",
+"name": "",
+"continent": 0,
+"model": "md_ogremound1room_set0.obj",
+"uid": 69361585,
+"rect": [
+41.594,
+44.697,
+0.387,
+0.371
+],
+"height": 112,
+"low": 91,
+"north": 0.141,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-495818",
+"name": "",
+"continent": 1,
+"model": "md_trollden_warm_set0.obj",
+"uid": 495818,
+"rect": [
+37.544,
+43.416,
+0.378,
+0.382
+],
+"height": 33,
+"low": 14,
+"north": 0.177,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-350009",
+"name": "Dun Mandarr",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 350009,
+"rect": [
+40.24,
+21.013,
+0.38,
+0.381
+],
+"height": 773,
+"low": 759,
+"north": 0.14,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-69281620",
+"name": "The Mountain Den",
+"continent": 1,
+"model": "md_trollden_set0.obj",
+"uid": 69281620,
+"rect": [
+31.049,
+31.837,
+0.386,
+0.376
+],
+"height": 217,
+"low": 198,
+"north": 0.161,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462335",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462335,
+"rect": [
+31.929,
+20.308,
+0.391,
+0.373
+],
+"height": 46,
+"low": 36,
+"north": 0.135,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462414",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462414,
+"rect": [
+31.888,
+20.54,
+0.387,
+0.379
+],
+"height": 39,
+"low": 21,
+"north": 0.138,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-117280",
+"name": "Ruins of Zul'Mamwe",
+"continent": 0,
+"model": "md_trollden_set0.obj",
+"uid": 117280,
+"rect": [
+32.945,
+56.324,
+0.377,
+0.39
+],
+"height": 67,
+"low": 54,
+"north": 0.141,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-153861",
+"name": "Ban'ethil Hollow",
+"continent": 1,
+"model": "md_jungleden_set0.obj",
+"uid": 153861,
+"rect": [
+29.075,
+12.882,
+0.383,
+0.387
+],
+"height": 1295,
+"low": 1275,
+"north": 0.156,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-91296",
+"name": "Duskwood",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 91296,
+"rect": [
+33.451,
+52.856,
+0.39,
+0.381
+],
+"height": 98,
+"low": 78,
+"north": 0.152,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-184800",
+"name": "Bogen's Ledge",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 184800,
+"rect": [
+36.541,
+32.212,
+0.389,
+0.382
+],
+"height": 138,
+"low": 118,
+"north": 0.17,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-351431",
+"name": "Badlands",
+"continent": 0,
+"model": "md_warmden_set0.obj",
+"uid": 351431,
+"rect": [
+36.452,
+43.937,
+0.387,
+0.384
+],
+"height": 318,
+"low": 305,
+"north": 0.138,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-309846",
+"name": "",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 309846,
+"rect": [
+27.5,
+26.751,
+0.387,
+0.384
+],
+"height": 212,
+"low": 193,
+"north": 0.192,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-146172",
+"name": "Lake Al'Ameth",
+"continent": 1,
+"model": "md_jungleden_set0.obj",
+"uid": 146172,
+"rect": [
+29.775,
+14.407,
+0.387,
+0.384
+],
+"height": 1272,
+"low": 1253,
+"north": 0.178,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-350092",
+"name": "Owl Wing Thicket",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 350092,
+"rect": [
+41.227,
+21.273,
+0.384,
+0.39
+],
+"height": 826,
+"low": 807,
+"north": 0.159,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-317115",
+"name": "Fire Plume Ridge",
+"continent": 1,
+"model": "md_volcanicden_set0.obj",
+"uid": 317115,
+"rect": [
+34.263,
+45.305,
+0.388,
+0.386
+],
+"height": -166,
+"low": -185,
+"north": 0.146,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-119399",
+"name": "Amberstill Ranch",
+"continent": 0,
+"model": "md_iceden_set0.obj",
+"uid": 119399,
+"rect": [
+34.202,
+41.92,
+0.385,
+0.39
+],
+"height": 465,
+"low": 445,
+"north": 0.167,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-113392",
+"name": "Loch Modan",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 113392,
+"rect": [
+36.89,
+41.312,
+0.39,
+0.385
+],
+"height": 337,
+"low": 318,
+"north": 0.145,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-299348",
+"name": "",
+"continent": 1,
+"model": "md_ogremound1room_set2.obj",
+"uid": 299348,
+"rect": [
+37.277,
+37.786,
+0.392,
+0.384
+],
+"height": 46,
+"low": 33,
+"north": 0.128,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-10008",
+"name": "Dreadmaul Rock",
+"continent": 0,
+"model": "md_ogremound1room_set2.obj",
+"uid": 10008,
+"rect": [
+36.786,
+46.599,
+0.387,
+0.389
+],
+"height": 238,
+"low": 220,
+"north": 0.136,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-350089",
+"name": "Owl Wing Thicket",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 350089,
+"rect": [
+41.271,
+21.132,
+0.387,
+0.389
+],
+"height": 827,
+"low": 807,
+"north": 0.154,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-234388",
+"name": "Dreadmist Den",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 234388,
+"rect": [
+35.981,
+31.21,
+0.403,
+0.374
+],
+"height": 231,
+"low": 212,
+"north": 0.143,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70932395",
+"name": "",
+"continent": 2991,
+"model": "md_volcanicden_set0.obj",
+"uid": 70932395,
+"rect": [
+29.529,
+27.091,
+0.393,
+0.384
+],
+"height": 815,
+"low": 796,
+"north": 0.157,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-140388",
+"name": "Blackwood Den",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 140388,
+"rect": [
+31.804,
+23.175,
+0.394,
+0.384
+],
+"height": 89,
+"low": 69,
+"north": 0.165,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66629",
+"name": "Shimmer Ridge",
+"continent": 0,
+"model": "md_iceden_set0.obj",
+"uid": 66629,
+"rect": [
+32.193,
+41.235,
+0.395,
+0.384
+],
+"height": 464,
+"low": 444,
+"north": 0.171,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-51586",
+"name": "Chill Breeze Valley",
+"continent": 0,
+"model": "md_iceden_set0.obj",
+"uid": 51586,
+"rect": [
+31.629,
+42.313,
+0.387,
+0.392
+],
+"height": 502,
+"low": 482,
+"north": 0.15,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-24647056",
+"name": "Dunemaul Compound",
+"continent": 1,
+"model": "md_brogremound1room_set0.obj",
+"uid": 24647056,
+"rect": [
+37.567,
+47.797,
+0.391,
+0.388
+],
+"height": 28,
+"low": 7,
+"north": 0.141,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70195699",
+"name": "Boulderslide Ravine",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 70195699,
+"rect": [
+31.613,
+32.239,
+0.387,
+0.393
+],
+"height": 115,
+"low": 96,
+"north": 0.193,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-91786",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 91786,
+"rect": [
+34.617,
+51.632,
+0.388,
+0.392
+],
+"height": 111,
+"low": 91,
+"north": 0.15,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-363311",
+"name": "Dun Morogh",
+"continent": 0,
+"model": "md_trollden_set0.obj",
+"uid": 363311,
+"rect": [
+33.386,
+40.483,
+0.391,
+0.389
+],
+"height": 659,
+"low": 640,
+"north": 0.188,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-326372",
+"name": "",
+"continent": 0,
+"model": "md_iceden_set0.obj",
+"uid": 326372,
+"rect": [
+34.565,
+41.539,
+0.388,
+0.393
+],
+"height": 516,
+"low": 498,
+"north": 0.141,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-213961",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 213961,
+"rect": [
+33.973,
+47.886,
+0.397,
+0.385
+],
+"height": 249,
+"low": 229,
+"north": 0.179,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-337455",
+"name": "Woodpaw Den",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 337455,
+"rect": [
+30.147,
+40.897,
+0.392,
+0.39
+],
+"height": 155,
+"low": 135,
+"north": 0.161,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-83294",
+"name": "Mo'grosh Stronghold",
+"continent": 0,
+"model": "md_brogremound1room_set0.obj",
+"uid": 83294,
+"rect": [
+39.084,
+40.878,
+0.4,
+0.383
+],
+"height": 322,
+"low": 301,
+"north": 0.142,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-491970",
+"name": "Darkcloud Pinnacle",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 491970,
+"rect": [
+35.848,
+40.665,
+0.384,
+0.399
+],
+"height": 103,
+"low": 84,
+"north": 0.181,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-128855",
+"name": "The Cleft",
+"continent": 1,
+"model": "md_jungleden_set0.obj",
+"uid": 128855,
+"rect": [
+29.557,
+12.517,
+0.387,
+0.396
+],
+"height": 1475,
+"low": 1456,
+"north": 0.163,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-350099",
+"name": "Owl Wing Thicket",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 350099,
+"rect": [
+41.133,
+21.539,
+0.39,
+0.393
+],
+"height": 870,
+"low": 850,
+"north": 0.173,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-250424",
+"name": "The Shady Nook",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 250424,
+"rect": [
+35.381,
+27.399,
+0.385,
+0.399
+],
+"height": 88,
+"low": 68,
+"north": 0.222,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-197582",
+"name": "Growless Cave",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 197582,
+"rect": [
+32.308,
+31.319,
+0.388,
+0.397
+],
+"height": 164,
+"low": 144,
+"north": 0.161,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-126835",
+"name": "Wetlands",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 126835,
+"rect": [
+37.475,
+39.867,
+0.39,
+0.395
+],
+"height": 28,
+"low": 8,
+"north": 0.184,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-454613",
+"name": "Fire Plume Ridge",
+"continent": 1,
+"model": "md_volcanicden_set0.obj",
+"uid": 454613,
+"rect": [
+34.418,
+45.312,
+0.389,
+0.397
+],
+"height": -214,
+"low": -233,
+"north": 0.168,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-119854",
+"name": "Bloodfen Burrow",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 119854,
+"rect": [
+36.707,
+39.941,
+0.399,
+0.389
+],
+"height": 56,
+"low": 36,
+"north": 0.186,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-67833067",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 67833067,
+"rect": [
+40.251,
+49.144,
+0.391,
+0.397
+],
+"height": 36,
+"low": 16,
+"north": 0.179,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-345879",
+"name": "",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 345879,
+"rect": [
+29.306,
+28.116,
+0.412,
+0.378
+],
+"height": 164,
+"low": 146,
+"north": 0.172,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-253879",
+"name": "",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 253879,
+"rect": [
+35.961,
+39.723,
+0.39,
+0.4
+],
+"height": 74,
+"low": 52,
+"north": 0.18,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-57976",
+"name": "Flame Crest",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 57976,
+"rect": [
+35.909,
+45.796,
+0.404,
+0.389
+],
+"height": 186,
+"low": 164,
+"north": 0.238,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-483877",
+"name": "",
+"continent": 1,
+"model": "md_ogremound1room_set1.obj",
+"uid": 483877,
+"rect": [
+28.38,
+32.705,
+0.401,
+0.392
+],
+"height": 114,
+"low": 94,
+"north": 0.145,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-53274",
+"name": "Iceflow Lake",
+"continent": 0,
+"model": "md_iceden_set0.obj",
+"uid": 53274,
+"rect": [
+31.978,
+41.724,
+0.386,
+0.409
+],
+"height": 420,
+"low": 400,
+"north": 0.15,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66782607",
+"name": "",
+"continent": 0,
+"model": "md_trollden_warm_set0.obj",
+"uid": 66782607,
+"rect": [
+37.303,
+47.752,
+0.387,
+0.408
+],
+"height": 214,
+"low": 195,
+"north": 0.204,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462308",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462308,
+"rect": [
+32.021,
+19.913,
+0.393,
+0.403
+],
+"height": 36,
+"low": 25,
+"north": 0.136,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-350085",
+"name": "Owl Wing Thicket",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 350085,
+"rect": [
+41.156,
+21.002,
+0.398,
+0.398
+],
+"height": 829,
+"low": 809,
+"north": 0.157,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-56718",
+"name": "Slither Rock",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 56718,
+"rect": [
+37.506,
+46.148,
+0.408,
+0.389
+],
+"height": 150,
+"low": 130,
+"north": 0.16,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-51584",
+"name": "Chill Breeze Valley",
+"continent": 0,
+"model": "md_iceden_set0.obj",
+"uid": 51584,
+"rect": [
+31.965,
+42.384,
+0.394,
+0.403
+],
+"height": 436,
+"low": 417,
+"north": 0.152,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-53608",
+"name": "Dreadmaul Post",
+"continent": 0,
+"model": "md_brogremound1room_set0.obj",
+"uid": 53608,
+"rect": [
+37.24,
+53.445,
+0.399,
+0.398
+],
+"height": 33,
+"low": 10,
+"north": 0.139,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-197583",
+"name": "Slaughter Hollow",
+"continent": 0,
+"model": "md_snogremound1room_set0.obj",
+"uid": 197583,
+"rect": [
+32.837,
+30.139,
+0.387,
+0.411
+],
+"height": 162,
+"low": 141,
+"north": 0.147,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66786223",
+"name": "",
+"continent": 0,
+"model": "md_warmden_set0.obj",
+"uid": 66786223,
+"rect": [
+36.82,
+48.374,
+0.418,
+0.381
+],
+"height": 219,
+"low": 201,
+"north": 0.143,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462303",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462303,
+"rect": [
+31.62,
+19.913,
+0.388,
+0.412
+],
+"height": 32,
+"low": 21,
+"north": 0.138,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-349029",
+"name": "",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 349029,
+"rect": [
+41.674,
+19.201,
+0.403,
+0.397
+],
+"height": 798,
+"low": 778,
+"north": 0.176,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-85944",
+"name": "Shadow Grave",
+"continent": 0,
+"model": "md_cryptonerm_set0.obj",
+"uid": 85944,
+"rect": [
+28.654,
+28.687,
+0.399,
+0.402
+],
+"height": 137,
+"low": 120,
+"north": 0.138,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-123908",
+"name": "The Sepulcher",
+"continent": 0,
+"model": "md_cryptonerm_set1.obj",
+"uid": 123908,
+"rect": [
+28.726,
+30.82,
+0.402,
+0.399
+],
+"height": 121,
+"low": 105,
+"north": 0.143,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-223694",
+"name": "Stromgarde Keep",
+"continent": 0,
+"model": "md_cryptonerm_set2.obj",
+"uid": 223694,
+"rect": [
+35.403,
+34.735,
+0.402,
+0.399
+],
+"height": 64,
+"low": 47,
+"north": 0.142,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-199899",
+"name": "The Undercroft",
+"continent": 0,
+"model": "md_cryptonerm_set0.obj",
+"uid": 199899,
+"rect": [
+37.892,
+28.811,
+0.399,
+0.402
+],
+"height": 83,
+"low": 67,
+"north": 0.134,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70157761",
+"name": "Crypt",
+"continent": 0,
+"model": "md_cryptonerm_set1.obj",
+"uid": 70157761,
+"rect": [
+39.722,
+46.58,
+0.399,
+0.402
+],
+"height": 20,
+"low": 4,
+"north": 0.141,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-67550168",
+"name": "Crypt",
+"continent": 0,
+"model": "md_cryptsimpleent_set0.obj",
+"uid": 67550168,
+"rect": [
+42.599,
+28.281,
+0.402,
+0.399
+],
+"height": 100,
+"low": 84,
+"north": 0.137,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66784274",
+"name": "",
+"continent": 0,
+"model": "md_trollden_warm_set0.obj",
+"uid": 66784274,
+"rect": [
+37.282,
+48.24,
+0.389,
+0.413
+],
+"height": 216,
+"low": 196,
+"north": 0.216,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-568885",
+"name": "The Mountain Den",
+"continent": 0,
+"model": "md_trollden_set0.obj",
+"uid": 568885,
+"rect": [
+36.521,
+41.773,
+0.389,
+0.414
+],
+"height": 503,
+"low": 484,
+"north": 0.16,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-83004",
+"name": "Loch Modan",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 83004,
+"rect": [
+39.677,
+42.001,
+0.403,
+0.401
+],
+"height": 410,
+"low": 390,
+"north": 0.154,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-568666",
+"name": "",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 568666,
+"rect": [
+40.424,
+26.648,
+0.417,
+0.388
+],
+"height": 202,
+"low": 183,
+"north": 0.169,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-68442679",
+"name": "Whelgar's Excavation Site",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 68442679,
+"rect": [
+35.539,
+38.506,
+0.39,
+0.415
+],
+"height": 138,
+"low": 116,
+"north": 0.189,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-67711148",
+"name": "Crypt",
+"continent": 0,
+"model": "md_cryptonerm_set2.obj",
+"uid": 67711148,
+"rect": [
+40.879,
+49.148,
+0.413,
+0.392
+],
+"height": 56,
+"low": 40,
+"north": 0.139,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462319",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462319,
+"rect": [
+31.595,
+20.195,
+0.421,
+0.385
+],
+"height": 50,
+"low": 30,
+"north": 0.142,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-560834",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 560834,
+"rect": [
+36.557,
+51.861,
+0.389,
+0.417
+],
+"height": 47,
+"low": 27,
+"north": 0.169,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-360020",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 360020,
+"rect": [
+32.617,
+19.283,
+0.396,
+0.41
+],
+"height": 93,
+"low": 74,
+"north": 0.159,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-294681",
+"name": "Zalashji's Den",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 294681,
+"rect": [
+40.885,
+45.579,
+0.408,
+0.398
+],
+"height": 22,
+"low": 2,
+"north": 0.174,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-53026",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 53026,
+"rect": [
+37.449,
+42.33,
+0.39,
+0.417
+],
+"height": 406,
+"low": 386,
+"north": 0.15,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462339",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462339,
+"rect": [
+31.642,
+20.311,
+0.416,
+0.391
+],
+"height": 42,
+"low": 24,
+"north": 0.138,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-289177",
+"name": "Scalebeard's Cave",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 289177,
+"rect": [
+43.157,
+24.857,
+0.416,
+0.391
+],
+"height": 21,
+"low": 1,
+"north": 0.18,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-574421",
+"name": "",
+"continent": 1,
+"model": "md_jungleden_set1.obj",
+"uid": 574421,
+"rect": [
+34.95,
+17.853,
+0.414,
+0.393
+],
+"height": 212,
+"low": 194,
+"north": 0.134,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-568081",
+"name": "",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 568081,
+"rect": [
+40.369,
+25.968,
+0.398,
+0.41
+],
+"height": 210,
+"low": 190,
+"north": 0.158,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-183551",
+"name": "Crypt",
+"continent": 0,
+"model": "md_cryptsimpleent_set1.obj",
+"uid": 183551,
+"rect": [
+38.332,
+44.09,
+0.402,
+0.406
+],
+"height": 315,
+"low": 293,
+"north": 0.17,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-607503",
+"name": "The Mountain Den",
+"continent": 1,
+"model": "md_trollden_set3.obj",
+"uid": 607503,
+"rect": [
+31.395,
+46.014,
+0.424,
+0.385
+],
+"height": 30,
+"low": 10,
+"north": 0.149,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-353134",
+"name": "Moon Horror Den",
+"continent": 1,
+"model": "md_iceden_set0.obj",
+"uid": 353134,
+"rect": [
+40.517,
+18.449,
+0.416,
+0.393
+],
+"height": 658,
+"low": 638,
+"north": 0.151,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-72862",
+"name": "Render's Valley",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 72862,
+"rect": [
+37.894,
+50.192,
+0.4,
+0.409
+],
+"height": 80,
+"low": 58,
+"north": 0.188,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66604794",
+"name": "Malaka'jin",
+"continent": 1,
+"model": "md_trollden_warm_set0.obj",
+"uid": 66604794,
+"rect": [
+32.541,
+32.279,
+0.39,
+0.42
+],
+"height": 36,
+"low": 17,
+"north": 0.195,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-281971",
+"name": "The Weathered Nook",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 281971,
+"rect": [
+37.049,
+41.533,
+0.401,
+0.409
+],
+"height": 13,
+"low": -9,
+"north": 0.273,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66253",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 66253,
+"rect": [
+33.965,
+47.574,
+0.418,
+0.393
+],
+"height": 208,
+"low": 188,
+"north": 0.222,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-562507",
+"name": "The Vice",
+"continent": 0,
+"model": "md_ogremound1room_set2.obj",
+"uid": 562507,
+"rect": [
+35.837,
+52.308,
+0.411,
+0.401
+],
+"height": 146,
+"low": 116,
+"north": 0.161,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66784064",
+"name": "Galardell Valley",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 66784064,
+"rect": [
+37.832,
+48.705,
+0.392,
+0.422
+],
+"height": 129,
+"low": 107,
+"north": 0.19,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-205790",
+"name": "",
+"continent": 1,
+"model": "md_warmden_set0.obj",
+"uid": 205790,
+"rect": [
+29.416,
+29.102,
+0.395,
+0.419
+],
+"height": 209,
+"low": 187,
+"north": 0.168,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-446121",
+"name": "Stranglethorn Vale",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 446121,
+"rect": [
+32.678,
+56.395,
+0.396,
+0.418
+],
+"height": 69,
+"low": 49,
+"north": 0.205,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-71472",
+"name": "Loch Modan",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 71472,
+"rect": [
+38.733,
+42.769,
+0.39,
+0.425
+],
+"height": 382,
+"low": 361,
+"north": 0.139,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359228",
+"name": "",
+"continent": 1,
+"model": "md_volcanicden_set1.obj",
+"uid": 359228,
+"rect": [
+40.241,
+22.725,
+0.398,
+0.418
+],
+"height": 911,
+"low": 892,
+"north": 0.247,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70492180",
+"name": "The Hidden Wash",
+"continent": 1,
+"model": "md_volcanicden_set0.obj",
+"uid": 70492180,
+"rect": [
+33.303,
+42.017,
+0.4,
+0.42
+],
+"height": 42,
+"low": 21,
+"north": 0.261,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-397019",
+"name": "",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 397019,
+"rect": [
+35.466,
+45.5,
+0.402,
+0.421
+],
+"height": 317,
+"low": 297,
+"north": 0.205,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-228054",
+"name": "Faldir's Cove",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 228054,
+"rect": [
+35.814,
+35.64,
+0.418,
+0.406
+],
+"height": 42,
+"low": 20,
+"north": 0.191,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-310678",
+"name": "Azshara",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 310678,
+"rect": [
+43.99,
+27.211,
+0.405,
+0.42
+],
+"height": 34,
+"low": 13,
+"north": 0.167,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-172402",
+"name": "Brambleblade Ravine",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 172402,
+"rect": [
+34.06,
+37.597,
+0.406,
+0.421
+],
+"height": 106,
+"low": 85,
+"north": 0.172,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-181145",
+"name": "Jintha'Alor",
+"continent": 0,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 181145,
+"rect": [
+38.752,
+32.321,
+0.427,
+0.401
+],
+"height": 257,
+"low": 238,
+"north": 0.172,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-119912",
+"name": "Spirit Den",
+"continent": 0,
+"model": "md_trollden_set0.obj",
+"uid": 119912,
+"rect": [
+31.834,
+57.565,
+0.41,
+0.418
+],
+"height": 63,
+"low": 43,
+"north": 0.165,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-394303",
+"name": "The Cauldron",
+"continent": 0,
+"model": "md_trollden_set0.obj",
+"uid": 394303,
+"rect": [
+33.877,
+44.695,
+0.418,
+0.41
+],
+"height": 214,
+"low": 192,
+"north": 0.168,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-66782752",
+"name": "",
+"continent": 0,
+"model": "md_warmden_water_set0.obj",
+"uid": 66782752,
+"rect": [
+37.343,
+48.426,
+0.411,
+0.417
+],
+"height": 250,
+"low": 231,
+"north": 0.14,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-175997",
+"name": "Mulgore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 175997,
+"rect": [
+31.122,
+34.642,
+0.426,
+0.403
+],
+"height": 84,
+"low": 62,
+"north": 0.26,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-67736841",
+"name": "",
+"continent": 0,
+"model": "md_jungleden_set0.obj",
+"uid": 67736841,
+"rect": [
+37.616,
+39.761,
+0.41,
+0.42
+],
+"height": 46,
+"low": 23,
+"north": 0.223,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-60024",
+"name": "Misty Valley",
+"continent": 0,
+"model": "md_grogremound1room_set0.obj",
+"uid": 60024,
+"rect": [
+36.206,
+50.736,
+0.403,
+0.428
+],
+"height": 44,
+"low": 25,
+"north": 0.141,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-53545",
+"name": "Stonesplinter Valley",
+"continent": 0,
+"model": "md_mushroomden_set0.obj",
+"uid": 53545,
+"rect": [
+37.489,
+43.206,
+0.41,
+0.421
+],
+"height": 418,
+"low": 400,
+"north": 0.136,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-462367",
+"name": "Darkshore",
+"continent": 1,
+"model": "md_mushroomden_set0.obj",
+"uid": 462367,
+"rect": [
+31.502,
+20.462,
+0.42,
+0.412
+],
+"height": 31,
+"low": 20,
+"north": 0.137,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-562503",
+"name": "The Vice",
+"continent": 0,
+"model": "md_ogremound1room_set2.obj",
+"uid": 562503,
+"rect": [
+36.18,
+52.2,
+0.402,
+0.433
+],
+"height": 147,
+"low": 116,
+"north": 0.138,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-172098",
+"name": "Brambleblade Ravine",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 172098,
+"rect": [
+33.624,
+37.711,
+0.424,
+0.418
+],
+"height": 69,
+"low": 49,
+"north": 0.181,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-83293",
+"name": "Mo'grosh Stronghold",
+"continent": 0,
+"model": "md_brogremound1room_set0.obj",
+"uid": 83293,
+"rect": [
+39.415,
+41.059,
+0.404,
+0.44
+],
+"height": 320,
+"low": 299,
+"north": 0.143,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359214",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359214,
+"rect": [
+39.82,
+23.036,
+0.39,
+0.459
+],
+"height": 921,
+"low": 902,
+"north": 0.258,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-463649",
+"name": "Plaguewood",
+"continent": 0,
+"model": "md_warmcavetunnel01_set1.obj",
+"uid": 463649,
+"rect": [
+37.581,
+25.498,
+0.452,
+0.401
+],
+"height": 174,
+"low": 164,
+"north": 0.132,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-254584",
+"name": "The Howling Vale",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 254584,
+"rect": [
+34.219,
+25.771,
+0.455,
+0.402
+],
+"height": 259,
+"low": 239,
+"north": 0.182,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-342189",
+"name": "",
+"continent": 0,
+"model": "md_ogremound1room_set2.obj",
+"uid": 342189,
+"rect": [
+34.392,
+55.879,
+0.432,
+0.426
+],
+"height": 143,
+"low": 112,
+"north": 0.145,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-245558",
+"name": "Gordunni Outpost",
+"continent": 1,
+"model": "md_ogremound1room_set2.obj",
+"uid": 245558,
+"rect": [
+31.392,
+39.067,
+0.432,
+0.426
+],
+"height": 143,
+"low": 112,
+"north": 0.145,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-126417",
+"name": "Agamand Family Crypt",
+"continent": 0,
+"model": "md_crypt_set0.obj",
+"uid": 126417,
+"rect": [
+30.522,
+26.081,
+0.433,
+0.426
+],
+"height": 90,
+"low": 58,
+"north": 0.151,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-129390",
+"name": "Sorrow Hill",
+"continent": 0,
+"model": "md_cryptschool_set0.obj",
+"uid": 129390,
+"rect": [
+35.383,
+29.797,
+0.433,
+0.426
+],
+"height": 57,
+"low": 31,
+"north": 0.154,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70052166",
+"name": "Boulderfist Hall",
+"continent": 0,
+"model": "md_ogremound1room_set2.obj",
+"uid": 70052166,
+"rect": [
+37.207,
+35.468,
+0.435,
+0.425
+],
+"height": 107,
+"low": 76,
+"north": 0.193,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-101741",
+"name": "Ironbeard's Tomb",
+"continent": 0,
+"model": "md_crypt_set0.obj",
+"uid": 101741,
+"rect": [
+35.946,
+37.092,
+0.435,
+0.427
+],
+"height": 27,
+"low": -1,
+"north": 0.151,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-386503",
+"name": "Lost Rigger Cove",
+"continent": 1,
+"model": "md_warmcavetunnel01_set0.obj",
+"uid": 386503,
+"rect": [
+41.147,
+46.425,
+0.443,
+0.423
+],
+"height": 23,
+"low": 4,
+"north": 0.16,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359212",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359212,
+"rect": [
+40.622,
+22.795,
+0.485,
+0.387
+],
+"height": 898,
+"low": 878,
+"north": 0.211,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359211",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359211,
+"rect": [
+40.543,
+22.958,
+0.391,
+0.482
+],
+"height": 903,
+"low": 881,
+"north": 0.284,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-123907",
+"name": "Deep Elem Mine",
+"continent": 0,
+"model": "md_goldmine_1room_set0.obj",
+"uid": 123907,
+"rect": [
+29.856,
+31.044,
+0.463,
+0.41
+],
+"height": 117,
+"low": 106,
+"north": 0.193,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-345837",
+"name": "The Hidden Grove",
+"continent": 1,
+"model": "md_coldcavetunnel01_set0.obj",
+"uid": 345837,
+"rect": [
+40.977,
+17.378,
+0.434,
+0.441
+],
+"height": 715,
+"low": 695,
+"north": 0.178,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-190827",
+"name": "Drygulch Ravine",
+"continent": 1,
+"model": "md_warmcavetunnel01_set0.obj",
+"uid": 190827,
+"rect": [
+40.664,
+30.228,
+0.471,
+0.407
+],
+"height": 32,
+"low": 10,
+"north": 0.212,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-566969",
+"name": "Stonesplinter Valley",
+"continent": 0,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 566969,
+"rect": [
+37.169,
+43.174,
+0.425,
+0.461
+],
+"height": 438,
+"low": 416,
+"north": 0.145,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-289178",
+"name": "",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 289178,
+"rect": [
+43.765,
+25.879,
+0.449,
+0.437
+],
+"height": 20,
+"low": 1,
+"north": 0.162,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359216",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359216,
+"rect": [
+39.428,
+23.528,
+0.411,
+0.479
+],
+"height": 962,
+"low": 940,
+"north": 0.31,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70157956",
+"name": "",
+"continent": 0,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 70157956,
+"rect": [
+38.758,
+46.073,
+0.4,
+0.507
+],
+"height": 175,
+"low": 156,
+"north": 0.173,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359217",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359217,
+"rect": [
+40.244,
+23.28,
+0.403,
+0.505
+],
+"height": 904,
+"low": 882,
+"north": 0.197,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-227011",
+"name": "Arathi Highlands",
+"continent": 0,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 227011,
+"rect": [
+34.896,
+35.467,
+0.404,
+0.515
+],
+"height": 63,
+"low": 41,
+"north": 0.155,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-175999",
+"name": "The Den",
+"continent": 1,
+"model": "md_hordemine1room_set0.obj",
+"uid": 175999,
+"rect": [
+39.517,
+32.92,
+0.515,
+0.408
+],
+"height": 60,
+"low": 38,
+"north": 0.162,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-363840",
+"name": "",
+"continent": 1,
+"model": "md_hordemine1room_set0.obj",
+"uid": 363840,
+"rect": [
+37.706,
+32.783,
+0.421,
+0.502
+],
+"height": 108,
+"low": 91,
+"north": 0.206,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-276930",
+"name": "Feral Scar Vale",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 276930,
+"rect": [
+28.67,
+41.081,
+0.473,
+0.447
+],
+"height": 84,
+"low": 62,
+"north": 0.158,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-361693",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 361693,
+"rect": [
+39.138,
+23.224,
+0.484,
+0.44
+],
+"height": 962,
+"low": 943,
+"north": 0.161,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-153834",
+"name": "Hearthglen",
+"continent": 0,
+"model": "md_goldmine_1room_set0.obj",
+"uid": 153834,
+"rect": [
+34.687,
+25.989,
+0.428,
+0.506
+],
+"height": 160,
+"low": 147,
+"north": 0.156,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-68441596",
+"name": "",
+"continent": 0,
+"model": "smalltunnel_set0.obj",
+"uid": 68441596,
+"rect": [
+34.432,
+39.649,
+0.399,
+0.55
+],
+"height": 244,
+"low": 200,
+"north": 0.36,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-354085",
+"name": "Ravenholdt Manor",
+"continent": 0,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 354085,
+"rect": [
+34.484,
+31.749,
+0.479,
+0.459
+],
+"height": 192,
+"low": 173,
+"north": 0.154,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-70604235",
+"name": "Riverglades",
+"continent": 0,
+"model": "md_goldmine_1room_set0.obj",
+"uid": 70604235,
+"rect": [
+40.935,
+48.079,
+0.501,
+0.444
+],
+"height": 42,
+"low": 17,
+"north": 0.246,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-183554",
+"name": "Roland's Doom",
+"continent": 0,
+"model": "md_goldmine_1room_set0.obj",
+"uid": 183554,
+"rect": [
+33.938,
+52.583,
+0.439,
+0.507
+],
+"height": 53,
+"low": 38,
+"north": 0.17,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359215",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359215,
+"rect": [
+39.588,
+23.289,
+0.528,
+0.423
+],
+"height": 931,
+"low": 909,
+"north": 0.155,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-359213",
+"name": "Darkwhisper Gorge",
+"continent": 1,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 359213,
+"rect": [
+40.122,
+22.972,
+0.433,
+0.527
+],
+"height": 904,
+"low": 882,
+"north": 0.18,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-171978",
+"name": "South Gate Pass",
+"continent": 0,
+"model": "smalltunnel_snow_set0.obj",
+"uid": 171978,
+"rect": [
+36.07,
+42.251,
+0.492,
+0.478
+],
+"height": 439,
+"low": 402,
+"north": 0.194,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-87027",
+"name": "South Gate Pass",
+"continent": 0,
+"model": "smalltunnel_set0.obj",
+"uid": 87027,
+"rect": [
+36.426,
+42.265,
+0.49,
+0.487
+],
+"height": 421,
+"low": 377,
+"north": 0.196,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-171979",
+"name": "North Gate Pass",
+"continent": 0,
+"model": "smalltunnel_snow_set0.obj",
+"uid": 171979,
+"rect": [
+35.952,
+41.583,
+0.499,
+0.486
+],
+"height": 445,
+"low": 402,
+"north": 0.179,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-180578",
+"name": "",
+"continent": 0,
+"model": "md_cavetunnel01_set0.obj",
+"uid": 180578,
+"rect": [
+34.119,
+46.167,
+0.474,
+0.516
+],
+"height": 222,
+"low": 199,
+"north": 0.299,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-68441769",
+"name": "Dun Algaz",
+"continent": 0,
+"model": "mediumtunnel_set0.obj",
+"uid": 68441769,
+"rect": [
+36.422,
+39.565,
+0.395,
+0.672
+],
+"height": 233,
+"low": 159,
+"north": 0.2,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-73025",
+"name": "Dun Algaz",
+"continent": 0,
+"model": "mediumtunnel_set0.obj",
+"uid": 73025,
+"rect": [
+36.851,
+40.262,
+0.405,
+0.656
+],
+"height": 341,
+"low": 267,
+"north": 0.271,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-68443158",
+"name": "Dun Algaz",
+"continent": 0,
+"model": "mediumtunnel_set0.obj",
+"uid": 68443158,
+"rect": [
+36.392,
+39.467,
+0.664,
+0.402
+],
+"height": 119,
+"low": 45,
+"north": 0.211,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-326121",
+"name": "",
+"continent": 0,
+"model": "mediumtunnel_set0.obj",
+"uid": 326121,
+"rect": [
+34.529,
+40.929,
+0.682,
+0.392
+],
+"height": 578,
+"low": 505,
+"north": 0.308,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-126354",
+"name": "Dun Algaz",
+"continent": 0,
+"model": "mediumtunnel_set0.obj",
+"uid": 126354,
+"rect": [
+36.517,
+40.105,
+0.626,
+0.43
+],
+"height": 287,
+"low": 214,
+"north": 0.288,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-69515311",
+"name": "",
+"continent": 0,
+"model": "thunderisle_saurok_cave06_set0.obj",
+"uid": 69515311,
+"rect": [
+36.229,
+47.407,
+0.538,
+0.563
+],
+"height": 231,
+"low": 197,
+"north": 0.211,
+"hug": 20
+},
+{
+"id": "cave-76922",
+"name": "The Deadmines",
+"continent": 0,
+"model": "az_deadmines_c_set0.obj",
+"uid": 76922,
+"rect": [
+28.717,
+53.056,
+0.648,
+0.497
+],
+"height": 117,
+"low": 69,
+"north": 0.191,
+"hug": 20
+},
+{
+"id": "cave-70052017",
+"name": "Boulderfist Hall",
+"continent": 0,
+"model": "md_ogremound_medium_set0.obj",
+"uid": 70052017,
+"rect": [
+37.014,
+35.528,
+0.536,
+0.619
+],
+"height": 111,
+"low": 68,
+"north": 0.25,
+"hug": 20
+},
+{
+"id": "cave-73026",
+"name": "North Gate Pass",
+"continent": 0,
+"model": "mediumtunnel_set0.obj",
+"uid": 73026,
+"rect": [
+36.257,
+40.832,
+0.636,
+0.523
+],
+"height": 429,
+"low": 356,
+"north": 0.212,
+"hug": 13,
+"px": 4096
+},
+{
+"id": "cave-251988",
+"name": "Shrine of the Deceiver",
+"continent": 1,
+"model": "corruptbarrowdensoneroom_set0.obj",
+"uid": 251988,
+"rect": [
+32.779,
+22.72,
+0.577,
+0.579
+],
+"height": 338,
+"low": 272,
+"north": 0.187,
+"hug": 20
+},
+{
+"id": "cave-355584",
+"name": "Uldaman",
+"continent": 0,
+"model": "kz_uldaman_c_set0.obj",
+"uid": 355584,
+"rect": [
+38.746,
+44.128,
+0.665,
+0.523
+],
+"height": 283,
+"low": 262,
+"north": 0.272,
+"hug": 20
+},
+{
+"id": "cave-309456",
+"name": "Stormrage Barrow Dens",
+"continent": 1,
+"model": "barrowdensonerm_set0.obj",
+"uid": 309456,
+"rect": [
+37.228,
+17.166,
+0.576,
+0.606
+],
+"height": 469,
+"low": 429,
+"north": 0.208,
+"hug": 20
+},
+{
+"id": "cave-309454",
+"name": "Stormrage Barrow Dens",
+"continent": 1,
+"model": "barrowdensonerm_set0.obj",
+"uid": 309454,
+"rect": [
+37.483,
+17.662,
+0.598,
+0.586
+],
+"height": 468,
+"low": 427,
+"north": 0.293,
+"hug": 20
+},
+{
+"id": "cave-291496",
+"name": "",
+"continent": 1,
+"model": "md_ogremound_medium_set0.obj",
+"uid": 291496,
+"rect": [
+31.281,
+38.393,
+0.554,
+0.634
+],
+"height": 172,
+"low": 130,
+"north": 0.273,
+"hug": 20
+},
+{
+"id": "cave-475416",
+"name": "Splintertree Post",
+"continent": 1,
+"model": "md_hordemine_set0.obj",
+"uid": 475416,
+"rect": [
+36.403,
+27.041,
+0.536,
+0.674
+],
+"height": 133,
+"low": 106,
+"north": 0.249,
+"hug": 20
+},
+{
+"id": "cave-179682",
+"name": "The Pools of Vision",
+"continent": 1,
+"model": "undeadcave_set0.obj",
+"uid": 179682,
+"rect": [
+31.236,
+33.552,
+0.574,
+0.638
+],
+"height": 118,
+"low": 88,
+"north": 0.171,
+"hug": 20
+},
+{
+"id": "cave-69460919",
+"name": "Prismatic Talus",
+"continent": 1,
+"model": "md_junglecave_crystal_set0.obj",
+"uid": 69460919,
+"rect": [
+35.26,
+43.126,
+0.676,
+0.552
+],
+"height": 76,
+"low": 35,
+"north": 0.222,
+"hug": 20
+},
+{
+"id": "cave-170486",
+"name": "Gold Coast Quarry",
+"continent": 0,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 170486,
+"rect": [
+28.027,
+51.393,
+0.557,
+0.673
+],
+"height": 28,
+"low": -14,
+"north": 0.168,
+"hug": 20
+},
+{
+"id": "cave-310631",
+"name": "Mulgore",
+"continent": 1,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 310631,
+"rect": [
+33.734,
+33.118,
+0.649,
+0.578
+],
+"height": 169,
+"low": 128,
+"north": 0.17,
+"hug": 20
+},
+{
+"id": "cave-234554",
+"name": "Boulder Lode Mine",
+"continent": 1,
+"model": "md_hordemine_set0.obj",
+"uid": 234554,
+"rect": [
+38.179,
+29.12,
+0.638,
+0.595
+],
+"height": 115,
+"low": 90,
+"north": 0.268,
+"hug": 20
+},
+{
+"id": "cave-67556289",
+"name": "",
+"continent": 0,
+"model": "md_underwatercave_medium_set0.obj",
+"uid": 67556289,
+"rect": [
+40.88,
+28.897,
+0.694,
+0.549
+],
+"height": 152,
+"low": 109,
+"north": 0.3,
+"hug": 20
+},
+{
+"id": "cave-70379870",
+"name": "",
+"continent": 1,
+"model": "md_warmcave_medium_set2.obj",
+"uid": 70379870,
+"rect": [
+37.788,
+32.007,
+0.55,
+0.695
+],
+"height": 114,
+"low": 72,
+"north": 0.196,
+"hug": 20
+},
+{
+"id": "cave-335909",
+"name": "Serpent's Coil",
+"continent": 0,
+"model": "md_hordemine_set0.obj",
+"uid": 335909,
+"rect": [
+38.228,
+52.803,
+0.673,
+0.568
+],
+"height": 26,
+"low": 5,
+"north": 0.238,
+"hug": 20
+},
+{
+"id": "cave-68222883",
+"name": "Sunken Hollow",
+"continent": 0,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 68222883,
+"rect": [
+29.971,
+54.942,
+0.622,
+0.626
+],
+"height": -59,
+"low": -101,
+"north": 0.159,
+"hug": 20
+},
+{
+"id": "cave-71446",
+"name": "Jasperlode Mine",
+"continent": 0,
+"model": "md_spidermine_set1.obj",
+"uid": 71446,
+"rect": [
+32.815,
+48.712,
+0.562,
+0.695
+],
+"height": 75,
+"low": 52,
+"north": 0.309,
+"hug": 20
+},
+{
+"id": "cave-65808843",
+"name": "The Skittering Dark",
+"continent": 0,
+"model": "md_spidermine_set0.obj",
+"uid": 65808843,
+"rect": [
+28.02,
+29.074,
+0.563,
+0.694
+],
+"height": 40,
+"low": 8,
+"north": 0.41,
+"hug": 20
+},
+{
+"id": "cave-73024",
+"name": "Silver Stream Mine",
+"continent": 0,
+"model": "md_goldmine_set0.obj",
+"uid": 73024,
+"rect": [
+37.299,
+40.864,
+0.542,
+0.722
+],
+"height": 342,
+"low": 314,
+"north": 0.163,
+"hug": 20
+},
+{
+"id": "cave-172378",
+"name": "Dustwind Cave",
+"continent": 1,
+"model": "md_warmcave_medium_set0.obj",
+"uid": 172378,
+"rect": [
+40.611,
+30.014,
+0.58,
+0.677
+],
+"height": 56,
+"low": 14,
+"north": 0.2,
+"hug": 20
+},
+{
+"id": "cave-69460539",
+"name": "Roguefeather Den",
+"continent": 1,
+"model": "md_warmcave_medium_set0.obj",
+"uid": 69460539,
+"rect": [
+34.737,
+42.04,
+0.551,
+0.718
+],
+"height": 49,
+"low": 4,
+"north": 0.239,
+"hug": 20
+},
+{
+"id": "cave-68573427",
+"name": "Forlorn Pit",
+"continent": 0,
+"model": "20519_set0.obj",
+"uid": 68573427,
+"rect": [
+37.676,
+45.853,
+0.59,
+0.671
+],
+"height": 201,
+"low": 177,
+"north": 0.247,
+"hug": 20
+},
+{
+"id": "cave-127585",
+"name": "Beren's Peril",
+"continent": 0,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 127585,
+"rect": [
+29.794,
+32.332,
+0.711,
+0.563
+],
+"height": 150,
+"low": 108,
+"north": 0.152,
+"hug": 20
+},
+{
+"id": "cave-70920303",
+"name": "Sunken Hollow",
+"continent": 0,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 70920303,
+"rect": [
+27.676,
+56.636,
+0.708,
+0.567
+],
+"height": -32,
+"low": -75,
+"north": 0.177,
+"hug": 20
+},
+{
+"id": "cave-16632",
+"name": "Jangolode Mine",
+"continent": 0,
+"model": "md_goldmine_set0.obj",
+"uid": 16632,
+"rect": [
+29.027,
+50.209,
+0.584,
+0.692
+],
+"height": 62,
+"low": 36,
+"north": 0.138,
+"hug": 20
+},
+{
+"id": "cave-68204033",
+"name": "Mount Hyjal",
+"continent": 1,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 68204033,
+"rect": [
+38.243,
+23.521,
+0.597,
+0.678
+],
+"height": 1027,
+"low": 985,
+"north": 0.255,
+"hug": 20
+},
+{
+"id": "cave-70052623",
+"name": "Night Web's Hollow",
+"continent": 0,
+"model": "md_spidermine_nokobolds_set0.obj",
+"uid": 70052623,
+"rect": [
+28.064,
+27.878,
+0.716,
+0.568
+],
+"height": 124,
+"low": 97,
+"north": 0.219,
+"hug": 20
+},
+{
+"id": "cave-65973408",
+"name": "Bandit Hideout",
+"continent": 2991,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 65973408,
+"rect": [
+28.948,
+24.792,
+0.626,
+0.652
+],
+"height": 865,
+"low": 820,
+"north": 0.431,
+"hug": 20
+},
+{
+"id": "cave-50545",
+"name": "Vul'Gol Ogre Mound",
+"continent": 0,
+"model": "md_ogremound_set0.obj",
+"uid": 50545,
+"rect": [
+31.974,
+52.613,
+0.606,
+0.676
+],
+"height": 30,
+"low": 3,
+"north": 0.214,
+"hug": 20
+},
+{
+"id": "cave-69460565",
+"name": "Marshal's Refuge",
+"continent": 1,
+"model": "md_junglecave_crystal_set0.obj",
+"uid": 69460565,
+"rect": [
+33.605,
+43.067,
+0.628,
+0.656
+],
+"height": -182,
+"low": -223,
+"north": 0.466,
+"hug": 20
+},
+{
+"id": "cave-67556218",
+"name": "Bandit Hideout",
+"continent": 0,
+"model": "md_mountaincave_medium_set0.obj",
+"uid": 67556218,
+"rect": [
+41.483,
+29.13,
+0.694,
+0.596
+],
+"height": 203,
+"low": 163,
+"north": 0.197,
+"hug": 20
+},
+{
+"id": "cave-67551018",
+"name": "",
+"continent": 0,
+"model": "md_goldmine_varianta_set0.obj",
+"uid": 67551018,
+"rect": [
+42.871,
+27.01,
+0.611,
+0.683
+],
+"height": 135,
+"low": 91,
+"north": 0.305,
+"hug": 20
+},
+{
+"id": "cave-210351",
+"name": "Fargodeep Mine",
+"continent": 0,
+"model": "md_goldmine_varianta_set0.obj",
+"uid": 210351,
+"rect": [
+31.434,
+50.025,
+0.625,
+0.671
+],
+"height": 45,
+"low": 1,
+"north": 0.162,
+"hug": 20
+},
+{
+"id": "cave-70492370",
+"name": "Marshal's Refuge",
+"continent": 1,
+"model": "md_junglecave_crystal_set0.obj",
+"uid": 70492370,
+"rect": [
+35.188,
+42.947,
+0.637,
+0.661
+],
+"height": -252,
+"low": -297,
+"north": 0.5,
+"hug": 20
+},
+{
+"id": "cave-600565",
+"name": "",
+"continent": 0,
+"model": "pvp_alterac_ent01_set2.obj",
+"uid": 600565,
+"rect": [
+36.475,
+33.661,
+0.519,
+0.815
+],
+"height": 43,
+"low": 16,
+"north": 0.174,
+"hug": 20
+},
+{
+"id": "cave-73027",
+"name": "Darkmist Cavern",
+"continent": 1,
+"model": "md_spidermine_set0.obj",
+"uid": 73027,
+"rect": [
+36.59,
+36.932,
+0.698,
+0.608
+],
+"height": 56,
+"low": 27,
+"north": 0.393,
+"hug": 20
+},
+{
+"id": "cave-209084",
+"name": "Windshear Mine",
+"continent": 1,
+"model": "md_goldmine_varianta_set0.obj",
+"uid": 209084,
+"rect": [
+32.272,
+29.922,
+0.627,
+0.677
+],
+"height": 38,
+"low": -6,
+"north": 0.486,
+"hug": 20
+},
+{
+"id": "cave-71448",
+"name": "Echo Ridge Mine",
+"continent": 0,
+"model": "md_goldmine_set0.obj",
+"uid": 71448,
+"rect": [
+32.001,
+47.788,
+0.621,
+0.684
+],
+"height": 110,
+"low": 84,
+"north": 0.234,
+"hug": 20
+},
+{
+"id": "cave-65876790",
+"name": "Barkskin Burrow",
+"continent": 1,
+"model": "19312_set0.obj",
+"uid": 65876790,
+"rect": [
+34.837,
+23.165,
+0.617,
+0.699
+],
+"height": 1329,
+"low": 1283,
+"north": 0.275,
+"hug": 20
+},
+{
+"id": "cave-194844",
+"name": "Boulder'gor",
+"continent": 0,
+"model": "md_grogremound_set0.obj",
+"uid": 194844,
+"rect": [
+35.451,
+33.959,
+0.738,
+0.595
+],
+"height": 90,
+"low": 47,
+"north": 0.14,
+"hug": 20
+},
+{
+"id": "cave-60138",
+"name": "Mosh'Ogg Ogre Mound",
+"continent": 0,
+"model": "md_grogremound_set0.obj",
+"uid": 60138,
+"rect": [
+33.641,
+54.838,
+0.738,
+0.596
+],
+"height": 33,
+"low": -1,
+"north": 0.232,
+"hug": 20
+},
+{
+"id": "cave-83292",
+"name": "Mo'grosh Stronghold",
+"continent": 0,
+"model": "md_brogremound_set0.obj",
+"uid": 83292,
+"rect": [
+39.387,
+40.683,
+0.695,
+0.637
+],
+"height": 334,
+"low": 301,
+"north": 0.243,
+"hug": 20
+},
+{
+"id": "cave-338567",
+"name": "High Wilderness",
+"continent": 1,
+"model": "md_grogremound_set0.obj",
+"uid": 338567,
+"rect": [
+29.614,
+42.111,
+0.74,
+0.602
+],
+"height": 56,
+"low": 13,
+"north": 0.211,
+"hug": 20
+},
+{
+"id": "cave-562500",
+"name": "Grosh'gok Compound",
+"continent": 0,
+"model": "md_ogremound_set0.obj",
+"uid": 562500,
+"rect": [
+36.189,
+52.542,
+0.701,
+0.636
+],
+"height": 147,
+"low": 104,
+"north": 0.341,
+"hug": 20
+},
+{
+"id": "cave-235342",
+"name": "Dustbelch Grotto",
+"continent": 0,
+"model": "md_brogremound_set0.obj",
+"uid": 235342,
+"rect": [
+35.987,
+45.493,
+0.597,
+0.75
+],
+"height": 274,
+"low": 231,
+"north": 0.318,
+"hug": 20
+},
+{
+"id": "cave-196091",
+"name": "Crushridge Hold",
+"continent": 0,
+"model": "md_snogremound_set0.obj",
+"uid": 196091,
+"rect": [
+32.934,
+30.5,
+0.676,
+0.663
+],
+"height": 176,
+"low": 149,
+"north": 0.182,
+"hug": 20
+},
+{
+"id": "cave-48527",
+"name": "Coldridge Pass",
+"continent": 0,
+"model": "anvilmarpass_set0.obj",
+"uid": 48527,
+"rect": [
+31.539,
+43.137,
+0.61,
+0.738
+],
+"height": 451,
+"low": 407,
+"north": 0.227,
+"hug": 20
+},
+{
+"id": "cave-10009",
+"name": "Dreadmaul Rock",
+"continent": 0,
+"model": "md_ogremound_set0.obj",
+"uid": 10009,
+"rect": [
+36.493,
+46.462,
+0.667,
+0.675
+],
+"height": 150,
+"low": 120,
+"north": 0.269,
+"hug": 20
+},
+{
+"id": "cave-384954",
+"name": "Onyxia's Lair",
+"continent": 1,
+"model": "kl_onyxiaslair_a_set0.obj",
+"uid": 384954,
+"rect": [
+38.611,
+40.623,
+0.671,
+0.672
+],
+"height": 73,
+"low": 10,
+"north": 0.251,
+"hug": 20
+},
+{
+"id": "cave-299387",
+"name": "The Den of Flame",
+"continent": 1,
+"model": "md_ogremound_set0.obj",
+"uid": 299387,
+"rect": [
+37.195,
+39.932,
+0.666,
+0.678
+],
+"height": 52,
+"low": 20,
+"north": 0.141,
+"hug": 20
+},
+{
+"id": "cave-574090",
+"name": "Alterac Valley",
+"continent": 0,
+"model": "pvp_alterac_ent01_set1.obj",
+"uid": 574090,
+"rect": [
+33.662,
+30.677,
+0.586,
+0.771
+],
+"height": 132,
+"low": 105,
+"north": 0.198,
+"hug": 20
+},
+{
+"id": "cave-24647172",
+"name": "The Rustmaul Dig Site",
+"continent": 1,
+"model": "mini-hive_a_set0.obj",
+"uid": 24647172,
+"rect": [
+37.839,
+43.882,
+0.798,
+0.567
+],
+"height": -56,
+"low": -114,
+"north": 0.347,
+"hug": 20
+},
+{
+"id": "cave-67224304",
+"name": "Twilight Hollow",
+"continent": 0,
+"model": "md_ogremound_set0.obj",
+"uid": 67224304,
+"rect": [
+41.997,
+45.377,
+0.712,
+0.645
+],
+"height": 105,
+"low": 62,
+"north": 0.252,
+"hug": 20
+},
+{
+"id": "cave-574091",
+"name": "Alterac Valley",
+"continent": 0,
+"model": "pvp_alterac_ent01_set1.obj",
+"uid": 574091,
+"rect": [
+32.029,
+31.6,
+0.758,
+0.608
+],
+"height": 153,
+"low": 126,
+"north": 0.257,
+"hug": 20
+},
+{
+"id": "cave-604994",
+"name": "Twilight's Run",
+"continent": 1,
+"model": "md_mountaincave_medium_h_set0.obj",
+"uid": 604994,
+"rect": [
+31.529,
+43.463,
+0.774,
+0.611
+],
+"height": 32,
+"low": -11,
+"north": 0.304,
+"hug": 20
+},
+{
+"id": "cave-600550",
+"name": "",
+"continent": 0,
+"model": "pvp_alterac_ent01_set2.obj",
+"uid": 600550,
+"rect": [
+38.114,
+33.046,
+0.693,
+0.692
+],
+"height": 94,
+"low": 66,
+"north": 0.345,
+"hug": 20
+},
+{
+"id": "cave-387503",
+"name": "Rage Scar Hold",
+"continent": 1,
+"model": "md_mountaincave_medium_h_set0.obj",
+"uid": 387503,
+"rect": [
+28.519,
+38.975,
+0.765,
+0.628
+],
+"height": 161,
+"low": 118,
+"north": 0.271,
+"hug": 20
+},
+{
+"id": "cave-322979",
+"name": "",
+"continent": 1,
+"model": "mini-hive_a_set0.obj",
+"uid": 322979,
+"rect": [
+29.658,
+44.146,
+0.773,
+0.623
+],
+"height": 1,
+"low": -49,
+"north": 0.184,
+"hug": 20
+},
+{
+"id": "cave-497832",
+"name": "Bolgan's Hole",
+"continent": 1,
+"model": "md_mountaincave_medium_c_set0.obj",
+"uid": 497832,
+"rect": [
+27.045,
+36.08,
+0.679,
+0.754
+],
+"height": 92,
+"low": 66,
+"north": 0.252,
+"hug": 20
+},
+{
+"id": "cave-299116",
+"name": "The Gaping Chasm",
+"continent": 1,
+"model": "mini-hive_a_set0.obj",
+"uid": 299116,
+"rect": [
+39.113,
+49.219,
+0.735,
+0.703
+],
+"height": 7,
+"low": -47,
+"north": 0.21,
+"hug": 20
+},
+{
+"id": "cave-176000",
+"name": "Burning Blade Coven",
+"continent": 1,
+"model": "md_warmcave_set0.obj",
+"uid": 176000,
+"rect": [
+39.657,
+31.821,
+0.759,
+0.683
+],
+"height": 90,
+"low": 38,
+"north": 0.219,
+"hug": 20
+},
+{
+"id": "cave-462620",
+"name": "",
+"continent": 1,
+"model": "md_mountaincave_medium_e_set0.obj",
+"uid": 462620,
+"rect": [
+32.99,
+18.887,
+0.709,
+0.733
+],
+"height": 104,
+"low": 58,
+"north": 0.386,
+"hug": 20
+},
+{
+"id": "cave-138950",
+"name": "Fel Rock",
+"continent": 1,
+"model": "md_junglecave_set0.obj",
+"uid": 138950,
+"rect": [
+29.518,
+12.693,
+0.78,
+0.677
+],
+"height": 1352,
+"low": 1300,
+"north": 0.376,
+"hug": 20
+},
+{
+"id": "cave-10001",
+"name": "Dreadmaul Rock",
+"continent": 0,
+"model": "md_mushroomcave_set0.obj",
+"uid": 10001,
+"rect": [
+36.626,
+46.406,
+0.679,
+0.784
+],
+"height": 197,
+"low": 146,
+"north": 0.192,
+"hug": 20
+},
+{
+"id": "cave-282171",
+"name": "Splithoof Hold",
+"continent": 1,
+"model": "md_warmcave_set0.obj",
+"uid": 282171,
+"rect": [
+36.037,
+40.901,
+0.696,
+0.771
+],
+"height": -32,
+"low": -83,
+"north": 0.429,
+"hug": 20
+},
+{
+"id": "cave-493789",
+"name": "Witherbark Village",
+"continent": 0,
+"model": "md_mountaincave_medium_d_set0.obj",
+"uid": 493789,
+"rect": [
+37.869,
+35.43,
+0.724,
+0.746
+],
+"height": 76,
+"low": 49,
+"north": 0.325,
+"hug": 20
+},
+{
+"id": "cave-236739",
+"name": "The Dor'Danil Barrow Den",
+"continent": 1,
+"model": "corruptbarrowdens_set0.obj",
+"uid": 236739,
+"rect": [
+36.691,
+28.277,
+0.809,
+0.672
+],
+"height": 113,
+"low": 36,
+"north": 0.177,
+"hug": 20
+},
+{
+"id": "cave-53025",
+"name": "Stonesplinter Valley",
+"continent": 0,
+"model": "md_mushroomcave_set0.obj",
+"uid": 53025,
+"rect": [
+37.199,
+43.114,
+0.685,
+0.797
+],
+"height": 425,
+"low": 375,
+"north": 0.178,
+"hug": 20
+},
+{
+"id": "cave-361332",
+"name": "Shadowthread Cave",
+"continent": 1,
+"model": "md_junglecave07_set0.obj",
+"uid": 361332,
+"rect": [
+29.939,
+11.178,
+0.674,
+0.817
+],
+"height": 1356,
+"low": 1321,
+"north": 0.369,
+"hug": 20
+},
+{
+"id": "cave-8515",
+"name": "",
+"continent": 0,
+"model": "md_icecave_set0.obj",
+"uid": 8515,
+"rect": [
+30.865,
+43.92,
+0.812,
+0.679
+],
+"height": 410,
+"low": 368,
+"north": 0.31,
+"hug": 20
+},
+{
+"id": "cave-209515",
+"name": "Azurelode Mine",
+"continent": 0,
+"model": "md_goldmine_variantb_set0.obj",
+"uid": 209515,
+"rect": [
+31.404,
+33.09,
+0.745,
+0.743
+],
+"height": 40,
+"low": 1,
+"north": 0.156,
+"hug": 20
+},
+{
+"id": "cave-72860",
+"name": "Render's Rock",
+"continent": 0,
+"model": "md_mushroomcave_set0.obj",
+"uid": 72860,
+"rect": [
+35.773,
+48.02,
+0.736,
+0.753
+],
+"height": 179,
+"low": 128,
+"north": 0.264,
+"hug": 20
+},
+{
+"id": "cave-170822",
+"name": "Skulk Rock",
+"continent": 0,
+"model": "md_mountaincave_medium_e_set0.obj",
+"uid": 170822,
+"rect": [
+38.741,
+30.957,
+0.775,
+0.716
+],
+"height": 139,
+"low": 96,
+"north": 0.186,
+"hug": 20
+},
+{
+"id": "cave-475912",
+"name": "Darrow Hill",
+"continent": 0,
+"model": "md_mountaincave_medium_e_set0.obj",
+"uid": 475912,
+"rect": [
+32.237,
+32.024,
+0.715,
+0.777
+],
+"height": 85,
+"low": 42,
+"north": 0.297,
+"hug": 20
+},
+{
+"id": "cave-349103",
+"name": "Frostmane Hold",
+"continent": 0,
+"model": "md_icecave02_set0.obj",
+"uid": 349103,
+"rect": [
+30.352,
+42.132,
+0.745,
+0.748
+],
+"height": 415,
+"low": 382,
+"north": 0.32,
+"hug": 20
+},
+{
+"id": "cave-281496",
+"name": "Demon Fall Ridge",
+"continent": 1,
+"model": "corruptbarrowdens_set0.obj",
+"uid": 281496,
+"rect": [
+36.937,
+28.86,
+0.732,
+0.769
+],
+"height": 212,
+"low": 108,
+"north": 0.267,
+"hug": 20
+},
+{
+"id": "cave-173805",
+"name": "Ban'ethil Barrow Den",
+"continent": 1,
+"model": "barrowdens_set0.obj",
+"uid": 173805,
+"rect": [
+28.73,
+13.238,
+0.734,
+0.767
+],
+"height": 1340,
+"low": 1253,
+"north": 0.337,
+"hug": 20
+},
+{
+"id": "cave-250582",
+"name": "Skull Rock",
+"continent": 1,
+"model": "md_warmcave_set0.obj",
+"uid": 250582,
+"rect": [
+40.539,
+28.868,
+0.826,
+0.682
+],
+"height": 35,
+"low": -17,
+"north": 0.195,
+"hug": 20
+},
+{
+"id": "cave-398083",
+"name": "Jintha'Alor",
+"continent": 0,
+"model": "md_mushroomcave08_set0.obj",
+"uid": 398083,
+"rect": [
+38.676,
+32.865,
+0.728,
+0.777
+],
+"height": 249,
+"low": 218,
+"north": 0.317,
+"hug": 20
+},
+{
+"id": "cave-337629",
+"name": "The Writhing Deep",
+"continent": 1,
+"model": "mini-hive_d_set0.obj",
+"uid": 337629,
+"rect": [
+30.95,
+41.594,
+0.785,
+0.723
+],
+"height": 81,
+"low": 8,
+"north": 0.195,
+"hug": 20
+},
+{
+"id": "cave-24646413",
+"name": "The Noxious Lair",
+"continent": 1,
+"model": "mini-hive_d_set0.obj",
+"uid": 24646413,
+"rect": [
+36.47,
+46.211,
+0.72,
+0.796
+],
+"height": 9,
+"low": -58,
+"north": 0.214,
+"hug": 20
+},
+{
+"id": "cave-322975",
+"name": "",
+"continent": 1,
+"model": "mini-hive_d_set0.obj",
+"uid": 322975,
+"rect": [
+29.999,
+43.929,
+0.799,
+0.718
+],
+"height": 10,
+"low": -54,
+"north": 0.193,
+"hug": 20
+},
+{
+"id": "cave-65890340",
+"name": "Nightclaw Cavern",
+"continent": 2991,
+"model": "md_mushroomcave07_set0.obj",
+"uid": 65890340,
+"rect": [
+30.495,
+24.593,
+0.677,
+0.854
+],
+"height": 824,
+"low": 788,
+"north": 0.332,
+"hug": 20
+},
+{
+"id": "cave-309455",
+"name": "Stormrage Barrow Dens",
+"continent": 1,
+"model": "barrowdens_set0.obj",
+"uid": 309455,
+"rect": [
+37.291,
+17.195,
+0.752,
+0.769
+],
+"height": 484,
+"low": 407,
+"north": 0.205,
+"hug": 20
+},
+{
+"id": "cave-398483",
+"name": "Stagalbog Cave",
+"continent": 0,
+"model": "md_mushroomcave07_set0.obj",
+"uid": 398483,
+"rect": [
+38.563,
+52.011,
+0.684,
+0.86
+],
+"height": 43,
+"low": 8,
+"north": 0.324,
+"hug": 20
+},
+{
+"id": "cave-65486678",
+"name": "Shriekling Den",
+"continent": 2991,
+"model": "md_mountaincave_medium_e_set0.obj",
+"uid": 65486678,
+"rect": [
+29.035,
+26.928,
+0.788,
+0.747
+],
+"height": 684,
+"low": 638,
+"north": 0.352,
+"hug": 20
+},
+{
+"id": "cave-301421",
+"name": "Fungal Rock",
+"continent": 1,
+"model": "md_mushroomcave08_set0.obj",
+"uid": 301421,
+"rect": [
+35.195,
+43.525,
+0.837,
+0.705
+],
+"height": -247,
+"low": -277,
+"north": 0.285,
+"hug": 20
+},
+{
+"id": "cave-398076",
+"name": "Palemane Rock",
+"continent": 1,
+"model": "md_mushroomcave06_set0.obj",
+"uid": 398076,
+"rect": [
+30.803,
+36.114,
+0.84,
+0.704
+],
+"height": 85,
+"low": 41,
+"north": 0.398,
+"hug": 20
+},
+{
+"id": "cave-66604799",
+"name": "Boulderslide Cavern",
+"continent": 1,
+"model": "md_mountaincave_medium_g_warm_set0.obj",
+"uid": 66604799,
+"rect": [
+30.941,
+31.738,
+0.826,
+0.72
+],
+"height": 128,
+"low": 85,
+"north": 0.287,
+"hug": 20
+},
+{
+"id": "cave-127328",
+"name": "The Weeping Cave",
+"continent": 0,
+"model": "md_mushroomcave02_set0.obj",
+"uid": 127328,
+"rect": [
+35.927,
+27.206,
+0.743,
+0.803
+],
+"height": 80,
+"low": 46,
+"north": 0.262,
+"hug": 20
+},
+{
+"id": "cave-65486681",
+"name": "Thendal Cave",
+"continent": 2991,
+"model": "md_mushroomcave06_set0.obj",
+"uid": 65486681,
+"rect": [
+27.505,
+24.059,
+0.767,
+0.778
+],
+"height": 1029,
+"low": 983,
+"north": 0.5,
+"hug": 20
+},
+{
+"id": "cave-559408",
+"name": "",
+"continent": 1,
+"model": "barrowdens_set0.obj",
+"uid": 559408,
+"rect": [
+38.849,
+18.332,
+0.8,
+0.746
+],
+"height": 768,
+"low": 687,
+"north": 0.29,
+"hug": 20
+},
+{
+"id": "cave-68223216",
+"name": "",
+"continent": 1,
+"model": "corruptbarrowdens_set0.obj",
+"uid": 68223216,
+"rect": [
+37.928,
+22.394,
+0.8,
+0.746
+],
+"height": 1211,
+"low": 1106,
+"north": 0.487,
+"hug": 20
+},
+{
+"id": "cave-100387",
+"name": "Crystalvein Mine",
+"continent": 0,
+"model": "md_mushroomcave03_set2.obj",
+"uid": 100387,
+"rect": [
+32.63,
+56.363,
+0.725,
+0.824
+],
+"height": 38,
+"low": 4,
+"north": 0.348,
+"hug": 20
+},
+{
+"id": "cave-66782694",
+"name": "Riverglades",
+"continent": 0,
+"model": "md_mountaincave_medium_g_warm_set0.obj",
+"uid": 66782694,
+"rect": [
+37.938,
+48.137,
+0.713,
+0.838
+],
+"height": 196,
+"low": 153,
+"north": 0.329,
+"hug": 20
+},
+{
+"id": "cave-392977",
+"name": "Firewatch Ridge",
+"continent": 0,
+"model": "md_mushroomcave03_set0.obj",
+"uid": 392977,
+"rect": [
+32.938,
+44.137,
+0.805,
+0.753
+],
+"height": 268,
+"low": 233,
+"north": 0.266,
+"hug": 20
+},
+{
+"id": "cave-398380",
+"name": "Drywhisker Gorge",
+"continent": 0,
+"model": "md_mushroomcave08_set0.obj",
+"uid": 398380,
+"rect": [
+38.964,
+33.29,
+0.762,
+0.812
+],
+"height": 163,
+"low": 132,
+"north": 0.313,
+"hug": 20
+},
+{
+"id": "cave-475727",
+"name": "Emberstrife's Den",
+"continent": 1,
+"model": "md_mushroomcave03_set0.obj",
+"uid": 475727,
+"rect": [
+38.94,
+41.11,
+0.845,
+0.735
+],
+"height": 67,
+"low": 32,
+"north": 0.399,
+"hug": 20
+},
+{
+"id": "cave-350748",
+"name": "Gol'Bolar Quarry",
+"continent": 0,
+"model": "md_icecave04_set0.obj",
+"uid": 350748,
+"rect": [
+34.881,
+42.119,
+0.728,
+0.855
+],
+"height": 381,
+"low": 337,
+"north": 0.184,
+"hug": 20
+},
+{
+"id": "cave-398079",
+"name": "Raptor Ridge",
+"continent": 0,
+"model": "md_mushroomcave03_set0.obj",
+"uid": 398079,
+"rect": [
+37.705,
+37.225,
+0.759,
+0.839
+],
+"height": 87,
+"low": 53,
+"north": 0.343,
+"hug": 20
+},
+{
+"id": "cave-398368",
+"name": "Rethban Caverns",
+"continent": 0,
+"model": "md_mushroomcave02_set0.obj",
+"uid": 398368,
+"rect": [
+35.356,
+48.215,
+0.748,
+0.858
+],
+"height": 155,
+"low": 122,
+"north": 0.33,
+"hug": 20
+},
+{
+"id": "cave-213871",
+"name": "Blackchar Cave",
+"continent": 0,
+"model": "md_mushroomcave02_set0.obj",
+"uid": 213871,
+"rect": [
+32.868,
+45.321,
+0.863,
+0.75
+],
+"height": 314,
+"low": 281,
+"north": 0.236,
+"hug": 20
+},
+{
+"id": "cave-360783",
+"name": "",
+"continent": 1,
+"model": "md_mushroomcave09_set0.obj",
+"uid": 360783,
+"rect": [
+27.639,
+51.466,
+0.741,
+0.879
+],
+"height": 24,
+"low": -52,
+"north": 0.43,
+"hug": 20
+},
+{
+"id": "cave-67156925",
+"name": "",
+"continent": 0,
+"model": "az_worgenmine_set0.obj",
+"uid": 67156925,
+"rect": [
+29.856,
+33.685,
+0.814,
+0.834
+],
+"height": 62,
+"low": 22,
+"north": 0.169,
+"hug": 20
+},
+{
+"id": "cave-277232",
+"name": "Feral Scar Vale",
+"continent": 1,
+"model": "md_mountaincave_medium_f_set0.obj",
+"uid": 277232,
+"rect": [
+28.138,
+41.112,
+0.816,
+0.871
+],
+"height": 122,
+"low": 63,
+"north": 0.328,
+"hug": 20
+},
+{
+"id": "cave-570878",
+"name": "The Master's Cellar",
+"continent": 0,
+"model": "huruinedbuilding_collapsed_set0.obj",
+"uid": 570878,
+"rect": [
+35.221,
+52.249,
+0.768,
+0.955
+],
+"height": 44,
+"low": -34,
+"north": 0.231,
+"hug": 20
+},
+{
+"id": "cave-66781436",
+"name": "Sunnyglade",
+"continent": 0,
+"model": "huruinedbuilding_collapsed_set0.obj",
+"uid": 66781436,
+"rect": [
+39.406,
+46.733,
+0.95,
+0.78
+],
+"height": 22,
+"low": -56,
+"north": 0.214,
+"hug": 20
+},
+{
+"id": "cave-337630",
+"name": "The Writhing Deep",
+"continent": 1,
+"model": "mini-hive_b_set0.obj",
+"uid": 337630,
+"rect": [
+31.526,
+41.506,
+0.81,
+0.93
+],
+"height": 70,
+"low": -4,
+"north": 0.324,
+"hug": 20
+},
+{
+"id": "cave-70049859",
+"name": "The Talon Den",
+"continent": 1,
+"model": "barrowdens_b_set0.obj",
+"uid": 70049859,
+"rect": [
+28.018,
+26.979,
+0.879,
+0.867
+],
+"height": 423,
+"low": 330,
+"north": 0.268,
+"hug": 20
+},
+{
+"id": "cave-300408",
+"name": "The Talondeep Path",
+"continent": 1,
+"model": "md_stoneashen_tunnel_set0.obj",
+"uid": 300408,
+"rect": [
+32.865,
+28.223,
+0.729,
+1.054
+],
+"height": 129,
+"low": 89,
+"north": 0.295,
+"hug": 20
+},
+{
+"id": "cave-35530",
+"name": "The Deadmines",
+"continent": 0,
+"model": "az_deadmines_a_set0.obj",
+"uid": 35530,
+"rect": [
+28.612,
+52.581,
+0.856,
+0.9
+],
+"height": 54,
+"low": 14,
+"north": 0.19,
+"hug": 20
+},
+{
+"id": "cave-566705",
+"name": "The Master's Cellar",
+"continent": 0,
+"model": "huruinedbuildingssm01_winecellar_set0.obj",
+"uid": 566705,
+"rect": [
+35.658,
+52.565,
+0.775,
+1.034
+],
+"height": 44,
+"low": 14,
+"north": 0.394,
+"hug": 20
+},
+{
+"id": "cave-68463626",
+"name": "Shadowvale",
+"continent": 0,
+"model": "huruinedbuildingssm01_winecellar_set0.obj",
+"uid": 68463626,
+"rect": [
+26.819,
+27.932,
+0.774,
+1.038
+],
+"height": 128,
+"low": 99,
+"north": 0.248,
+"hug": 20
+},
+{
+"id": "cave-117279",
+"name": "The Stockpile",
+"continent": 0,
+"model": "md_mushroomcave05_set2.obj",
+"uid": 117279,
+"rect": [
+33.083,
+53.031,
+0.981,
+0.823
+],
+"height": 59,
+"low": 9,
+"north": 0.242,
+"hug": 20
+},
+{
+"id": "cave-426735",
+"name": "",
+"continent": 1,
+"model": "cavernsoftimeentrance_set0.obj",
+"uid": 426735,
+"rect": [
+40.23,
+47.04,
+1.07,
+0.755
+],
+"height": 73,
+"low": -28,
+"north": 0.125,
+"hug": 20
+},
+{
+"id": "cave-68121825",
+"name": "Deadwood Den",
+"continent": 1,
+"model": "md_furbog_01_set0.obj",
+"uid": 68121825,
+"rect": [
+35.05,
+22.401,
+1.069,
+0.761
+],
+"height": 1190,
+"low": 1127,
+"north": 0.5,
+"hug": 20
+},
+{
+"id": "cave-494932",
+"name": "",
+"continent": 1,
+"model": "md_furbog_01_set0.obj",
+"uid": 494932,
+"rect": [
+32.788,
+25.177,
+0.88,
+0.963
+],
+"height": 218,
+"low": 157,
+"north": 0.323,
+"hug": 20
+},
+{
+"id": "cave-681641",
+"name": "",
+"continent": 1,
+"model": "mini-hive_e_set0.obj",
+"uid": 681641,
+"rect": [
+29.467,
+43.409,
+1.007,
+0.842
+],
+"height": 9,
+"low": -51,
+"north": 0.243,
+"hug": 20
+},
+{
+"id": "cave-68442253",
+"name": "Thelgen Rock",
+"continent": 0,
+"model": "md_mushroomcave04_set0.obj",
+"uid": 68442253,
+"rect": [
+36.061,
+38.814,
+0.994,
+0.857
+],
+"height": 71,
+"low": 17,
+"north": 0.397,
+"hug": 20
+},
+{
+"id": "cave-24646472",
+"name": "The Noxious Lair",
+"continent": 1,
+"model": "mini-hive_e_set0.obj",
+"uid": 24646472,
+"rect": [
+36.194,
+46.575,
+0.982,
+0.87
+],
+"height": 5,
+"low": -58,
+"north": 0.186,
+"hug": 20
+},
+{
+"id": "cave-398484",
+"name": "Irontree Cavern",
+"continent": 1,
+"model": "md_mushroomcave05_set1.obj",
+"uid": 398484,
+"rect": [
+34.744,
+19.601,
+0.986,
+0.871
+],
+"height": 465,
+"low": 412,
+"north": 0.279,
+"hug": 20
+},
+{
+"id": "cave-334110",
+"name": "",
+"continent": 1,
+"model": "mini-hive_e_set0.obj",
+"uid": 334110,
+"rect": [
+31.014,
+46.068,
+0.863,
+0.999
+],
+"height": -9,
+"low": -69,
+"north": 0.185,
+"hug": 20
+},
+{
+"id": "cave-335762",
+"name": "",
+"continent": 1,
+"model": "mini-hive_e_albino_set0.obj",
+"uid": 335762,
+"rect": [
+28.121,
+45.667,
+0.977,
+0.888
+],
+"height": -7,
+"low": -68,
+"north": 0.229,
+"hug": 20
+},
+{
+"id": "cave-349081",
+"name": "Ice Thistle Hills",
+"continent": 1,
+"model": "md_icecave03_set0.obj",
+"uid": 349081,
+"rect": [
+41.396,
+19.076,
+0.965,
+0.919
+],
+"height": 798,
+"low": 744,
+"north": 0.346,
+"hug": 20
+},
+{
+"id": "cave-574320",
+"name": "Blackfathom Deeps",
+"continent": 1,
+"model": "blackfathom_set0.obj",
+"uid": 574320,
+"rect": [
+29.936,
+23.629,
+1.04,
+0.856
+],
+"height": 6,
+"low": -38,
+"north": 0.299,
+"hug": 20
+},
+{
+"id": "cave-350747",
+"name": "The Grizzled Den",
+"continent": 0,
+"model": "md_icecave03_set0.obj",
+"uid": 350747,
+"rect": [
+31.965,
+41.836,
+0.91,
+0.984
+],
+"height": 399,
+"low": 345,
+"north": 0.267,
+"hug": 20
+},
+{
+"id": "cave-310138",
+"name": "The Slithering Scar",
+"continent": 1,
+"model": "mini-hive_b_set0.obj",
+"uid": 310138,
+"rect": [
+33.806,
+46.569,
+0.96,
+0.934
+],
+"height": -275,
+"low": -347,
+"north": 0.213,
+"hug": 20
+},
+{
+"id": "cave-288682",
+"name": "Shalzaru's Lair",
+"continent": 1,
+"model": "md_mountaincave_medium_b_set0.obj",
+"uid": 288682,
+"rect": [
+24.791,
+42.05,
+0.96,
+0.962
+],
+"height": 28,
+"low": -52,
+"north": 0.32,
+"hug": 20
+},
+{
+"id": "cave-180253",
+"name": "Uldaman",
+"continent": 0,
+"model": "kz_uldaman_a_set0.obj",
+"uid": 180253,
+"rect": [
+37.18,
+43.056,
+0.976,
+0.953
+],
+"height": 266,
+"low": 204,
+"north": 0.5,
+"hug": 20
+},
+{
+"id": "cave-334108",
+"name": "Hive'Regal",
+"continent": 1,
+"model": "mini-hive_b_set0.obj",
+"uid": 334108,
+"rect": [
+30.736,
+46.851,
+0.901,
+1.05
+],
+"height": -34,
+"low": -104,
+"north": 0.433,
+"hug": 20
+},
+{
+"id": "cave-70940557",
+"name": "Blackmaw Hold",
+"continent": 1,
+"model": "21177_set0.obj",
+"uid": 70940557,
+"rect": [
+41.173,
+23.196,
+0.875,
+1.132
+],
+"height": 200,
+"low": 104,
+"north": 0.5,
+"hug": 20
+},
+{
+"id": "cave-464691",
+"name": "Dawning Wood Catacombs",
+"continent": 0,
+"model": "md_crypt_c_set0.obj",
+"uid": 464691,
+"rect": [
+30.883,
+50.857,
+1.132,
+0.88
+],
+"height": 43,
+"low": 0,
+"north": 0.16,
+"hug": 20
+},
+{
+"id": "cave-392956",
+"name": "Terrorweb Tunnel",
+"continent": 0,
+"model": "md_stratholme_plaguewood_tunnel_set0.obj",
+"uid": 392956,
+"rect": [
+36.426,
+26.075,
+1.009,
+0.995
+],
+"height": 94,
+"low": 49,
+"north": 0.265,
+"hug": 20
+},
+{
+"id": "cave-24646128",
+"name": "",
+"continent": 1,
+"model": "mini-hive_c_albino_set0.obj",
+"uid": 24646128,
+"rect": [
+28.653,
+45.595,
+1.292,
+0.82
+],
+"height": -23,
+"low": -98,
+"north": 0.28,
+"hug": 20
+},
+{
+"id": "cave-298596",
+"name": "The Gaping Chasm",
+"continent": 1,
+"model": "mini-hive_f_set0.obj",
+"uid": 298596,
+"rect": [
+39.1,
+48.591,
+1.066,
+1.043
+],
+"height": 13,
+"low": -54,
+"north": 0.195,
+"hug": 20
+},
+{
+"id": "cave-24646307",
+"name": "Hive'Regal",
+"continent": 1,
+"model": "mini-hive_c_set0.obj",
+"uid": 24646307,
+"rect": [
+30.322,
+46.648,
+0.912,
+1.223
+],
+"height": -15,
+"low": -85,
+"north": 0.398,
+"hug": 20
+},
+{
+"id": "cave-371662",
+"name": "Wailing Caverns",
+"continent": 1,
+"model": "wailingcaverns_set0.obj",
+"uid": 371662,
+"rect": [
+35.526,
+32.801,
+1.168,
+0.973
+],
+"height": 128,
+"low": -7,
+"north": 0.3,
+"hug": 20
+},
+{
+"id": "cave-571057",
+"name": "Pauper's Walk",
+"continent": 0,
+"model": "md_crypt_d_set0.obj",
+"uid": 571057,
+"rect": [
+34.4,
+52.391,
+1.231,
+0.935
+],
+"height": 68,
+"low": -46,
+"north": 0.435,
+"hug": 20
+},
+{
+"id": "cave-163164",
+"name": "Stonewrought Pass",
+"continent": 0,
+"model": "largetunnel_set1.obj",
+"uid": 163164,
+"rect": [
+35.699,
+43.108,
+1.164,
+1.012
+],
+"height": 324,
+"low": 238,
+"north": 0.366,
+"hug": 20
+},
+{
+"id": "cave-335495",
+"name": "",
+"continent": 1,
+"model": "mini-hive_f_albino_set0.obj",
+"uid": 335495,
+"rect": [
+28.251,
+45.173,
+1.221,
+0.991
+],
+"height": -39,
+"low": -102,
+"north": 0.218,
+"hug": 20
+},
+{
+"id": "cave-170819",
+"name": "The Venture Co. Mine",
+"continent": 1,
+"model": "md_goldmine_variantc_set0.obj",
+"uid": 170819,
+"rect": [
+33.727,
+34.573,
+1.094,
+1.148
+],
+"height": 187,
+"low": 94,
+"north": 0.293,
+"hug": 20
+},
+{
+"id": "cave-372018",
+"name": "Timbermaw Hold",
+"continent": 1,
+"model": "md_timbermawhold_set0.obj",
+"uid": 372018,
+"rect": [
+35.658,
+17.958,
+0.864,
+1.471
+],
+"height": 646,
+"low": 526,
+"north": 0.22,
+"hug": 20
+},
+{
+"id": "cave-70612836",
+"name": "",
+"continent": 1,
+"model": "md_goldmine_variantc_set0.obj",
+"uid": 70612836,
+"rect": [
+30.628,
+27.753,
+1.105,
+1.155
+],
+"height": 264,
+"low": 172,
+"north": 0.234,
+"hug": 20
+},
+{
+"id": "cave-70062766",
+"name": "The Barrow Deeps",
+"continent": 1,
+"model": "21137_set0.obj",
+"uid": 70062766,
+"rect": [
+38.69,
+19.947,
+0.986,
+1.332
+],
+"height": 772,
+"low": 618,
+"north": 0.5,
+"hug": 20
+},
+{
+"id": "cave-493773",
+"name": "Mazthoril",
+"continent": 1,
+"model": "md_winterspringcave01_set0.obj",
+"uid": 493773,
+"rect": [
+39.31,
+20.079,
+1.149,
+1.227
+],
+"height": 742,
+"low": 587,
+"north": 0.454,
+"hug": 20
+},
+{
+"id": "cave-445701",
+"name": "Shadow Hold",
+"continent": 1,
+"model": "barrowdens_c_set0.obj",
+"uid": 445701,
+"rect": [
+32.491,
+21.558,
+1.03,
+1.493
+],
+"height": 356,
+"low": 243,
+"north": 0.217,
+"hug": 20
+},
+{
+"id": "cave-404723",
+"name": "The Slag Pit",
+"continent": 0,
+"model": "md_goldmine_variante_set0.obj",
+"uid": 404723,
+"rect": [
+33.844,
+43.75,
+1.173,
+1.37
+],
+"height": 227,
+"low": 129,
+"north": 0.312,
+"hug": 20
+},
+{
+"id": "cave-492637",
+"name": "Maraudon",
+"continent": 1,
+"model": "kl_maraudon_set0.obj",
+"uid": 492637,
+"rect": [
+26.077,
+33.934,
+1.384,
+1.289
+],
+"height": 183,
+"low": 63,
+"north": 0.224,
+"hug": 20
+},
+{
+"id": "cave-398381",
+"name": "Garrison Armory",
+"continent": 0,
+"model": "md_goldmine_variantd_set0.obj",
+"uid": 398381,
+"rect": [
+37.513,
+51.44,
+1.652,
+1.164
+],
+"height": 60,
+"low": -34,
+"north": 0.243,
+"hug": 20
+}
 ]
