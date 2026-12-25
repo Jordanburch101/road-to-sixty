@@ -76,6 +76,10 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   often than it shows (`Ground.Same`, the caches in Living.lua, `sleeps` in
   Fleet.lua). Whatever is kept back must be let go when the view changes,
   whoever changed it: put that in `Apply`, not in `Step`.
+- What goes by the view (mist, waves, lava) is drawn after the view is laid
+  out (`Living:Draw` after `Apply`), or it lags a frame and shakes with every
+  pan, as Jordan saw in game. `run pan` looks for it in every frame.
+- A pan goes by whole pixels of the screen (`offX`), as names and icons do.
 - A masked picture costs the graphics card its whole square, even where the
   mask lets nothing through. So water, lava and mist are drawn only where
   they lie (the assets' `cells` and `air` tables), and at rest the coarse
@@ -118,7 +122,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run window`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

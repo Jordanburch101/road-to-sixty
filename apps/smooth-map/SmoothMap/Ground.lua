@@ -9,6 +9,7 @@ ns.Ground = Ground
 
 local BASE_LEVEL = 4            -- always drawn under the rest, so a texture still loading isn't a hole
 local AHEAD = 0.2               -- textures are shown this far past the view, in views, so they are loaded as it gets there
+local SOON = 3                  -- of those past it, how many are placed in one frame: a whole row at once is a hitch
 local LIVING = "Interface\\AddOns\\SmoothMapAssets\\Living\\"
 local NIGHT = LIVING .. "night\\"
 
@@ -189,8 +190,10 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     self.view = view
     view[1], view[2], view[3], view[4] = x1, y1, x2, y2
     self:Uncover()
-    local same = Ground.Same(self.wants, best, Side(best), x1, y1, x2, y2)
-    if not same then self:Land(best, x1, y1, x2, y2) end
+    self.later = SOON
+    local same, more = Ground.Same(self.wants, best, Side(best), x1, y1, x2, y2), self.short
+    self.short = nil
+    if not same or more then self:Land(best, x1, y1, x2, y2) end
     -- (these only for the view itself, not past it)
     same = Ground.Same(self.shines, best, Side(best), seen[1], seen[2], seen[3], seen[4])
     if not same or self.more or self.anew then self:Shine(best, seen[1], seen[2], seen[3], seen[4]) end
@@ -200,18 +203,28 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     if not level then
         self.lights:Keep()
         self.lamps.level = nil
-    elseif not Ground.Same(self.lamps, level, Side(level), x1, y1, x2, y2) then
+    elseif not Ground.Same(self.lamps, level, Side(level), x1, y1, x2, y2) or self.dim then
         local lit = {}
+        self.dim = nil
         R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
             local key = level .. ":" .. col .. ":" .. row
             lit[key] = true
-            if not self.lights.active[key] then
+            if not self.lights.active[key] and not self:Later(...) then
                 local _, near, far = R:File(level, col, row)
                 self.lights:Place(key, NIGHT .. level .. "\\" .. col .. "_" .. row, near, far, 0, ...)
             end
         end, { levels = living.night })
         self.lights:Keep(lit)
+        if self.later < 0 then self.dim, self.short = true, true end
     end
+end
+
+-- Whether a texture there can wait for a later frame: it is past the view, and enough of those were placed in this one.
+function Ground:Later(left, top, right, bottom)
+    local v = self.seen
+    if right > v[1] and left < v[3] and bottom > v[2] and top < v[4] then return false end
+    self.later = self.later - 1
+    return self.later < 0
 end
 
 -- The land's own textures: those of the level that goes with the zoom, and a coarse one under them.
@@ -222,7 +235,7 @@ function Ground:Land(best, x1, y1, x2, y2)
         R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
             local key = level .. ":" .. col .. ":" .. row
             wanted[key], count = true, count + 1
-            if not self.land.active[key] then
+            if not self.land.active[key] and not (level > BASE_LEVEL and self:Later(...)) then
                 local file, near, far = R:File(level, col, row)
                 self.land:Place(key, file, near, far, level - 6, ...)
             end
@@ -231,6 +244,7 @@ function Ground:Land(best, x1, y1, x2, y2)
     if best > BASE_LEVEL then Want(BASE_LEVEL) end
     Want(best)
     self.land:Keep(wanted)
+    if self.later < 0 then self.short = true end
     self.count, self.level = count, best
 end
 

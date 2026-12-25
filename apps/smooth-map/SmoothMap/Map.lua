@@ -27,7 +27,7 @@ local ZOOM_STEP, ZOOM_SPEED = 1.35, 11
 local GLIDE = 5                 -- how fast a map let go of comes to rest
 local FLY = 5                   -- how fast it goes to a map asked for
 local ENTER, LEAVE = 0.33, 0.25 -- a zone's map is asked for from this part of the zoom that fits it, and left below that
-local REST, HOVER = 0.25, 0.5   -- seconds the view, and the pointer over another zone, have been still by then
+local REST, HOVER = 0.45, 0.5   -- seconds the view, and the pointer over another zone, have been still by then
 local AZEROTH = 947
 local ARROW = "Interface\\WorldMap\\WorldMapArrow"
 
@@ -147,8 +147,12 @@ local function Ask(mapID)
     C_Map.OpenWorldMap(mapID)
 end
 
+-- While panning the picture goes by whole pixels of the screen: names, icons and the arrow only ever lie on whole ones, and
+-- they would shiver against land that moved by parts of one. By how much that is off from the view itself, in picture units:
+local offX, offY = 0, 0
+
 local function ToCanvas(x, y)
-    return (x - view.x) * view.zoom + canvas:GetWidth() / 2, -((y - view.y) * view.zoom + canvas:GetHeight() / 2)
+    return (x - view.x - offX) * view.zoom + canvas:GetWidth() / 2, -((y - view.y - offY) * view.zoom + canvas:GetHeight() / 2)
 end
 
 -- It lies on the game's canvas, but isn't to be scaled with that.
@@ -174,7 +178,7 @@ local taken = {}
 local function PlaceNames(w, h)
     local many = 0
     for _, n in ipairs(names) do
-        local x, y = (n.x - view.x) * view.zoom + w / 2, -((n.y - view.y) * view.zoom + h / 2)
+        local x, y = (n.x - view.x - offX) * view.zoom + w / 2, -((n.y - view.y - offY) * view.zoom + h / 2)
         local wide, half = n.width * view.zoom, n.long / 2
         local show = ns.db.names and wide > n.long * 1.1 and wide < w * 2.5
             and x > -half and x < w + half and y < 20 and y > -h - 20
@@ -212,15 +216,19 @@ local function Apply()
     view.y = low < high and Clamp(view.y, low, high) or ns.Relief.height / 2
     local x1, y1 = view.x - halfW, view.y - halfH
     content:SetScale(view.zoom)
-    content:ClearAllPoints()
-    content:SetPoint("TOPLEFT", canvas, "TOPLEFT", -x1, y1)
     perPixel = PerPixel()
+    offX, offY = 0, 0
+    if not (zoomTo or fly) then
+        offX, offY = math.floor(x1 / perPixel + 0.5) * perPixel - x1, math.floor(y1 / perPixel + 0.5) * perPixel - y1
+        x1, y1 = x1 + offX, y1 + offY
+    end
+    content:SetPoint("TOPLEFT", canvas, "TOPLEFT", -x1, y1)
     local began = debugprofilestop()
     ns.Ground:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
     ns.Places:Update()
     -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
-    if late == 0 then ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel) end
+    ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel, late > 0)
     PlaceNames(w, h)
     placed = true
 end
@@ -341,12 +349,13 @@ local function Step(_, elapsed)
             view.x, view.y, view.zoom, fly = fly[1], fly[2], fly[3], nil
         end
     end
-    if ns.Living:Step(elapsed) or moved or resized or late > 0 then
+    if ns.Living:Step(elapsed) or moved or resized or late > 0 or ns.Ground.short then
         resized = nil
         Apply()
     else
         ns.Ground:Rest(elapsed)
     end
+    ns.Living:Draw(elapsed)
     ns.Markers:Step(elapsed)
 
     -- (looked up ten times a second: in one a runner gets less than a yard further)
@@ -406,7 +415,11 @@ local function Step(_, elapsed)
         told, toldSet = minutes, set
         clock:SetFormattedText("%02d:%02d%s", math.floor(minutes / 60) % 24, minutes % 60, set and " (set)" or "")
     end
+    Map:Stepped()
 end
+
+-- (for the test: called once a frame's work is done)
+function Map:Stepped() end
 
 function Map:FindMe()
     local x, y = Character()

@@ -403,6 +403,7 @@ function molten:Update(x1, y1, x2, y2, perPixel)
     self.much = math.min(1, ns.db.water * 2)
     self.perPixel = perPixel
     if ns.Ground.Same(self.asked, self.much > 0 and 6 or 0, ns.Ground.Side(6) / CELLS, x1, y1, x2, y2) then return end
+    self.dirty = true
     if living and living.lava and self.much > 0 then
         for k, name in ipairs(MOLTEN) do
             ns.Relief:ForTextures(6, x1, y1, x2, y2, function(col, row, left, top, right, bottom)
@@ -451,8 +452,8 @@ function molten:Update(x1, y1, x2, y2, perPixel)
 end
 
 function molten:Draw(now)
-    if not next(self.active) or now - (self.drawn or 0) < 0.03 then return end
-    self.drawn = now
+    if not next(self.active) or not self.dirty and now - (self.drawn or 0) < 0.03 then return end
+    self.drawn, self.dirty = now, nil
     -- (from further off a sheet is larger, by whole doubles, so that it can be seen)
     local size = math.max(MOLTEN_LEAST, 2 ^ math.floor(math.log(self.perPixel * MOLTEN_SIZE) / math.log(2)) * 0.75)
     for i = 1, 2 do
@@ -614,19 +615,23 @@ function Living:Create(waterFrame, airFrame)
     self:Cycle()
 end
 
--- As the view moves.
-function Living:Update(...)
-    water:Update(...)
-    surf:Update(...)
-    molten:Update(...)
-    air:Update(...)
-    ns.Whirl:Update(...)
-    ns.Flames:Update(...)
-    ns.Fleet:Update(...)
-    ns.Flyers:Update(...)
+-- As the view moves. All of it is laid out a little past the view, which costs nothing, so that no edge of it is seen to
+-- come late; and the mist, which goes by the view itself, in every frame of a pan (late: new land took long, the rest waits).
+local PAST = 0.12               -- in views
+function Living:Update(x1, y1, x2, y2, perPixel, late)
+    local w, h = (x2 - x1) * PAST, (y2 - y1) * PAST
+    air:Update(x1 - w, y1 - h, x2 + w, y2 + h, perPixel)
+    if late then return end
+    water:Update(x1 - w, y1 - h, x2 + w, y2 + h, perPixel)
+    surf:Update(x1 - w, y1 - h, x2 + w, y2 + h, perPixel)
+    molten:Update(x1 - w, y1 - h, x2 + w, y2 + h, perPixel)
+    ns.Whirl:Update(x1, y1, x2, y2, perPixel)
+    ns.Flames:Update(x1, y1, x2, y2, perPixel)
+    ns.Fleet:Update(x1, y1, x2, y2, perPixel)
+    ns.Flyers:Update(x1, y1, x2, y2, perPixel)
 end
 
--- Every frame the map is shown. True when the view has to be drawn again.
+-- Every frame the map is shown, before the view is laid out: the light. True when the view has to be laid out again.
 function Living:Step(elapsed)
     local hour, db = self:Hour(), ns.db
     self.hour = hour
@@ -663,6 +668,15 @@ function Living:Step(elapsed)
     local again = ns.Ground:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1))
     ns.Places:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1), light[4] * deep)
     again = ns.Ground:Slant(light[6], light[7], light[8]) or again
+    self.lit = lit
+    return ns.Flames:Again() or again
+end
+
+-- Every frame, once the view is laid out: what moves. (Never before that: what lies in the view would show for a frame as it
+-- was for the last, and mist and waves shook with every pan.)
+function Living:Draw(elapsed)
+    local light, lit, db, now = self.light, self.lit, ns.db, GetTime()
+    local deep = db.night
     water:Draw(now, light[1], light[2], light[3], lit)
     surf:Draw(now, light[1], light[2], light[3], lit)
     molten:Draw(now)
@@ -671,5 +685,4 @@ function Living:Step(elapsed)
     ns.Fleet:Draw(now, elapsed, light[1], light[2], light[3], light[4] * db.lights * deep)
     ns.Flyers:Draw(now, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
-    return ns.Flames:Again() or again
 end
