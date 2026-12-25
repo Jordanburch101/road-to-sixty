@@ -19,12 +19,15 @@ const OPENS = 110;              // milliseconds in which a city opens most of th
 const ARRIVES = 1200;           // and a layer to come in when it is first there
 const EYE = [29300, 15700], RISES = 7000;       // the Maelstrom's place, and how long it takes to open (whirl.js has both)
 const DUSK = 0.5, HOURLY = 0.16;                // seconds: how slowly the light goes after what it should be, when it is chosen, and by the clock
+const WITHIN = 0.85;            // how much of a cave's light is left by night
 const SOON = 0.18;              // of the page's width: a city this wide is fetched before the pointer is on it
 
 type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; boats?: Stirs[]; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
-type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number };
+type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; cave?: boolean };
+type Cave = [file: string, name: string, x: number, y: number, w: number, h: number];
+const CAVE = 1 << 20;           // a piece larger than any cave: each is one picture
 type Scripts = {
   RELIEF_WATER?: object;
   RELIEF_FOG?: Box;
@@ -68,6 +71,9 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   top.after(boats);
   const lamps = document.createElement("canvas");       // the boats' and zeppelins' lit windows and lamps, over the night
   lamps.style.cssText = `${whole};display:none`;
+  // The rooms of an opened cave, over the night: under the ground it is as light then as by day.
+  const rooms = document.createElement("canvas"), roomPen = rooms.getContext("2d")!;
+  rooms.style.cssText = `${whole};display:none`;
   const flyers = createFlyers(folder, () => paint(true));
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
@@ -100,6 +106,10 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     await breath();       // (the land first)
     const found = fetch(`${folder}/cities.json?gnomedoor`).then((r) => r.json()).then((list: City[]) => (cities = list.map((c) => ({ ...c, open: 0 }))));
     found.catch(() => {});
+    // (after the cities, or theirs would take the place of these)
+    found.then(() => fetch(`${folder}/caves.json`)).then((r) => (r.ok ? r.json() : [])).then((list: Cave[]) => {
+      cities = [...cities, ...list.map(([file, name, x, y, w, h]) => ({ name: `cave ${name}`, x, y, w, h, folder: `caves/${file}`, cut: false, piece: CAVE, pixels: [w, h] as [number, number], pieces: [[0, 0]] as [number, number][], open: 0, cave: true }))];
+    }).catch((e) => console.warn("The caves did not load:", e));
     // (what follows a ? is a new one each time a script changes in the art's folder, or browsers would keep the last for a month)
     await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?wake", "fog/isle.js", "fog/islefog.js"].map(script));
     await ready;
@@ -126,7 +136,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       canvas.style.cssText += `;${whole}`;
       holder.append(canvas);
     }
-    if (night) holder.append(lamps);
+    if (night) holder.append(rooms, lamps);
     paint(true);
     await night?.loading.catch(() => {});
   }
@@ -275,8 +285,12 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     if (top.width !== w || top.height !== h) Object.assign(top, { width: w, height: h });
     else if (some) pen.clearRect(0, 0, w, h);
     const at = pointer && [x0 + ((pointer[0] + MARGIN) * dpr) / scale, y0 + ((pointer[1] + MARGIN) * dpr) / scale];
-    const under = (p: number[] | null) => p && cities.find((c) => p[0] >= c.x && p[0] <= c.x + c.w && p[1] >= c.y && p[1] <= c.y + c.h);
+    // (of several there, the one it is nearest the middle of, for its size: caves lie side by side, and their boxes overlap)
+    const off = (c: City, p: number[]) => Math.max(Math.abs((p[0] - c.x) / c.w - 0.5), Math.abs((p[1] - c.y) / c.h - 0.5));
+    const under = (p: number[] | null) => p && cities.reduce<City | null>((best, c) => (off(c, p) <= 0.5 && (!best || off(c, p) < off(best, p)) ? c : best), null);
     const over = under(at ?? tapped), entered = under(within);
+    const dark = sky[3];
+    let lit = false;
     for (const c of cities) {
       const left = (c.x - x0) * scale, up = (c.y - y0) * scale, wide = c.w * scale;
       const inView = left < w && up < h && left + wide > 0 && up + c.h * scale > 0;
@@ -285,7 +299,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
         c.open = 0;
         continue;
       }
-      const parts = c.pieces.map(([i, j]) => ({ i, j, picture: pictures.get(`${folder}/${c.folder}/${i}_${j}.webp`) }));
+      const parts = c.pieces.map(([i, j]) => ({ i, j, picture: pictures.get(c.cave ? `${folder}/${c.folder}.webp` : `${folder}/${c.folder}/${i}_${j}.webp`) }));
       if (parts.some((p) => !p.picture)) continue;           // it opens whole, once all of it is there
       c.open += ((wanted ? 1 : 0) - c.open) * opens;
       if (c.open < 0.01) c.open = 0;
@@ -299,7 +313,18 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
         pen.drawImage(picture!, a, b, right - a, low - b);
       }
       pen.globalAlpha = 1;
+      const within = c.cave && dark > 0 && pictures.get(`${folder}/${c.folder}-lit.webp`);
+      if (within) {
+        if (!lit) {
+          if (rooms.width !== w || rooms.height !== h) Object.assign(rooms, { width: w, height: h });
+          else roomPen.clearRect(0, 0, w, h);
+          lit = true;
+        }
+        roomPen.globalAlpha = c.open * dark * WITHIN;
+        roomPen.drawImage(within, Math.round(left), Math.round(up), Math.round(left + wide) - Math.round(left), Math.round(up + c.h * scale) - Math.round(up));
+      }
     }
+    rooms.style.display = lit ? "block" : "none";
   }
 
   // On by itself while it is on the screen. With less movement asked for, only until nothing is opening or closing.

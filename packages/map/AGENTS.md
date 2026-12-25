@@ -33,7 +33,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   without a zoom belongs in `prepare()`, or it pops in.
 - `living.ts` lays what moves over the ground: the relief viewer's own sea,
   Maelstrom and mist, loaded as they are, and the cities that open under
-  the pointer. `night.ts` is the light over all of it: the sky by the hour,
+  the pointer. The mines and caves open the same way (`caves.json`, made by
+  `scripts/relief/cavepack.py`), fetched one by one as the pointer or a road comes to
+  them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day. `night.ts` is the light over all of it: the sky by the hour,
   the moon on the slopes, and the game's own lamps (each in its own colours, from the game), fires and
   chimney smoke. The light has no jump at any hour (tested), and `easing.ts`
   brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that

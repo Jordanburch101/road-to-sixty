@@ -23,9 +23,11 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
 HERE = Path(__file__).resolve().parent
 import adt
+import cont            # (gives Zephras Isle its place on the grid)
 import gpu
 import finish
 from opened import CITIES
+from caves import CAVES, CRAGS, hue, rock
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
@@ -69,7 +71,8 @@ def locate(c):
     folder = adt.tiles.CONTINENTS[c["continent"]][0]
     for f in glob.glob(str(export / "maps" / folder / "adt_*_ModelPlacementInformation.csv")):
         for r in csv.DictReader(open(f, encoding="utf-8"), delimiter=";"):
-            if os.path.basename(r["ModelFile"]).lower() == c["model"].lower():
+            # (one model stands in many places: a cave is one of them, by the number the game gave it)
+            if os.path.basename(r["ModelFile"]).lower() == c["model"].lower() and r["ModelId"] == str(c.get("uid", r["ModelId"])):
                 p = os.path.normpath(os.path.join(os.path.dirname(f), r["ModelFile"]))
                 meta = json.load(open(os.path.splitext(p)[0] + ".json", encoding="utf-8"))
                 lo, hi = meta["boundingBox1"], meta["boundingBox2"]
@@ -86,6 +89,15 @@ def locate(c):
 def model_json(c):
     """wow.export's description of the city's model, beside its OBJ."""
     return next((export / "world" / "wmo").rglob(Path(c["model"]).with_suffix(".json").name))
+
+
+def lifted(a, on, aim, least=0.6):
+    """A picture (0 to 255) brought up where it is too dim to make out: so that the middle of what `on` marks is `aim` bright, by a curve
+    that leaves its lights be, and by no more than makes it look lit. One bright enough is as it was."""
+    if not on.any(): return a
+    mid = float(np.median(a[on].mean(1))) / 255
+    if mid >= aim / 255 or mid <= 0: return a
+    v = np.maximum(a.max(-1, keepdims=True) / 255, 1e-3); return a * v ** (max(least, np.log(aim / 255) / np.log(mid)) - 1)
 
 
 def glowing(im, px, tint):
@@ -170,6 +182,8 @@ def render(c):
     # (and only a little of the way down to its foot: Darnassus' lies 1300 yards below it)
     north = c.get("north", 0)
     vx_, vy_, vw_, vh_ = x, y - rise - north - 0.1, w, h + north + min(rise, 0.3) + 0.1
+    if c.get("cave"):                         # (from its highest floor in the north to its lowest in the south, which may lie under the sea)
+        lean_ = R["exag"] * tan_t / T; top_ = y - z * lean_ - north; vy_, vh_ = top_, y + h - c["low"] * lean_ - top_
     # the ground prepared: the whole grid tiles under the view, and one round them, as continent.py's blocks
     g0x, g0y = math.floor(vx_) + DX, math.floor(vy_) + DY
     n = max(math.ceil(vx_ + vw_) + DX - g0x, math.ceil(vy_ + vh_) + DY - g0y)
@@ -205,9 +219,11 @@ def render(c):
     v = (vx_ - fx, vy_ - fy, vw_, vh_)
     r = dict(R)
     r.update(px=px, name="city", wowexport=ex, block=[fx, fy], map=folder_, min_size=4.0 if "--try" in sys.argv and not c.get("cut") else 2.0, building_props=1,
-             city=dict(model=c.get("model", ""), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
+             city=dict(model=c.get("model", ""), uid=str(c.get("uid", "")), models=sorted({z["model"].lower() for z in c.get("open", []) if z.get("model")}), cut=bool(c.get("cut")), **c.get("look", {}), **json.loads(os.environ.get("RELIEF_LOOK", "{}"))))
+    if c.get("pit"):                          # (a cave's rooms and the rock round them in one: cavepit.py)
+        r["city"]["pit"] = dict(picture=(export / CRAGS).as_posix(), hue=hue(dict(c, rect=c["pit"]), d), **json.loads(os.environ.get("RELIEF_PIT", "{}")))
     if c.get("cut"):
-        r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5))
+        r.update(colour="colour.png", lava_glow=c.get("lava_glow", 3.5), high=max(400.0, z + 200.0))      # (Teldrassil's dens, 1300 yards up, leaned out of view)
     else:
         r.update(colour="colour_hi.png", where=1, water_mask=1, wooded=look["wooded"], clearing=[x, y, x + w, y + h], high=max(400.0, z + c.get("high", 200.0)), game_trees="bushes")
         if (d / "fill_ModelPlacementInformation.csv").exists():
@@ -222,9 +238,11 @@ def render(c):
                      tower_top={"model": (export / look["tower_top"]).as_posix(), "groups": ["towerexterior15", "towerexterior7"],
                                 "floor": "towerexterior7", "floor_tex": pave})
     r.update(c.get("render", {}))
+    if c.get("cave"):
+        r["city"]["rock"] = rock(c, d)
     if flat:
         r.update(tilt=0)
-    if c.get("open") or variant:                      # the buildings opened, as picked, or a variant to look at
+    if (c.get("open") or variant) and not c.get("cave"):                      # the buildings opened, as picked, or a variant to look at
         r["city"]["open"] = c["variants"][variant] if variant else c["open"]
     t = time.time()
     if "--finish" not in sys.argv:            # (--finish: the last render graded and laid again, without Blender)
@@ -267,10 +285,10 @@ def render(c):
         fy_ = np.clip(np.minimum(np.arange(H_), H_ - 1 - np.arange(H_)) / (FADE * H_), 0, 1)
         alpha = (np.minimum(fy_[:, None], fx_[None, :]) ** 0.7 * 255).astype(np.uint8)
         # drawn only where something was taken off (blend_render's gone pass), so that nothing else changes as it comes in
-        if (d / "city_gone.png").exists() and (c.get("open") or variant):
+        if (d / "city_gone.png").exists() and (c.get("open") or c.get("cave") or variant):
             off = np.asarray(Image.open(d / "city_gone.png").convert("RGB"))
             # a tree cleared for the view (blue) goes only where it hides an opened building: the rest stay as on the map
-            built, tree = off[..., 0] > 40, (off[..., 2] > 40) & (off[..., 0] <= 40)
+            built, tree = off[..., 0] > 40, (off[..., 2] > 40) & (off[..., 0] <= 40); mouth = Image.fromarray(((off[..., 1] > 90) & (off[..., 0] < 90)).astype(np.uint8) * 255)
             near = built
             for _ in range(24 * px // 1024):
                 grown = np.asarray(Image.fromarray((near * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
@@ -302,10 +320,24 @@ def render(c):
             for name_ in [c["set_in"]] if isinstance(c["set_in"], str) else c["set_in"]:
                 e = work / name_; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
                 ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
+                if c.get("cave"):               # (a few have no lamps at all, and floors near black)
+                    a_ = np.asarray(ci).astype(np.float32); a_ = np.dstack([lifted(a_[..., :3], a_[..., 3] > 200, 64, 0.42), a_[..., 3]]); ci = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
                 on = Image.new("RGBA", ci.size, (44, 40, 37, 255)); on.alpha_composite(ci)
-                halo = c.get("halo") or next(q for q in CITIES if q["name"] == name_).get("halo")
+                halo = c.get("halo") or next(q for q in CITIES + CAVES if q["name"] == name_).get("halo")
                 if halo: on = glowing(on, px, halo)
                 at = (round((there[0] + had_e["gx"] - v[0] - g0x) * px), round((there[1] + had_e["gy"] - v[1] - g0y) * px * cos_t))
+                if c.get("cave"):
+                    # (a lamp by the way in, away from every room, had a pit of its own: only what hangs together with the rooms)
+                    a_ = np.asarray(ci.getchannel("A")); k_ = 4; s_ = np.asarray(Image.fromarray(a_).resize((max(1, ci.width // k_), max(1, ci.height // k_)), Image.BOX)) > 60; left_ = s_.copy(); best_ = np.zeros_like(s_); all_a = s_.sum()
+                    while left_.any():
+                        here = np.zeros_like(s_); here[tuple(np.argwhere(left_)[0])] = True
+                        while True:
+                            grown = (np.asarray(Image.fromarray((here * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0) & s_
+                            if (grown == here).all(): break
+                            here = grown
+                        left_ &= ~here
+                        if here.sum() > .05 * all_a: best_ |= here
+                    best_ = Image.fromarray((best_ * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).resize(ci.size, Image.BILINEAR); ci.putalpha(ImageChops.darker(ci.getchannel("A"), best_.point(lambda q: 255 if q > 40 else q * 6)))
                 one = Image.new("L", rgb.size, 0); one.paste(ci.getchannel("A"), at); ca = ImageChops.lighter(ca, one); layers.append((ci, on, at, one))
             # (what stays as the map has it: a box the pit does not go into, and one that nothing set in goes into either)
             stands = []
@@ -334,17 +366,62 @@ def render(c):
                 # (north of the city stand the ruins, taken off tower by tower: there by their own outlines, or their tops were left behind)
                 north = ca.getbbox()[1]; own = np.where(np.asarray(Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.NEAREST).filter(ImageFilter.MaxFilter(2 * k_ + 1))) > 0, alpha, 0)
                 alpha = even if c["clip"] == "line" else np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
+            if c.get("hug"):
+                # a deep cave's hole kept close round it: from the leaning view the whole height of the wall behind it showed, more bare
+                # rock than cave. Only so many yards of it, the hill itself again from there, its edge uneven and in the hole's shade
+                k_ = 4; far_, yd_ = float(c["hug"]), px / T / k_; near = np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX).filter(ImageFilter.GaussianBlur(2 * yd_))).astype(np.float32) / 255 > .5
+                d_ = np.where(near, 0.0, 1e6)
+                # (a den whose way in is over the hill, on the far side: past the wall behind it one looked out of its mouth, at the back of its rocks and
+                # what stands before it. There the hill closes again right behind the room)
+                rows = np.nonzero(np.asarray(mouth) > 128)[0]; top_, foot_ = np.nonzero(near.any(1))[0][[0, -1]] * k_ if near.any() else (0, 0)
+                away = c["hug"] < 15 and (len(rows) < 30 or np.median(rows) < top_ + .2 * (foot_ - top_)); up_, slant_ = (3.0, 2.2) if away else (.5, 1.15)
+                for _ in range(int(far_ * 2.2 * yd_)):          # (twice as far up, where its wall is seen, as to the sides)
+                    p_ = np.pad(d_, 1, constant_values=1e6)
+                    d_ = np.minimum.reduce([d_, p_[1:-1, :-2] + 1, p_[1:-1, 2:] + 1, p_[2:, 1:-1] + up_, p_[:-2, 1:-1] + 1, p_[2:, :-2] + slant_, p_[2:, 2:] + slant_, p_[:-2, :-2] + 1.41, p_[:-2, 2:] + 1.41])
+                rng = np.random.default_rng(int(c.get("uid") or 1)); wave = sum(w * np.asarray(Image.fromarray((rng.random((int(H_ / px * T / s) + 2, int(W_ / px * T / s) + 2)) * 255).astype(np.uint8)).resize((d_.shape[1], d_.shape[0]), Image.BICUBIC)).astype(np.float32) / 255 for s, w in ((22, .6), (8, .4)))
+                e_ = np.clip((far_ * yd_ * (.55 + .9 * wave) - d_) / 1.5 + .5, 0, 1); e_ = np.asarray(Image.fromarray((e_ * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
+                full = alpha.astype(np.float32) / 255; alpha = (np.minimum(full, e_) * 255).astype(np.uint8)
+                # (slivers of the far slope beyond the edge: gone, by drawing in and out again)
+                r_ = 2 * int(1.6 * px / T) + 1; alpha = np.minimum(alpha, np.asarray(Image.fromarray(alpha).filter(ImageFilter.MinFilter(r_)).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))
+                lip = np.clip(np.asarray(Image.fromarray(255 - alpha).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2.0, 0, 1) * (full > .02)       # (under the edge it is darkest)
+                a_ = np.asarray(rgb).astype(np.float32); v_ = a_.max(2, keepdims=True); pit_ = (full > .5)[..., None]
+                a_ = np.where(pit_, a_ * np.where(v_ > 105, (105 + (v_ - 105) * .4) / np.maximum(v_, 1), 1), a_)          # (sunlit rock beside lamplit rooms drew the eye from them)
+                a_ = np.where(pit_, lifted(a_, pit_[..., 0], 52), a_)                                                    # (black rock was a hole with nothing in it)
+                a_ *= (1 - .55 * lip)[..., None]
+                # and a narrow band of rock round all of it, in shade: where the hillside ends at a room's wall, the room stood on the grass
+                # (a cave deep inside a mountain, another slope before it: hardly any of its hole is seen, and its rooms lay on the grass. A wide rim of the rock there)
+                ring_ = np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX).filter(ImageFilter.GaussianBlur(5 * yd_))).astype(np.float32) / 255; ring_ = (ring_ > .12) & (np.asarray(ca.resize((W_ // k_, H_ // k_), Image.BOX)) < 60)
+                lone = float((np.asarray(Image.fromarray((full * 255).astype(np.uint8)).resize((W_ // k_, H_ // k_), Image.BOX))[ring_] > 90).mean()) < .3 if ring_.any() else False
+                if lone:
+                    r_ = 11 * yd_ * (.6 + .8 * wave); rim = np.clip((r_ - d_) / 1.5 + .5, 0, 1)
+                    rim = np.asarray(Image.fromarray((rim * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k_ * .8))).astype(np.float32) / 255
+                    tile = Image.open(rock(c, d)).convert("RGB"); n_ = max(8, int(52 * px / T)); tile = np.asarray(tile.resize((n_, n_), Image.LANCZOS)).astype(np.float32)
+                    tile = np.tile(tile, (H_ // n_ + 1, W_ // n_ + 1, 1))[:H_, :W_] * .5
+                    dark = np.clip(np.asarray(Image.fromarray(((1 - rim) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3.5 * px / T))).astype(np.float32) / 255 * 2, 0, 1)
+                    own_ = (alpha.astype(np.float32) / 255)[..., None]; a_ = a_ * own_ + (1 - own_) * np.where(rim[..., None] > 0, tile * (1 - .55 * dark)[..., None], a_); alpha = np.maximum(alpha, (rim * 255).astype(np.uint8)); full = np.maximum(full, rim)
+                band = np.asarray(ca.filter(ImageFilter.MaxFilter(2 * int((3.2 if far_ > 15 else 1.8) * px / T) + 1)).filter(ImageFilter.GaussianBlur(1.1 * px / T))).astype(np.float32) / 255; band = np.clip(band * 1.6 - .3, 0, 1)
+                stone = np.median(a_[full > .5], 0) if (full > .5).any() else np.array([60, 54, 48]); grain = np.asarray(Image.fromarray((rng.random((H_ // 5 + 2, W_ // 5 + 2)) * 255).astype(np.uint8)).resize((W_, H_), Image.BICUBIC)).astype(np.float32)[..., None] / 255
+                own_ = (alpha.astype(np.float32) / 255)[..., None]; a_ = a_ * own_ + (1 - own_) * np.where(band[..., None] > 0, stone * (.62 + .34 * grain), a_)
+                alpha = np.maximum(alpha, (band * 255).astype(np.uint8)); rgb = Image.fromarray(np.clip(a_, 0, 255).astype(np.uint8))
             for ci, on, at, ca in layers:
                 shade = np.maximum(np.asarray(ca.filter(ImageFilter.GaussianBlur(5 * px / T))), np.asarray(ca.filter(ImageFilter.GaussianBlur(14 * px / T))) * 0.7).astype(np.float32) / 255
                 warm = Image.new("RGB", rgb.size); warm.paste(ci.convert("RGB"), at, ci.getchannel("A"))          # and the halls' own light on the rock beside them
                 warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)
                 rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
                 rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
+            if c.get("cave"):
+                # (a mouth that faces the view stands before most of a den behind it: there the room is cut into it, and only its arch is left)
+                a_ = np.asarray(ca) > 128; over_ = float((np.asarray(mouth) > 128)[a_].mean()) if a_.any() else 0
+                if over_ > .1: log(c["name"], "its mouth is before", round(100 * over_), "% of it")
+                if over_ > .45 or c.get("whole"): mouth = ImageChops.darker(mouth, Image.fromarray(255 - np.clip(np.asarray(ca.filter(ImageFilter.GaussianBlur(1.6 * px / T))).astype(np.float32) * 5, 0, 255).astype(np.uint8)))
+                alpha = np.minimum(alpha, 255 - np.asarray(mouth.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))      # (the mouth is on the map, and stands over the way in)
             if stands: alpha = np.where(np.asarray(stands[1]) > 0, 0, alpha).astype(np.uint8)
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
         pic = pic.crop(box)
+        if c.get("cave"):                       # (which of it is the rooms: they are lit from within, night or day. cavepack.py)
+            Image.fromarray(np.minimum(np.asarray(ca), alpha)).crop(box).save(d / "rooms.png")
     if "--try" in sys.argv:                 # only to look at: into the work folder, nothing on the map changes
         on = Image.new("RGB", pic.size, (30, 62, 82)); on.paste(pic, (0, 0), pic); on.save(d / f"try_{variant or 'plain'}.png"); pic.save(d / f"over_{variant or 'plain'}.png")
         (d / f"over_{variant or 'plain'}.json").write_text(json.dumps([(v[0] + fx + DX - gx0) * map_px + box[0] * map_px / px, (v[1] + fy + DY - gy0) * map_px * cos_t + box[1] * map_px / px]))
@@ -377,7 +454,7 @@ def main():
                 have[place["name"]] = place
                 js.write_text("window.RELIEF_CITIES = " + json.dumps(list(have.values())) + ";\n")
         return have
-    for c in CITIES:
+    for c in CITIES + CAVES:
         if names and c["name"] not in names:
             continue
         if c.get("trial") and "--try" not in sys.argv:          # (not chosen yet: never onto the map)
