@@ -2,14 +2,14 @@
 
 The painted relief map of Azeroth, made for WoW Forever: every mountain, road, city and coast of both continents and Zephras Isle, seen from above at an angle.
 
-**This is a library. It does nothing by itself.** It holds the pictures that other addons draw their maps with. Install it because an addon you use asks for it; CurseForge normally does that for you.
+**This is the map behind two addons: Smooth Map and Road to Sixty.** It holds the pictures they draw with, and does nothing by itself. CurseForge installs it for you along with either of them, and if you use both, they share this one copy.
 
-## What uses it
+## The addons that use it
 
-*   **Smooth Map**, which paints the game's own world map (M) with it.
-*   **Road to Sixty**, for the map it replays your journey on, from version 2.0.
+*   **Smooth Map** replaces the art of the game's own world map (M) with this one: moving water, mist, day and night, and cities and caves that open up when you go in. Your quests, pins and other map addons stay where they belong.
+*   **[Road to Sixty](https://www.curseforge.com/wow/addons/road-to-sixty)** records your character's road from level 1 to 60 and replays it on this map: every road, flight, boat and hearthstone, drawn where it happened.
 
-Neither of those is out yet. This page will link to each as it is released.
+Install at least one of them, or you won't see anything.
 
 ## What is in it
 
@@ -22,17 +22,17 @@ Neither of those is out yet. This page will link to each as it is released.
 ## Good to know
 
 *   **It is large**: about 740 MB to download and 1.7 GB on your disk. That is the price of a map that stays sharp when you zoom in.
-*   **It doesn't slow down your login.** It is loaded only once an addon asks for it, usually when you first open the map, and only the pictures in view are read from disk.
-*   **It has no settings, no commands and no window.** Look for those in the addon that draws the map.
+*   **It doesn't slow down your login.** It is loaded only when you first open the map, and only the pictures in view are read from disk.
+*   **It has no settings, no commands and no window.** Look for those in Smooth Map or Road to Sixty.
 *   **For WoW Forever only.** It isn't for Classic Era, the Anniversary realms or retail.
 
 ## Updates
 
-It changes seldom: only when the map itself does. The addons that use it are updated on their own, so a fix in one of them doesn't make you download all of this again.
+It changes seldom: only when the map itself does. Smooth Map and Road to Sixty are updated on their own, so a fix in one of them doesn't make you download all of this again.
 
 ## Something wrong?
 
-*   **An addon says Smooth Map Assets is missing or of another version:** update both, then restart the game completely. `/reload` doesn't find new files.
+*   **Smooth Map or Road to Sixty says Smooth Map Assets is missing or of another version:** update both, then restart the game completely. `/reload` doesn't find new files.
 *   **Part of the map is black or bright green:** the download is likely incomplete. Reinstall this addon.
 *   **A mountain, building or cave looks wrong:** a screenshot and the zone's name, in the comments or on [Discord](https://discord.gg/nTXV8yA3cK), is all it takes.
 
