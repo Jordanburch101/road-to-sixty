@@ -20,7 +20,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
 | Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
-| Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop (not the other side's), their tooltips; a click leads to the other end |
+| Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Un'Goro's devilsaws: the website's, at the same places |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
@@ -155,7 +155,7 @@ that one in the test bed too. The page's text is
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run piers`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

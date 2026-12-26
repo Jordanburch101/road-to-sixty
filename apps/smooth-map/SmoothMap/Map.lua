@@ -67,11 +67,16 @@ end
 -- The zone at a place on the picture and the coordinates in it, as text. A
 -- place is drawn further up the higher it lies, so its position is found by
 -- trying the height of the ground there until the two agree.
-local CONTINENTS = { [0] = 1415, [1] = 1414, [2991] = 2521 }
+-- Zephras Isle's comes first: it lies in the sea between, over which both continents' maps reach, and taken for one of those
+-- the game's map changed beneath it and every pin went. Over open sea it is the nearer continent.
+local CONTINENTS = { { 2991, 2521 }, { 1, 1414 }, { 0, 1415 } }
+local HALFWAY = 29300           -- the middle of the sea between the two, on the picture
 local YARDS, COS, SIN = 1600 / 3, math.cos(math.rad(35)), math.sin(math.rad(35))
 -- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's.
 local function ZoneAt(px, py)
-    for c, uiMap in pairs(CONTINENTS) do
+    local sea
+    for _, continent in ipairs(CONTINENTS) do
+        local c, uiMap = continent[1], continent[2]
         local x, y, off = ns.Relief:ToPicture(c, 0, 0, 0)
         if x then
             local wy, wx = (x - px) * YARDS / 512, nil
@@ -89,10 +94,11 @@ local function ZoneAt(px, py)
                     _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), zone.mapID)
                     if at then return zone.mapID, at, uiMap end
                 end
-                return nil, nil, uiMap
+                if not sea or c == 0 and px > HALFWAY then sea = uiMap end
             end
         end
     end
+    return nil, nil, sea
 end
 
 -- Where a unit stands on the picture, or nil.

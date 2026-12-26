@@ -38,7 +38,7 @@ local UNSEEN, LOAD, FADES = 0.004, 0.2, 0.25    -- so faint a picture is loaded 
 local WAKE = 400                -- yards the wakes' pictures are wide, the boat's own middle at theirs (fleet_wake.mjs)
 local STIRS = 2.6               -- seconds one of a wake's two pictures takes to pass into the other and back
 local FROM_FAR = 45             -- picture units a screen pixel covers, from which on none show
-local SAME = 260                -- picture units within which stops are one place
+local SAME, TOWN = 110, 400     -- picture units within which stops are one pier (or zeppelin tower), and within which piers are one town's
 
 -- By the game's number for each path: what goes there, for whom, and its stops in order.
 local ROUTES = {
@@ -56,6 +56,8 @@ local ROUTES = {
     [11457] = { "skywhite", "Horde", "Thunder Bluff", "Valanaar" },
 }
 
+-- places: one for each pier, and for a town with several (Menethil Harbor, Auberdine) one more, the whole of it: { piers = those },
+-- each of which has it as its town. That one's icon shows in place of theirs while they would lie over each other.
 local routes, places = {}, {}
 local waiting = {}             -- the paths still to be made, one a frame: all at once would hold up the map's opening
 local boats, sky, docks   -- the frames
@@ -392,13 +394,41 @@ end
 local function Place(r, stop)
     local at = r.stops[stop]
     local x, y, name = r.x[at], r.y[at], r.names[stop]
+    local here, pier, near = { route = r, stop = stop }, nil, nil
     for _, p in ipairs(places) do
-        if p.name == name and math.abs(p.x - x) + math.abs(p.y - y) < SAME then
-            p.stops[#p.stops + 1] = { route = r, stop = stop }
-            return
+        local far = p.name == name and not p.piers and math.abs(p.x - x) + math.abs(p.y - y) or TOWN
+        if far < SAME then pier = p elseif far < TOWN then near = p end
+    end
+    if pier then
+        pier.stops[#pier.stops + 1] = here
+        if pier.town then table.insert(pier.town.stops, here) end
+        return
+    end
+    pier = { name = name, x = x, y = y, side = r.side, stops = { here } }
+    places[#places + 1] = pier
+    if not near then return end
+    local town = near.town
+    if not town then
+        town = { name = name, side = near.side, piers = { near }, stops = { unpack(near.stops) } }
+        near.town, places[#places + 1] = town, town
+    end
+    pier.town = town
+    table.insert(town.piers, pier)
+    table.insert(town.stops, here)
+    town.x, town.y = 0, 0
+    for _, p in ipairs(town.piers) do town.x, town.y = town.x + p.x / #town.piers, town.y + p.y / #town.piers end
+end
+
+-- Whether a town's piers are far enough from each other, as the map is now, for an icon each of that size.
+local function Roomy(town, size)
+    for i, p in ipairs(town.piers) do
+        local x, y = ToCanvas(p.x, p.y)
+        for j = i + 1, #town.piers do
+            local x2, y2 = ToCanvas(town.piers[j].x, town.piers[j].y)
+            if math.max(math.abs(x2 - x), math.abs(y2 - y)) < size then return false end
         end
     end
-    places[#places + 1] = { name = name, x = x, y = y, side = r.side, stops = { { route = r, stop = stop } } }
+    return true
 end
 
 local function CreateStop(p)
@@ -493,7 +523,11 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     -- (where only the other side can board is of no use: those have no icon, though their ships are seen on their way)
     local other = ({ Alliance = "Horde", Horde = "Alliance" })[UnitFactionGroup("player")]
     for _, p in ipairs(places) do
-        local seen = show and p.button and p.side ~= other and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
+        if p.piers then p.roomy = Roomy(p, size) end
+    end
+    for _, p in ipairs(places) do
+        local mine = not p.piers and not p.town or p.piers and not p.roomy or p.town and p.town.roomy
+        local seen = show and p.button and mine and p.side ~= other and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
         if p.button and p.seen ~= seen then
             p.seen = seen
             p.button:SetShown(seen)
