@@ -1,3 +1,5 @@
+![A flight over the Eastern Kingdoms, from Booty Bay to Ironforge](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/fly-eastern-kingdoms.webp)
+
 # Smooth Map Assets
 
 The painted relief map of Azeroth, made for WoW Forever: every mountain, road, city and coast of both continents and Zephras Isle, seen from above at an angle.
@@ -15,8 +17,19 @@ Install at least one of them, or you won't see anything.
 
 *   **The land**, in seven sizes from the whole world down to single houses.
 *   **Cities and caves opened up**: Ironforge, the Undercity, Blackrock Mountain, Gnomeregan and nearly 300 mines, caves and dens with the ground taken off, so you can see the floor you stand on.
+
+![The mountain over Ironforge opens](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/ironforge-opens.webp)
+
+![The Wailing Caverns open by torchlight](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/wailing-caverns.webp)
+
 *   **What moves**: waves and surf, lava, mist, the Maelstrom, boats, zeppelins and skyships, and the gryphons, wyverns, hippogryphs and bats of the flight paths.
+
+![The Maelstrom](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/maelstrom.webp)
+
 *   **The night**: how street lamps, windows and camp fires light the land around them.
+
+![A day and a night over Stormwind](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/day-stormwind.webp)
+
 *   **The lie of the land**: how high the ground is everywhere, so that an addon can put a marker exactly where it belongs on a map that is seen at an angle.
 
 ## Good to know
