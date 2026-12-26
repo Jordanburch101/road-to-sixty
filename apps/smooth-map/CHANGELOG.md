@@ -7,6 +7,8 @@ release (AGENTS.md, Release).
 
 ### New
 
+- The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
+  has moved on since, it opens on them at that zoom.
 - Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once
   on each continent and the map knows all you have learned there. They can be switched off in the settings.
 

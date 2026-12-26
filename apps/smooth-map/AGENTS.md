@@ -156,7 +156,7 @@ that one in the test bed too. The page's text is
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run piers`, `run flights`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

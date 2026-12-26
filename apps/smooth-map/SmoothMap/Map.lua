@@ -654,7 +654,10 @@ local function Create()
     end)
     canvas:SetScript("OnUpdate", Step)
     hooksecurefunc(world, "OnCanvasScaleChanged", function() if up then Apply() end end)
-    canvas:SetScript("OnHide", function() drag, glide, zoomTo, fly = nil, nil, nil, nil end)
+    canvas:SetScript("OnHide", function()
+        Map:Keep()
+        drag, glide, zoomTo, fly = nil, nil, nil, nil
+    end)
     canvas:SetScript("OnEvent", Group)
     canvas:RegisterEvent("GROUP_ROSTER_UPDATE")
     Group()
@@ -679,6 +682,40 @@ local function Create()
     hooksecurefunc(world, "OnMapChanged", Changed)
 end
 
+-- The view as the map is closed, to open on again. near: the character was in sight; place: the cave they were in.
+function Map:Keep()
+    local x, y, zoom = view.x, view.y, zoomTo or view.zoom
+    if fly then x, y, zoom = unpack(fly) end
+    local px, py, place = Character()
+    ns.db.view = {
+        who = UnitGUID("player"), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
+        near = px and math.abs(px - x) < canvas:GetWidth() / 2 / zoom and math.abs(py - y) < canvas:GetHeight() / 2 / zoom or false,
+    }
+end
+
+-- That view again. Where the character was in sight in it and has gone out of it since, it is over them now, from as close by.
+-- Not in a cave they have only just gone into: the map opens on that.
+local function Kept()
+    local v = ns.db.view
+    if type(v) ~= "table" or v.who ~= UnitGUID("player") or not (v.x and v.y and v.zoom and v.wide) then return false end
+    local px, py, place = Character()
+    if ns.db.inside and place and not place.town and place.id ~= v.place then return false end
+    -- (as much of the map in a window of another size)
+    local x, y, zoom = v.x, v.y, v.zoom * canvas:GetWidth() / v.wide
+    if v.near and px and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom) then
+        x, y = px, py
+    end
+    Map:Look(x, y, zoom)
+    return true
+end
+
+-- Opened to see a certain map (a quest's, from the tracker) it shows that one; if it is another than the character's, the game
+-- changes to it and that alone does.
+local toggled = 0
+local function Told(_, mapID)
+    if mapID and up and GetTime() - opened < 0.05 and GetTime() - toggled > 0.5 then FlyTo(mapID) end
+end
+
 local ready
 local function Open()
     if not ready then
@@ -695,18 +732,21 @@ local function Open()
     end
     opened = GetTime()
     ns.Flights:Open()
-    if not Decide() and up then
-        ns.Markers:Changed()
-        FlyTo(world:GetMapID())
-    end
+    local turned = Decide()
+    if not up then return end
+    if not turned then ns.Markers:Changed() end
+    if not Kept() and not turned then FlyTo(world:GetMapID()) end
 end
 
 function Map:Start()
     world = WorldMapFrame
     world:HookScript("OnShow", Open)
+    hooksecurefunc(world, "HandleUserActionOpenSelf", Told)
+    hooksecurefunc(world, "HandleUserActionOpenQuestLog", Told)
 end
 
 function Map:Toggle()
     if InCombatLockdown() then return ns.Print("In combat, open the map with its key.") end
+    toggled = GetTime()
     C_Map.OpenWorldMap(C_Map.GetBestMapForUnit("player"))
 end
