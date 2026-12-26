@@ -60,6 +60,14 @@ python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checke
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
 
+## Release
+
+`python scripts/package.py <version>` makes `dist/SmoothMapAssets-<version>.zip`
+(740 MB, a minute) to upload to CurseForge by hand: the pictures are only on
+the PC that built them, so no workflow can. Its page's text is
+`branding/curseforge-smooth-map-assets.md`. Make the zip anew after any of the
+scripts above has run.
+
 ## Sizes (DXT1 without mipmaps)
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
