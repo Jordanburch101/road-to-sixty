@@ -7,6 +7,9 @@ release (AGENTS.md, Release).
 
 ### New
 
+- The names are lettered like those on the painted maps: lands and seas from far off, then zones, then towns, and small places from
+  close up. They keep clear of icons and of each other. This needs Smooth Map Assets 1.0.1; with the older one you see plain zone
+  names, as before. In languages other than English they are plain text.
 - The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
   has moved on since, it opens on them at that zoom.
 - Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once

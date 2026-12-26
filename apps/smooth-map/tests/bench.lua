@@ -135,6 +135,7 @@ function CreateFrame(_, _, parent)
     return f
 end
 GetTime = function() return now end
+GetLocale, UnitGUID = function() return "enUS" end, function() return "Player-1-1" end
 GetServerTime = function() return math.floor(1766620800 + now) end
 local clock = 12 * 60
 GetGameTime = Counted("GetGameTime", function() local m = clock + math.floor((now - 1000) / 60) return math.floor(m / 60) % 24, m % 60 end)
@@ -214,7 +215,7 @@ for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, doors = true, flyers = true, inside = true, window = true, rects = {} }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true, rects = {} }
 ns.defaults, ns.Print = {}, print
 ns.Map:Start()
 local from = Clock()

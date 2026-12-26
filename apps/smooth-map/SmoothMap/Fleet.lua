@@ -496,6 +496,13 @@ function Fleet:Where(r, t)
     return x, y, at, turn
 end
 
+-- The stops on the map now, for the names to keep out of their way: tell(x, y, size) of each.
+function Fleet:Icons(tell)
+    for _, p in ipairs(places) do
+        if p.seen then tell(p.x, p.y, p.size) end
+    end
+end
+
 function Fleet:Update(x1, y1, x2, y2, perPixel)
     view = { x1, y1, x2, y2, perPixel = perPixel }
     local show = ns.db.fleet and perPixel < FROM_FAR

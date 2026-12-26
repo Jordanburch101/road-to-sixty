@@ -33,7 +33,7 @@ local ARROW = "Interface\\WorldMap\\WorldMapArrow"
 
 local world                     -- the game's window
 local canvas, content, overlay, top, arrow, where, clock
-local layers, names = {}, {}
+local layers = {}
 local view = { x = 0, y = 0, zoom = 0.03 }      -- the picture's place at the middle, and frame units a picture unit
 local zoomTo, anchor            -- the zoom on its way, and the pointer's place on the canvas, from its middle
 local drag, glide, fly          -- fly = { x, y, zoom }: where the view is on its way to
@@ -181,35 +181,6 @@ local function Unscroll()
     container:SetVerticalScroll(0)
 end
 
--- The largest zones' first, and none over another's name.
-local taken = {}
-local function PlaceNames(w, h)
-    local many = 0
-    for _, n in ipairs(names) do
-        local x, y = (n.x - view.x - offX) * view.zoom + w / 2, -((n.y - view.y - offY) * view.zoom + h / 2)
-        local wide, half = n.width * view.zoom, n.long / 2
-        local show = ns.db.names and wide > n.long * 1.1 and wide < w * 2.5
-            and x > -half and x < w + half and y < 20 and y > -h - 20
-        for i = 1, show and many or 0 do
-            local t = taken[i]
-            if math.abs(x - t[1]) < half + t[3] + 6 and math.abs(y - t[2]) < 20 then
-                show = false
-                break
-            end
-        end
-        if show then
-            many = many + 1
-            local t = taken[many] or {}
-            taken[many], t[1], t[2], t[3] = t, x, y, half
-            n.text:SetPoint("CENTER", overlay, "TOPLEFT", x, y)
-        end
-        if n.shown ~= show then
-            n.shown = show
-            n.text:SetShown(show)
-        end
-    end
-end
-
 local perPixel                  -- picture units a screen pixel covers, as last laid out
 local late = 3                  -- for how many frames what lives on the land has waited to be put where the view is now
 local placed = true             -- whether the character's arrow is to be moved: after any change of the view, whoever asked for it
@@ -237,28 +208,8 @@ local function Apply()
     -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
     ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel, late > 0)
-    PlaceNames(w, h)
+    ns.Names:Update(w, h, view.zoom, MinZoom(), 1 / (perPixel * view.zoom))
     placed = true
-end
-
--- Zones' names, each at the middle of its zone's map, on the ground there.
-local function CreateNames()
-    local function Add(uiMap)
-        local info = C_Map.GetMapInfo(uiMap)
-        local c, middle = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0.5, 0.5))
-        local _, west = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0, 0.5))
-        if not (info and c and middle and west) then return end
-        local x, y = ns.Relief:ToPicture(c, middle.x, middle.y)
-        if not x then return end
-        local text = overlay:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-        text:SetText(info.name)
-        names[#names + 1] = { text = text, long = text:GetStringWidth(), x = x, y = y, width = math.abs(west.y - middle.y) * 2 * 512 / (1600 / 3) }
-    end
-    for _, continent in ipairs({ 1414, 1415 }) do
-        for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, Enum.UIMapType.Zone) or {}) do Add(zone.mapID) end
-    end
-    Add(2521)       -- Zephras Isle, on no continent
-    table.sort(names, function(a, b) return a.width > b.width end)
 end
 
 -- The map to have beneath for a place on the picture: its zone's when
@@ -433,6 +384,7 @@ local function Step(_, elapsed)
         told, toldSet = minutes, set
         clock:SetFormattedText("%02d:%02d%s", math.floor(minutes / 60) % 24, minutes % 60, set and " (set)" or "")
     end
+    ns.Names:Step()
     Map:Stepped()
 end
 
@@ -574,7 +526,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights        -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names        -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -615,7 +567,7 @@ local function Create()
     ns.Flights:Create(stops, ToCanvas)
     ns.Flyers:Create(layers.boats)
     ns.Riders:Create(top, ToCanvas)
-    CreateNames()
+    ns.Names:Create(overlay, ToCanvas)
     ns.Markers:Create(world, canvas, content)
 
     canvas:SetScript("OnMouseWheel", function(_, delta)

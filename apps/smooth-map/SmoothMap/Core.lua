@@ -14,7 +14,8 @@ local _, ns = ...
 --   slopes     how much the low sun and the moon light the slopes that face
 --              them, 0 to 1
 --   night      how dark the night is, 0 to 1
---   names      zones' names shown
+--   names      the names of lands, seas and zones shown; towns: those of towns
+--              and small places
 --   fleet      the boats and zeppelins shown, and where they stop
 --   doors      the entrances of dungeons and raids
 --   flights    the flight masters, and learned: which of them each character
@@ -32,7 +33,7 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
