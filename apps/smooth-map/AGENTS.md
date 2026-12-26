@@ -20,6 +20,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
 | Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
+| Bar.lua | the bar under the map, which ends above it: both places, the hour and the day's strip, Find me, Settings; its icons (`Bar/*.tga`) are ours, drawn by `scripts/bar-icons.py` |
 | Names.lua | the names of lands, seas, zones, towns and places, by the rules of packages/map's `names.ts` (change both): pictures from the assets' `names.py`, or plain text in the client's language where there are none for it |
 | Flights.lua, FlightPoints.lua | the flight masters of one's own side, grey until learned (kept for each character from what a flight master's window lists: on Forever `isUndiscovered` is said to be false for all); FlightPoints.lua is generated, `scripts/flight-points.py` |
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
@@ -157,7 +158,7 @@ that one in the test bed too. The page's text is
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

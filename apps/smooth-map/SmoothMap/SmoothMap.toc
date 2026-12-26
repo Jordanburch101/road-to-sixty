@@ -28,6 +28,7 @@ Markers.lua
 Window.lua
 Map.lua
 Settings.lua
+Bar.lua
 #@debug@
 Bench.lua
 #@end-debug@

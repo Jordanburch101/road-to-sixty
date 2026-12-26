@@ -7,6 +7,8 @@ release (AGENTS.md, Release).
 
 ### New
 
+- A new bar under the map, part of the window's frame, in place of the buttons that lay over it. It shows where you are, what is under
+  your pointer and the hour, with buttons for Find me and the settings. Click the hour to drag the day to any time.
 - The names are lettered like those on the painted maps: lands and seas from far off, then zones, then towns, and small places from
   close up. They keep clear of icons and of each other. This needs Smooth Map Assets 1.0.1; with the older one you see plain zone
   names, as before. In languages other than English they are plain text.

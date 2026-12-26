@@ -135,6 +135,7 @@ function CreateFrame(_, _, parent)
     return f
 end
 GetTime = function() return now end
+CreateColor = function(...) return { ... } end
 GetLocale, UnitGUID = function() return "enUS" end, function() return "Player-1-1" end
 GetServerTime = function() return math.floor(1766620800 + now) end
 local clock = 12 * 60

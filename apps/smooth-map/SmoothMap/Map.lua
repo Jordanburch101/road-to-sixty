@@ -32,7 +32,7 @@ local AZEROTH = 947
 local ARROW = "Interface\\WorldMap\\WorldMapArrow"
 
 local world                     -- the game's window
-local canvas, content, overlay, top, arrow, where, clock
+local canvas, content, overlay, top, arrow
 local layers = {}
 local view = { x = 0, y = 0, zoom = 0.03 }      -- the picture's place at the middle, and frame units a picture unit
 local zoomTo, anchor            -- the zoom on its way, and the pointer's place on the canvas, from its middle
@@ -166,7 +166,10 @@ end
 -- It lies on the game's canvas, but isn't to be scaled with that.
 local function Unscale()
     local scale = 1 / world:GetCanvas():GetScale()
-    if math.abs(canvas:GetScale() - scale) > 0.0001 then canvas:SetScale(scale) end
+    if math.abs(canvas:GetScale() - scale) > 0.0001 then
+        canvas:SetScale(scale)
+        ns.Bar.frame:SetScale(scale)
+    end
 end
 
 -- In a window of another shape than the flat map's the game scrolls that to the middle, and ours with it, as it lies on it:
@@ -274,7 +277,7 @@ end
 local askedX, askedY           -- the place last looked up under the pointer
 local resized
 local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
-local told, toldSet             -- the time the clock shows, in minutes, and whether it is one set by hand
+local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 local function Step(_, elapsed)
     local moved
@@ -360,7 +363,7 @@ local function Step(_, elapsed)
         askedX, askedY = ux, uy
         local zone, at
         if ux then zone, at = ZoneAt(ux, uy) end
-        where:SetText(zone and ("%s  %.0f, %.0f"):format(C_Map.GetMapInfo(zone).name, at.x * 100, at.y * 100) or "")
+        pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, zone and at.x, zone and at.y
         if zone ~= hovered then hovered, still = zone, 0 end
     end
     -- What the game's own map should show, once all is at rest.
@@ -379,11 +382,7 @@ local function Step(_, elapsed)
     local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom
     ns.Places:Step(elapsed, ux and ns.Places:At(ux, uy), near and me.place or nil, w, perPixel, ns.Ground.view)
     local hour = ns.Living.hour
-    local minutes, set = math.floor(hour * 60 + 0.001), ns.db.time ~= "server"
-    if minutes ~= told or set ~= toldSet then
-        told, toldSet = minutes, set
-        clock:SetFormattedText("%02d:%02d%s", math.floor(minutes / 60) % 24, minutes % 60, set and " (set)" or "")
-    end
+    ns.Bar:Step(elapsed, pointed, pointedX, pointedY, hour)
     ns.Names:Step()
     Map:Stepped()
 end
@@ -526,8 +525,9 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names        -- (for the test bed, which looks at places)
-    canvas:SetAllPoints(container)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar        -- (for the test bed, which looks at places)
+    canvas:SetPoint("TOPLEFT", container)
+    canvas:SetPoint("BOTTOMRIGHT", container)       -- (the bar moves that up)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
     canvas:SetClipsChildren(true)
@@ -614,22 +614,8 @@ local function Create()
     canvas:RegisterEvent("GROUP_ROSTER_UPDATE")
     Group()
 
-    local bar = CreateFrame("Frame", nil, top)
-    bar:SetSize(300, 24)
-    -- (the game's own button is in the corner, and RXPGuides' beside it; Leatrix Maps has a bar over the map's lower edge)
-    local over = C_AddOns.IsAddOnLoaded("Leatrix_Maps") and 24 or 0
-    bar:SetPoint("BOTTOMRIGHT", -76, 4 + over)
-    local settings = ns.Settings:Create(top, bar)
-    settings:SetPoint("RIGHT")
-    local find = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-    find:SetSize(76, 22)
-    find:SetText("Find me")
-    find:SetPoint("RIGHT", settings, "LEFT", -2, 0)
-    find:SetScript("OnClick", function() Map:FindMe() end)
-    clock = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-    clock:SetPoint("RIGHT", find, "LEFT", -8, 0)
-    where = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-    where:SetPoint("BOTTOM", 0, 32 + over)
+    ns.Bar:Create(world, canvas, top)
+    ns.Settings:Create(top)
 
     hooksecurefunc(world, "OnMapChanged", Changed)
 end
