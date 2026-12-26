@@ -21,6 +21,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Wisps.lua | the mist the skyships float on |
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop, their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Un'Goro's devilsaws: the website's, at the same places |
+| Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
@@ -112,6 +113,12 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 - A boat's waves are pictures of what the website's shader makes of one, for
   each heading. Unlike there they don't bend after a turn, don't end at a
   shore, and there are none round a boat at its pier.
+- On a flight one rides what the flight master one left keeps, all the way.
+  The assets' paths tell which, so no list of flight masters is needed; the
+  place left from is noted when the flight is taken (`TakeTaxiNode`), as the
+  map may be opened only in the air. Where it isn't known, the path underneath
+  that goes the same way tells. The game gives a place ten times a second (a
+  companion's far more seldom), so between two a rider goes on as it went.
 - New land and the rest of the view's work don't go into one frame
   (`Apply`'s `late`), nor are the twelve courses made in one: either was a
   hitch the test bed's `smooth` and `fleet` caught.
@@ -122,7 +129,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

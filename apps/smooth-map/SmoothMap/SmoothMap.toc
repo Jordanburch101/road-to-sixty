@@ -18,6 +18,7 @@ Living.lua
 Wisps.lua
 Fleet.lua
 Flyers.lua
+Riders.lua
 Markers.lua
 Window.lua
 Map.lua

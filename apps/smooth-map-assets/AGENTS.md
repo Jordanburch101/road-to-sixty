@@ -29,6 +29,8 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
   `build.py open` for the cities.
 - `scripts/flyers.py` draws what flies (`Living/flyers/`, `Flyers.lua`) from
   the website's own creatures and paths. Run it when those change.
+  The four that are ridden are drawn a second time, sharper, for the
+  character and their group (`near` makes those only).
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
   game's models, Zephras Isle's skyships too), `fleet_render.py` (Blender, 32 headings of each,
@@ -57,8 +59,8 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
 whole world and is by far the largest: 540 MB. The open cities take 41 MB,
-`Places/` 170 (the caves 115), and `Living/` about 650: the Maelstrom 170,
-the night's lights 160, the ships 133, the sea 67, the flyers 46 and the
+`Places/` 170 (the caves 115), and `Living/` about 715: the Maelstrom 170,
+the night's lights 160, the ships 133, the sea 67, the flyers 113 and the
 surf 36.
 
 The Maelstrom is filmed from the website's own first (`scripts/film.mjs`, a

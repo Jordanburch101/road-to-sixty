@@ -57,6 +57,18 @@ do
     end
 end
 
+local function Digits(text, at, long)
+    local v = 0
+    for i = at, at + long - 1 do v = v * 93 + DIGIT[text:byte(i)] end
+    return v - floor(93 ^ long / 2)
+end
+
+-- Where a path starts, without reading all of it.
+function Flyers.Start(p)
+    if p.n then return p.x[1], p.y[1] end
+    return Digits(p[1], 1, 3) / 2, Digits(p[1], 4, 3) / 2
+end
+
 -- A path's points out of its text, the first time one is on it.
 local function Read(p)
     if p.n then return p end
@@ -69,9 +81,7 @@ local function Read(p)
         n = n + 1
         local long = n == 1 and 3 or 2
         for k = 1, 4 do
-            local v = 0
-            for i = at, at + long - 1 do v = v * 93 + DIGIT[text:byte(i)] end
-            row[k], at = row[k] + v - floor(93 ^ long / 2), at + long
+            row[k], at = row[k] + Digits(text, at, long), at + long
             lists[k][n] = row[k] / 2
         end
     end
@@ -99,6 +109,7 @@ local function Read(p)
     p[1], p.sees = nil, nil
     return p
 end
+Flyers.Read = Read
 
 local function Curve(list, i, t, n, round)
     local before, after = i - 1, i + 2
@@ -198,6 +209,29 @@ local function Take(tex, coat, sheet, n, by)
     tex:SetTexCoord(u - c + a, v - b - c, u - c - a, v - b + c, u + c + a, v + b - c, u + c - a, v + b + c)
 end
 
+Flyers.Take = Take
+
+-- Which picture shows a creature that way round, and what its heading is off.
+local function Heading(sheet, yaw, frame)
+    local turn = yaw / (2 * math.pi) * sheet.turns
+    local heading = floor(turn + 0.5)
+    return heading % sheet.turns * (sheet.flap + sheet.glide) + frame, (turn - heading) / sheet.turns * 2 * math.pi
+end
+Flyers.Heading = Heading
+
+-- The picture of its wings: it beats them to climb, and by turns on the level; going down it glides. own sets it apart from
+-- the others, eager is less than 1 for one that has just left.
+local function Beat(one, sheet, time, own, climb, eager)
+    local beat, calm = time + own * 0.37, sin(time * 0.45 + own * 1.7) * 0.5 + 0.5
+    local glides = Smooth(0.35, 0.65, calm * 0.75 - climb * 2.2) * eager
+    local frame = floor(beat / sheet.seconds[1] % 1 * sheet.flap)
+    -- (it stops with its wings out, not in the middle of a beat)
+    if one.gliding ~= (glides > 0.5) and (frame == 0 or one.gliding == nil) then one.gliding = glides > 0.5 end
+    if one.gliding then frame = sheet.flap + floor(beat / sheet.seconds[2] % 1 * sheet.glide) end
+    return frame
+end
+Flyers.Beat = Beat
+
 function Flyers:Create(under)
     local data = SmoothMapAssets.flyers
     if not data then return end
@@ -281,24 +315,16 @@ local function Draw(one, now, time, r, g, b)
     local own = p.id + one.nth * 7.3
     local yaw, climb = Poise(p, far)
     local wide = Wide(per, sheet.wide, p, far) * (p.large or 1) * per               -- picture units from wing to wing
-    -- It beats its wings to climb, and by turns on the level; going down it glides.
-    local beat, frame = time + own * 0.37, nil
+    local frame
     if sheet.stride then
         -- (by the ground it covers, however large it is drawn, or its feet would slide)
         one.steps = ((one.steps or 0) + min(max(now - (one.when or now), 0), 1) * p.long / p.seconds * sheet.wide / (sheet.stride * wide * YARD)) % 1
         one.when = now
         frame = floor(one.steps * sheet.flap)
     else
-        local calm = sin(time * 0.45 + own * 1.7) * 0.5 + 0.5
-        local glides = Smooth(0.35, 0.65, calm * 0.75 - climb * 2.2) * (p.round and 1 or min(1, far / 120))
-        frame = floor(beat / sheet.seconds[1] % 1 * sheet.flap)
-        -- (it stops with its wings out, not in the middle of a beat)
-        if one.gliding ~= (glides > 0.5) and (frame == 0 or one.gliding == nil) then one.gliding = glides > 0.5 end
-        if one.gliding then frame = sheet.flap + floor(beat / sheet.seconds[2] % 1 * sheet.glide) end
+        frame = Beat(one, sheet, time, own, climb, p.round and 1 or min(1, far / 120))
     end
-    local turn = yaw / (2 * math.pi) * sheet.turns
-    local heading = floor(turn + 0.5)
-    local n, by = heading % sheet.turns * (sheet.flap + sheet.glide) + frame, (turn - heading) / sheet.turns * 2 * math.pi
+    local n, by = Heading(sheet, yaw, frame)
     local size = sheet.span * wide / sheet.wide
     local art, shadow, high = one.art, one.shadow, max(0, up - ground)
     Take(art, p.coat, sheet, n, by)

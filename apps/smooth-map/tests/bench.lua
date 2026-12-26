@@ -136,6 +136,7 @@ GetGameTime = Counted("GetGameTime", function() local m = clock + math.floor((no
 GetPhysicalScreenSize = function() return SCREEN * 16 / 9, SCREEN end
 GetCursorPosition = Counted("GetCursorPosition", function() return cursor[1], cursor[2] end)
 GetPlayerFacing = function() return 1 end
+UnitOnTaxi = function() return false end
 InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
 IsInRaid = function() return false end

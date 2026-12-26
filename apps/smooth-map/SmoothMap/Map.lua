@@ -101,7 +101,8 @@ local function Stands(unit)
     local spot = mapID and C_Map.GetPlayerMapPosition(mapID, unit)
     if spot then return ns.Markers:Spot(mapID, spot.x, spot.y) end
 end
--- The character, and the place they are in, if any: in a cave they stand on its floor, not on the land over it.
+-- The character, the place they are in, if any, and where in the world they are: in a cave they stand on its floor, not on the
+-- land over it, and on a flight they are as high as its path.
 local function Character()
     local mapID = C_Map.GetBestMapForUnit("player")
     local spot = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
@@ -111,8 +112,9 @@ local function Character()
     -- (out at sea the game may have the whole world's map only)
     if not (c and at) then return ns.Markers:Spot(mapID, spot.x, spot.y) end
     local place, height = ns.Places:Within(mapID, c, at.x, at.y)
+    if UnitOnTaxi("player") then height = ns.Relief:FlightHeight(c, at.x, at.y) or height end
     local x, y = ns.Relief:ToPicture(c, at.x, at.y, height)
-    return x, y, place
+    return x, y, place, c, at.x, at.y
 end
 
 -- The view that shows a map whole.
@@ -289,7 +291,11 @@ local function Dots()
             local _, class = UnitClass(unit)
             local color = class and RAID_CLASS_COLORS[class]
             dot.art:SetVertexColor(color and color.r or 1, color and color.g or 1, color and color.b or 1)
-            dot:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(x, y))
+            -- (flying, what they ride is there instead, and takes the dot along for its tooltip)
+            local flies = ns.Riders:Look(unit, dot, ns.Riders.At(unit))
+            dot.art:SetShown(not flies)
+            dot:SetSize(flies and 32 or 16, flies and 32 or 16)
+            if not flies then dot:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(x, y)) end
             dot:Show()
         end
     end
@@ -298,11 +304,14 @@ end
 
 local function Group()
     wipe(group)
+    ns.Riders:Forget()
     local raid = IsInRaid()
     for i = 1, raid and GetNumGroupMembers() or math.max(0, GetNumGroupMembers() - 1) do
         local unit = (raid and "raid" or "party") .. i
         if not UnitIsUnit(unit, "player") then group[#group + 1] = unit end
     end
+    -- (alone again: nothing else would put the last dots away)
+    if #group == 0 then for _, dot in ipairs(dots) do dot:Hide() end end
 end
 
 local askedX, askedY           -- the place last looked up under the pointer
@@ -362,7 +371,9 @@ local function Step(_, elapsed)
     located = located + elapsed
     if located > 0.1 then
         located = 0
-        local x, y, place = Character()
+        local x, y, place, c, wx, wy = Character()
+        local flies = ns.Riders:Look("player", nil, c, wx, wy)
+        if flies ~= me.flies then me.flies, placed = flies, true end
         if place ~= me.place then
             me.place = place
             ns.Markers:Moved()
@@ -372,7 +383,7 @@ local function Step(_, elapsed)
     local px, py = me.x, me.y
     if placed then
         placed = nil
-        arrow:SetShown(px ~= nil)
+        arrow:SetShown(px ~= nil and not me.flies)
         if px then arrow:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(px, py)) end
     end
     local facing = px and GetPlayerFacing() or 0
@@ -385,6 +396,7 @@ local function Step(_, elapsed)
         dotted = 0
         Dots()
     end
+    ns.Riders:Step(elapsed)
     local ux, uy = Under()
     if ux and not canvas:IsMouseOver() then ux, uy = nil, nil end
     if ux ~= askedX or uy ~= askedY then
@@ -553,7 +565,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window        -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders        -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -591,6 +603,7 @@ local function Create()
     stops:SetFrameLevel(canvas:GetFrameLevel() + 24)
     ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
     ns.Flyers:Create(layers.boats)
+    ns.Riders:Create(top, ToCanvas)
     CreateNames()
     ns.Markers:Create(world, canvas, content)
 

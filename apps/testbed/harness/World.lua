@@ -91,6 +91,8 @@ function UnitPosition(unit)
     if unit == "player" and World.c and not World.inside then return World.x, World.y, 0, World.c end
 end
 function GetPlayerFacing() return not World.inside and World.facing or nil end
+-- (a scenario says so: World.flying)
+function UnitOnTaxi(unit) return unit == "player" and World.flying or false end
 -- The client tells its own map window to open, or to show another map; not in combat. (Seen in Blizzard's handler for the event, and
 -- in how Questie and Leatrix Maps change the map.)
 function C_Map.OpenWorldMap(id)
