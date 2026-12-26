@@ -136,6 +136,7 @@ GetGameTime = Counted("GetGameTime", function() local m = clock + math.floor((no
 GetPhysicalScreenSize = function() return SCREEN * 16 / 9, SCREEN end
 GetCursorPosition = Counted("GetCursorPosition", function() return cursor[1], cursor[2] end)
 GetPlayerFacing = function() return 1 end
+GetRealZoneText = function() return "" end
 UnitOnTaxi = function() return false end
 InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
@@ -201,13 +202,13 @@ SmoothMapDB = nil
 local function Load(file, ...) assert(loadfile(file), file)(...) end
 local before = collectgarbage("count")
 Load(ASSETS .. "Data.lua", "SmoothMapAssets", {})
-for _, file in ipairs({ "Living", "Places", "Flyers" }) do Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end
+for _, file in ipairs({ "Living", "Places", "Flyers", "Doors" }) do Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, flyers = true, inside = true, window = true, rects = {} }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, doors = true, flyers = true, inside = true, window = true, rects = {} }
 ns.defaults, ns.Print = {}, print
 ns.Map:Start()
 local from = Clock()

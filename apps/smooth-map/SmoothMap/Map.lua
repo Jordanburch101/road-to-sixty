@@ -440,9 +440,12 @@ function Map:FindMe()
 end
 
 -- To a place on the picture, no further off than a zone is looked at from.
-function Map:GoTo(x, y)
-    drag, glide, zoomTo, fly = nil, nil, nil, { x, y, Clamp(view.zoom, 0.12, 0.6) }
+function Map:GoTo(x, y, zoom)
+    drag, glide, zoomTo, fly = nil, nil, nil, { x, y, zoom and math.max(view.zoom, zoom) or Clamp(view.zoom, 0.12, 0.6) }
 end
+
+-- Frame units a picture unit.
+function Map:Zoom() return view.zoom end
 
 --@debug@
 -- What the game says of where the character is, to try in a cave, on the hill over it, and in a city.
@@ -565,7 +568,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders        -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors        -- (for the test bed, which looks at places)
     canvas:SetAllPoints(container)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
@@ -602,6 +605,7 @@ local function Create()
     stops:SetAllPoints()
     stops:SetFrameLevel(canvas:GetFrameLevel() + 24)
     ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
+    ns.Doors:Create(stops, ToCanvas)
     ns.Flyers:Create(layers.boats)
     ns.Riders:Create(top, ToCanvas)
     CreateNames()

@@ -7,7 +7,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua`, `Living.lua`, `Places.lua` and `Flyers.lua` (the tables), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua` and `Doors.lua` (the tables), `Tiles/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes
@@ -31,6 +31,10 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
   the website's own creatures and paths. Run it when those change.
   The four that are ridden are drawn a second time, sharper, for the
   character and their group (`near` makes those only).
+- `scripts/doors.py` lists the dungeons' and raids' entrances (`Doors.lua`)
+  from three of the client's tables. Forever's new dungeons aren't placed in
+  those: their entrances are in the script, noted by going in. Add new ones
+  there.
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
   game's models, Zephras Isle's skyships too), `fleet_render.py` (Blender, 32 headings of each,
@@ -51,6 +55,7 @@ python scripts/build.py <the same three> open                                # t
 python scripts/living.py <the website's relief-live folder>                 # after build.py and its open step
 python scripts/places.py <sharp folder> <relief-live folder> <pits> <wow.export folder> <WMOAreaTable.csv>
 python scripts/flyers.py <the website's relief-live folder>
+python scripts/doors.py <folder with Map.csv, LFGDungeons.csv, ContentTuning.csv>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```

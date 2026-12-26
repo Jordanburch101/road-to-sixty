@@ -16,6 +16,7 @@ Whirl.lua
 Flames.lua
 Living.lua
 Wisps.lua
+Doors.lua
 Fleet.lua
 Flyers.lua
 Riders.lua

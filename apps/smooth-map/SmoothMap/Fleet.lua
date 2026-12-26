@@ -404,7 +404,6 @@ end
 local function CreateStop(p)
     local button = CreateFrame("Button", nil, docks)
     button.place = p
-    button:SetSize(32, 32)
     button:Hide()
     local art = button:CreateTexture(nil, "ARTWORK")
     art:SetAllPoints()
@@ -489,11 +488,16 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         -- (from so far off its mist can't be made out)
         if r.ship.wisps and r.size / perPixel <= 36 then ns.Wisps:Clear(r.ship) end
     end
+    local size = ns.Doors.Size(perPixel, 32)
     for _, p in ipairs(places) do
         local seen = show and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
         if p.seen ~= seen then
             p.seen = seen
             p.button:SetShown(seen)
+        end
+        if seen and p.size ~= size then
+            p.size = size
+            p.button:SetSize(size, size)
         end
         if seen then p.button:SetPoint("CENTER", docks, "TOPLEFT", ToCanvas(p.x, p.y)) end
     end

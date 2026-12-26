@@ -15,7 +15,7 @@ local SLIDERS = {
     { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "Sun and moon on slopes", "slopes" }, { "How dark nights are", "night" },
 }
 
-local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
+local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" }, { "Dungeon and raid entrances", "doors" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
 
 local function Button(text, width, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -56,7 +56,7 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 640)
+    panel:SetSize(250, 666)
     panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, C_AddOns.IsAddOnLoaded("Leatrix_Maps") and 56 or 32)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)

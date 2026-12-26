@@ -155,6 +155,20 @@ function Places:Floor(continent, x, y)
     return (FloorAt(p, floor(col), floor(row), self.height))
 end
 
+-- The height of a cave's floor at a position in the world, whether or not anyone is in it; nil where there is none under it. Of
+-- several over one another, the one nearest to height, or else to the land.
+function Places:Under(continent, x, y, height)
+    local map = ns.Relief.maps[continent]
+    local col, row = Cell(map, x, y)
+    height = height or ns.Relief:Height(continent, x, y)
+    local best, least = nil, BESIDE + 1
+    for _, p in ipairs(grounds[floor(col / CELLS) * 1000 + floor(row / CELLS)] or {}) do
+        local at, off = FloorAt(p, floor(col), floor(row), height)
+        if at and off < least then best, least = at, off end
+    end
+    return best
+end
+
 -- The place the character is in, and the height of its floor there where
 -- that lies under the land. uiMap: the map the game has for them; continent
 -- and x, y: where they are in the world. The game doesn't say how high one

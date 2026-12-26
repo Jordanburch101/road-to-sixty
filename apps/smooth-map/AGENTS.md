@@ -19,6 +19,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
+| Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop, their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Un'Goro's devilsaws: the website's, at the same places |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
@@ -119,6 +120,10 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   map may be opened only in the air. Where it isn't known, the path underneath
   that goes the same way tells. The game gives a place ten times a second (a
   companion's far more seldom), so between two a rider goes on as it went.
+- Icons of ours shrink from far off (`Doors.Size`), as Jordan asked: at one
+  size they covered the land. A dungeon's lies on the floor inside its cave,
+  also while that is shut, or it would move as the pointer opens the hill.
+  With Leatrix Maps' own dungeon icons on, ours stay away.
 - New land and the rest of the view's work don't go into one frame
   (`Apply`'s `late`), nor are the twelve courses made in one: either was a
   hitch the test bed's `smooth` and `fleet` caught.
@@ -129,7 +134,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that
