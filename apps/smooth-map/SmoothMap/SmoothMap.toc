@@ -5,6 +5,7 @@
 ## IconTexture: 236759
 ## Version: @project-version@
 ## SavedVariables: SmoothMapDB
+## X-Curse-Project-ID: 1905371
 ## OptionalDeps: SmoothMapAssets, Leatrix_Maps
 
 Core.lua

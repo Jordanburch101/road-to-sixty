@@ -1,0 +1,85 @@
+# Smooth Map's release: on a tag such as smooth-map-v1.0.1, tests, the zip
+# (apps/smooth-map/scripts/package.py), a GitHub release and the CurseForge
+# upload, with Smooth Map Assets named as required. Tags with "alpha" or
+# "beta" are pre-releases. The notes are the version's section of
+# apps/smooth-map/CHANGELOG.md; the run fails at once if it has none.
+#
+# Run by hand with a tag, it uploads that GitHub release's zip again: for
+# when only the upload failed.
+#
+# Smooth Map Assets is uploaded by hand: its pictures are only on Jordan's PC.
+name: Smooth Map release
+
+on:
+  push:
+    tags: ["smooth-map-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Upload this existing release again (e.g. smooth-map-v1.0.1)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  CHANGELOG: apps/smooth-map/CHANGELOG.md
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Version and notes
+        id: about
+        run: |
+          case "$TAG" in smooth-map-v*) ;; *) echo "$TAG is no Smooth Map tag" >&2; exit 1 ;; esac
+          bash apps/addon/scripts/changelog.sh "$TAG" > "$RUNNER_TEMP/notes.md"
+          version="${TAG#smooth-map-v}"
+          case "$TAG" in *alpha*) type=alpha ;; *beta*) type=beta ;; *) type=release ;; esac
+          { echo "version=$version"; echo "type=$type"; echo "zip=apps/smooth-map/dist/SmoothMap-$version.zip"; } >> "$GITHUB_OUTPUT"
+
+      - name: Tests and zip
+        if: github.event_name == 'push'
+        working-directory: apps/smooth-map
+        env:
+          VERSION: ${{ steps.about.outputs.version }}
+        run: |
+          sudo apt-get update && sudo apt-get install -y luajit
+          luajit tests/sky_test.lua
+          luajit tests/places_test.lua
+          python3 scripts/package.py "$VERSION"
+
+      # (never the repo's "latest": that is Road to Sixty's)
+      - name: GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.about.outputs.version }}
+          TYPE: ${{ steps.about.outputs.type }}
+          ZIP: ${{ steps.about.outputs.zip }}
+        run: |
+          flags="--latest=false"
+          if [ "$TYPE" != release ]; then flags="$flags --prerelease"; fi
+          gh release create "$TAG" "$ZIP" --title "Smooth Map $VERSION" --notes-file "$RUNNER_TEMP/notes.md" $flags
+
+      - name: The release's zip
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.about.outputs.version }}
+        run: gh release download "$TAG" --pattern "SmoothMap-$VERSION.zip" --dir apps/smooth-map/dist
+
+      - name: CurseForge upload
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_PROJECT_ID: "1905371"
+          CF_REQUIRES: smooth-map-assets:1905081
+          CF_TOC: apps/smooth-map/SmoothMap/SmoothMap.toc
+          VERSION: ${{ steps.about.outputs.version }}
+          TYPE: ${{ steps.about.outputs.type }}
+          ZIP: ${{ steps.about.outputs.zip }}
+        run: |
+          bash apps/addon/scripts/curseforge.sh upload "$ZIP" "Smooth Map $VERSION" "$TYPE" "$(cat "$RUNNER_TEMP/notes.md")"

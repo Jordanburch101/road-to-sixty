@@ -4,7 +4,7 @@ A map addon of its own: the painted relief map in place of the art of the
 game's world map (M), with moving water, mist, the Maelstrom, and day and
 night by the server's clock. The window, the quest log and all pins stay the
 game's and other addons' own; `/sm off` shows the flat map again.
-Forever only, not released yet. Its pictures are Smooth Map Assets'
+Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are Smooth Map Assets'
 (`apps/smooth-map-assets`), loaded when the map is first opened.
 
 ## Layout (SmoothMap/, in toc order)
@@ -133,6 +133,23 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   hitch the test bed's `smooth` and `fleet` caught.
 - Jordan's taste (from the website's map): mist pale and thin, clouds very
   light, no rain or snow, changes of light always gradual.
+
+## Release
+
+Its CurseForge project is 1905371, Smooth Map Assets' is 1905081 (both also
+in their tocs). Version 1.0.0 was uploaded by hand, so never tag that one.
+
+For a later one: add its section to `CHANGELOG.md` here, merge, then push the
+tag `smooth-map-v<version>`. The Smooth Map release workflow tests, builds,
+makes the GitHub release and uploads to CurseForge, naming Smooth Map Assets
+as required. If only the upload failed, run that workflow by hand with the
+tag. New pictures need Smooth Map Assets uploaded first, by hand: they are
+only on Jordan's PC.
+
+`python scripts/package.py <version>` makes `dist/SmoothMap-<version>.zip`
+here, without the developer parts, and the same unpacked in `build/`: try
+that one in the test bed too. The page's text is
+`branding/curseforge-smooth-map.md`.
 
 ## Trying it
 

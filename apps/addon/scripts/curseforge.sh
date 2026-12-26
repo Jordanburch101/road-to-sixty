@@ -12,10 +12,13 @@
 #                     from "## Interface" in the toc, one for each client it
 #                     lists (16001 is 1.60.1, 11509 is 1.15.9), which
 #                     scripts/sync-version.ps1 keeps in step with the clients.
+#   CF_TOC            optional: another addon's toc to take them from
+#   CF_REQUIRES       optional: what CurseForge installs with it, as
+#                     slug:projectID, several with commas between
 set -euo pipefail
 
 API="https://wow.curseforge.com/api"
-TOC="$(dirname "$0")/../RoadToSixty/RoadToSixty.toc"
+TOC="${CF_TOC:-$(dirname "$0")/../RoadToSixty/RoadToSixty.toc}"
 
 : "${CF_API_TOKEN:?CF_API_TOKEN is not set}"
 
@@ -78,7 +81,10 @@ case "${1:-}" in
         : "${CF_PROJECT_ID:?CF_PROJECT_ID is not set}"
         ids=$(resolve_versions)
         metadata=$(jq -n --arg name "$name" --arg type "$type" --arg changelog "$changelog" --argjson versions "$ids" \
-            '{displayName: $name, releaseType: $type, changelog: $changelog, changelogType: "markdown", gameVersions: $versions}')
+            --arg requires "${CF_REQUIRES:-}" \
+            '{displayName: $name, releaseType: $type, changelog: $changelog, changelogType: "markdown", gameVersions: $versions}
+             + if $requires == "" then {} else {relations: {projects: [$requires | split(",")[] | split(":")
+                 | {slug: .[0], projectID: .[1], type: "requiredDependency"}]}} end')
         echo "Uploading $zip to CurseForge project $CF_PROJECT_ID as $type: $metadata"
         # From a file: curl -F reads a ";" in a value as the start of an
         # option such as type=, which cut the JSON short at the first ";"

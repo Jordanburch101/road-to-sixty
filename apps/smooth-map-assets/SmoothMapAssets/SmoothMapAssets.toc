@@ -5,6 +5,7 @@
 ## IconTexture: 236807
 ## Version: @project-version@
 ## LoadOnDemand: 1
+## X-Curse-Project-ID: 1905081
 
 Data.lua
 Living.lua

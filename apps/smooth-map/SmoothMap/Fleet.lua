@@ -443,16 +443,17 @@ function Fleet:Create(boatFrame, skyFrame, stopFrame, toCanvas)
     self.routes, self.places = routes, places       -- (for the test)
 end
 
--- One more of them; its icons show with the next Update.
+-- One more of them; its icons show with the next Update. It joins the others last: the game stops a script that takes too
+-- long wherever it is, and one half made would then raise an error each frame.
 local function Make()
     local path = table.remove(waiting)
     local r = Read(path, ROUTES[path])
-    routes[#routes + 1] = r
     CreateShip(r)
     for stop = 1, #r.stops do Place(r, stop) end
     for _, p in ipairs(places) do
         if not p.button then CreateStop(p) end
     end
+    routes[#routes + 1] = r
     if view then Fleet:Update(view[1], view[2], view[3], view[4], view.perPixel) end
 end
 
@@ -492,8 +493,8 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     -- (where only the other side can board is of no use: those have no icon, though their ships are seen on their way)
     local other = ({ Alliance = "Horde", Horde = "Alliance" })[UnitFactionGroup("player")]
     for _, p in ipairs(places) do
-        local seen = show and p.side ~= other and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
-        if p.seen ~= seen then
+        local seen = show and p.button and p.side ~= other and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
+        if p.button and p.seen ~= seen then
             p.seen = seen
             p.button:SetShown(seen)
         end

@@ -187,9 +187,12 @@ works for anyone but the maintainer.
   `beta` are pre-releases). Watch it to the end: the GitHub release can
   succeed while the CurseForge upload fails, and `curseforge-check.yml`
   re-uploads an existing release.
-- **Smooth Map** and its assets have no release yet. `python
-  apps/smooth-map-assets/scripts/package.py <version>` makes the assets' zip,
-  on the PC that has the pictures.
+- **Smooth Map:** add the version's section to `apps/smooth-map/CHANGELOG.md`,
+  then push a tag such as `smooth-map-v1.0.1`. Its workflow does the same, and
+  uploads an existing release again when run by hand with its tag.
+- **Smooth Map Assets:** `python apps/smooth-map-assets/scripts/package.py
+  <version>` makes the zip, on the PC that has the pictures, and it is uploaded
+  to CurseForge by hand.
 - **App:** set the version in `apps/desktop/src-tauri/tauri.conf.json` and
   `Cargo.toml`, then push a tag such as `app-v0.1.3`. The workflow builds the
   Mac, Windows and Linux apps, signs the updates and uploads them to

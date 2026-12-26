@@ -1,8 +1,8 @@
 # Smooth Map Assets (apps/smooth-map-assets)
 
 The painted relief map's pictures as an addon of their own, for other addons
-to draw on (#283): Road to Sixty from 2.0, later a map addon of its own. Not
-released yet. Forever loads its BLP textures (seen in game 2026-12-23).
+to draw on (#283): Road to Sixty from 2.0, and Smooth Map. On
+CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads its BLP textures (seen in game 2026-12-23).
 
 ## Layout
 
