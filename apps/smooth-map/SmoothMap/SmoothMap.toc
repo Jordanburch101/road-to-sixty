@@ -18,6 +18,8 @@ Flames.lua
 Living.lua
 Wisps.lua
 Doors.lua
+FlightPoints.lua
+Flights.lua
 Fleet.lua
 Flyers.lua
 Riders.lua

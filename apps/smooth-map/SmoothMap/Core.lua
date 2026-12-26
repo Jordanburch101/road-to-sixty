@@ -17,6 +17,8 @@ local _, ns = ...
 --   names      zones' names shown
 --   fleet      the boats and zeppelins shown, and where they stop
 --   doors      the entrances of dungeons and raids
+--   flights    the flight masters, and learned: which of them each character
+--              has (Flights.lua)
 --   flyers     what flies the flight paths, Onyxia, and the devilsaws
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by
@@ -29,7 +31,7 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, doors = true, flyers = true, inside = true, window = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

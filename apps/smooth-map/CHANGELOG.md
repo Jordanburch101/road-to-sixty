@@ -5,6 +5,11 @@ release (AGENTS.md, Release).
 
 ## 1.0.1
 
+### New
+
+- Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once
+  on each continent and the map knows all you have learned there. They can be switched off in the settings.
+
 ### Fixed
 
 - On Zephras Isle, icons from Questie and other addons no longer vanish after a couple of seconds.

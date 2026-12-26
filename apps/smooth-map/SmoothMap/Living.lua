@@ -629,6 +629,7 @@ function Living:Update(x1, y1, x2, y2, perPixel, late)
     ns.Flames:Update(x1, y1, x2, y2, perPixel)
     ns.Fleet:Update(x1, y1, x2, y2, perPixel)
     ns.Doors:Update(x1, y1, x2, y2, perPixel)
+    ns.Flights:Update(x1, y1, x2, y2, perPixel)
     ns.Flyers:Update(x1, y1, x2, y2, perPixel)
 end
 
