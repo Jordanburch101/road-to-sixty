@@ -224,8 +224,11 @@ anything new is ours to fix.
    it signs and publishes that GitHub release's zip.
 7. Sweep the issues (see below).
 
-The CurseForge description and screenshots are not synced; they are
-edited on CurseForge by hand.
+The CurseForge descriptions and screenshots are not synced; they are
+edited on CurseForge by hand. Their texts are `branding/curseforge.md` (Road to
+Sixty), `curseforge-smooth-map.md` and `curseforge-smooth-map-assets.md`,
+whose moving pictures are on the branch `page-assets` (never rename or delete
+one in use). Write them in plain words, as a player would.
 
 ## Dependencies
 
