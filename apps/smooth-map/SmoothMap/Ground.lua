@@ -39,6 +39,14 @@ end
 local Pool = {}
 Pool.__index = Pool
 
+-- Snapped to the screen's pixels, as the game does unless told not to, neighbours can part by one, and what is drawn larger
+-- than it is shows as squares. A mask needs telling as much as a picture does: it is the mask's own squares that show then.
+function ns.Soft(region)
+    region:SetSnapToPixelGrid(false)
+    region:SetTexelSnappingBias(0)
+    return region
+end
+
 -- Textures of one kind on one frame, kept by a key, used again when let go.
 function Ground.CreatePool(parent, layer, blend)
     return setmetatable({ parent = parent, layer = layer, blend = blend, active = {}, free = {} }, Pool)
@@ -47,10 +55,7 @@ end
 function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom)
     local tex = table.remove(self.free) or self.parent:CreateTexture(nil, self.layer)
     tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
-    -- Snapped to the screen's pixels, neighbours can part by one and art
-    -- zoomed far in draws as blocks.
-    tex:SetSnapToPixelGrid(false)
-    tex:SetTexelSnappingBias(0)
+    ns.Soft(tex)
     tex:SetTexCoord(near, far, near, far)
     tex:SetDrawLayer(self.layer, sublevel)
     tex:SetBlendMode(self.blend or "DISABLE")
@@ -103,7 +108,7 @@ function Ground:Create(land)
     self.lights = Ground.CreatePool(lights, "ARTWORK", "ADD")
     self.lights.whole = lights
     self:CreateSlopes(land)
-    self.sea = land:CreateTexture(nil, "BACKGROUND", nil, -8)
+    self.sea = ns.Soft(land:CreateTexture(nil, "BACKGROUND", nil, -8))
     self.sea:SetTexture(ns.Relief:SeaFile())
     self.sea:SetPoint("TOPLEFT", land, "TOPLEFT", -40000, 40000)
     self.sea:SetPoint("BOTTOMRIGHT", land, "TOPLEFT", ns.Relief.width + 40000, -(ns.Relief.height + 40000))
@@ -128,15 +133,15 @@ end
 function Ground:CreateSlopes(land)
     self.shine, self.shade = {}, {}
     for i, way in ipairs({ "east", "west", "south" }) do
-        local mask = land:CreateMaskTexture()
-        mask:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        local mask = ns.Soft(land:CreateMaskTexture())
+        mask:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
         OverAll(mask, land)
         local pool = Ground.CreatePool(land, "BORDER", "ADD")
         pool.masks, pool.alpha = { mask }, 0
         self.shine[i] = pool
     end
     for i, way in ipairs({ "west", "east", "north", "steep" }) do
-        local tex = land:CreateTexture(nil, "BORDER", nil, 5)
+        local tex = ns.Soft(land:CreateTexture(nil, "BORDER", nil, 5))
         tex:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
         OverAll(tex, land)
         tex:Hide()

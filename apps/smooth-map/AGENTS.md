@@ -82,6 +82,10 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
   out (`Living:Draw` after `Apply`), or it lags a frame and shakes with every
   pan, as Jordan saw in game. `run pan` looks for it in every frame.
 - A pan goes by whole pixels of the screen (`offX`), as names and icons do.
+- Every picture and every mask gets `ns.Soft` (or the two calls in it), or
+  the game snaps it to the screen's pixels and it shows as squares close by:
+  the mist's and the slopes' masks did. The simulator doesn't show this;
+  `tests/bench.lua` fails on one left out.
 - A masked picture costs the graphics card its whole square, even where the
   mask lets nothing through. So water, lava and mist are drawn only where
   they lie (the assets' `cells` and `air` tables), and at rest the coarse

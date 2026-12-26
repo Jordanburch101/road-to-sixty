@@ -108,7 +108,7 @@ end })
 local water = { active = {}, free = {}, wanted = {} }
 
 local function CreateWater(parent)
-    local w = { parent = parent, mask = parent:CreateMaskTexture() }
+    local w = { parent = parent, mask = ns.Soft(parent:CreateMaskTexture()) }
     for i = 1, 4 do             -- two sizes of waves, and two pictures of each: one passes into the next
         local tex = parent:CreateTexture(nil, "ARTWORK", nil, math.ceil(i / 2))
         tex:SetSnapToPixelGrid(false)
@@ -412,9 +412,9 @@ function molten:Update(x1, y1, x2, y2, perPixel)
                 if self.active[key] then return end
                 local m = table.remove(self.free)
                 if not m then
-                    m = { mask = self.parent:CreateMaskTexture() }
+                    m = { mask = ns.Soft(self.parent:CreateMaskTexture()) }
                     for i = 1, 2 do
-                        m[i] = self.parent:CreateTexture(nil, "ARTWORK", nil, 2 + i)
+                        m[i] = ns.Soft(self.parent:CreateTexture(nil, "ARTWORK", nil, 2 + i))
                         m[i]:SetBlendMode(i == 1 and "BLEND" or "ADD")
                         m[i]:AddMaskTexture(m.mask)
                     end
@@ -496,8 +496,8 @@ local function CreateAir(parent)
     for n, kind in ipairs(AIR) do
         local mask = kind.mask and masks[kind.mask]
         if kind.mask and not mask then
-            mask = parent:CreateMaskTexture()
-            mask:SetTexture(MEDIA .. "mist\\" .. kind.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            mask = ns.Soft(parent:CreateMaskTexture())
+            mask:SetTexture(MEDIA .. "mist\\" .. kind.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
             mask:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
             mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", ns.Relief.width, -ns.Relief.height)
             masks[kind.mask] = mask

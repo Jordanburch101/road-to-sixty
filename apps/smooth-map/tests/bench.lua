@@ -76,6 +76,10 @@ function real:GetParent() return self.parent end
 function real:GetStringWidth() return 90 end
 function real:CreateTexture() local t = New("Texture", self) self.regions[#self.regions + 1] = t return t end
 function real:CreateMaskTexture() return New("Mask", self) end
+-- Every picture of the assets has to be told not to snap to the screen's pixels, masks too, or it shows as squares close by.
+local hard = {}
+function real:SetSnapToPixelGrid(on) self.soft = on == false hard[self] = nil end
+function real:SetTexture(file) if not self.soft and type(file) == "string" and file:find("SmoothMapAssets") then hard[self] = file end end
 function real:CreateFontString() return New("FontString", self) end
 function real:CreateLine() return New("Line", self) end
 function real:AddMaskTexture(m) self.mask = m end
@@ -352,3 +356,7 @@ Scene("drag, night", 23, elwynn[1], elwynn[2], 0.6, Drag)
 Scene("drag far, noon", 12, 36000, 15000, 0.08, Drag)
 Scene("wheel, noon", 12, elwynn[1], elwynn[2], 0.6, Wheel)
 Scene("wheel, night", 23, elwynn[1], elwynn[2], 0.6, Wheel)
+for region, file in pairs(hard) do
+    print(("%s of %s snaps to the screen's pixels: ns.Soft it"):format(region.kind or "one", file))
+    os.exit(1)
+end

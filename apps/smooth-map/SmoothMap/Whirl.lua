@@ -36,7 +36,7 @@ function Whirl:Create(parent)
     local size = SmoothMapAssets.living and SmoothMapAssets.living.whirl
     if not size then return end
     for i, shot in ipairs(SHOTS) do
-        local mask = parent:CreateMaskTexture()
+        local mask = ns.Soft(parent:CreateMaskTexture())
         mask:SetTexture(MEDIA .. "round", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         Lay(mask, parent, size[shot])
         local film = { shot = shot, Texture(parent, i * 2 - 2), Texture(parent, i * 2 - 1) }
