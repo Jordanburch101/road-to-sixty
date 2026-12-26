@@ -3,6 +3,28 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.0.1
+
+### New
+
+- The lifts of Thunder Bluff, Freewind Post and the Great Lift go up and down. (With Smooth Map Assets 1.0.1.)
+- Nefarian circles Blackrock Mountain, and goes out of sight behind it. (With Smooth Map Assets 1.0.1.)
+- A new bar under the map, part of the window's frame, in place of the buttons that lay over it. It shows where you are, what is under
+  your pointer and the hour, with buttons for Find me and the settings. Click the hour to drag the day to any time.
+- The names are lettered like those on the painted maps: lands and seas from far off, then zones, then towns, and small places from
+  close up. They keep clear of icons and of each other. This needs Smooth Map Assets 1.0.1; with the older one you see plain zone
+  names, as before. In languages other than English they are plain text.
+- The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
+  has moved on since, it opens on them at that zoom.
+- Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once
+  on each continent and the map knows all you have learned there. They can be switched off in the settings.
+
+### Fixed
+
+- On Zephras Isle, icons from Questie and other addons no longer vanish after a couple of seconds.
+- Towns with several piers, Menethil Harbor and Auberdine, now have an icon at each one that says where its boat goes. Before,
+  only one of the piers had an icon.
+
 ## 1.0.0
 
 The first version. The world map shows the land itself, from the whole world down to a single house: moving water, mist, the

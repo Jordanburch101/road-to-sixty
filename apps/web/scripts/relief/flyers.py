@@ -1,6 +1,6 @@
 """The creatures that fly the flight paths, for the site's map (packages/map/src/flyers.ts):
 
-    python flyers.py TAXI HEIGHTS_PNG RELIEF_JSON OUT/relief-live/flyers      (RELIEF_EXPORT as for the renders)
+    python flyers.py TAXI HEIGHTS_PNG RELIEF_JSON OUT/relief-live/flyers [rounds] [<kind> ...]      (RELIEF_EXPORT as for the renders)
 
 TAXI is a folder with TaxiNodes.csv, TaxiPath.csv and TaxiPathNode.csv from wago.tools (the build's own). Writes:
 
@@ -10,8 +10,11 @@ TAXI is a folder with TaxiNodes.csv, TaxiPath.csv and TaxiPathNode.csv from wago
                way it faces (int8 x, y, z), then the points' places on the skin (uint16 u, v), then the triangles (uint16)
   <kind>.webp  its skin, its two sheets side by side
   rounds.json  the same for those that fly round and round one place (ROUNDS), whose last point is their first
+  veil_<name>.webp  what stands before one of those on the far side of its round (VEILS): clear where it is
   paths.json   every path: which kind, how long (seconds), and each STEP yards its place [x, y on the grid, height, the
                ground's height, how much of it the eye can see], all in one row of whole numbers, each less the one before
+
+With "rounds" only rounds.json and the veils are made, and the kinds named after it: some seconds.
 
 How a creature flies is the model's own animation (Fly, and its second kind where it glides), worked out here point by point:
 its bones turn, and each point goes with up to four of them."""
@@ -28,8 +31,8 @@ KINDS = {
     "hippogryph": (124387, "hippogryph/hippogryphskin01", "hippogryph/hippogryphskin02"), "bat": (123830, "felbat/batskin01", "felbat/batskin02"),
 }
 # and one that is nobody's to ride, whose skins are the game's own files: what she flies by is numbered otherwise, and she is larger than her model
-WILD = {"onyxia": (123465, 123466, 123467, 123468), "devilsaw": (126225, 126226, 126227, 126226)}
-FLIES, GROWN = {"onyxia": 234, "devilsaw": 4}, {"onyxia": 1.8, "devilsaw": 2.5}      # (the devilsaw walks)
+WILD = {"onyxia": (123465, 123466, 123467, 123468), "nefarian": (123461, 123462, 123463, 123464), "devilsaw": (126225, 126226, 126227, 126226)}
+FLIES, GROWN = {"onyxia": 234, "devilsaw": 4}, {"onyxia": 1.8, "nefarian": 2, "devilsaw": 2.5}      # (the devilsaw walks)
 WALKS = ("devilsaw",)                    # what goes on foot stands on its own ground: its place is between its feet
 COATS = {"devilsaw_iron": ("devilsaw", 126232, 126233, 126232), "devilsaw_mosh": ("devilsaw", 126230, 126231, 126230)}      # and others of a kind, in other skins
 RIDDEN = {541: "gryphon", 308: "gryphon", 2224: "wyvern", 3837: "hippogryph", 3574: "bat"}
@@ -128,10 +131,13 @@ def creature(name, out):
     return name, head.decode(), len(body), (out / f"{name}.bin").stat().st_size
 
 
+PALER = {"nefarian": .66}             # how much of its darkness a skin keeps: black over a black mountain he was hardly seen
+
+
 def coat(name, skins, out, casc):
-    SKIN = 512 if name == "onyxia" else 256; sheet = Image.new("RGBA", (SKIN * len(skins), SKIN))
+    SKIN = 512 if name in ("onyxia", "nefarian") else 256; sheet = Image.new("RGBA", (SKIN * len(skins), SKIN))
     for k, s in enumerate(skins):
-        im = Image.open(EXPORT / "creature" / f"{s}.png" if isinstance(s, str) else io.BytesIO(casc(s))).convert("RGBA"); im = im.resize((SKIN, SKIN), Image.LANCZOS); a = np.asarray(im).astype(np.float32); c = a[..., 3:] / 255; near = a[..., :3] * c; full = c.copy()
+        im = Image.open(EXPORT / "creature" / f"{s}.png" if isinstance(s, str) else io.BytesIO(casc(s))).convert("RGBA"); im = im.resize((SKIN, SKIN), Image.LANCZOS); a = np.asarray(im).astype(np.float32).copy(); a[..., :3] = 255 * (a[..., :3] / 255) ** PALER.get(name, 1); c = a[..., 3:] / 255; near = a[..., :3] * c; full = c.copy()
         for wide in (2, 4, 8, 16, 32, 64):
             n_, f_ = soft(near, wide), soft(full, wide); near, full = np.where(full > .5, near, n_), np.where(full > .5, full, f_)
         sheet.paste(Image.fromarray(np.dstack([np.clip(near / np.maximum(full, 1e-3), 0, 255), a[..., 3]]).astype(np.uint8), "RGBA"), (k * SKIN, 0))
@@ -219,6 +225,17 @@ def onyxias(n=48):
     return out + out[:1]
 
 
+def nefarians(n=56):
+    """Two unlike rounds of Nefarian about Blackrock Mountain, whose peak is 870 yards high: once low behind it, where he is lost to
+    sight, and once with his wings over its ridge; and before it over the lava. (world x, y and height)"""
+    out = []
+    for k in range(n):
+        a = 4 * math.pi * k / n; second = .5 - .5 * math.cos(a / 2); north = math.cos(a)                        # (0 is behind it; second: how far it is the other round)
+        deep = (212 + 55 * second) if north > 0 else (440 + 70 * second)
+        out.append((-7487 + deep * north, -1087 + (505 + 45 * second) * math.sin(a), 385 - 65 * north * (1 - second) + 75 * second * max(north, 0) + 18 * math.sin(a * 1.5)))
+    return out + out[:1]
+
+
 def on_page(*spots):
     """A way on foot, by places on the leaning page (grid tiles): on dry ground, clear of the tar, the rivers and the rocks."""
     def way(world, table):
@@ -231,14 +248,45 @@ def on_page(*spots):
     return way
 
 
+# What stands before one on the far side of its round: its peak (world x and y), how far about that is looked at (yards), and from
+# which height on the land is a part of it.
+VEILS = {"blackrock": ("azeroth", "0", -7487, -1087, 620, 330)}
+
+
+def veil(name, world, out, wide=512):
+    """The mountain's shape on the map, from the game's own land: what the eye meets on it first for each spot of a square about it.
+    Gives the square (the picture's units), and how far south (yards on the grid) its peak is."""
+    import adt, lights
+    folder, c, x, y, reach, least = VEILS[name]; T, lean, at = lights.TILE, world["lean"], world["continents"][c]; cos = lean["cos"]; tan = lean["rise"] * T; ids = adt.wdt_ids(folder)
+    c0, c1, r0, r1 = (int(v) for v in (32 - (y + reach) / T, 32 - (y - reach) / T, 32 - (x + reach) / T, 32 - (x - reach) / T)); H = np.zeros(((r1 - r0 + 1) * 128 + 1, (c1 - c0 + 1) * 128 + 1), np.float32)
+    for r in range(r0, r1 + 1):
+        for k in range(c0, c1 + 1): H[(r - r0) * 128:(r - r0) * 128 + 129, (k - c0) * 128:(k - c0) * 128 + 129] = np.nan_to_num(adt.read(ids[k, r][0])[0])
+    top = H[int((32 - x / T - r0) * 128), int((32 - y / T - c0) * 128)]; size = reach * 2 / T * 512; mx, my = (32 - y / T + at["dx"]) * 512, (32 - x / T + at["dy"] - top / T * tan) * cos * 512
+    box = [mx - size / 2, my - size * .12, size, size]; px, py = (box[0] + (np.arange(wide) + .5) / wide * size, box[1] + (np.arange(wide) + .5) / wide * size); col = (px / 512 - at["dx"] - c0) * 128; i = np.clip(col.astype(int), 0, H.shape[1] - 2); f = col - i; V = H[:, i] * (1 - f) + H[:, i + 1] * f
+    open_ = np.ones((wide, wide), bool); before = np.zeros((wide, wide), bool)
+    for row in range(H.shape[0] - 1, int((32 - x / T - r0) * 128 - 6), -1):                # from the south up to its ridge
+        z = (r0 + row / 128 + at["dy"] - py / 512 / cos) * T / tan; hit = open_ & (V[row][None] >= z[:, None]); before |= hit & (V[row] > least); open_ &= ~hit
+    # only the mountain itself, not the hills about it that are as high: what hangs together with its peak
+    from PIL import ImageDraw, ImageFilter
+    shape = Image.fromarray(np.where(before, 128, 0).astype(np.uint8)).copy(); ImageDraw.floodfill(shape, (wide // 2, int(before[:, wide // 2].argmax()) + 3), 255)
+    seen = 255 - np.asarray(shape.point(lambda v: 255 if v == 255 else 0).filter(ImageFilter.GaussianBlur(.8))).copy()
+    seen[[0, -1]] = seen[:, [0, -1]] = 255; Image.fromarray(np.dstack([np.full((wide, wide, 3), 255, np.uint8), seen]), "RGBA").save(out / f"veil_{name}.webp", lossless=True, exact=True)
+    return dict(name=name, box=[round(float(v), 1) for v in box], at=round(float((32 - x / T + at["dy"]) * T), 1))
+
+
 # by number: what goes round, in which coat, on which continent, its way, yards a second, and how much larger than its kind
 ROUNDS = {
     9000: ("onyxia", None, "1", lambda world, table: onyxias(), 27.0, 1),
+    9005: ("nefarian", None, "0", lambda world, table: nefarians(), 29.0, 1.7),
     9001: ("devilsaw", None, "1", on_page((33.0, 38.02), (33.3, 37.8), (33.62, 37.86), (33.86, 38.1), (33.84, 38.36), (33.72, 38.2), (33.42, 38.1), (33.18, 38.14)), 9.0, 1),
     9002: ("devilsaw", "devilsaw_iron", "1", on_page((33.35, 39.02), (33.8, 39.05), (34.3, 39.12), (34.9, 39.06), (35.25, 39.24), (34.85, 39.4), (34.25, 39.3), (33.75, 39.28)), 9.0, 1),
     9003: ("devilsaw", None, "1", on_page((35.36, 37.5), (35.68, 37.46), (35.98, 37.7), (35.86, 37.92), (35.5, 37.93), (35.36, 37.76)), 9.0, 1),
     9004: ("devilsaw", "devilsaw_mosh", "1", on_page((33.82, 38.5), (33.98, 38.78), (34.5, 38.78), (35.06, 38.8), (35.24, 38.42), (35.5, 38.3), (35.36, 38.6), (35.16, 38.9), (34.5, 38.92), (33.9, 38.92)), 10.0, 1.3),
 }
+
+
+# and those that go behind something
+BEHIND = {9005: "blackrock"}
 
 
 def rounds(table, world, out):
@@ -253,15 +301,18 @@ def rounds(table, world, out):
         turn = lambda v, k: np.stack([np.roll(v[:-1], j) for j in range(-k, k + 1)]); ring = lambda v: np.append(v, v[0]); over = ring(turn(g, 6).max(0) + 38); over = ring(turn(over, 5).mean(0)); P[:, 2] = np.maximum(P[:, 2], over); P[:, 2] = ring(turn(g if name in WALKS else P[:, 2], 1 if name in WALKS else 4).mean(0)); g = P[:, 2] if name in WALKS else g
         print(name, len(P), "points; least over the ground", round(float((P[:, 2] - g).min())), "yards")
         V = np.round(np.stack([X * T * 2, Y * T * 2, P[:, 2] * 2, g * 2, np.ones(len(P))], 1)).astype(int)
-        made.append(dict(id=id_, kind=name, round=True, **(dict(walks=True) if name in WALKS else {}), **(dict(coat=skin) if skin else {}), **(dict(large=large) if large != 1 else {}), seconds=round(float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum()) / speed, 1), at=np.vstack([V[:1], np.diff(V, axis=0)]).reshape(-1).tolist()))
+        made.append(dict(id=id_, kind=name, round=True, **(dict(walks=True) if name in WALKS else {}), **(dict(coat=skin) if skin else {}), **(dict(large=large) if large != 1 else {}), **(dict(veil=veil(BEHIND[id_], world, out)) if id_ in BEHIND else {}), seconds=round(float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum()) / speed, 1), at=np.vstack([V[:1], np.diff(V, axis=0)]).reshape(-1).tolist()))
     (out / "rounds.json").write_text(json.dumps(made, separators=(",", ":")))
 
 
 if __name__ == "__main__":
     import lights
-    taxi, high, world, out = sys.argv[1], sys.argv[2], json.loads(Path(sys.argv[3]).read_text()), Path(sys.argv[4]); out.mkdir(parents=True, exist_ok=True); sys.argv = sys.argv[:1]
-    for name in (*KINDS, *WILD):
+    taxi, high, world, out = sys.argv[1], sys.argv[2], json.loads(Path(sys.argv[3]).read_text()), Path(sys.argv[4]); out.mkdir(parents=True, exist_ok=True); only = sys.argv[5:]; sys.argv = sys.argv[:1]
+    for name in only[1:] if only else (*KINDS, *WILD):
         print(*creature(name, out))
     import adt
-    for name, (_, *skins) in COATS.items(): coat(name, skins, out, adt.tiles.casc)
-    up = lights.heights(high, world["lean"]); paths(taxi, up, world, out); rounds(up, world, out)
+    up = lights.heights(high, world["lean"])
+    if not only:
+        for name, (_, *skins) in COATS.items(): coat(name, skins, out, adt.tiles.casc)
+        paths(taxi, up, world, out)
+    rounds(up, world, out)

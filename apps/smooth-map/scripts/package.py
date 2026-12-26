@@ -6,7 +6,7 @@ Writes dist/SmoothMap-<version>.zip with the SmoothMap folder at its top, as WoW
 developer parts are left out: what stands between "#@debug@" and "#@end-debug@" in the toc and "--@debug@" and "--@end-debug@" in
 Lua, and every Lua file the toc no longer lists. The version goes into the toc. It stops at a file that is listed and isn't there,
 one that doesn't compile (with luajit), a marker left over or without its partner, or a kind of file that has no business in it.
-The pictures are Smooth Map Assets' (apps/smooth-map-assets/scripts/package.py), another zip."""
+The map's pictures are Smooth Map Assets' (apps/smooth-map-assets/scripts/package.py), another zip."""
 import re
 import shutil
 import subprocess
@@ -50,8 +50,9 @@ def main():
         if not (ADDON / name).is_file():
             stop(f"{name} is in the toc but isn't there")
         build[name] = strip((ADDON / name).read_text("utf-8"), "--", name)
+    pictures = sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Bar").glob("*.tga"))
     for f in ADDON.rglob("*"):
-        if f.is_file() and f.suffix not in (".lua", ".toc"):
+        if f.is_file() and f.suffix not in (".lua", ".toc") and f.relative_to(ADDON).as_posix() not in pictures:
             stop(f"{f} doesn't belong in a release, or this script should know of it")
     for name, text in build.items():
         if re.search(r"@(end-)?debug@|@project-version@", text):
@@ -62,13 +63,16 @@ def main():
         (BUILD / name).write_text(text, "utf-8", newline="\n")
         if name.endswith(".lua") and shutil.which("luajit") and subprocess.run(["luajit", "-e", f"assert(loadfile([[{BUILD / name}]]))"]).returncode:
             stop(f"{name} doesn't compile")
+    for name in pictures:
+        (BUILD / name).parent.mkdir(exist_ok=True)
+        shutil.copyfile(ADDON / name, BUILD / name)
     DIST.mkdir(exist_ok=True)
     out = DIST / f"SmoothMap-{version}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for name in build:
+        for name in [*build, *pictures]:
             z.write(BUILD / name, f"SmoothMap/{name}")
     left = sorted(f.name for f in ADDON.glob("*.lua") if f.name not in build)
-    print(f"{out}: {len(build)} files, {out.stat().st_size / 1e3:.0f} KB; left out: {', '.join(left) or 'nothing'}")
+    print(f"{out}: {len(build) + len(pictures)} files, {out.stat().st_size / 1e3:.0f} KB; left out: {', '.join(left) or 'nothing'}")
 
 
 if __name__ == "__main__":

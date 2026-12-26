@@ -628,7 +628,9 @@ function Living:Update(x1, y1, x2, y2, perPixel, late)
     ns.Whirl:Update(x1, y1, x2, y2, perPixel)
     ns.Flames:Update(x1, y1, x2, y2, perPixel)
     ns.Fleet:Update(x1, y1, x2, y2, perPixel)
+    ns.Lifts:Update(x1, y1, x2, y2, perPixel)
     ns.Doors:Update(x1, y1, x2, y2, perPixel)
+    ns.Flights:Update(x1, y1, x2, y2, perPixel)
     ns.Flyers:Update(x1, y1, x2, y2, perPixel)
 end
 
@@ -684,6 +686,7 @@ function Living:Draw(elapsed)
     air:Draw(now, light[1], light[2], light[3], light[5], light[4], light[4] * deep, lit)
     ns.Whirl:Draw(now, elapsed, light[1], light[2], light[3])
     ns.Fleet:Draw(now, elapsed, light[1], light[2], light[3], light[4] * db.lights * deep)
+    ns.Lifts:Draw(light[1], light[2], light[3])
     ns.Flyers:Draw(now, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
 end

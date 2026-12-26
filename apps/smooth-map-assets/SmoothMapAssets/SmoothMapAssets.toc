@@ -12,3 +12,5 @@ Living.lua
 Places.lua
 Flyers.lua
 Doors.lua
+Names.lua
+Lifts.lua

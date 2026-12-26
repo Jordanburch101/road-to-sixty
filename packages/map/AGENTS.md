@@ -52,8 +52,13 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   flights end to end, each from where the last came down), and by
   `scripts/relief/flyers.py` go behind roofs and hills. They are drawn larger
   than life, but small where a path goes in at a gate or an arch (`mouths`). Onyxia flies round her lair the same way
-  (`rounds.json`), and Un'Goro's devilsaws walk: their steps go by the
+  (`rounds.json`), as does Nefarian about Blackrock Mountain: where he is north of the peak a mask of the mountain (`veil`, made
+  from the land's heights by the same script) hides him, but for what stands above it. Un'Goro's devilsaws walk: their steps go by the
   ground they cover, or their feet would slide, and they keep one size on the land at every zoom. The Ships and flights switch is theirs too
+- `lifts.ts` moves the lifts of Thunder Bluff and Thousand Needles, on the game's own timing. The cars are not in
+  the map's picture (the towers are); a mask over each one's whole way hides it behind the pole, a mesa or a roof.
+  Files in `relief-live/lifts/`, from Smooth Map Assets' `lifts.py`; Smooth Map's `Lifts.lua` does the same: change
+  both. The Ships and flights switch is theirs too.
 - `fleet.ts` has the boats, zeppelins and Zephras Isle's skyships: each on the game's own course, by a
   timetable of ours, as the game tells nobody where one is, with
   what a page says of them (`stage.fleet.at`). The signs where they stop are

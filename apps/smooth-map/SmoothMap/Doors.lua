@@ -113,6 +113,14 @@ local function Others()
     return type(set) == "table" and set.ShowPointsOfInterest == "On" and set.ShowDungeonIcons == "On"
 end
 
+-- What is on the map now, for the names to keep out of its way: tell(x, y, size) of each.
+function Doors:Icons(tell)
+    for i = 1, buttons.n or 0 do
+        local b = buttons[i]
+        if b.seen then tell(b.x, b.y, b:GetWidth()) end
+    end
+end
+
 function Doors:Update(x1, y1, x2, y2, perPixel)
     local show = ns.db.doors and perPixel < FROM_FAR and not Others()
     -- (while zooming in steps too small to be seen)

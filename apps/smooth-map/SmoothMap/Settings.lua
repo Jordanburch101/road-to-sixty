@@ -1,7 +1,7 @@
 local _, ns = ...
 
--- The settings: a button in the map's corner opens a panel over its right
--- side. The hour comes from the server's clock, or is set by hand.
+-- The settings: a button on the bar under the map opens a panel over its
+-- right side. The hour comes from the server's clock, or is set by hand.
 
 local Settings = {}
 ns.Settings = Settings
@@ -15,7 +15,7 @@ local SLIDERS = {
     { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "Sun and moon on slopes", "slopes" }, { "How dark nights are", "night" },
 }
 
-local CHECKS = { { "Zones' names", "names" }, { "Boats and zeppelins", "fleet" }, { "Dungeon and raid entrances", "doors" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
+local CHECKS = { { "Names of lands and zones", "names" }, { "Names of towns and places", "towns" }, { "Boats, zeppelins and lifts", "fleet" }, { "Dungeon and raid entrances", "doors" }, { "Flight masters", "flights" }, { "Gryphons, dragons and devilsaws", "flyers" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
 
 local function Button(text, width, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -56,12 +56,12 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 666)
-    panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, C_AddOns.IsAddOnLoaded("Leatrix_Maps") and 56 or 32)
+    panel:SetSize(250, 718)
+    panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, 8)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)
     -- (no taller than the map: the small window is lower than all of it)
-    local function Fit() panel:SetScale(math.min(1, math.max(0.5, (canvas:GetHeight() - 64) / panel:GetHeight()))) end
+    local function Fit() panel:SetScale(math.min(1, math.max(0.5, (canvas:GetHeight() - 16) / panel:GetHeight()))) end
     panel:SetScript("OnShow", Fit)
     canvas:HookScript("OnSizeChanged", Fit)
     panel:Hide()
@@ -119,16 +119,17 @@ local function CreatePanel(parent, canvas)
     end):SetPoint("BOTTOMLEFT", 12, 12)
 end
 
--- The panel over parent, and the button for it, on a bar.
-function Settings:Create(parent, bar)
+-- The panel over parent; the bar has the button for it.
+function Settings:Create(parent)
     CreatePanel(parent, parent)
-    local button = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-    button:SetSize(76, 22)
-    button:SetText("Settings")
-    button:SetScript("OnClick", function()
-        panel:SetShown(not panel:IsShown())
-        self:Refresh()
-    end)
     self:Refresh()
-    return button
+end
+
+function Settings:Toggle()
+    panel:SetShown(not panel:IsShown())
+    self:Refresh()
+end
+
+function Settings:Close()
+    panel:Hide()
 end

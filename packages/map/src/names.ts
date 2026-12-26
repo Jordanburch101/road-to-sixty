@@ -1,6 +1,7 @@
 // The names on the relief: lands and seas from far off, then the zones, then
 // towns, and close up the small places, each where the game has it
-// (scripts/relief/places.py).
+// (scripts/relief/places.py). Smooth Map's Names.lua does the same in the game,
+// with pictures of these letters (its assets' names.py): change all three.
 import { FRIZ, loadFriz } from "./font";
 import { toGrid, TILE_YARDS, type World } from "./journey";
 import type { Spot, Stage } from "./stage";

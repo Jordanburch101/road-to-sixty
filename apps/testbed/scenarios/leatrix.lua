@@ -33,7 +33,7 @@ return function(Drive, World)
     Drive.Slash("/sm on")
     Drive.Wait(1)
     Fits("on again")
-    Drive.Click(Drive.Find("Settings"))
+    Drive.Click(SmoothMapCanvas.bar.cog)
     Drive.Wait(0.5)
     assert(Drive.Find("Leatrix Maps moves the window") or true)
 end

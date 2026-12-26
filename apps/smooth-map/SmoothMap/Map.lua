@@ -32,8 +32,8 @@ local AZEROTH = 947
 local ARROW = "Interface\\WorldMap\\WorldMapArrow"
 
 local world                     -- the game's window
-local canvas, content, overlay, top, arrow, where, clock
-local layers, names = {}, {}
+local canvas, content, overlay, top, arrow
+local layers = {}
 local view = { x = 0, y = 0, zoom = 0.03 }      -- the picture's place at the middle, and frame units a picture unit
 local zoomTo, anchor            -- the zoom on its way, and the pointer's place on the canvas, from its middle
 local drag, glide, fly          -- fly = { x, y, zoom }: where the view is on its way to
@@ -67,11 +67,16 @@ end
 -- The zone at a place on the picture and the coordinates in it, as text. A
 -- place is drawn further up the higher it lies, so its position is found by
 -- trying the height of the ground there until the two agree.
-local CONTINENTS = { [0] = 1415, [1] = 1414, [2991] = 2521 }
+-- Zephras Isle's comes first: it lies in the sea between, over which both continents' maps reach, and taken for one of those
+-- the game's map changed beneath it and every pin went. Over open sea it is the nearer continent.
+local CONTINENTS = { { 2991, 2521 }, { 1, 1414 }, { 0, 1415 } }
+local HALFWAY = 29300           -- the middle of the sea between the two, on the picture
 local YARDS, COS, SIN = 1600 / 3, math.cos(math.rad(35)), math.sin(math.rad(35))
 -- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's.
 local function ZoneAt(px, py)
-    for c, uiMap in pairs(CONTINENTS) do
+    local sea
+    for _, continent in ipairs(CONTINENTS) do
+        local c, uiMap = continent[1], continent[2]
         local x, y, off = ns.Relief:ToPicture(c, 0, 0, 0)
         if x then
             local wy, wx = (x - px) * YARDS / 512, nil
@@ -89,10 +94,11 @@ local function ZoneAt(px, py)
                     _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), zone.mapID)
                     if at then return zone.mapID, at, uiMap end
                 end
-                return nil, nil, uiMap
+                if not sea or c == 0 and px > HALFWAY then sea = uiMap end
             end
         end
     end
+    return nil, nil, sea
 end
 
 -- Where a unit stands on the picture, or nil.
@@ -160,7 +166,10 @@ end
 -- It lies on the game's canvas, but isn't to be scaled with that.
 local function Unscale()
     local scale = 1 / world:GetCanvas():GetScale()
-    if math.abs(canvas:GetScale() - scale) > 0.0001 then canvas:SetScale(scale) end
+    if math.abs(canvas:GetScale() - scale) > 0.0001 then
+        canvas:SetScale(scale)
+        ns.Bar.frame:SetScale(scale)
+    end
 end
 
 -- In a window of another shape than the flat map's the game scrolls that to the middle, and ours with it, as it lies on it:
@@ -173,35 +182,6 @@ local function Unscroll()
     scrolled = { x, y }
     container:SetHorizontalScroll(0)
     container:SetVerticalScroll(0)
-end
-
--- The largest zones' first, and none over another's name.
-local taken = {}
-local function PlaceNames(w, h)
-    local many = 0
-    for _, n in ipairs(names) do
-        local x, y = (n.x - view.x - offX) * view.zoom + w / 2, -((n.y - view.y - offY) * view.zoom + h / 2)
-        local wide, half = n.width * view.zoom, n.long / 2
-        local show = ns.db.names and wide > n.long * 1.1 and wide < w * 2.5
-            and x > -half and x < w + half and y < 20 and y > -h - 20
-        for i = 1, show and many or 0 do
-            local t = taken[i]
-            if math.abs(x - t[1]) < half + t[3] + 6 and math.abs(y - t[2]) < 20 then
-                show = false
-                break
-            end
-        end
-        if show then
-            many = many + 1
-            local t = taken[many] or {}
-            taken[many], t[1], t[2], t[3] = t, x, y, half
-            n.text:SetPoint("CENTER", overlay, "TOPLEFT", x, y)
-        end
-        if n.shown ~= show then
-            n.shown = show
-            n.text:SetShown(show)
-        end
-    end
 end
 
 local perPixel                  -- picture units a screen pixel covers, as last laid out
@@ -231,28 +211,8 @@ local function Apply()
     -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
     ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel, late > 0)
-    PlaceNames(w, h)
+    ns.Names:Update(w, h, view.zoom, MinZoom(), 1 / (perPixel * view.zoom))
     placed = true
-end
-
--- Zones' names, each at the middle of its zone's map, on the ground there.
-local function CreateNames()
-    local function Add(uiMap)
-        local info = C_Map.GetMapInfo(uiMap)
-        local c, middle = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0.5, 0.5))
-        local _, west = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0, 0.5))
-        if not (info and c and middle and west) then return end
-        local x, y = ns.Relief:ToPicture(c, middle.x, middle.y)
-        if not x then return end
-        local text = overlay:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-        text:SetText(info.name)
-        names[#names + 1] = { text = text, long = text:GetStringWidth(), x = x, y = y, width = math.abs(west.y - middle.y) * 2 * 512 / (1600 / 3) }
-    end
-    for _, continent in ipairs({ 1414, 1415 }) do
-        for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, Enum.UIMapType.Zone) or {}) do Add(zone.mapID) end
-    end
-    Add(2521)       -- Zephras Isle, on no continent
-    table.sort(names, function(a, b) return a.width > b.width end)
 end
 
 -- The map to have beneath for a place on the picture: its zone's when
@@ -317,7 +277,7 @@ end
 local askedX, askedY           -- the place last looked up under the pointer
 local resized
 local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
-local told, toldSet             -- the time the clock shows, in minutes, and whether it is one set by hand
+local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 local function Step(_, elapsed)
     local moved
@@ -403,7 +363,7 @@ local function Step(_, elapsed)
         askedX, askedY = ux, uy
         local zone, at
         if ux then zone, at = ZoneAt(ux, uy) end
-        where:SetText(zone and ("%s  %.0f, %.0f"):format(C_Map.GetMapInfo(zone).name, at.x * 100, at.y * 100) or "")
+        pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, zone and at.x, zone and at.y
         if zone ~= hovered then hovered, still = zone, 0 end
     end
     -- What the game's own map should show, once all is at rest.
@@ -422,11 +382,8 @@ local function Step(_, elapsed)
     local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom
     ns.Places:Step(elapsed, ux and ns.Places:At(ux, uy), near and me.place or nil, w, perPixel, ns.Ground.view)
     local hour = ns.Living.hour
-    local minutes, set = math.floor(hour * 60 + 0.001), ns.db.time ~= "server"
-    if minutes ~= told or set ~= toldSet then
-        told, toldSet = minutes, set
-        clock:SetFormattedText("%02d:%02d%s", math.floor(minutes / 60) % 24, minutes % 60, set and " (set)" or "")
-    end
+    ns.Bar:Step(elapsed, pointed, pointedX, pointedY, hour)
+    ns.Names:Step()
     Map:Stepped()
 end
 
@@ -568,8 +525,9 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors        -- (for the test bed, which looks at places)
-    canvas:SetAllPoints(container)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts        -- (for the test bed, which looks at places)
+    canvas:SetPoint("TOPLEFT", container)
+    canvas:SetPoint("BOTTOMRIGHT", container)       -- (the bar moves that up)
     -- (over the flat map's art, under its pins, which begin at 2000)
     canvas:SetFrameLevel(world:GetCanvas():GetFrameLevel() + 100)
     canvas:SetClipsChildren(true)
@@ -605,10 +563,12 @@ local function Create()
     stops:SetAllPoints()
     stops:SetFrameLevel(canvas:GetFrameLevel() + 24)
     ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
+    ns.Lifts:Create(layers.boats)
     ns.Doors:Create(stops, ToCanvas)
+    ns.Flights:Create(stops, ToCanvas)
     ns.Flyers:Create(layers.boats)
     ns.Riders:Create(top, ToCanvas)
-    CreateNames()
+    ns.Names:Create(overlay, ToCanvas)
     ns.Markers:Create(world, canvas, content)
 
     canvas:SetScript("OnMouseWheel", function(_, delta)
@@ -647,29 +607,52 @@ local function Create()
     end)
     canvas:SetScript("OnUpdate", Step)
     hooksecurefunc(world, "OnCanvasScaleChanged", function() if up then Apply() end end)
-    canvas:SetScript("OnHide", function() drag, glide, zoomTo, fly = nil, nil, nil, nil end)
+    canvas:SetScript("OnHide", function()
+        Map:Keep()
+        drag, glide, zoomTo, fly = nil, nil, nil, nil
+    end)
     canvas:SetScript("OnEvent", Group)
     canvas:RegisterEvent("GROUP_ROSTER_UPDATE")
     Group()
 
-    local bar = CreateFrame("Frame", nil, top)
-    bar:SetSize(300, 24)
-    -- (the game's own button is in the corner, and RXPGuides' beside it; Leatrix Maps has a bar over the map's lower edge)
-    local over = C_AddOns.IsAddOnLoaded("Leatrix_Maps") and 24 or 0
-    bar:SetPoint("BOTTOMRIGHT", -76, 4 + over)
-    local settings = ns.Settings:Create(top, bar)
-    settings:SetPoint("RIGHT")
-    local find = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
-    find:SetSize(76, 22)
-    find:SetText("Find me")
-    find:SetPoint("RIGHT", settings, "LEFT", -2, 0)
-    find:SetScript("OnClick", function() Map:FindMe() end)
-    clock = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-    clock:SetPoint("RIGHT", find, "LEFT", -8, 0)
-    where = top:CreateFontString(nil, "OVERLAY", "GameFontHighlightOutline")
-    where:SetPoint("BOTTOM", 0, 32 + over)
+    ns.Bar:Create(world, canvas, top)
+    ns.Settings:Create(top)
 
     hooksecurefunc(world, "OnMapChanged", Changed)
+end
+
+-- The view as the map is closed, to open on again. near: the character was in sight; place: the cave they were in.
+function Map:Keep()
+    local x, y, zoom = view.x, view.y, zoomTo or view.zoom
+    if fly then x, y, zoom = unpack(fly) end
+    local px, py, place = Character()
+    ns.db.view = {
+        who = UnitGUID("player"), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
+        near = px and math.abs(px - x) < canvas:GetWidth() / 2 / zoom and math.abs(py - y) < canvas:GetHeight() / 2 / zoom or false,
+    }
+end
+
+-- That view again. Where the character was in sight in it and has gone out of it since, it is over them now, from as close by.
+-- Not in a cave they have only just gone into: the map opens on that.
+local function Kept()
+    local v = ns.db.view
+    if type(v) ~= "table" or v.who ~= UnitGUID("player") or not (v.x and v.y and v.zoom and v.wide) then return false end
+    local px, py, place = Character()
+    if ns.db.inside and place and not place.town and place.id ~= v.place then return false end
+    -- (as much of the map in a window of another size)
+    local x, y, zoom = v.x, v.y, v.zoom * canvas:GetWidth() / v.wide
+    if v.near and px and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom) then
+        x, y = px, py
+    end
+    Map:Look(x, y, zoom)
+    return true
+end
+
+-- Opened to see a certain map (a quest's, from the tracker) it shows that one; if it is another than the character's, the game
+-- changes to it and that alone does.
+local toggled = 0
+local function Told(_, mapID)
+    if mapID and up and GetTime() - opened < 0.05 and GetTime() - toggled > 0.5 then FlyTo(mapID) end
 end
 
 local ready
@@ -687,18 +670,22 @@ local function Open()
         ns.Window:Start(world)
     end
     opened = GetTime()
-    if not Decide() and up then
-        ns.Markers:Changed()
-        FlyTo(world:GetMapID())
-    end
+    ns.Flights:Open()
+    local turned = Decide()
+    if not up then return end
+    if not turned then ns.Markers:Changed() end
+    if not Kept() and not turned then FlyTo(world:GetMapID()) end
 end
 
 function Map:Start()
     world = WorldMapFrame
     world:HookScript("OnShow", Open)
+    hooksecurefunc(world, "HandleUserActionOpenSelf", Told)
+    hooksecurefunc(world, "HandleUserActionOpenQuestLog", Told)
 end
 
 function Map:Toggle()
     if InCombatLockdown() then return ns.Print("In combat, open the map with its key.") end
+    toggled = GetTime()
     C_Map.OpenWorldMap(C_Map.GetBestMapForUnit("player"))
 end

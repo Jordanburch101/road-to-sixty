@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- The gryphons, wyverns, hippogryphs and bats on the game's own flight
--- paths, Onyxia round and round over her lair, and Un'Goro's devilsaws on
+-- paths, Onyxia round and round over her lair, Nefarian about Blackrock
+-- Mountain, which hides him on its far side, and Un'Goro's devilsaws on
 -- foot: the website's (packages/map's flyers.ts), at the same places at the
 -- same time. When each really flies nobody can know: they keep a timetable
 -- of ours by the server's clock, as the boats do. A place is worked out as
@@ -16,10 +17,12 @@ local _, ns = ...
 --     goes in a round of its steps) }
 --   rotas[n] = all the flights of a continent in the order they are flown,
 --     each { id, kind, seconds, text }; rounds = those that end where they
---     began { ..., coat, large, walks }. The text has a path's points evenly
---     apart: x and y on the ground plan, the height and the ground's, in half
---     yards, each less the one before; sees has how much of it can be seen,
---     at more places, evenly apart too
+--     began { ..., coat, large, walks, veil = { name, at, left, top, wide,
+--     high } }: what stands before it where it is further north than at
+--     (yards on the ground plan), a mask on that box of the picture. The
+--     text has a path's points evenly apart: x and y on the ground plan, the
+--     height and the ground's, in half yards, each less the one before; sees
+--     has how much of it can be seen, at more places, evenly apart too
 
 local Flyers = {}
 ns.Flyers = Flyers
@@ -285,6 +288,24 @@ local function Where(one, seconds)
 end
 Flyers.Where = Where
 
+-- Behind something or before it: with that thing's mask, or without. (Nothing hides it once what stands there is open.)
+local function Veil(one, veil, south)
+    local behind = south < veil.at and ns.Places:Share(veil.name) < 0.5
+    if one.behind == behind then return end
+    one.behind = behind
+    if not one.veil then
+        local mask = ns.Soft(parent:CreateMaskTexture())
+        -- (past its box nothing is hidden: it is clear all along its edge)
+        mask:SetTexture(FOLDER .. "veil_" .. veil.name, "CLAMP", "CLAMP", "TRILINEAR")
+        mask:SetPoint("TOPLEFT", parent, "TOPLEFT", veil[1], -veil[2])
+        mask:SetSize(veil[3], veil[4])
+        one.veil = mask
+    end
+    for _, tex in ipairs({ one.art, one.shadow }) do
+        if behind then tex:AddMaskTexture(one.veil) else tex:RemoveMaskTexture(one.veil) end
+    end
+end
+
 local function Draw(one, now, time, r, g, b)
     local p, far, there = Where(one, time)
     local per, sheet = view.per, Flyers.data.sheets[p.coat]
@@ -309,6 +330,7 @@ local function Draw(one, now, time, r, g, b)
         end
     end
     there = there * Flyers.shown * free
+    if p.veil then Veil(one, p.veil, south) end
     -- (one that is hidden just now stays loaded)
     if there < 0.01 then there = UNSEEN end
     Show(one, true)

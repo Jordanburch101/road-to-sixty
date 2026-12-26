@@ -7,7 +7,7 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua` and `Doors.lua` (the tables), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua` and `Lifts.lua` (the tables), `Tiles/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes
@@ -30,11 +30,20 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
 - `scripts/flyers.py` draws what flies (`Living/flyers/`, `Flyers.lua`) from
   the website's own creatures and paths. Run it when those change.
   The four that are ridden are drawn a second time, sharper, for the
-  character and their group (`near` makes those only).
+  character and their group (`near` makes those only). A coat's name draws
+  that one only (`nefarian`); the tables and masks are always made.
 - `scripts/doors.py` lists the dungeons' and raids' entrances (`Doors.lua`)
   from three of the client's tables. Forever's new dungeons aren't placed in
   those: their entrances are in the script, noted by going in. Add new ones
   there.
+- `scripts/lifts.py` makes the lifts' cars, their masks and how they move,
+  for the website too (its `relief-live/lifts/`). Run it again with `masks`
+  if the land or the models by a tower are ever drawn otherwise.
+- `scripts/names.py` letters every name on the map as the website's
+  `names.ts` does (`Living/names.blp`, the same at half the size, and
+  `Names.lua`), from the website's `relief.json` and the game's font, which
+  is beside its map art. Run it when the names or their look change. The
+  test bed's simulator holds few large pictures and blurs these.
 - The boats and zeppelins (`living.py`'s `fleet` step) are made in four
   steps before it, each with its usage in its header: `fleet_models.py` (the
   game's models, Zephras Isle's skyships too), `fleet_render.py` (Blender, 32 headings of each,
@@ -55,6 +64,8 @@ python scripts/build.py <the same three> open                                # t
 python scripts/living.py <the website's relief-live folder>                 # after build.py and its open step
 python scripts/places.py <sharp folder> <relief-live folder> <pits> <wow.export folder> <WMOAreaTable.csv>
 python scripts/flyers.py <the website's relief-live folder>
+RELIEF_CACHE=<download cache> python scripts/lifts.py <relief-live folder> <wow.export folder> <TransportAnimation.csv> <Blender>
+python scripts/names.py <relief.json> <frizqt.ttf> <AreaTable.csv>
 python scripts/doors.py <folder with Map.csv, LFGDungeons.csv, ContentTuning.csv>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
