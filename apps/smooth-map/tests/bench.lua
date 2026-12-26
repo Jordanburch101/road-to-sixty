@@ -6,7 +6,8 @@
 -- For each: the Lua's own time a frame (at rest and at worst), the rubbish it leaves, how often it calls the game and how
 -- many of those calls set what was set already, and how many times over the window is painted ("layers": what the graphics
 -- card has to do). Compare two runs on one computer: the game's Lua and its calls are slower than these.
-local ASSETS, OWN = "../smooth-map-assets/SmoothMapAssets/", "SmoothMap/"
+-- (the assets' tables aren't in the repo: SMOOTH_MAP_ASSETS names the folder of an installed Smooth Map Assets instead)
+local ASSETS, OWN = (os.getenv("SMOOTH_MAP_ASSETS") or "../smooth-map-assets/SmoothMapAssets"):gsub("[/\\]*$", "") .. "/", "SmoothMap/"
 local WIDE, HIGH, SCALE, SCREEN = 1300, 860, 0.64, 1440      -- the map in its window, the interface's scale, the screen's height
 local FPS, only = 60, arg and arg[1]
 
