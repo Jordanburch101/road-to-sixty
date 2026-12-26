@@ -60,6 +60,8 @@ for data, its exact format; read that before changing a module.
 | Routes.lua | boat and zeppelin docks (`ns.Dock`, `ns.BoatRoute`) and boat sea courses (`ns.SeaCourse`, `ns.CourseCurve`) |
 | Style.lua | the journey's look: path colours, jump styles, event and class icons, the item button frame for icon markers (`Style.Frame`), History categories (`ns.Style`) |
 | Map.lua | journey map window, layers, replay, markers; the `Together` table is replaying several journeys at once |
+| Relief.lua | the painted relief map (#283): where a world position lands on the leaning picture, the ground's height, which textures a view needs; reads the table of the addon Smooth Map Assets, whose form is in its header (no game calls) |
+| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on; without it Map.lua draws what it always did. Not in releases before 2.0: its `SHIPS` is only true in a dev install |
 | LiveMap.lua | the map kept up to date while open on this character's journey: the arrow at the player, points added as they are stored (#136); Map.lua hands it what it needs in `Map.inner` |
 | ZoneArt.lua | zone map art: overlays, outline and edge masks, `ZoneView` |
 | Gaps.lua | land and sea no zone map covers, painted as zone maps paint theirs (`Gaps/`, Era's set in `Gaps/Era/`, the Anniversary realms' in `Gaps/Anniversary/`), and the soft feather and rim masks (#73) |
@@ -82,7 +84,7 @@ for data, its exact format; read that before changing a module.
 | WhatsNew.lua | the in-game changelog: once per account for each X.Y (a patch release of an X.Y already seen opens nothing), a window with the notes of every version not seen yet; `/rts changes` (#132) |
 | MinimapTiles.lua (Forever's terrain tiles), MinimapTilesAnniversary.lua and MinimapTilesEra.lua (each classic client's own, world 530's included, `scripts/minimap-tiles.py`), ZoneOverlays.lua, ZoneOverlaysEra.lua (Classic Era's overlay file IDs, `zone-overlays.py <build> --era`), ZoneOverlaysAnniversary.lua (the Anniversary realms', `--anniversary`, with its zones' masks), ZoneMasks/, SeedGear.lua | generated data, do not edit by hand (the MinimapTiles.lua generator is not in the repo; SeedGear.lua, the stress seed's gear, is developer only) |
 | WhatsNewData.lua | the changelog's notes for WhatsNew.lua, written from CHANGELOG.md by the release build (`scripts/whatsnew-data.lua`); not committed |
-| Probe.lua, Seed.lua, Swatch.lua, IconBrowser.lua, GuildProbe.lua, PartyProbe.lua, LevelProbe.lua, MountProbe.lua, PortraitProbe.lua, GearProbe.lua, GearSwatch.lua, BGProbe.lua, LineProbe.lua, PerfLog.lua | developer tools, left out of releases (LineProbe: `/rts lineprobe`, what zooming lines cost drawn several ways; PerfLog: `/rts perflog`, every map frame into the saved variables) |
+| Probe.lua, Seed.lua, Swatch.lua, IconBrowser.lua, GuildProbe.lua, PartyProbe.lua, LevelProbe.lua, MountProbe.lua, PortraitProbe.lua, GearProbe.lua, GearSwatch.lua, BGProbe.lua, LineProbe.lua, PerfLog.lua, ReliefProbe.lua | developer tools, left out of releases (LineProbe: `/rts lineprobe`, what zooming lines cost drawn several ways; PerfLog: `/rts perflog`, every map frame into the saved variables; ReliefProbe: `/rts reliefprobe`, the relief map tried out in a window of its own, #283) |
 
 `apps/server/` is the sync server (#1): Elysia on Bun, Postgres through
 Drizzle, an S3 store (R2 in production). `src/sync.ts` is the API the app
@@ -113,6 +115,10 @@ it, the drawing, and how the world timeline's nightly files are written and
 read. The website shows it and the server writes the files with it.
 `packages/api/` holds the request and response types the server, website
 and app share.
+`apps/smooth-map-assets/` is the painted relief map's pictures as an addon
+of its own, Smooth Map Assets (#283, not released yet), which Road to Sixty
+2.0 draws its map from and other addons can too. It holds no code, only the
+pictures and their table, built on Jordan's PC and never committed.
 `apps/web/` is the website (Astro, static, served by nginx on our server
 behind Cloudflare): the download for the visitor's computer, the
 unsigned-app steps, Privacy and Terms.
@@ -322,6 +328,10 @@ Verified in game; trust these over web guides, and re-check after patches.
   listfile or wago.tools). `SetTexture` returns true even for missing files,
   so only a screenshot proves a texture works. Addon TGA files load, even
   ones added while the game runs.
+- Compressed BLP files (DXT1, with or without mipmaps) and uncompressed ones
+  load from an addon's own folder, drawn the same as a TGA; a missing file
+  draws black. Seen in game 2026-12-23 (`/rts reliefprobe`, #283).
+  `apps/smooth-map-assets/scripts/blp.py` writes them.
 - Zone map art has fog of war; full overlay data comes from wago.tools
   (`https://wago.tools/db2/<Table>/csv?build=<build>`; beta builds were
   listed under `wow_classic_beta`, check where launch builds land). Raw files: `https://wago.tools/api/casc/<fileID>?version=<build>`.

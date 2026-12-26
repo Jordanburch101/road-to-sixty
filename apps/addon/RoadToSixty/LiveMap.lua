@@ -41,7 +41,7 @@ function LiveMap.Append(track, path, first, toContent, band, previous, continues
     for i = first, #path.x do
         n = n + 1
         from = from or n
-        local x, y = toContent(path.x[i], path.y[i])
+        local x, y = toContent(path.x[i], path.y[i], path.m)
         track.px[n], track.py[n], track.pt[n], track.pm[n] = x, y, path.t[i], path.m
         track.pb[n] = type(band) == "function" and band(path.t[i]) or band
         track.brk[n] = i == 1 and not continues or n == 1
@@ -272,7 +272,7 @@ function LiveMap:Head(state)
     local c, x, y = WorldPosition()
     local toContent = c and state.toContent[c]
     if not toContent then return end
-    local hx, hy = toContent(x, y)
+    local hx, hy = toContent(x, y, ns.Recorder:Mode())
     local now = GetTime()
     if shown and shown.c == c then
         local dx, dy = hx - shown.x, hy - shown.y

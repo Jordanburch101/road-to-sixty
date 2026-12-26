@@ -478,6 +478,8 @@ local function SetupWorld(worldLayer)
     -- The view's limits and how far out it zooms: the world map, unless the
     -- Cosmic map holds it (Cosmic.lua).
     state.area, state.minZoom = { 0, 0, W, H }, 1
+    -- The painted relief map in place of all of it, for who has it (#283).
+    if ns.ReliefMap:Begin(state, worldLayer) then return true end
     local cosmic = ns.Cosmic:Available(world)
     AddArt(worldLayer, world, 0, 0, W, H, cosmic and ns.Gaps.Mask(worldLayer, ns.Gaps.FEATHER, 0, 0, W, H))
 
@@ -564,7 +566,7 @@ local function BuildPoints(paths)
                     nextChange = nextChange + 1
                 end
                 n = n + 1
-                px[n], py[n] = toContent(path.x[i], path.y[i])
+                px[n], py[n] = toContent(path.x[i], path.y[i], path.m)
                 -- (a flight carried on after a /reload is one line: Recorder:Continues)
                 local continues = i == 1 and ns.Recorder:Continues(previous, path)
                 pt[n], pm[n], pb[n], brk[n] = t, path.m, band, i == 1 and not continues
@@ -608,6 +610,8 @@ local function BuildPoints(paths)
         previous = path
     end
     state.boats, state.seaTrips = boats, seaTrips
+    -- Sea courses are drawn for the world map's art, not the relief's sea.
+    if ns.ReliefMap.on then state.seaTrips = {} end
 
     local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
     for i = 1, n do
@@ -1012,7 +1016,8 @@ DETAIL.Cache = function()
     RoadToSixtyCache = type(RoadToSixtyCache) == "table" and RoadToSixtyCache or {}
     local all = type(RoadToSixtyCache.merged) == "table" and RoadToSixtyCache.merged or {}
     RoadToSixtyCache.merged = all
-    local version = "|" .. DETAIL.MERGE_VERSION
+    -- (lines merged on the relief's leaning ground are others than the world map's)
+    local version = "|" .. DETAIL.MERGE_VERSION .. (ns.ReliefMap.on and "r" .. tostring(ns.Relief.made) or "")
     local key = ("%s|%s%s"):format(id, DETAIL.MERGE, version)
     local guid = id:match("^(.*):[^:]*$")
     local keys = {}
@@ -2086,7 +2091,7 @@ local function BuildOtherTracks()
                     local continues = ns.Recorder:Continues(previous, path)
                     for i = 1, #path.x do
                         n = n + 1
-                        px[n], py[n] = toContent(path.x[i], path.y[i])
+                        px[n], py[n] = toContent(path.x[i], path.y[i], path.m)
                         pm[n], brk[n] = path.m, i == 1 and not continues
                         pt[n] = path.t[i]
                         timed = timed and pt[n] ~= nil
@@ -2822,6 +2827,7 @@ local function ApplyView()
     ns.KillMarks:SetZoom(z)
     ns.Islands:SetZoom(z, ns.db.terrain and Fade(tz, TERRAIN_FADE) or 0)
     ns.Cosmic:SetZoom(z, ViewArea(0))
+    if ns.ReliefMap.on then ns.ReliefMap:Update(ViewArea(0)) end
     if not ns.db.terrain and z >= zoneView.FADE[1] then
         zoneView:SetZoom(z)
         zoneView:Update(ViewArea(0))
@@ -3700,6 +3706,12 @@ end
 
 local function UpdateTerrainButton()
     terrainButton:SetText(ns.db.terrain and "Terrain: On" or "Terrain: Off")
+    -- The relief is all the ground there is: the button would only change the saved setting.
+    if ns.ReliefMap.on then
+        terrainButton:Hide()
+        gearButton:ClearAllPoints()
+        gearButton:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 8, 8)
+    end
 end
 
 local function UpdateGearButton()
@@ -4232,6 +4244,7 @@ function Map:OpenNow(keep)
             frame = nil
             return
         end
+        UpdateTerrainButton()       -- (again, now the map's ground is settled)
     end
     Layout()
     frame:SetTitle(ns.Roster:ViewEntry().name .. "'s Journey")
@@ -4559,6 +4572,8 @@ end
 -- Content units per world yard, from the first continent on the map (they
 -- are drawn at about the same scale); nil before the world is set up.
 function Map:ContentPerYard()
+    -- (measured below over ground whose height moves places on the relief)
+    if ns.ReliefMap.on then return ns.ReliefMap.perYard end
     -- (Azeroth's scale first: Outland's map is drawn at a scale of its own)
     local azeroth = state.toContent[0] or state.toContent[1]
     if azeroth then

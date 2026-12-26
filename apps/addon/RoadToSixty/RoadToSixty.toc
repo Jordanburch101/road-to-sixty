@@ -7,7 +7,7 @@
 ## Version: @project-version@
 ## SavedVariables: RoadToSixtyDB, RoadToSixtyCache
 ## SavedVariablesPerCharacter: RoadToSixtyCharDB
-## OptionalDeps: RoadToSixty_Sync
+## OptionalDeps: RoadToSixty_Sync, SmoothMapAssets
 
 Core.lua
 Packed.lua
@@ -57,6 +57,8 @@ Portals.lua
 PathShape.lua
 PathLines.lua
 Style.lua
+Relief.lua
+ReliefMap.lua
 Map.lua
 LiveMap.lua
 Panel.lua
@@ -99,4 +101,5 @@ GearSwatch.lua
 BGProbe.lua
 LineProbe.lua
 PerfLog.lua
+ReliefProbe.lua
 #@end-debug@

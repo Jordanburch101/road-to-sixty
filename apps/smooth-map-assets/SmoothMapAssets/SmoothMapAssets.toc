@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: Smooth Map Assets
+## Notes: The painted relief map of Azeroth, for other addons to draw on. It does nothing by itself.
+## Author: Jordan
+## IconTexture: 236807
+## Version: @project-version@
+## LoadOnDemand: 1
+
+Data.lua

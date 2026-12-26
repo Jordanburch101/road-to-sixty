@@ -1,0 +1,53 @@
+# Smooth Map Assets (apps/smooth-map-assets)
+
+The painted relief map's pictures as an addon of their own, for other addons
+to draw on (#283): Road to Sixty from 2.0, later a map addon of its own. Not
+released yet. Forever loads its BLP textures (seen in game 2026-12-23).
+
+## Layout
+
+- `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
+  code: `Data.lua` (the table), `Tiles/` and `Test/` are built and never
+  committed, as the pictures are made from the game's art. The code that
+  reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
+  whose header has the form of the table), so a fix there never makes
+  players fetch the pictures again.
+- `scripts/build.py` builds those from the renderer's tile pyramid and the
+  game's terrain files (usage in its header); `scripts/blp.py` is the BLP
+  writer.
+- To see it without the game, run the test bed's `relief` scenario with both
+  addons (`apps/testbed`).
+
+## Commands (from apps/smooth-map-assets)
+
+```
+python scripts/build.py <sharp folder> <relief scripts> <download cache>     # after any render: only what changed
+python scripts/build.py <the same three> heights tests                       # once, in a new copy
+python scripts/build.py <the same three> open                                # the cities' open views; also floors and flights, see its header
+python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
+luajit tests/relief_test.lua                             # from apps/addon, where the tests run
+```
+
+## Sizes (DXT1 without mipmaps)
+
+Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
+whole world and is by far the largest: about 560 MB of about 770.
+
+## Rules that bite
+
+- Once released, the folder's name, the global `SmoothMapAssets` and the
+  table's `format` are what other addons rely on, and players update the two
+  apart. A change to the table's form raises FORMAT here and in `Relief.lua`,
+  which refuses any other and draws the usual map.
+- A DXT1 block with colour0 not above colour1 has a see-through colour, so
+  `blp.py` never writes one that uses it, and `check` fails on it.
+- DXT1 can't hold the open sea's colour (17, 43, 60) exactly. The sea behind
+  the textures is a texture of ours too (`Tiles/sea.blp`), so the card gives
+  it the same shade, or every texture's edge would show.
+- The game may be running with this addon linked, so the build puts finished
+  files in place one by one and the table last. Keep it so.
+- Heights are the terrain's (or the water's), but for the cities in `CITIES`,
+  which have their floors'. The client tells addons no height of the
+  player's, so over the Undercity the city's floor wins over the ruins.
+- An open city (`Tiles/open/`) is laid on the map as it was when built: after
+  a render of the map or of a close-up, run `open` again.
