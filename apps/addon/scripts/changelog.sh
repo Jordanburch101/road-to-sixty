@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Prints the CHANGELOG.md section for a version, without its heading.
 #
-#   scripts/changelog.sh 1.3.0      (a leading "v" is dropped)
+#   scripts/changelog.sh 1.3.0      (a leading "v" or "smooth-map-v" is dropped)
 #
+# CHANGELOG names another addon's file instead (apps/smooth-map/CHANGELOG.md).
 # Exits 1 if CHANGELOG.md has no "## <version>" section or it is empty, so a
 # release never goes out without notes.
 set -euo pipefail
 
 version="${1:?usage: $0 <version>}"
+version="${version#smooth-map-}"
 version="${version#v}"
-file="$(dirname "$0")/../../../CHANGELOG.md"
+file="${CHANGELOG:-$(dirname "$0")/../../../CHANGELOG.md}"
 
 notes=$(awk -v v="$version" '
     /^## / { if (found) exit; found = ($2 == v); next }
@@ -17,7 +19,7 @@ notes=$(awk -v v="$version" '
 ' "$file" | sed -e '/./,$!d')
 
 if [ -z "$(echo "$notes" | tr -d '[:space:]')" ]; then
-    echo "CHANGELOG.md has no notes for $version. Add a \"## $version\" section." >&2
+    echo "$file has no notes for $version. Add a \"## $version\" section." >&2
     exit 1
 fi
 printf '%s\n' "$notes"
