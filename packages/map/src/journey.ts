@@ -68,6 +68,24 @@ export function readHeights(lean: Lean, width: number, height: number, pixels: A
   lean.up = { width, height, yards };
 }
 
+// The streets of a city that stands on floors of its own over the land (scripts/relief/streets.py): its corner in the
+// heights' table and its samples row by row, null where the land's height stays.
+export type Streets = { name: string; x: number; y: number; width: number; z: (number | null)[] };
+export function layStreets({ up }: Lean, cities: Streets[]) {
+  if (up) for (const { x, y, width, z } of cities) z.forEach((yards, i) => {
+    const column = x + (i % width), row = y + Math.floor(i / width);
+    if (yards !== null && column >= 0 && row >= 0 && column < up.width && row < up.height) up.yards[row * up.width + column] = yards;
+  });
+}
+
+// Whether a place on the grid has such a street.
+export function pavedBy({ steps }: Lean, cities: Streets[]) {
+  return (x: number, y: number) => cities.some((c) => {
+    const column = Math.floor(x * steps) - c.x, row = Math.floor(y * steps) - c.y;
+    return column >= 0 && column < c.width && (c.z[row * c.width + column] ?? null) !== null;
+  });
+}
+
 // The path colour by level, as the addon's Style.lua has it: the item
 // qualities, a band every ten levels.
 export const BANDS = ["#ffffff", "#1fff00", "#4099ff", "#b45cf0", "#ff8000", "#e6cc80"];

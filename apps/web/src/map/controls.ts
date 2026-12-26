@@ -16,7 +16,7 @@ export function wireWorld(stage: Stage) {
   const switches = stage.switches;
   for (const input of all<HTMLInputElement>("[data-switch]")) {
     input.addEventListener("change", () => {
-      switches[input.dataset.switch as "clouds" | "mists" | "waves" | "lands" | "towns"] = input.checked;
+      switches[input.dataset.switch as "clouds" | "mists" | "waves" | "fleet" | "lands" | "towns"] = input.checked;
       stage.redraw();
     });
   }

@@ -9,7 +9,8 @@ import { moonAt } from "./sky";
 import { MISTS } from "./mists";
 
 // What each kind of light gives: its colour, how much it flickers, the size of
-// its flame in yards, and how it moves: 0 stands, 1 drifts, 2 flashes.
+// its flame in yards, and how it moves: 0 stands, 1 drifts, 2 flashes, 3 stands and
+// only glows, with no flame to be seen.
 const KINDS: Record<string, { colour: [number, number, number]; flicker: number; flame: number; moves: number }> = {
   fire: { colour: [1, 0.56, 0.22], flicker: 0.3, flame: 4.5, moves: 0 },
   torch: { colour: [1, 0.6, 0.27], flicker: 0.24, flame: 2.6, moves: 0 },
@@ -20,6 +21,8 @@ const KINDS: Record<string, { colour: [number, number, number]; flicker: number;
   purple: { colour: [0.72, 0.4, 1], flicker: 0.12, flame: 3.2, moves: 0 },
   wisp: { colour: [0.66, 0.92, 1], flicker: 0.2, flame: 1.6, moves: 1 },
   storm: { colour: [0.8, 0.74, 1], flicker: 0, flame: 14, moves: 2 },
+  ring: { colour: [0.42, 0.2, 1], flicker: 0.12, flame: 6, moves: 3 },      // the magic in the ground round Dalaran
+  glow: { colour: [1, 0.74, 0.42], flicker: 0.08, flame: 2.4, moves: 0 },      // one the game sets down by a thing whose name says nothing
 };
 const YARDS = 1600 / 3, STRIDE = 10;
 
@@ -58,9 +61,14 @@ export function lightFrom(hour: number): [number, number, number] {
 // How much of the morning's mist there is.
 export const dawnAt = (hour: number) => Math.max(0, 1 - Math.abs(hour - 6.5) / 2.5);
 
-type Light = [x: number, y: number, reach: number, strength: number];
-export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]> };
-export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[] };
+// Its colour is a number into the file's own colours, the game's for that very light; -1, or none, and its kind's will do.
+// Last is its flame: 0, it is out of sight (what comes out by a door, from under a roof); or one more than the number of the
+// colour it burns in, where that is not what it lights the ground in: Duskwood's lamps are a sick yellow green.
+type Light = [x: number, y: number, reach: number, strength: number, colour?: number, flame?: number];
+type Colours = [number, number, number][];
+export type Lit = [kind: string, ...Light];
+export type Lights = Record<string, Light[]> & { inside?: Record<string, [string, ...Light][]>; gone?: Record<string, [string, ...Light][]>; colours?: Colours };
+export type NightView = { left: number; top: number; tile: number; w: number; h: number; seconds: number; from: number[]; dawn: number; sky: Sky; clouds: boolean; mists: boolean; dpr: number; fine: number; still: boolean; open: { name: string; share: number }[]; moving: Lit[] };
 
 const HEAD = "#version 300 es\nprecision highp float;\n";
 const LIGHT_IN = `layout(location=0) in vec2 at; layout(location=1) in vec2 size; layout(location=2) in vec4 tint; layout(location=3) in vec2 ways;
@@ -69,7 +77,7 @@ const LIGHT_IN = `layout(location=0) in vec2 at; layout(location=1) in vec2 size
   float rnd(float n){ return fract(sin(n * 91.345) * 47453.5453); }
   // how bright it is just now: a flame's own unrest, or a storm's rare flash
   float lit(float seed, float flicker, float moves){
-    if (moves > 1.5) { float s = floor(t * 1.4 + seed), f = fract(t * 1.4 + seed); return rnd(s + seed * 17.) > .995 ? exp(-f * 7.) * (.6 + .4 * sin(f * 60.)) : 0.; }
+    if (moves > 1.5 && moves < 2.5) { float s = floor(t * 1.4 + seed), f = fract(t * 1.4 + seed); return rnd(s + seed * 17.) > .995 ? exp(-f * 7.) * (.6 + .4 * sin(f * 60.)) : 0.; }
     float q = t * 7. + seed * 60.; return 1. - flicker * (.5 + .22 * sin(q) + .17 * sin(q * 2.31 + 1.) + .11 * sin(q * 4.7));
   }
   vec2 stands(vec2 p, float seed, float moves){ return moves > .5 && moves < 1.5 ? p + vec2(sin(t * .23 + seed * 50.), sin(t * .31 + seed * 80.) * .7) * .022 : p; }
@@ -101,23 +109,24 @@ const SHADE_F = `${HEAD}in vec2 uv; out vec4 o;
     o = vec4(min(c, 1.) + (hash(gl_FragCoord.xy) - .5) / 255., 1.);
   }`;
 
-// The flame itself with its halo, then the sparks going up from a fire.
-const SPARKS = 7;
+// The flame itself with its halo, then the sparks going up from a fire. Round a flame the air glows too, faintly, in its own
+// colour: what it does to the ground is mostly the ground's colour, and Duskwood's sick lamps looked like any other.
+const SPARKS = 7, AIR = 4.5;
 const FLAME_V = `${HEAD}${LIGHT_IN}
-  layout(location=4) in float flame; out vec2 q; out vec3 c;
+  layout(location=4) in float flame; out vec2 q; out vec3 c; flat out float wide, bare;
   void main(){
-    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share; vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
+    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); wide = k == 0 ? ${AIR.toFixed(1)} : 1.; bare = step(2.5, ways.y); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share; vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
     float yard = view.z / ${YARDS.toFixed(3)}, r;
     if (k == 0) { r = flame * yard; float grown = max(1., 1.5 / r); c = tint.rgb * on * .85 / pow(grown, .62); r *= grown; }
     else {
       float life = fract(t * (.22 + .2 * rnd(seed + float(k))) + rnd(seed * 3. + float(k) * 7.));
       p += vec2(sin(life * 5. + seed * 40. + float(k)) * 1.3 * life + life * 1.4, -life * (7. + 5. * rnd(float(k) + seed))) * yard;
-      r = .2 * yard; c = flame > 4. && yard > .7 ? vec3(1., .55, .18) * on * (1. - life) * 1.3 : vec3(0.);
+      r = .2 * yard; c = flame > 4. && bare < .5 && yard > .7 ? vec3(1., .55, .18) * on * (1. - life) * 1.3 : vec3(0.);
       if (c.r <= 0.) r = 0.;
     }
-    gl_Position = place(p + q * r);
+    gl_Position = place(p + q * r * wide);
   }`;
-const FLAME_F = `${HEAD}in vec2 q; in vec3 c; out vec4 o; void main(){ float d = max(0., 1. - length(q)); o = vec4(c * (d * d * .55 + pow(d, 6.) * .9), 0.); }`;
+const FLAME_F = `${HEAD}in vec2 q; in vec3 c; flat in float wide, bare; out vec4 o; void main(){ float f = length(q), d = max(0., 1. - f * wide), a = wide > 1. ? max(0., 1. - f) : 0.; o = vec4(c * ((d * d * .55 + pow(d, 6.) * .9) * (1. - bare) + a * a * .2), 0.); }`;
 
 const PUFFS = 14;
 const SMOKE_V = `${HEAD}${LIGHT_IN}
@@ -132,7 +141,7 @@ const SMOKE_F = `${HEAD}in vec2 q; in float a; flat in float turn; uniform vec3 
   void main(){ float d = 1. - length(q); if (d <= 0.) discard; float w = .75 + .25 * sin(q.x * 5. + turn) * sin(q.y * 4. + turn * 2.); float k = a * smoothstep(0., .7, d) * w; o = vec4(sky * vec3(.8, .79, .78) * k, k); }`;
 
 type Program = { p: WebGLProgram; u: (name: string) => WebGLUniformLocation | null };
-type Batch = { vao: WebGLVertexArrayObject; count: number };
+type Batch = { vao: WebGLVertexArrayObject; count: number; fill: (data: Float32Array) => void };
 
 // (its size is given first: set once shaders are being built, it waits for them)
 function context(alpha: boolean, [width, height]: number[]) {
@@ -165,7 +174,8 @@ function context(alpha: boolean, [width, height]: number[]) {
   const batch = (data: Float32Array): Batch => {
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     let from = 0;
     [2, 2, 4, 2, 1].forEach((n, i) => {
@@ -175,17 +185,29 @@ function context(alpha: boolean, [width, height]: number[]) {
       from += n;
     });
     gl.bindVertexArray(null);
-    return { vao, count: data.length / (STRIDE + 1) };
+    const one: Batch = {
+      vao, count: data.length / (STRIDE + 1),
+      // others in their place
+      fill(data) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+        one.count = data.length / (STRIDE + 1);
+      },
+    };
+    return one;
   };
   canvas.style.display = "none";       // until it is first drawn: one that multiplies is black till then
   return { canvas, gl, program, batch, built };
 }
 
-function packed(rows: [string, ...Light][]): Float32Array {
+// The game's colour as it falls on our land: a little of its white kept, as a light of one pure colour leaves the ground flat.
+export const lampColour = (rgb: [number, number, number]) => rgb.map((v) => 0.06 + (v / 255) * 0.94) as [number, number, number];
+
+function packed(rows: [string, ...Light][], colours: Colours = []): Float32Array {
   const out = new Float32Array(rows.length * (STRIDE + 1));
-  rows.forEach(([kind, x, y, reach, strength], i) => {
-    const k = KINDS[kind] ?? KINDS.lamp;
-    out.set([x, y, reach, strength, ...k.colour, (Math.abs(Math.sin(x * 127.1 + y * 311.7)) * 43758.5) % 1, k.flicker, k.moves, k.flame], i * (STRIDE + 1));
+  rows.forEach(([kind, x, y, reach, strength, own = -1], i) => {
+    const k = KINDS[kind] ?? KINDS.lamp, colour = colours[own] ? lampColour(colours[own]) : k.colour;
+    out.set([x, y, reach, strength, ...colour, (Math.abs(Math.sin(x * 127.1 + y * 311.7)) * 43758.5) % 1, k.flicker, k.moves, k.flame], i * (STRIDE + 1));
   });
   return out;
 }
@@ -205,10 +227,11 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   under.canvas.style.mixBlendMode = "multiply";
   const pool = under.program(POOL_V, POOL_F), shade = under.program(SHADE_V, SHADE_F), flame = over.program(FLAME_V, FLAME_F), smoke = over.program(SMOKE_V, SMOKE_F);
   type Set = { pools: Batch; flames: Batch };
+  const moving = under.batch(new Float32Array(0));            // the lamps of what moves: boats and zeppelins
   let all: Set | null = null, smokes: Batch | null = null, ready = 0;
   // Those that show as a place opens, and those on the ground that opens with it, which go out.
   const inside = new Map<string, Set>(), gone = new Map<string, Set>();
-  const set = (rows: [string, ...Light][]): Set => ({ pools: under.batch(packed(rows)), flames: over.batch(packed(rows)) });
+  const set = (rows: [string, ...Light][], colours: Colours): Set => ({ pools: under.batch(packed(rows, colours)), flames: over.batch(packed(rows.filter((r) => r[6] !== 0).map((r): Lit => (r[6] ? [r[0], r[1], r[2], r[3], r[4], r[6] - 1] : r)), colours)) });
 
   // The mists' own canvas, over the shade and under the lamps.
   const clouded = air?.program(SHADE_V, MISTS), corner = air?.gl.createVertexArray();
@@ -222,8 +245,8 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   // Where mist lies, and what it is made of: on units 4 and 5 of the two cards that ask, where they stay.
   let world: [number, number] = [1, 1], misty = false;
   async function loadMists() {
-    const images = await Promise.all(["mists", "drift"].map(async (n) => {
-      const answer = await fetch(`${folder}/${n}.webp`);
+    const images = await Promise.all(["mists.webp?marsh", "drift.webp"].map(async (n) => {
+      const answer = await fetch(`${folder}/${n}`);
       if (!answer.ok) throw new Error(`${n}: ${answer.status}`);
       return createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
     }));
@@ -292,11 +315,11 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     pictures[name] = { texture, size: [image.width, image.height] };
   }
   async function load() {
-    const [lights] = await Promise.all([fetch(`${folder}/lights.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
-    const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], ...kinds } = lights;
-    all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])));
-    for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows));
-    for (const [name, rows] of Object.entries(above)) gone.set(name, set(rows));
+    const [lights] = await Promise.all([fetch(`${folder}/lamps-2.json`).then((r) => r.json() as Promise<Lights>), picture("slopes", "slopes.webp"), picture("shine", "water/glow.webp")]);
+    const { inside: rooms = {}, gone: above = {}, smoke: chimneys = [], colours = [], ...kinds } = lights;
+    all = set(Object.entries(kinds).flatMap(([kind, list]) => (list as Light[]).map((l): [string, ...Light] => [kind, ...l])), colours);
+    for (const [name, rows] of Object.entries(rooms)) inside.set(name, set(rows, colours));
+    for (const [name, rows] of Object.entries(above)) gone.set(name, set(rows, colours));
     smokes = over!.batch(packed(chimneys.map((l): [string, ...Light] => ["lamp", ...l])));
     ready = 1;
     changed();
@@ -359,6 +382,10 @@ export function createNight(folder: string, changed: () => void, { under, over, 
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_COLOR);       // two lamps together are brighter than one, never white
       lights(g, pool, all!.pools, v, w, h, dark, 6);
       for (const o of v.open) if (inside.has(o.name)) lights(g, pool, inside.get(o.name)!.pools, v, w, h, dark * o.share, 6);
+      if (v.moving.length > 0) {
+        moving.fill(packed(v.moving));
+        lights(g, pool, moving, v, w, h, dark, 6);
+      }
       for (const [name, one] of gone) if (left(v, name) > 0) lights(g, pool, one.pools, v, w, h, dark * left(v, name), 6);
       g.disable(g.BLEND);
     }

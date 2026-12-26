@@ -37,13 +37,37 @@ test("a hitch now and then is nothing, nor is time away", () => {
   expect(pace.step).toBe(0);
 });
 
-test("comes back up when all is easy, but not to a step that was too much", () => {
+test("comes back up when all is easy, and to a step that was too much only later, and ever more seldom", () => {
   const store = kept(), pace = createPace(store);
   let t = run(pace, 100, 16);
   expect(pace.step).toBe(2);
-  t = run(pace, 7, 36 * 13 * 6, t);
+  t = run(pace, 7, 36 * 14, t);
   expect(pace.step).toBe(1);
   expect(createPace(store).step).toBe(1);
+  t = run(pace, 7, 36 * 14, t);
+  expect(pace.step).toBe(1);
+  t = run(pace, 7, 36 * 14, t);
+  expect(pace.step).toBe(0);
+  t = run(pace, 45, 36, t);                   // (too much again)
+  expect(pace.step).toBe(1);
+  t = run(pace, 7, 36 * 60, t);
+  expect(pace.step).toBe(1);
+  run(pace, 7, 36 * 20, t);
+  expect(pace.step).toBe(0);
+});
+
+test("comes back up on a screen of sixty frames a second too, but not where frames only just come in time", () => {
+  const pace = createPace(kept());
+  let t = run(pace, 16.7, 100);
+  t = run(pace, 45, 72, t);
+  expect(pace.step).toBeGreaterThan(0);
+  run(pace, 16.7, 36 * 60, t);
+  expect(pace.step).toBe(0);
+  const slow = createPace(kept());
+  t = run(slow, 45, 72);
+  const at = slow.step;
+  run(slow, 26, 36 * 60, t);
+  expect(slow.step).toBe(at);
 });
 
 test("a hopeless computer is not tried again at once, only ever more seldom", () => {

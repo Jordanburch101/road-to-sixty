@@ -271,6 +271,7 @@ const TRAIL = 10 * HOUR;                // how far back the way just come shows
 const AWAKE = 14 * HOUR;                // how long after playing a character still shows as its icon
 const GONE = 5 * DAY;                   // and as a dot
 const NEAR = 2;                         // pixels
+const PLAIN = 30;                       // under this scale, in the screen's own pixels, ways are drawn without curves while time runs: their points lie so close that none is seen, and launch night has hundreds
 const THROUGH = 0.3;                    // how much of a road under the land shows through it
 
 export type Crowd = {
@@ -412,6 +413,8 @@ export function createCrowd(all: Character[], world: World, base: string, icons:
         ctx.globalAlpha = 1;
         return;
       }
+      const plain = scale * stage.size.dpr < PLAIN;
+      if (plain) [ctx.lineJoin, ctx.lineCap] = ["bevel", "butt"];
       for (const { c, idle, place: now } of everyone()) {
         if (idle > TRAIL || !now) continue;
         ctx.strokeStyle = tint(c);
@@ -443,7 +446,11 @@ export function createCrowd(all: Character[], world: World, base: string, icons:
           if (!jumps && !last && (x - lx) ** 2 + (y - ly) ** 2 < NEAR * NEAR) continue;
           if (jumps) ctx.moveTo(x, y);
           else if (last) ctx.lineTo(x, y);
-          else ctx.quadraticCurveTo(x, y, (x + (c.x[i - 1] - left) * scale) / 2, (y + (c.y[i - 1] - top) * scale) / 2);
+          else {
+            const mx = (x + (c.x[i - 1] - left) * scale) / 2, my = (y + (c.y[i - 1] - top) * scale) / 2;
+            if (plain) ctx.lineTo(mx, my);
+            else ctx.quadraticCurveTo(x, y, mx, my);
+          }
           [lx, ly] = [x, y];
           const goes = i > 0 && !c.starts[i] ? c.inside?.[i] === 1 : within;       // whether the way on from here, back in time, is under the land
           if (age > part || goes !== within) {

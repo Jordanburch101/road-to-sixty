@@ -21,12 +21,15 @@ const FRAMES = 36, SPAN = 1500; // looked at together, or as many as come in so 
 const AWAY = 6000;              // a gap longer than this is the page having been out of sight
 const LATE = 30, VERY = 70, HOPELESS = 180;     // milliseconds a frame from which a step down is taken, two, and all of them
 const EASY = 14, CALM = 12;     // and under which, for so many looks on end, a step up is tried
+const SCREEN = 1.2, SLOWEST = 20;               // or under so many times the best there has been, as most screens show no frame in less than 16.7; but not over this
+const AGAIN = 2;                // a step that was too much is tried again too, after so many times as long, and three times that whenever it is too much again: a crowd or a hitch goes by, and what it cost was never given back
 const KEPT = "relief-pace";
 
 export function createPace(store: Pick<Storage, "getItem" | "setItem"> | null = typeof sessionStorage === "undefined" ? null : sessionStorage) {
   let at = Math.min(LEVELS.length - 1, Math.max(0, Number(store?.getItem(KEPT)) || 0)), last = 0, easy = 0;
   let calm = CALM;              // looks on end that must be easy before a step up
-  let floor = 0;                // the finest step that has not been too much
+  let floor = 0, again = AGAIN; // the finest step that has not been too much
+  let best = Infinity;          // the shortest a frame has been taking
   const gaps: number[] = [];
   let span = 0;
   const to = (level: number) => {
@@ -48,14 +51,16 @@ export function createPace(store: Pick<Storage, "getItem" | "setItem"> | null = 
       if (gaps.push(gap) < FRAMES && (span < SPAN || gaps.length < 4)) return;
       const middle = gaps.sort((a, b) => a - b)[gaps.length >> 1];
       gaps.length = span = 0;
+      best = Math.min(best, middle);
       if (middle > LATE) {
+        if (at < floor) again *= 3;
         floor = Math.max(floor, at + 1);
         // (with nothing moving any computer looks fast, and to try again holds a hopeless one up for seconds: so ever more seldom)
         if (middle > HOPELESS) calm *= 8;
         easy = 0;
         to(at + (middle > HOPELESS ? LEVELS.length : middle > VERY ? 2 : 1));
-      } else if (middle < EASY && at > floor) {
-        if (++easy >= calm) {
+      } else if (at > 0 && middle < Math.max(EASY, Math.min(best * SCREEN, SLOWEST))) {
+        if (++easy >= (at > floor ? calm : calm * again)) {
           easy = 0;
           to(at - 1);
         }

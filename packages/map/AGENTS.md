@@ -33,12 +33,40 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   without a zoom belongs in `prepare()`, or it pops in.
 - `living.ts` lays what moves over the ground: the relief viewer's own sea,
   Maelstrom and mist, loaded as they are, and the cities that open under
-  the pointer. `night.ts` is the light over all of it: the sky by the hour,
-  the moon on the slopes, and the game's own lamps, fires and
+  the pointer. The mines and caves open the same way (`caves.json`, made by
+  `scripts/relief/cavepack.py`), fetched one by one as the pointer or a road comes to
+  them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day.
+  Each opens by a light that goes in at its gate and runs through its rooms
+  (`reveal.ts`, Jordan's choice of three; `ways.json` has the gates and the cities' rooms), and
+  while it does nothing else is drawn over a map at rest: the roads are worked on for seconds after
+  each move, and held it up. Time it in real Chrome: the headless shell draws the roads many times slower. `night.ts` is the light over all of it: the sky by the hour,
+  the moon on the slopes, and the game's own lamps (each in its own colours, from the game), fires and
   chimney smoke. The light has no jump at any hour (tested), and `easing.ts`
   brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that
   have it, and clouds as thin as it. There is no rain, snow or storm, and
   no waterfall drawn by a shader, by choice.
+- `flyers.ts` draws the gryphons, wyverns, hippogryphs and bats on the
+  game's flight paths: its creatures in WebGL 2, on a canvas over the
+  boats', at every frame while the map rests (the sea is drawn half as
+  often). They go by a timetable of ours, ten to a continent (`rotas`: all its
+  flights end to end, each from where the last came down), and by
+  `scripts/relief/flyers.py` go behind roofs and hills. They are drawn larger
+  than life, but small where a path goes in at a gate or an arch (`mouths`). Onyxia flies round her lair the same way
+  (`rounds.json`), and Un'Goro's devilsaws walk: their steps go by the
+  ground they cover, or their feet would slide, and they keep one size on the land at every zoom. The Ships and flights switch is theirs too
+- `fleet.ts` has the boats, zeppelins and Zephras Isle's skyships: each on the game's own course, by a
+  timetable of ours, as the game tells nobody where one is, with
+  what a page says of them (`stage.fleet.at`). The signs where they stop are
+  for the addon's map only, by choice. The Smooth Map addon's `Fleet.lua` (#295)
+  keeps the same timetable: change both. The sea has their waves in its own
+  shader (`seaflow.js`'s `stirred`, told of each boat before it draws); the
+  wake's picture is only for where no sea is drawn. By night their lamps and
+  windows are a second picture (`<kind>_<heading>_lit.webp`) on a canvas over the
+  night, and `lamps()` gives `night.ts` the light they throw round them. The
+  skyships float on mist and leave a trail of it (`wisps.ts`): each wisp of the
+  trail hangs where it was left. They don't show from far
+  off, nor on the home page, and their courses are never drawn as lines, by
+  choice.
 - `names.ts` letters it (lands and seas, zones, towns, places), as the
   game's painted maps are: spaced capitals in dark ink with a glow. The
   font is the game's, Friz Quadrata (`font.ts`): its file is with the art
@@ -52,6 +80,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - The ground leans, so a place's spot depends on its height: `toGrid` gives
   it, `toFlat` the spot seen from straight above. Place nothing on the map
   any other way.
+- Stormwind and Orgrimmar stand on floors of their own, some 40 yards over the
+  land: `streets.json` has their heights, laid over the land's when it loads,
+  and no floor under a street counts as under the land.
 - A journey has no heights, so `under.ts` works out where a road ran under
   the land (through Blackrock Mountain, in Ironforge, down a mine) from the
   floors the game's buildings have there. It is drawn at that depth,
@@ -75,6 +106,16 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `pace.ts` keeps it smooth: it times the frames and draws the moving
   layers coarser, then less often, then not at all, on a computer that
   can't keep up; between paintings they are slid along with the map.
+  A step that was too much is tried again after a calm while, ever more
+  seldom.
+- A frame of a playing timeline draws the roads' canvas and nothing else: not
+  the ground, and the sea at its own rate. No cost may grow with the date: a
+  sheet of roads (`worn.ts`) takes over what the last one shows and draws only
+  the strips that are new, and while the view rushes (someone followed at
+  hours a second) none is begun, as none would be finished.
+- What is drawn on a canvas nobody sees is only noted down, and all done when
+  it is first laid on another: work meant to be spread over frames has to be
+  settled in each (`settle` in `worn.ts`), or it comes as one stall.
 - Opening a page must not hold it up: `warm.worker.ts` waits for the
   browser's graphics to start, every canvas is made before the first shader
   is built, shaders are built in the background and asked for each frame

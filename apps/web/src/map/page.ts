@@ -115,10 +115,11 @@ async function start() {
   }
   function point(e: PointerEvent) {
     const found = view.markAt(e.offsetX, e.offsetY, e.pointerType === "mouse" ? undefined : 14);
-    if (!found) return hideTip();
-    const { mark, x, y, r } = found;
-    $("tip-title").textContent = mark.title;
-    $("tip-detail").textContent = `${mark.kind === "lvl" ? "" : `Level ${mark.level}, `}${day.format(mark.t * 1000)}`;
+    const port = found || !view.switches.fleet ? null : view.fleet.at(e.offsetX, e.offsetY);
+    if (!found && !port) return hideTip();
+    const { x, y, r } = (found ?? port)!;
+    $("tip-title").textContent = found ? found.mark.title : port!.title;
+    $("tip-detail").textContent = found ? `${found.mark.kind === "lvl" ? "" : `Level ${found.mark.level}, `}${day.format(found.mark.t * 1000)}` : port!.lines.join("\n");
     tip.hidden = false;
     const left = Math.max(8, Math.min(canvas.clientWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2));
     const above = y - r - tip.offsetHeight - 8;
@@ -128,7 +129,12 @@ async function start() {
   canvas.addEventListener("pointermove", (e) => {
     if (e.buttons === 0) point(e);
   });
-  canvas.addEventListener("pointerup", point);      // a tap
+  let down = { x: 0, y: 0 };
+  canvas.addEventListener("pointerdown", (e) => (down = { x: e.offsetX, y: e.offsetY }));
+  canvas.addEventListener("pointerup", (e) => {     // a tap
+    if (Math.hypot(e.offsetX - down.x, e.offsetY - down.y) > (e.pointerType === "mouse" ? 4 : 10)) point(e);
+    else hideTip();
+  });
   // (a finger leaves the map as it is lifted: what it tapped stays, until the next tap or a move)
   canvas.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && hideTip());
 

@@ -259,11 +259,17 @@ async function start() {
   }
   let pointer: { x: number; y: number } | null = null;
   function point() {
-    const found = pointer && crowd.nearest(pointer.x, pointer.y);
-    if (!found) return hideTip();
-    const { c, x, y, r } = found;
-    $("tip-title").textContent = `Level ${levelAt(c, crowd.at)} ${CLASSES[c.class]?.name ?? ""}`;
-    $("tip-detail").textContent = `${idleAt(c, crowd.at) === 0 ? "Playing now" : "Logged out here"}. Click to follow.`;
+    // A character first, then a boat.
+    const found = pointer && crowd.nearest(pointer.x, pointer.y), port = pointer && !found && stage.switches.fleet ? stage.fleet.at(pointer.x, pointer.y) : null;
+    if (!found && !port) return hideTip();
+    const { x, y, r } = (port ?? found)!;
+    if (port) {
+      $("tip-title").textContent = port.title;
+      $("tip-detail").textContent = port.lines.join("\n");
+    } else if (found) {
+      $("tip-title").textContent = `Level ${levelAt(found.c, crowd.at)} ${CLASSES[found.c.class]?.name ?? ""}`;
+      $("tip-detail").textContent = `${idleAt(found.c, crowd.at) === 0 ? "Playing now" : "Logged out here"}. Click to follow.`;
+    }
     tip.hidden = false;
     const left = Math.max(8, Math.min(canvas.clientWidth - tip.offsetWidth - 8, x - tip.offsetWidth / 2));
     const above = y - r - tip.offsetHeight - 8;
