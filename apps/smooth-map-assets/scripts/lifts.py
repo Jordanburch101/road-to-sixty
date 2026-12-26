@@ -50,9 +50,9 @@ LIFTS = [
 ]
 
 
-def picture(p):
+def picture(p, moved=KALIMDOR):
     """Where places in the world lie on the map's picture."""
-    return np.stack([(32 - p[..., 1] / TILE + KALIMDOR[0]) * UNIT, (32 - p[..., 0] / TILE + KALIMDOR[1] - p[..., 2] / TILE * SIN / COS) * COS * UNIT], -1)
+    return np.stack([(32 - p[..., 1] / TILE + moved[0]) * UNIT, (32 - p[..., 0] / TILE + moved[1] - p[..., 2] / TILE * SIN / COS) * COS * UNIT], -1)
 
 
 def ways(file):
@@ -118,9 +118,9 @@ def sheet(folder, cell):
 
 # What stands before them ------------------------------------------------------------------------------------------------
 
-def scene(export, x, y, reach=170):
+def scene(export, x, y, reach=170, name="kalimdor"):
     """The game's land and all that stands on it about a place, as triangles (..., 3, 3)."""
-    maps, ids, out, seen, read = Path(export) / "maps" / "kalimdor", adt.wdt_ids("kalimdor"), [], set(), {}
+    maps, ids, out, seen, read = Path(export) / "maps" / name, adt.wdt_ids(name), [], set(), {}
 
     def shape(path):
         if path not in read:
@@ -130,7 +130,7 @@ def scene(export, x, y, reach=170):
                     points.append([float(v) for v in line.split()[1:4]])
                 elif line.startswith("f "):
                     faces.append([int(v.split("/")[0]) - 1 for v in line.split()[1:4]])
-            p = np.array(points)
+            p = np.array(points).reshape(-1, 3)
             read[path] = np.stack([p[:, 0], -p[:, 2], p[:, 1]], 1), np.array(faces)
         return read[path]
 
@@ -144,7 +144,8 @@ def scene(export, x, y, reach=170):
             n = len(j)
             at = (np.arange(len(i) - 1)[:, None] * n + np.arange(n - 1)).ravel()
             out += [land[np.stack([at, at + 1, at + n], 1)], land[np.stack([at + 1, at + n + 1, at + n], 1)]]
-            for m in csv.DictReader(open(maps / f"adt_{col}_{row}_ModelPlacementInformation.csv", encoding="utf-8"), delimiter=";"):
+            stands = maps / f"adt_{col}_{row}_ModelPlacementInformation.csv"
+            for m in csv.DictReader(open(stands, encoding="utf-8"), delimiter=";") if stands.exists() else ():
                 a, b = 32 * TILE - float(m["PositionZ"]), 32 * TILE - float(m["PositionX"])
                 key, path = (m["ModelFile"], round(a, 1), round(b, 1)), (maps / m["ModelFile"].replace("\\", "/")).resolve()
                 if key in seen or abs(a - x) > reach or abs(b - y) > reach or not path.exists():
@@ -159,9 +160,9 @@ def scene(export, x, y, reach=170):
     return out[np.isfinite(out).all((1, 2))]
 
 
-def northing(tris, box, wide, high):
+def northing(tris, box, wide, high, moved=KALIMDOR):
     """How far north what the eye meets first lies, for each pixel of a box of the picture."""
-    p = (picture(tris) - box[:2]) * [wide / box[2], high / box[3]]
+    p = (picture(tris, moved) - box[:2]) * [wide / box[2], high / box[3]]
     near = tris[..., 2] * COS - tris[..., 0] * SIN
     best, north = np.full((high, wide), -np.inf), np.full((high, wide), np.inf)
     low, top = np.floor(p.min(1)).astype(int), np.ceil(p.max(1)).astype(int)

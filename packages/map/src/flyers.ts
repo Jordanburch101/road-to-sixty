@@ -3,7 +3,8 @@
 // in at Ironforge's gate, where the mountain hides them. They are the game's
 // creatures themselves, drawn by the graphics card as they flap and glide
 // (scripts/relief/flyers.py makes the files), so they turn, bank and climb
-// without a step. Onyxia is one of them, round and round over her lair;
+// without a step. Onyxia is one of them, round and round over her lair, and
+// Nefarian about Blackrock Mountain, which hides him on its far side;
 // and Un'Goro's devilsaws, on foot. Without WebGL 2 there are none. When each flies nobody can
 // know: they keep a timetable of ours by the clock, as the boats do.
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture
@@ -20,16 +21,18 @@ const HIDES = 14;                       // yards in which one goes behind a roof
 const SUN = [-0.375, 0.375, 0.848];     // where the light on them is from: east, north, up (the relief's own)
 const PITS = ["ironhill", "underpit"];  // the cities whose mountain is taken off as they open: one flying in them shows then
 
-export type Kind = "gryphon" | "wyvern" | "hippogryph" | "bat" | "onyxia" | "devilsaw";
+export type Kind = "gryphon" | "wyvern" | "hippogryph" | "bat" | "onyxia" | "nefarian" | "devilsaw";
 // at: x and y (half yards on the grid), its height and the ground's (half yards), and whether it can be seen, a row of whole numbers for each point, each less the row before.
 // round: it ends where it began, and one is always on it, going round. walks: on foot, over the ground. coat: a skin other
-// than its kind's. large: how many times its kind's size.
-export type PathFile = { id: number; kind: Kind; seconds: number; round?: boolean; walks?: boolean; coat?: string; large?: number; at: number[] }[];
-export type Path = { id: number; kind: Kind; seconds: number; long: number; n: number; at: Float32Array; round: boolean; walks: boolean; coat: string; large: number; box: [number, number, number, number]; mouths: number[] };
+// than its kind's. large: how many times its kind's size. veil: what stands before it where it is further north than at (yards on
+// the grid): its picture, clear where that is, lies on a box of the map (left, top, wide, high, in units).
+export type Veil = { name: string; box: [number, number, number, number]; at: number };
+export type PathFile = { id: number; kind: Kind; seconds: number; round?: boolean; walks?: boolean; coat?: string; large?: number; veil?: Veil; at: number[] }[];
+export type Path = { id: number; kind: Kind; seconds: number; long: number; n: number; at: Float32Array; round: boolean; walks: boolean; coat: string; large: number; veil: Veil | null; box: [number, number, number, number]; mouths: number[] };
 type Shape = { points: number; flap: number; glide: number; seconds: [number, number]; size: number; wide: number; triangles: number; stride?: number };      // stride: yards one on foot goes in a round of its steps
 
 export function readPaths(file: PathFile): Path[] {
-  return file.map(({ id, kind, seconds, round = false, walks = false, coat = kind, large = 1, at: steps }) => {
+  return file.map(({ id, kind, seconds, round = false, walks = false, coat = kind, large = 1, veil = null, at: steps }) => {
     const n = steps.length / 5, at = new Float32Array(steps.length), row = [0, 0, 0, 0, 0], box: Path["box"] = [Infinity, Infinity, -Infinity, -Infinity];
     for (let i = 0; i < n; i++) {
       for (let k = 0; k < 5; k++) at[i * 5 + k] = (row[k]! += steps[i * 5 + k]!) / (k < 4 ? 2 : 1);
@@ -48,7 +51,7 @@ export function readPaths(file: PathFile): Path[] {
       while (i >= 0 && i < n && at[i * 5 + 4] === 0) i += step;
       if (i !== from && i >= 0 && i < n) mouths.push(((i - step / 2) / (n - 1)) * long);
     }
-    return { id, kind, seconds, round, walks, coat, large, long, n, at, box, mouths };
+    return { id, kind, seconds, round, walks, coat, large, veil, long, n, at, box, mouths };
   });
 }
 // How far down the picture a place on the ground plan and at a height lies, in units.
@@ -160,11 +163,17 @@ const VERTEX = `${HEAD}uniform isampler2D places, faces; layout(location=0) in v
     } else { q = vec2(p.x, -(p.y * ${COS.toFixed(6)} + p.z * ${SIN.toFixed(6)})); z = (p.z * ${COS.toFixed(6)} - p.y * ${SIN.toFixed(6)}) / 40.; }
     q = at.xy + q * scale; gl_Position = vec4(q.x / page.x * 2. - 1., 1. - q.y / page.y * 2., depth - z * .02, 1.);
   }`;
-const FRAGMENT = `${HEAD}uniform sampler2D coat; uniform vec4 shade; uniform float there; in vec2 uv; in vec3 face; out vec4 colour;
+const FRAGMENT = `${HEAD}uniform sampler2D coat, veil; uniform vec4 shade, before; uniform vec2 page; uniform float there, veils; in vec2 uv; in vec3 face; out vec4 colour;
   void main(){
-    if (shade.w > 0.) { colour = vec4(0., 0., 0., shade.w * there); return; }
+    float seen = there;
+    if (veils > 0.) {                          // behind something: not where that is
+      vec2 v = (vec2(gl_FragCoord.x, page.y - gl_FragCoord.y) - before.xy) / before.zw;
+      if (v == clamp(v, 0., 1.)) seen *= mix(1., texture(veil, v).a, veils);
+      if (seen < .01) discard;
+    }
+    if (shade.w > 0.) { colour = vec4(0., 0., 0., shade.w * seen); return; }
     float lit = max(0., dot(normalize(face), vec3(${SUN.map((v) => v.toFixed(3)).join(",")})));
-    vec4 t = texture(coat, uv); if (t.a < .4) discard; vec3 c = t.rgb * (vec3(.66, .69, .76) + vec3(.8, .73, .6) * lit); colour = vec4(min(c, 1.) * there, there);
+    vec4 t = texture(coat, uv); if (t.a < .4) discard; vec3 c = t.rgb * (vec3(.66, .69, .76) + vec3(.8, .73, .6) * lit); colour = vec4(min(c, 1.) * seen, seen);
   }`;
 
 type Creature = { shape: Shape; vertices: WebGLVertexArrayObject; places: WebGLTexture; faces: WebGLTexture; coat: WebGLTexture };
@@ -209,7 +218,7 @@ export function createFlyers(folder: string, again: () => void) {
   function ready(): boolean {
     if (!asked) {
       asked = true;
-      if (begin()) for (const name of ["paths.json", "rounds.json?devilsaws"]) void fetch(`${folder}/flyers/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((file: PathFile) => {
+      if (begin()) for (const name of ["paths.json", "rounds.json?nefarian"]) void fetch(`${folder}/flyers/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status))))).then((file: PathFile) => {
         const paths = readPaths(file);
         rounds = [...rounds, ...paths.filter((p) => p.round)];
         fly = [...fly, ...rotas(paths)];
@@ -228,6 +237,22 @@ export function createFlyers(folder: string, again: () => void) {
       }).catch((e) => console.warn(`The ${coat} did not load:`, e));
     }
     return creatures.get(coat) ?? null;
+  }
+  // A veil's picture, once one is behind it; null until it is here.
+  const veils = new Map<string, WebGLTexture | null>();
+  function veil(name: string): WebGLTexture | null {
+    if (!veils.has(name)) {
+      veils.set(name, null);
+      void fetch(`${folder}/flyers/veil_${name}.webp`).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then((b) => createImageBitmap(b, { premultiplyAlpha: "none" })).then((image) => {
+        const g = gl!, texture = g.createTexture();
+        g.bindTexture(g.TEXTURE_2D, texture);
+        for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]] as const) g.texParameteri(g.TEXTURE_2D, k, v);
+        g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, image);
+        veils.set(name, texture);
+        again();
+      }).catch((e) => console.warn(`What hides one behind the ${name} did not load:`, e));
+    }
+    return veils.get(name) ?? null;
   }
   async function load(kind: Kind, skinned: string): Promise<Creature> {
     const get = async (file: string) => {
@@ -285,8 +310,11 @@ export function createFlyers(folder: string, again: () => void) {
         const pit = open.find((c) => PITS.includes(c.name) && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h)?.open ?? 0;
         const free = clear(p, is.far), there = shown * is.there * Math.max(free, pit);
         if (there < 0.01) continue;
+        // (nothing hides it once what stands there is open)
+        const behind = p.veil && south < p.veil.at ? 1 - (open.find((c) => c.name === p.veil!.name)?.open ?? 0) : 0;
+        if (behind > 0 && !veil(p.veil!.name)) continue;
         const one = creature(p.kind, p.coat);
-        if (one) seen.push({ p, one, far: is.far, own: p.id + is.nth * 7.3, x: (x - x0) * k, y: (y - y0) * k, high: Math.max(0, up - ground), there });
+        if (one) seen.push({ p, one, far: is.far, own: p.id + is.nth * 7.3, x: (x - x0) * k, y: (y - y0) * k, high: Math.max(0, up - ground), there, behind });
       }
       if (seen.length === 0) return false;
       const g = gl!;
@@ -300,11 +328,11 @@ export function createFlyers(folder: string, again: () => void) {
       g.enable(g.BLEND);
       g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
       g.uniform2f(u("page"), w, h);
-      ["places", "faces", "coat"].forEach((name, i) => g.uniform1i(u(name), i));
+      ["places", "faces", "coat", "veil"].forEach((name, i) => g.uniform1i(u(name), i));
       const cast = [-SUN[0]! / SUN[2]!, -SUN[1]! / SUN[2]!] as const, yard = k / YARD;           // (pixels a yard on the map)
       seen.sort((a, b) => a.y - b.y);
       const paces = seen.map(({ p, one: { shape } }) => (shape.stride ? stepping(p, time, (shape.stride * widthAt(per, shape.wide, 0, p.walks) * p.large * per * YARD) / shape.wide) : 0));
-      for (const shadow of [true, false]) seen.forEach(({ p, one, far, own, x, y, high, there }, i) => {
+      for (const shadow of [true, false]) seen.forEach(({ p, one, far, own, x, y, high, there, behind }, i) => {
         const { shape } = one, is = poise(p, far), wide = widthAt(per, shape.wide, trueness(p, far), p.walks) * p.large * dpr, beat = time + own * 0.37;
         // It beats its wings to climb, and by turns on the level; going down it glides.
         const calm = Math.sin(time * 0.45 + own * 1.7) * 0.5 + 0.5, glides = p.walks ? 0 : smooth(0.35, 0.65, calm * 0.75 - is.climb * 2.2) * (p.round ? 1 : Math.min(1, far / 120));
@@ -315,6 +343,13 @@ export function createFlyers(folder: string, again: () => void) {
         g.uniform1f(u("size"), shape.size);
         g.uniform1f(u("scale"), wide / shape.wide);
         g.uniform1f(u("there"), there);
+        g.uniform1f(u("veils"), behind);
+        if (behind > 0) {
+          const [left, top, across, down] = p.veil!.box;
+          g.uniform4f(u("before"), (left - x0) * k, (top - y0) * k, across * k, down * k);
+          g.activeTexture(g.TEXTURE3);
+          g.bindTexture(g.TEXTURE_2D, veil(p.veil!.name));
+        }
         g.uniform1f(u("depth"), shadow ? 0.9 : 0.5 - i * 0.002);
         // (its shadow lies where it falls on the map, however large it is drawn; the higher, the fainter)
         if (shadow) {
