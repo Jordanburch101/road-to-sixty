@@ -97,6 +97,8 @@ CITIES = {
     "Undercity": (0, r"undercity\20736", -50, 35),
     "Orgrimmar": (1, r"orgrimmar\21142", 25, 60),
     "Stormwind": (0, r"stormwindcity\21138", 95, 40),
+    "Dalaran": (0, r"dalaran\18950", 97, 30),           # (its streets are 50 yards over the hill it stands on)
+    "Booty Bay": (0, r"unknown\21064", 24, 26),
 }
 MAPS = {0: 0, 1: 0, 2991: 250}      # map ID -> its sea's height in yards (Zephras Isle hangs in the air; islesea.py)
 
