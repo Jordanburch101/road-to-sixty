@@ -65,7 +65,8 @@ local SECTIONS = {
         title = "Journey map",
         {
             label = "Show terrain",
-            tip = "Draw the land under your path. Off shows the plain parchment map. With Smooth Map Assets installed, a change shows after /reload.",
+            tip = "Draw the land under your path. Off shows the plain parchment map."
+                .. (ns.ReliefMap.SHIPS and " With Smooth Map Assets installed, a change shows after /reload." or ""),
             get = function() return ns.db.terrain end,
             set = function(on) ns.db.terrain = on end,
         },

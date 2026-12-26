@@ -15,7 +15,13 @@ local _, ns = ...
 -- on is true once the map stands on the relief: chosen as the map is first
 -- set up, and the same until the interface is loaded again.
 
-local ReliefMap = { on = false }
+-- SHIPS says whether players get it: not before 2.0, so a release build
+-- strips the lines that set it. For 2.0, set it true and drop them.
+
+local ReliefMap = { on = false, SHIPS = false }
+--@debug@
+ReliefMap.SHIPS = true
+--@end-debug@
 ns.ReliefMap = ReliefMap
 
 local ASSETS = "SmoothMapAssets"
@@ -212,7 +218,7 @@ end
 -- Puts the map on the relief if there is one and terrain is on. A fault in
 -- it is reported, and leaves the map as it always was.
 function ReliefMap:Begin(state, layer)
-    if not (ns.db.terrain and self:Load()) then return false end
+    if not (self.SHIPS and ns.db.terrain and self:Load()) then return false end
     ns.SafeShow(self.Setup, self, state, layer)     -- (turns it on once all of it is there)
     if not self.on then
         wipe(state.toContent)
