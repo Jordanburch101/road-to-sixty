@@ -50,6 +50,24 @@ return function(Drive, World)
     end
     for _, p in ipairs(fleet.places) do Testbed.Say("note", Says(p.button)) end
     assert(Says(Stop("Menethil Harbor").button):find("Boat to Southshore, then Auberdine", 1, true), "Menethil Harbor's tooltip")
+    -- Only one's own side's and everyone's have an icon.
+    local real, map = UnitFactionGroup, SmoothMapCanvas.map
+    local was = { map:Look() }
+    for _, side in ipairs({ "Horde", "Alliance" }) do
+        UnitFactionGroup = function() return side, side end
+        map:Look(23000, 12000, 0.01)
+        Drive.Wait(0.3)
+        local sides = { Alliance = 0, Horde = 0, Neutral = 0 }
+        for _, p in ipairs(fleet.places) do
+            if p.button:IsShown() then sides[p.side] = sides[p.side] + 1 end
+        end
+        local other = side == "Horde" and "Alliance" or "Horde"
+        assert(sides[side] > 3 and sides.Neutral == 4 and sides[other] == 0,
+            ("%s sees %d of the Alliance's, %d of the Horde's, %d of both"):format(side, sides.Alliance, sides.Horde, sides.Neutral))
+    end
+    UnitFactionGroup = real
+    map:Look(was[1], was[2], was[3])
+    Drive.Wait(0.3)
     local booty = Stop("Booty Bay")
     assert(booty.button:IsVisible(), "no icon at Booty Bay")
     Drive.Click(booty.button)

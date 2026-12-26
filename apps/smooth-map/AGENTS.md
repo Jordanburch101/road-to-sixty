@@ -20,7 +20,7 @@ Forever only, not released yet. Its pictures are Smooth Map Assets'
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
 | Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
-| Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop, their tooltips; a click leads to the other end |
+| Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop (not the other side's), their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Un'Goro's devilsaws: the website's, at the same places |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
