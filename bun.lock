@@ -49,6 +49,9 @@
         "drizzle-kit": "0.31.11",
       },
     },
+    "apps/smooth-map": {
+      "name": "@road-to-sixty/smooth-map",
+    },
     "apps/testbed": {
       "name": "@road-to-sixty/testbed",
     },
@@ -347,6 +350,8 @@
     "@road-to-sixty/map": ["@road-to-sixty/map@workspace:packages/map"],
 
     "@road-to-sixty/server": ["@road-to-sixty/server@workspace:apps/server"],
+
+    "@road-to-sixty/smooth-map": ["@road-to-sixty/smooth-map@workspace:apps/smooth-map"],
 
     "@road-to-sixty/testbed": ["@road-to-sixty/testbed@workspace:apps/testbed"],
 

@@ -1,0 +1,171 @@
+# Smooth Map (apps/smooth-map)
+
+A map addon of its own: the painted relief map in place of the art of the
+game's world map (M), with moving water, mist, the Maelstrom, and day and
+night by the server's clock. The window, the quest log and all pins stay the
+game's and other addons' own; `/sm off` shows the flat map again.
+Forever only, not released yet. Its pictures are Smooth Map Assets'
+(`apps/smooth-map-assets`), loaded when the map is first opened.
+
+## Layout (SmoothMap/, in toc order)
+
+| File | Role |
+|---|---|
+| Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
+| Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
+| Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
+| Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
+| Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens |
+| Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
+| Flames.lua | close by: flickering flames, chimney smoke |
+| Wisps.lua | the mist the skyships float on |
+| Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
+| Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each place they stop (not the other side's), their tooltips; a click leads to the other end |
+| Flyers.lua | what flies the flight paths, Onyxia, Un'Goro's devilsaws: the website's, at the same places |
+| Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
+| Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
+| Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
+| Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
+| Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
+| Settings.lua | the settings panel |
+| Bench.lua | developers only, left out of releases: `/sm bench` measures frame times in the game |
+
+## Rules that bite
+
+- The game's map window is never called to change it, nor written to: that
+  taints it, and it then fails in combat. The map is changed with
+  `C_Map.OpenWorldMap` (refused in combat), placing is watched with
+  `hooksecurefunc`. Handing on a click with a key held is the one exception.
+- Our picture lies on the flat map's canvas, as the pins do. As a sibling of
+  that canvas it covered them; so did it Questie's icons until their layer
+  was raised over it.
+- Only the zone (or continent) the game's map shows has pins, so that
+  follows the view once it rests. Outside the picture (dungeons,
+  battlegrounds) the flat map shows and every marker gets its old point back.
+- A flat map's position doesn't fit the picture by stretching: always go
+  through the world position and the ground's height (`Markers:Spot`).
+- Known not to work: Questie's "Cursor" coordinates in the title are the flat
+  map's (ours are at the bottom), and its routes don't light up when hovered.
+- The game doesn't say how high the character is, only whether they are
+  indoors (`IsIndoors`). So one is in a cave when a floor of it lies under
+  the land there and the game says indoors; `air` in the table marks those it
+  takes for outdoors all through (from the models' own flags and
+  `WMOAreaTable`). A cave's mouth counts as outdoors, so it
+  shuts there, after a moment (`HOLDS`), for corners that count so too.
+  Cities go by the game's own map. `/sm where` (developers) says all of it.
+- In a cave the character stands on its floor, not on the land over it: always
+  take their place from `Character()` in Map.lua. While they are in it, the
+  group and what is marked over its floors go down there too (`Places:Floor`).
+- What an opening place shows is baked in steps on one sheet, laid as a mask
+  so that one step covers its box. Two steps show at once, the next fading in
+  over the last whole one; what is added (its lamps, the warm glow) is shared
+  between the two instead, or it would be twice as bright.
+- The game goes on placing and sizing its window; ours is put back after it by
+  hooks (`Window.lua`). Two addons doing that would fight, so with one in
+  `OTHERS` loaded nothing there touches the window.
+- Our picture hangs on the flat map's scroll child: in a window of another
+  shape than the flat map the game scrolls that, which is taken back each
+  frame while ours shows (`Unscroll`).
+- An addon has no shaders. What moves is a baked picture slid, turned or
+  swapped under a mask (`living.py` in the assets makes them). Not possible:
+  waves that bend what is under them.
+- Light, mist and clouds are the website's too (`packages/map`'s `night.ts`
+  and `mists.ts`): the same table of hours, the same formulas, full strength
+  on a slider being its look. A low light brightens slopes by adding the land
+  to itself under a mask of where it faces, and darkens them with black under
+  another.
+- Set nothing every frame that hasn't changed, and work nothing out more
+  often than it shows (`Ground.Same`, the caches in Living.lua, `sleeps` in
+  Fleet.lua). Whatever is kept back must be let go when the view changes,
+  whoever changed it: put that in `Apply`, not in `Step`.
+- What goes by the view (mist, waves, lava) is drawn after the view is laid
+  out (`Living:Draw` after `Apply`), or it lags a frame and shakes with every
+  pan, as Jordan saw in game. `run pan` looks for it in every frame.
+- A pan goes by whole pixels of the screen (`offX`), as names and icons do.
+- Every picture and every mask gets `ns.Soft` (or the two calls in it), or
+  the game snaps it to the screen's pixels and it shows as squares close by:
+  the mist's and the slopes' masks did. The simulator doesn't show this;
+  `tests/bench.lua` fails on one left out.
+- A masked picture costs the graphics card its whole square, even where the
+  mask lets nothing through. So water, lava and mist are drawn only where
+  they lie (the assets' `cells` and `air` tables), and at rest the coarse
+  land and the sea under loaded sharp land are hidden (`Ground:Rest`, undone
+  by `Uncover` as soon as the view moves).
+- Everything lies on one frame in picture units; a pan or zoom moves and
+  scales only that.
+- The water is the website's (`apps/web/scripts/relief/seaflow.js`), worked
+  out beforehand by the assets' `sea.py`: change the look there and compare
+  both at the same place and zoom, by the numbers too. What it can't do as
+  the site does: waves run one way everywhere, not along each river and
+  coast.
+- A moving picture passes into its next by fading (even ones on one texture,
+  odd on another, each changed while it is unseen), so few are enough and
+  one still loading never shows. Opaque ones lie whole with the next fading
+  in over them, or what is under them would show through halfway.
+- Patterns keep their size on the screen (`Sky.Octaves`), or they shimmer
+  from far off and show as squares close by.
+- Boats and zeppelins keep to the game's own courses and speed, but to a
+  timetable of ours: the client doesn't tell where they are, and the tooltip
+  says so. Titanview, which gave the idea, allows no copying: its code, art
+  and data stay out of here.
+- A picture drawn much smaller or larger than it is looks poor, as textures
+  have no mipmaps: the ships come in four sizes (`CELLS`). The simulator
+  holds only four textures over 512 px and shrinks the rest, so judge no
+  sharpness by those there: a cave's sheets are 2048 px.
+- Ships have 32 headings' pictures and turn through all ways between: the
+  picture is turned as the leaning ground is (`Turn`), and the next loads
+  unseen, then fades in (`Show`). `fleet.ts` does the same: change both.
+- A boat's waves are pictures of what the website's shader makes of one, for
+  each heading. Unlike there they don't bend after a turn, don't end at a
+  shore, and there are none round a boat at its pier.
+- On a flight one rides what the flight master one left keeps, all the way.
+  The assets' paths tell which, so no list of flight masters is needed; the
+  place left from is noted when the flight is taken (`TakeTaxiNode`), as the
+  map may be opened only in the air. Where it isn't known, the path underneath
+  that goes the same way tells. The game gives a place ten times a second (a
+  companion's far more seldom), so between two a rider goes on as it went.
+- Icons of ours shrink from far off (`Doors.Size`), as Jordan asked: at one
+  size they covered the land. A dungeon's lies on the floor inside its cave,
+  also while that is shut, or it would move as the pointer opens the hill.
+  With Leatrix Maps' own dungeon icons on, ours stay away.
+- New land and the rest of the view's work don't go into one frame
+  (`Apply`'s `late`), nor are the twelve courses made in one: either was a
+  hitch the test bed's `smooth` and `fleet` caught.
+- Jordan's taste (from the website's map): mist pale and thin, clouds very
+  light, no rain or snow, changes of light always gradual.
+
+## Trying it
+
+```
+luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run riders`, `run doors`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+```
+
+`luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that
+counts: our code's time a frame, calls to the game, those that set what was
+set already, and how many times over the window is painted (the stand-in for
+the graphics card's work). With a scene's name it lists where they come
+from. Run it before and after any change to what is drawn. Neither it nor
+the simulator says what a frame costs in the game: `/sm bench` does (77
+seconds, best with the frame limit and vertical sync off), and keeps its
+result in `SmoothMapDB.bench`.
+
+`run addons` and `run routes` (with the game's own HandyNotes, QuestieDB and
+Questie as further `--addon`s) and `run guide` (RXPGuides) measure each
+marker against its true place on the land.
+
+The simulator before Jordan's own build blended see-through layers in linear
+light in its pictures, which made faint ones far too bright: judge mist and
+water only with `TESTBED_SIM` set to that build.
+
+Seen only in the test bed so far. To check in game: `/sm where` in a cave, at
+its mouth, on the hill over it, in Ironforge and in the Undercity; whether
+three masks on one texture work, and mask textures moved each step; repeating textures under
+a mask (DXT5), a picture faded into its next without a flicker (the sea,
+the Maelstrom's 2048 px ones above all), speed with Questie's icons over a continent, opening the map and
+clicking pins in combat, whether anything is reported blocked, quest areas'
+place (`QuestBlobPinTemplate`), the group's dots, and what the
+speed work could break: a flash of sea or coarse land as a drag begins
+(`Ground:Rest`), the street lamps by night (frames and a mask of their own),
+straight edges where water, lava or mist stops, and ships far off moving in
+small steps.

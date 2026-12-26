@@ -1,7 +1,14 @@
-# Made by scripts/build-relief.py from the relief renders and the game's terrain. The pictures are made
+# Made by scripts/build.py and living.py from the relief renders and the game's terrain. The pictures are made
 # from the game's art, so they never go into this repo; a release would fetch them from storage.
 SmoothMapAssets/Tiles/
 SmoothMapAssets/Tga/
 SmoothMapAssets/Test/
 SmoothMapAssets/Data.lua
 build/
+SmoothMapAssets/Living/
+SmoothMapAssets/Living.lua
+SmoothMapAssets/Places/
+SmoothMapAssets/Places.lua
+SmoothMapAssets/Flyers.lua
+SmoothMapAssets/Doors.lua
+dist/

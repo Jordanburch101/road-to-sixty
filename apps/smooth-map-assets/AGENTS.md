@@ -7,7 +7,7 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua` (the table), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua` and `Doors.lua` (the tables), `Tiles/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes
@@ -15,6 +15,34 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 - `scripts/build.py` builds those from the renderer's tile pyramid and the
   game's terrain files (usage in its header); `scripts/blp.py` is the BLP
   writer.
+- `scripts/living.py` makes what moves on Smooth Map (`Living/` and
+  `Living.lua`): waves, where water, lava and mist lie, the Maelstrom, and
+  the land as its lamps light it by night, from the website's own data.
+  Run `night` again after any run of `build.py` that changed pictures. Its
+  `cells` step (5 seconds) lists which parts of each square hold any water,
+  lava or mist, so that Smooth Map draws those only: run it again after a
+  change of the water, lava or mist.
+- `scripts/places.py` makes the places that open (`Places/`, `Places.lua`):
+  the caves from the website's renders (`cavelay.py`'s folder), packed on
+  sheets, the steps of the light that runs through each place, and where
+  their floors lie. Run it after any cave is rendered anew, and after
+  `build.py open` for the cities.
+- `scripts/flyers.py` draws what flies (`Living/flyers/`, `Flyers.lua`) from
+  the website's own creatures and paths. Run it when those change.
+  The four that are ridden are drawn a second time, sharper, for the
+  character and their group (`near` makes those only).
+- `scripts/doors.py` lists the dungeons' and raids' entrances (`Doors.lua`)
+  from three of the client's tables. Forever's new dungeons aren't placed in
+  those: their entrances are in the script, noted by going in. Add new ones
+  there.
+- The boats and zeppelins (`living.py`'s `fleet` step) are made in four
+  steps before it, each with its usage in its header: `fleet_models.py` (the
+  game's models, Zephras Isle's skyships too), `fleet_render.py` (Blender, 32 headings of each,
+  and again with `night` for their lamps and windows),
+  `fleet_icons.py` (turned to our headings, and a plain wake for the website) and
+  `fleet.py` (the courses: the game's `TaxiPathNode` near land, and a way
+  found over open sea between the continents). `fleet_wake.mjs` draws the
+  waves they make with the website's own sea shader: again when that changes.
 - To see it without the game, run the test bed's `relief` scenario with both
   addons (`apps/testbed`).
 
@@ -24,14 +52,33 @@ released yet. Forever loads its BLP textures (seen in game 2026-12-23).
 python scripts/build.py <sharp folder> <relief scripts> <download cache>     # after any render: only what changed
 python scripts/build.py <the same three> heights tests                       # once, in a new copy
 python scripts/build.py <the same three> open                                # the cities' open views; also floors and flights, see its header
+python scripts/living.py <the website's relief-live folder>                 # after build.py and its open step
+python scripts/places.py <sharp folder> <relief-live folder> <pits> <wow.export folder> <WMOAreaTable.csv>
+python scripts/flyers.py <the website's relief-live folder>
+python scripts/doors.py <folder with Map.csv, LFGDungeons.csv, ContentTuning.csv>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
 
+## Release
+
+`python scripts/package.py <version>` makes `dist/SmoothMapAssets-<version>.zip`
+(740 MB, a minute) to upload to CurseForge by hand: the pictures are only on
+the PC that built them, so no workflow can. Its page's text is
+`branding/curseforge-smooth-map-assets.md`. Make the zip anew after any of the
+scripts above has run.
+
 ## Sizes (DXT1 without mipmaps)
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
-whole world and is by far the largest: about 560 MB of about 770.
+whole world and is by far the largest: 540 MB. The open cities take 41 MB,
+`Places/` 170 (the caves 115), and `Living/` about 715: the Maelstrom 170,
+the night's lights 160, the ships 133, the sea 67, the flyers 113 and the
+surf 36.
+
+The Maelstrom is filmed from the website's own first (`scripts/film.mjs`, a
+quarter of an hour), and only again when that changes; the sea is worked out
+by `scripts/sea.py`, after the website's `seaflow.js`.
 
 ## Rules that bite
 

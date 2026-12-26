@@ -1,0 +1,85 @@
+local _, ns = ...
+
+-- Smooth Map: the painted relief map of Azeroth in place of the world map's
+-- own, with its water moving, mist over the low lands, and day and night by
+-- the server's clock. The pictures are the addon Smooth Map Assets'.
+--
+-- SmoothMapDB (account):
+--   on         the painted map shows; off is the game's own (/sm off)
+--   time       "server", or "hour": the hour below, all the time, or
+--              "cycle": a whole day every CYCLE seconds (Living.lua)
+--   hour       0 to 24
+--   water, mist, clouds, lights, whirl (the Maelstrom)    how strong each
+--              is, 0 (off) to 1
+--   slopes     how much the low sun and the moon light the slopes that face
+--              them, 0 to 1
+--   night      how dark the night is, 0 to 1
+--   names      zones' names shown
+--   fleet      the boats and zeppelins shown, and where they stop
+--   doors      the entrances of dungeons and raids
+--   flyers     what flies the flight paths, Onyxia, and the devilsaws
+--   inside     opened under the ground, the map shows the cave the
+--              character is in from close by
+--   window     the window can be moved and resized, with no black round it
+--   rects      where it was put, and how large (Window.lua)
+--   taxi       where a flight was last taken (Riders.lua)
+--   bench      developer only: what /sm bench last measured, as text
+--   look       LOOK: which looks those strengths were chosen for
+
+local LOOK = 2
+local DEFAULTS = {
+    on = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, fleet = true, doors = true, flyers = true, inside = true, window = true,
+}
+
+ns.defaults, ns.db = DEFAULTS, {}
+
+function ns.Print(text)
+    print("|cffe8b866Smooth Map|r: " .. text)
+end
+
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:SetScript("OnEvent", function(self, _, name)
+    if name ~= "SmoothMap" then return end
+    self:UnregisterAllEvents()
+    SmoothMapDB = type(SmoothMapDB) == "table" and SmoothMapDB or {}
+    ns.db = SmoothMapDB
+    -- (before LOOK 2 full strength wasn't the website's look, so what was chosen then means something else)
+    if ns.db.look ~= LOOK then
+        for _, key in ipairs({ "water", "mist", "clouds", "lights", "night", "whirl" }) do ns.db[key] = nil end
+        ns.db.look = LOOK
+    end
+    for key, value in pairs(DEFAULTS) do
+        if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
+    end
+    if type(ns.db.rects) ~= "table" then ns.db.rects = {} end
+    ns.Map:Start()
+end)
+
+SLASH_SMOOTHMAP1, SLASH_SMOOTHMAP2 = "/sm", "/smoothmap"
+SlashCmdList.SMOOTHMAP = function(text)
+    local command, rest = text:lower():match("^(%S*)%s*(.*)$")
+    local hour = tonumber(rest)
+    if command == "" then
+        ns.Map:Toggle()
+    elseif command == "on" or command == "off" then
+        ns.db.on = command == "on"
+        ns.Map:Switch()
+        ns.Window:Refresh()
+    elseif command == "time" and (rest == "server" or rest == "cycle") then
+        ns.db.time = rest
+        ns.Settings:Refresh()
+    elseif command == "time" and hour and hour >= 0 and hour <= 24 then
+        ns.db.time, ns.db.hour = "hour", hour
+        ns.Settings:Refresh()
+    --@debug@
+    elseif command == "where" then
+        ns.Map:Where()
+    elseif command == "bench" then
+        ns.Bench:Start()
+    --@end-debug@
+    else
+        ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5")
+    end
+end

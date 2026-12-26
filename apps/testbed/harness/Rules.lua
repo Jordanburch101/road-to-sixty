@@ -105,3 +105,17 @@ do
     end
     texture:Hide()
 end
+
+-- The client gives each addon 800 ms a second. The simulator takes all of them for one, the test's own frames too, and in a
+-- slower Lua, so that Questie's start alone was over.
+SetCVar("luaScriptBucketThrottleEnabled", "0")
+
+-- The client's interface is 768 high at a scale of 1 whatever the screen; the simulator's is as many as the screen has
+-- pixels. What works out a pixel's size from the two (as Blizzard's PixelUtil does) is told the same height as that.
+do
+    local Size = GetPhysicalScreenSize
+    function GetPhysicalScreenSize()
+        local w, h = Size()
+        return w * 768 / h, 768
+    end
+end

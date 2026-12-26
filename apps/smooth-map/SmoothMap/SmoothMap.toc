@@ -1,0 +1,29 @@
+## Interface: 16001
+## Title: Smooth Map
+## Notes: The painted map of Azeroth, with moving water, mist, and the server's day and night
+## Author: Jordan
+## IconTexture: 236759
+## Version: @project-version@
+## SavedVariables: SmoothMapDB
+## OptionalDeps: SmoothMapAssets, Leatrix_Maps
+
+Core.lua
+Relief.lua
+Sky.lua
+Ground.lua
+Places.lua
+Whirl.lua
+Flames.lua
+Living.lua
+Wisps.lua
+Doors.lua
+Fleet.lua
+Flyers.lua
+Riders.lua
+Markers.lua
+Window.lua
+Map.lua
+Settings.lua
+#@debug@
+Bench.lua
+#@end-debug@

@@ -1,0 +1,8 @@
+{
+  "name": "@road-to-sixty/smooth-map",
+  "private": true,
+  "scripts": {
+    "test": "luajit tests/sky_test.lua && luajit tests/places_test.lua",
+    "bench": "luajit -joff tests/bench.lua"
+  }
+}

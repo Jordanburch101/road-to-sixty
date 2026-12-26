@@ -14,7 +14,8 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
   it sets right is right for them. `Rules.lua` has what the real client
   does and the simulator doesn't; `World.lua` the client's true maps and
   where the character stands (the simulator's world yards are made up);
-  `Drive.lua` the cursor, clicks, drags, wheel and slash commands. `Maps.lua`
+  `Drive.lua` the cursor, clicks, drags, wheel and slash commands;
+  `Land.lua` where a place truly is on Smooth Map's picture. `Maps.lua`
   is generated (`scripts/maps.py`).
 - **`RoadToSixty_Checks/`** asks a client what it does. The same file runs in
   the game and here. `client.json` has what the game was seen to answer.
@@ -36,6 +37,9 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - In its window (`open`) 0.1.42 also draws all artwork too dark, though not
   lines or text: its shader (`modulate_texture` in `quad.wgsl`) leaves the
   art in linear light when the window doesn't encode it. Its pictures are right.
+- 0.1.42 also draws a texture turned by eight `SetTexCoord` corners wrongly
+  where a mask or a clipping frame cuts it: it seems to grow as it turns
+  (Smooth Map's Maelstrom).
 - It is made for one build of the game. The installed game's own enums are
   added to it at each run (`Enums.lua`, never committed).
 - After a game patch: `setup`, then `checks`, then `/rtschecks` in game and
@@ -43,6 +47,18 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - The simulator stops a frame's handler after 200 ms, by its own guess at
   the client's limit and in a slower Lua. What `Drive` calls isn't stopped,
   but is said when it is slow.
+- Its pictures (0.1.42) blend in linear light, where the client and its own
+  window blend the plain values: see-through white over dark comes out far too
+  bright. (A picture's format in `headless.rs`; right in our own build.)
+- `--lane <name>` gives a run a folder of its own, so two or three can go at
+  once. (`last.log` is then in `lanes/<name>`.)
+- With Questie loaded there is always one error of the simulator's own,
+  "string at argument 2 is not valid UTF-8", with or without our addons, so
+  such a run ends in FAILED: read what it said.
+- It goes by the first mask of a texture only, where the game multiplies them
+  all: put the one that matters at rest first.
+- `IsMouseOver` goes by the simulator's own mouse, not by `Drive`'s: a
+  scenario that points at something answers it itself (`caves`).
 - `open` is for using the addon by hand: the scenario plays, then the mouse
   is yours. There (`Testbed.byHand`) the addon's own heavy handlers go
   through a timer, a frame late, so that 200 ms limit doesn't cut them;
@@ -54,6 +70,7 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 ## What it can't tell
 
 How fast anything is in the game (another Lua, other drawing), hitches as
-large textures load, memory on the card, how other addons get along with
-ours, what the server does. Zones are rectangles here, so a place by a
+large textures load, memory on the card, what taint and combat do, what the
+server does. (Other addons can be loaded beside ours and their frames
+measured, scenarios `addons`, `routes` and `guide`.) Zones are rectangles here, so a place by a
 border may be named as its neighbour. Those still need the game.

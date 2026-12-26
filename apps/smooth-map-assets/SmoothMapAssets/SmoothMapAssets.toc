@@ -7,3 +7,7 @@
 ## LoadOnDemand: 1
 
 Data.lua
+Living.lua
+Places.lua
+Flyers.lua
+Doors.lua
