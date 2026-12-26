@@ -16,7 +16,7 @@ local _, ns = ...
 --   night      how dark the night is, 0 to 1
 --   names      the names of lands, seas and zones shown; towns: those of towns
 --              and small places
---   fleet      the boats and zeppelins shown, and where they stop
+--   fleet      the boats and zeppelins shown, where they stop, and the lifts
 --   doors      the entrances of dungeons and raids
 --   flights    the flight masters, and learned: which of them each character
 --              has (Flights.lua)

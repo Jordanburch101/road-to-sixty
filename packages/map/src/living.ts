@@ -8,6 +8,7 @@ import type { World } from "./journey";
 import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky } from "./night";
 import { easing } from "./easing";
 import { createFleet, type Stirs } from "./fleet";
+import { createLifts } from "./lifts";
 import { createFlyers } from "./flyers";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
@@ -44,7 +45,7 @@ export type LightSwitches = {
   waves: boolean;
   lands: boolean;               // the names (names.ts)
   towns: boolean;
-  fleet: boolean;               // boats and zeppelins (fleet.ts), and what flies the flight paths (flyers.ts)
+  fleet: boolean;               // boats and zeppelins (fleet.ts), lifts (lifts.ts), and what flies the flight paths (flyers.ts)
 };
 export type View = { x: number; y: number; scale: number; width: number; height: number; dpr: number };
 
@@ -78,6 +79,9 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const flyers = createFlyers(folder, () => paint(true));
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
+  const lifts = createLifts(folder, () => paint(true));
+  lifts.canvas.style.cssText = `${whole};display:none`;
+  boats.after(lifts.canvas);
   const pace = createPace(), reveal = createReveal();
   let lets: Record<string, { in: [number, number][]; way?: string }> = {};       // the ways into each, and for a city the file of its rooms (relief/ways.py)
   let opening = false, openedAt = 0;        // whether one is on its way, and when they were last drawn
@@ -226,13 +230,16 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
   }
 
-  // The creatures on the flight paths, for the view the rest was last drawn for.
+  // The creatures on the flight paths and the lifts, for the view the rest was last drawn for.
   let flew = false;
   function fly() {
     if (!drawn) return;
     const { x, y, dpr } = drawn, w = Math.round((drawn.width + MARGIN * 2) * dpr), h = Math.round((drawn.height + MARGIN * 2) * dpr), scale = (drawn.scale * dpr) / UNIT;
     flew = switches.fleet && flyers.draw(w, h, x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, dpr, cities.filter((c) => c.open > 0));
     flyers.canvas.style.display = flew ? "block" : "none";
+    const lifted = switches.fleet && lifts.draw(w, h, x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, dpr);
+    lifts.canvas.style.display = lifted ? "block" : "none";
+    flew ||= lifted;
   }
 
   // The Maelstrom opens the first time it can be seen: not behind the loading screen, nor off the page's edge. A frame

@@ -22,7 +22,9 @@ if night:
 folder, model, out = sys.argv[sys.argv.index("--") + 1:][:3]
 first, step, pixels, samples = (int(v) for v in (sys.argv[sys.argv.index("--") + 4:] + [0, 1, 256, 48][len(sys.argv) - sys.argv.index("--") - 4:]))
 TURNS, LEAN = 32, math.radians(35)
-FLIES = ("116342", "7893611", "7893610")      # the zeppelin and the skyships
+FLIES = ("116342", "7893611", "7893610", "202316")      # the zeppelin and the skyships, and a car of the lifts
+WARM_SUN = {"202316": (0.66, (1, 0.86, 0.64), (1, 0.9, 0.76), 0.55)}       # how much of the sun one gets, its colour, and the sky's and its strength: the
+# lifts' tents are white, and stood out from the land's warm light
 HIGH = 58                       # degrees the sun stands: higher than on the land, so that shadows stay by their boat
 folder = Path(folder)
 # By night: the panes in the textures (where on each, and what colour the light in them is), and the lamps, with what they
@@ -150,16 +152,19 @@ if night:
         lamp.parent = ball.parent = root
 
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-sun.data.energy, sun.data.angle = 0 if night else 4.2, math.radians(3)
+sun.data.energy, sun.data.angle = 0 if night else 4.2 * WARM_SUN.get(model, (1,))[0], math.radians(3)
 sun.rotation_euler = Vector((math.sin(math.radians(-45)) * math.cos(math.radians(HIGH)), math.cos(math.radians(-45)) * math.cos(math.radians(HIGH)), math.sin(math.radians(HIGH)))).to_track_quat("Z", "Y").to_euler()
 scene.collection.objects.link(sun)
 scene.world = bpy.data.worlds.new("sky")
 scene.world.use_nodes = True
 scene.world.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.85, 1, 1)
 scene.world.node_tree.nodes["Background"].inputs[1].default_value = 0 if night else 0.75
+if model in WARM_SUN:
+    _, sun.data.color, sky, strength = WARM_SUN[model]
+    scene.world.node_tree.nodes["Background"].inputs[0].default_value, scene.world.node_tree.nodes["Background"].inputs[1].default_value = (*sky, 1), strength
 camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
 camera.data.type = "ORTHO"
-wide = float(np.hypot(high[0] - low[0], high[1] - low[1])) * (1.04 if model in FLIES else 1.3)     # (a boat with room for its shadow)
+wide = float(np.hypot(high[0] - low[0], high[1] - low[1])) * (1.2 if model in WARM_SUN else 1.04 if model in FLIES else 1.3)     # (a boat with room for its shadow)
 camera.data.ortho_scale = wide
 camera.location = Vector((0, -math.sin(LEAN), math.cos(LEAN))) * 600
 camera.rotation_euler = (LEAN, 0, 0)

@@ -12,4 +12,5 @@ SmoothMapAssets/Places.lua
 SmoothMapAssets/Flyers.lua
 SmoothMapAssets/Doors.lua
 SmoothMapAssets/Names.lua
+SmoothMapAssets/Lifts.lua
 dist/

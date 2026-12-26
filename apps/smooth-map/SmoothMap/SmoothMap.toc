@@ -21,6 +21,7 @@ Doors.lua
 FlightPoints.lua
 Flights.lua
 Fleet.lua
+Lifts.lua
 Flyers.lua
 Riders.lua
 Names.lua

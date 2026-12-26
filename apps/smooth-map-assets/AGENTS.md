@@ -7,7 +7,7 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua` and `Names.lua` (the tables), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua` and `Lifts.lua` (the tables), `Tiles/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes
@@ -35,6 +35,9 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
   from three of the client's tables. Forever's new dungeons aren't placed in
   those: their entrances are in the script, noted by going in. Add new ones
   there.
+- `scripts/lifts.py` makes the lifts' cars, their masks and how they move,
+  for the website too (its `relief-live/lifts/`). Run it again with `masks`
+  if the land or the models by a tower are ever drawn otherwise.
 - `scripts/names.py` letters every name on the map as the website's
   `names.ts` does (`Living/names.blp`, the same at half the size, and
   `Names.lua`), from the website's `relief.json` and the game's font, which
@@ -60,6 +63,7 @@ python scripts/build.py <the same three> open                                # t
 python scripts/living.py <the website's relief-live folder>                 # after build.py and its open step
 python scripts/places.py <sharp folder> <relief-live folder> <pits> <wow.export folder> <WMOAreaTable.csv>
 python scripts/flyers.py <the website's relief-live folder>
+RELIEF_CACHE=<download cache> python scripts/lifts.py <relief-live folder> <wow.export folder> <TransportAnimation.csv> <Blender>
 python scripts/names.py <relief.json> <frizqt.ttf> <AreaTable.csv>
 python scripts/doors.py <folder with Map.csv, LFGDungeons.csv, ContentTuning.csv>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
