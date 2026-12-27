@@ -134,6 +134,9 @@ WALKS = [((-581.5, -219), (-581.5, -269), 28.5), ((-581.5, -287), (-581.5, -319)
 WALK_FROM, WALK_LONG, WALK_WIDE = "harbordistrict", (-45.0, 45.0), .8            # the straight part of it, and how much narrower
 THROUGH = [(-170, -141, 316, 336, 20.8, 4.5)]          # a wall that ran on through a house and out of its roof (Jordan's note): the house, how low the wall ends in it, and how far in
 CUT_STONE = "dungeons/textures/walls/mm_strmwnd_wall_05.png"          # what the cuts are filled with
+# The fort over the Stockade, whose middle neither game closed, and its twin with the clock, which Mists finished: the twin's middle stands on both.
+# (the twin's middle, how far from it the Stockade's is, how far out it reaches, along and across together, and from how high)
+TWIN = ((-261.53, 123.42), (-42.06, -258.95), 24.8, 19.7)
 BARREL, BOARDS = r"mat_mm_cask_side_01_storm", "mat_mm_strmwnd_int_floor_01"
 GAPS = [(-318, 340, -289, 376), (-238, 376, -221, 396), (-238, 336, -221, 362)]          # between the keep's front halls
 CORNER = ((-438, -280, 4, 4), 10, 33.5)        # the dark corner between the two rings' roofs, in their tiles
@@ -316,6 +319,26 @@ def cleared(me, floors):
     bmesh.ops.delete(bm, geom=off, context="FACES"); bm.to_mesh(me); bm.free(); return len(off)
 
 
+def atop(points, twin=False, more=0):
+    """Whether all of a face is in the middle of the Stockade's fort (or of its twin's), over the walk round it."""
+    (x, y), (dx, dy), far, high = TWIN; x, y = (x, y) if twin else (x + dx, y + dy)
+    return max(p[2] for p in points) > high + .3 and all(abs(p[0] - x) + abs(p[1] - y) < far + more for p in points)
+
+
+def twinned(meshes):
+    """The Stockade's fort given its twin's finished middle, in place of its own."""
+    out = []; n = 0
+    for me in meshes:
+        for twin in (True, False):
+            in_ = [atop([me.vertices[i].co for i in p.vertices], twin, 4) for p in me.polygons]
+            if not any(in_): continue
+            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i, q in enumerate(in_) if q != twin], context="FACES")
+            if twin: new = bpy.data.meshes.new("roofs_twin"); [new.materials.append(m) for m in me.materials]; bm.to_mesh(new); new.transform(Matrix.Translation((*TWIN[1], 0))); out.append(new); n += len(new.polygons)
+            else: bm.to_mesh(me)
+            bm.free()
+    print("finished: the Stockade's fort, with", n, "faces of its twin's"); return [m for m in meshes if len(m.polygons)] + out
+
+
 def houses(folder, floors):
     """The outsides of Mists' districts, all but what is left out, in place."""
     out = []; t, a = math.radians(TILT), math.radians(180 - TURNED); eye = Matrix.Rotation(a, 3, "Z") @ Vector((0, -math.sin(t), math.cos(t))); off = 0
@@ -327,7 +350,7 @@ def houses(folder, floors):
             if g in within or re.search(leave, g) or not len(o.data.polygons): continue
             me = o.data; me.transform(Matrix.Translation(eye * NEARER)); me.name = "roofs_" + d; off += cleared(me, floors)
             if len(me.polygons): out.append(me)
-    print("finished: Mists' streets left out,", off, "faces"); return out
+    print("finished: Mists' streets left out,", off, "faces"); return twinned(out)
 
 
 def cap(city, x, y, z):
@@ -503,6 +526,7 @@ def castle(city, kit):
 def gone(g, mat, p):
     """What of the city's own a piece of ours takes the place of: the thin walls under WALKS, the fort towers' torn crowns, the row's two strips of roof."""
     if mat.endswith(("8180079", "8180084")) and p[0][2] > 6.5 and any(all(math.hypot(q[0] - x, q[1] - y) < TURRET + 3 for q in p) for x, y in TURRETS): return True
+    if g.startswith("canals") and atop(p): return True
     if g.startswith(("harbor", "dwarf", "canals")) and p[0][2] > -12:
         for (ax, ay), (bx, by), top in WALKS:
             long = math.dist((ax, ay), (bx, by)); ux, uy = (bx - ax) / long, (by - ay) / long
