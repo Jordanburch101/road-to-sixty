@@ -108,6 +108,33 @@ def grass(col, px, size):
     return out
 
 
+def courts(export, pz, px, py, turn):
+    """What grows in the courts between the houses (YARD, YARDS), where nobody can go: small trees where there is room, bushes where it is narrow, none
+    where anything is built. A list of (plant, x, height, z, size, turned), in the game's own yards."""
+    import cavepit
+    model = Path(export) / "world/wmo/autogen-names/stormwindcity" / CITY; C = .5; V, F, g, out = [], [], "", []
+    if not model.exists(): return out
+    for l in open(model, encoding="utf-8"):
+        if l.startswith("v "): a = l.split(); V.append((float(a[1]), -float(a[3]), float(a[2])))
+        elif l.startswith("g "): g = l.split()[1].lower()
+        elif l.startswith("f ") and not g.startswith("mountains"): F.append([int(k.split("/")[0]) - 1 for k in l.split()[1:4]])
+    A = np.array(V)[np.array(F)]; rng = np.random.default_rng(23)
+    # each: how far it must stand from a wall, how much of its width is its own, its least and most size, and how wide it is at size 1
+    KINDS = [("elwynntreecanopy04", 5.5, .62, .20, .27, 52.7), ("elwynntreecanopy04", 3.4, .62, .12, .18, 52.7), ("elwynntreemid01", 2.6, .7, .8, 1.2, 7.6), ("elwynnbush09", 1.9, .62, .8, 1.3, 5.7), ("elwynnbush09", 1.1, .7, .45, .7, 5.7)]
+    for outline, h in [(YARD, YARD_HIGH), *YARDS]:
+        P = np.array(outline); (x0, y0), (x1, y1) = P.min(0) - 5, P.max(0) + 5; W, H = int((x1 - x0) / C), int((y1 - y0) / C); built, ring = Image.new("L", (W, H)), Image.new("L", (W, H))
+        at = lambda q: [((p[0] - x0) / C, (y1 - p[1]) / C) for p in q]; ImageDraw.Draw(ring).polygon(at(outline), fill=255); d = ImageDraw.Draw(built)
+        for t in A[(A[:, :, 0].max(1) > x0) & (A[:, :, 0].min(1) < x1) & (A[:, :, 1].max(1) > y0) & (A[:, :, 1].min(1) < y1) & (A[:, :, 2].max(1) > h - .3)]: d.polygon(at(t), fill=255, outline=255)
+        free = (np.asarray(ring) > 0) & (np.asarray(built) == 0); r, c = cavepit.nearest(~free); v, u = np.mgrid[0:H, 0:W]; clear = np.hypot(r - v, c - u) * C * free; had = []
+        for name, off, own, least, most, wide in KINDS:
+            spots = np.argwhere(clear > off); rng.shuffle(spots)
+            for j, i in spots:
+                s = rng.uniform(least, most); w = wide * s * own; x, y = x0 + (i + .5) * C, y1 - (j + .5) * C
+                if any(math.hypot(x - a, y - b) < (w + q) / 2 for a, b, q in had): continue
+                had.append((x, y, w)); out.append((name, px - (x * math.cos(turn) - y * math.sin(turn)), pz + h - .4, py + x * math.sin(turn) + y * math.cos(turn), s, float(rng.uniform(0, 360))))
+    return out
+
+
 def main():
     folder, x, y, n, export = Path(ARGS[0]), int(ARGS[1]), int(ARGS[2]), int(ARGS[3]), ARGS[4]
     tiles, x0, y0 = n + 2, x - 1, y - 1
@@ -167,6 +194,9 @@ def main():
     Image.fromarray(thick.astype(np.uint8)).save(folder / "grove.png")
     # (200: the pit left under the city round about, where no painted forest is to grow up through the walls)
     round_ = np.asarray(Image.fromarray(((ring > .5) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(20))) > 0
+    if yard.any():
+        import json
+        grown = courts(export, pz, px, py, turn); (folder / "courts.json").write_text(json.dumps(grown)); print("between the houses:", len(grown), "trees and bushes")
     np.save(folder / "filled.npy", np.where(((ring > .5) | here) & (changed > .3), 255, np.where((yard > .5) | (ring > .5) | round_ & (new - pz < -30) & (my > -410), 200, np.where(round_, 100, 0))).astype(np.uint8))
 
 

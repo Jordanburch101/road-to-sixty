@@ -382,6 +382,8 @@ def main():
             planted -= before - len(rows)
         print("forest painted on the map:", planted, "large trees")
         k += planted
+    if (folder / "courts.json").exists() and filled is not None:          # (between a city's houses: unfinished.py has chosen each spot)
+        ours += [[elwynn[n_], f"{e_:.3f}", f"{h_:.3f}", f"{z_:.3f}", "0", f"{t_:.2f}", "0", "", f"{s_:.3f}", "0", "m2", "0", "0", ""] for n_, e_, h_, z_, s_, t_ in json.load(open(folder / "courts.json")) if elwynn.get(n_)]
     rows += ours
     with open(folder / "fill_ModelPlacementInformation.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";")
