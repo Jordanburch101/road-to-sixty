@@ -297,9 +297,9 @@ LOW = 2.6                   # how far over a street what stands on it reaches: k
 
 
 def ways(obj):
-    """Where a player can walk in the game's own city (playable.py's walk): each half yard's floors."""
+    """Where a player can walk in the game's own city (walkable.py's walk): each half yard's floors."""
     path = obj[:-4] + ".walked.npy"; at = {}
-    if not os.path.exists(path): print("finished: no walk of the city yet: run playable.py, then this again"); return at
+    if not os.path.exists(path): print("finished: no walk of the city yet: run walkable.py, then this again"); return at
     for x, y, z in np.load(path)[:, :3].tolist(): at.setdefault((math.floor(x * 2), math.floor(y * 2)), []).append(z)
     return at
 

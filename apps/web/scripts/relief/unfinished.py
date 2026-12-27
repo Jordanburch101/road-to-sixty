@@ -131,7 +131,7 @@ def courts(export, pz, px, py, turn, land):
         P = np.array(outline); (x0, y0), (x1, y1) = P.min(0) - 5, P.max(0) + 5; W, H = int((x1 - x0) / C), int((y1 - y0) / C); built, ring = Image.new("L", (W, H)), Image.new("L", (W, H))
         at = lambda q: [((p[0] - x0) / C, (y1 - p[1]) / C) for p in q]; ImageDraw.Draw(ring).polygon(at(outline), fill=255); d = ImageDraw.Draw(built)
         for t in A[(A[:, :, 0].max(1) > x0) & (A[:, :, 0].min(1) < x1) & (A[:, :, 1].max(1) > y0) & (A[:, :, 1].min(1) < y1) & (A[:, :, 2].max(1) > h - .3)]: d.polygon(at(t), fill=255, outline=255)
-        ways = model.with_name(CITY.replace(".obj", ".walked.npy"))          # (nor where one walks: playable.py's walk)
+        ways = model.with_name(CITY.replace(".obj", ".walked.npy"))          # (nor where one walks: walkable.py's walk)
         W_ = np.load(ways) if ways.exists() else np.zeros((0, 4)); W_ = W_[(W_[:, 0] > x0) & (W_[:, 0] < x1) & (W_[:, 1] > y0) & (W_[:, 1] < y1) & (W_[:, 2] > h - 6)]; d.point([((x - x0) / C, (y1 - y) / C) for x, y, *_ in W_.tolist()], fill=255)
         free = (np.asarray(ring) > 0) & (np.asarray(built) == 0); r, c = cavepit.nearest(~free); v, u = np.mgrid[0:H, 0:W]; clear = np.hypot(r - v, c - u) * C * free; had = []
         for name, off, own, least, most, wide in ([("elwynntreecanopy04", 9.0, .62, .30, .40, 52.7)] if outline is LUSH else [("elwynntreecanopy04", 6.0, 1.5, .22, .30, 52.7)] if outline in HEDGE else []) + KINDS[outline in HEDGE:]:
@@ -176,7 +176,7 @@ def main():
         holes = np.load(folder / "holes.npy"); M = holes.shape[0]; to = (np.arange(M) * (N - 1) / M + .5).astype(int); holes[(ring > .5)[np.ix_(to, to)]] = False; np.save(folder / "holes.npy", holes)
     (ax, ay), (bx, by), h0, h1, under, near, rise = WALLED; t = np.clip((my - ay) / (by - ay), 0, 1); far = np.hypot(mx - ax, my - (ay + (by - ay) * t)); kept = h0 + (h1 - h0) * t - under + np.maximum(far - near, 0) * rise
     new = np.where(far < 60, np.minimum(new, np.maximum(kept, -40) + pz), new)
-    # and nowhere over a street of the game's: a yard under the lowest one can walk on under the sky there (playable.py's walk), but for the tram's tunnel, which runs deep under the keep's lawn
+    # and nowhere over a street of the game's: a yard under the lowest one can walk on under the sky there (walkable.py's walk), but for the tram's tunnel, which runs deep under the keep's lawn
     ways = Path(export) / "world/wmo/autogen-names/stormwindcity" / CITY.replace(".obj", ".walked.npy")
     if ways.exists():
         W = np.load(ways); W = W[(W[:, 3] > 0) & ((W[:, 1] < WALL) | (W[:, 2] > 0))]; X, Z = px - (W[:, 0] * math.cos(turn) - W[:, 1] * math.sin(turn)), py + W[:, 0] * math.sin(turn) + W[:, 1] * math.cos(turn); low = np.full((N, N), 1e9)
