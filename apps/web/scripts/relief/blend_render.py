@@ -1031,7 +1031,7 @@ if S.get("wowexport"):
             else: cleared = False
             if skip_veg and row["Type"] == "m2" and FILLED is not None and vegetation(model_path):          # (what grew in a pit since filled: its top would stand out of the new ground)
                 i_, j_ = (int(v_ / (N * c) * FILLED.shape[0]) for v_ in (float(row["PositionX"]) - c0 * TILE_, float(row["PositionZ"]) - r0 * TILE_))
-                if 0 <= i_ < FILLED.shape[1] and 0 <= j_ < FILLED.shape[0] and FILLED[j_, i_] in (128, 255): continue
+                if 0 <= i_ < FILLED.shape[1] and 0 <= j_ < FILLED.shape[0] and (FILLED[j_, i_] == 255 or FILLED[j_, i_] and "browntree" in model_path.lower()): continue          # (nor Duskwood's dead trees at its edge)
             if skip_veg and row["Type"] == "m2" and vegetation(model_path):
                 nm_t = os.path.basename(model_path).lower()
                 numbered_t = os.path.splitext(nm_t)[0].replace("_", "").isdigit()      # Forever's, leafy by its textures

@@ -103,8 +103,11 @@ HIPS = [((-378.9, -192.7), (-378.9, -210.2)), ((-372.7, -206.4), (-368.7, -226))
 # the ring's outer line (1) or its inner (-1), and about how far out it lies, and how deep the houses are; only those with their backs to the map's eye
 ARCS = [("nightelf02", (-490, -335), -145, 47, 1, 72, 20), ("nightelf01", (-393, -317), 76, 143, -1, 60, 11.5)]
 FRONTS = r"8180(077|078|093|094|104|116|117|118|119|120)$|mwindows"
-# the rooms that stick out behind them, open boxes from outside, each to have a low roof of its own: group, and what of it is under the roof (above this)
-ROOMS = [("shopd26", 0), ("shopd27", -9), ("shopc52", 0), ("commonroom07", 2), ("commonroom05", 13)]
+# the rooms that stick out behind them, open boxes from outside, each to have a low roof of its own: group, what of it is under the roof (above this),
+# and the tiles
+PURPLE, RED, BROWN = "mat_21138_8180093", "mat_mm_strmwnd_wroof_01", "mat_mm_strmwnd_droof_01"
+ROOMS = [("shopd26", 0, PURPLE), ("shopd27", -9, PURPLE), ("shopc52", 0, PURPLE), ("commonroom07", 2, PURPLE), ("commonroom05", 13, PURPLE), ("netavern01", 3, PURPLE),
+         ("commonroom03", 5, RED), ("commonroom06", 4, BROWN)]
 # plain stone where those houses and the Park's south gate have nothing: middle, half its size, from how low to how high
 FILL = [((-381, -207, 10, 17), -8, 26), ((-371, -196, 9, 8), -8, 17), ((-429, -184, 9, 6), -8, 27), ((-386, -257, 5, 7), -8, 27), ((-446.5, -173, 8.5, 10), -8, 19.5), ((-381.5, -238, 11, 12.4), 17, 21.4)]
 CORNER = ((-438, -280, 4, 4), 10, 33.5)        # the dark corner between the two rings' roofs, in their tiles
@@ -122,6 +125,16 @@ BODIES = [
 # Plain walls behind the pieces' arches, and under what Mists stood on its rock: a plan (its corners), from how low to how high, the stone
 RECT = lambda x, y, w, d: [(x - w, y - d), (x + w, y - d), (x + w, y + d), (x - w, y + d)]
 DRUM = lambda x, y, r, n=24: [(x + r * math.cos(a), y + r * math.sin(a)) for a in (np.arange(n) + .5) * 2 * math.pi / n]
+# Elsewhere, plain stone with a floor on top (a plan, from how low to how high): the hollow towers of the Stockade and the harbour's wall; the
+# rooms by the Cathedral's choir, as chapels; and the gate rooms of Old Town's fort, whose yards lie open
+TOPS_OF = [(RECT(-548, -104.5, 6, 6), 30, 48), (RECT(-548, -155.7, 6, 6), 30, 48), (RECT(-495, -104.7, 6, 6), 30, 48), (RECT(-494.7, -155.5, 6, 6), 30, 48),
+           (DRUM(-800, 104.5, 11), 5, 27), (DRUM(-800, 38, 11), 5, 27), (DRUM(-696, -32.7, 11), 5, 27), (DRUM(-541, -213, 11.5), 5, 27.3), (DRUM(-799, -31, 8), 20, 41),
+           (RECT(-490, -33, 14.5, 20.5), -6, 15.8), (RECT(-490, 49, 14.5, 20.5), -6, 15.8), (RECT(-508.5, -22.5, 5, 10), -6, 17.4), (RECT(-508.5, 38.5, 5, 10), -6, 17.4),
+           (RECT(-517, -20.5, 4.6, 8), -6, 10.4), (RECT(-517, 36.5, 4.6, 8), -6, 10.4), (RECT(-46, 255.5, 12.6, 7), 0, 6.6), (RECT(-25.5, 234, 8, 12.6), 0, 6.6),
+           (RECT(-16, 197.6, 40.5, 1.4), -10, 22.6), (RECT(58.6, 262, 1.4, 45), -10, 22.6),
+           (RECT(-802, 65, 1.8, 76), -25, 24)]
+# and the backs of the fort's two buildings: along these, their outsides to the right, from how low to how high
+BACKS = [([(19.1, 203.3), (40, 219), (49.5, 230.6), (49.2, 236.6), (39.2, 249.4), (25.5, 262)], -10, 26), ([(-25.8, 262), (-23.6, 326.7), (-35.4, 346.6)], -12, 9.9)]
 CORES = [
     ("garden", RECT(-368, 385, 40.5, 40.5), FOOT, 36.0, BLOCKS), ("war", RECT(-255, 536, 20.7, 27.4), FOOT, 33.0, BLOCKS), ("gallery", RECT(-455, 385, 27.4, 20.7), FOOT, 34.0, BLOCKS),
     ("great", DRUM(-257, 472, 34.8), FOOT, 36.0, BLOCKS), ("great", DRUM(-257, 472, 36.8), FOOT, 24.0, BLOCKS), ("great", DRUM(-257, 472, 33.4), 34.0, 72.0, BLOCKS),
@@ -343,7 +356,7 @@ def backs(city, hung, group, mid, low, high, side, about, deep):
     return out
 
 
-def annex(city, group, above):
+def annex(city, group, above, tiles):
     """A low hipped roof on plain walls over a room that sticks out behind the houses, laid along the room."""
     P = np.array([v.co for o in city if o.name.lower().startswith(group) for v in o.data.vertices if v.co.z > above]); best = None
     for a in np.radians(np.arange(0, 90, 2.5)):
@@ -355,14 +368,16 @@ def annex(city, group, above):
     for f in ([C[0], C[1], B, A], [C[1], C[2], B, B], [C[2], C[3], A, B], [C[3], C[0], A, A]) if k[0] >= k[1] else ([C[0], C[1], A, A], [C[1], C[2], B, A], [C[2], C[3], B, B], [C[3], C[0], A, B]):
         d = (Vector(f[1]) - Vector(f[0])).normalized(); f = [Vector(p) for i, p in enumerate(f) if p not in f[:i]]
         faces.append(([(*back(p.x, p.y), p.z) for p in f], [((p - f[0]).dot(d) * u, math.sqrt(max(0, (p - f[0]).length_squared - (p - f[0]).dot(d) ** 2)) * u) for p in f]))
-    return [mesh("wall", faces, "mat_21138_8180093")] + core("wall", [back(*p) for p in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))], -14, top, BLOCKS, lid=False)
+    return [mesh("wall", faces, tiles)] + core("wall", [back(*p) for p in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))], -14, top, BLOCKS, lid=False)
 
 
 def park(city):
     hung = [m for a, b in HIPS for m in hip(city, a, b)]; out = list(hung)
     for a, b in TEETH: out += core("wall", RECT(-386.6, (a + b) / 2, 5.9, (b - a) / 2), 21, 26.25, BLOCKS)
     for r in ROOMS: out += annex(city, *r)
-    out += core("wall", RECT(*CORNER[0]), *CORNER[1:], "mat_21138_8180093")
+    out += core("wall", RECT(*CORNER[0]), *CORNER[1:], PURPLE)
+    for plan, low, high in TOPS_OF: out += core("wall", plan, low, high, BLOCKS, lid=False) + [mesh("wall", [([(x, y, high) for x, y in plan], [(x * GRAIN[WALK][0], y * GRAIN[WALK][1]) for x, y in plan])], WALK)]
+    for line, low, high in BACKS: out.append(mesh("wall", [f for a, b in zip(line, line[1:]) for f in upright(a, b, low, high, BLOCKS)], BLOCKS))
     for at, low, high in FILL: out += core("wall", RECT(*at), low, high, BLOCKS)
     for a in ARCS: out += backs(city, hung, *a)
     for m in out: m.name = "roofs_park"
@@ -435,8 +450,9 @@ def main():
         shutil.copy2(obj, own + ".obj"); shutil.copy2(obj[:-4] + ".mtl", own + ".mtl")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     kit = load(kit_path); city = load(own + ".obj")          # (the kit first: a second material of one name is numbered)
+    roofs = houses(os.path.dirname(kit_path))                # (first, as some of what we build is in its tiles)
     meshes, crowns = castle(city, kit)
-    meshes += houses(os.path.dirname(kit_path))
+    meshes += roofs
     write(obj, meshes, crowns, os.path.dirname(kit_path))
     print("finished:", len(meshes), "pieces,", sum(len(m.polygons) for m in meshes), "faces, in", obj)
 
