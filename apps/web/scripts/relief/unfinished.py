@@ -1,14 +1,17 @@
 """Ground the game left unfinished under a building: behind Stormwind's wall, where nobody can go, the land is a flat pit sixty yards
 under the keep's rooms. Filled to the rooms' floors, up to where the hills round it rise, and the hills kept off the rooms; the new
 ground is grass (colour_hi.png), as the block's own land has it, and scatter.py plants it (grove.png). stormwind.py gives the keep its
-outside. Run after hires.py.
+outside. And south of the city, round the Mage Quarter and the Park, where the land is a pit too, with the crypt under the Slaughtered Lamb
+standing open in it: raised to the foot of the walls, over the crypt, and joined to the hills (SOUTH, FEET). filled.npy says which ground is
+new: 128 behind the keep, 255 in the south (and 200 beside it, under the city), whose trees are Elwynn's (scatter.py) and where the game's own, down in the pit, are left out
+(blend_render.py). Run after hires.py.
 Usage: python unfinished.py folder x y n export_folder   (the block blend_prep.py made for x y n)"""
 import sys
 ARGS = sys.argv[1:]
 import csv, math, os
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 import cont
 import bounds
 
@@ -24,6 +27,17 @@ ROOMS = [(-478, -432, 362, 408), (-434, -325, 344, 426), (-392, -344, 424, 496),
 FLOOR, NEAR, EASE = 18.0, 14.0, 45.0
 WALL, EAST, NORTH = 322.0, -95.0, ((-470, 596.0), (-1e9, 500.0))        # (north: from which x on, how far)
 AREA = (-640, 20, 300, 700)              # all of it, and more
+# The south: its outline, along the city's walls (within their thickness) and out past the pit, over the hills; how high the ground lies at places
+# along it, evened out between them; and the crypt's mound: middle, how much higher, how wide
+SOUTH = [(-380, -252), (-405, -256), (-447, -280), (-424, -310), (-422, -345), (-438, -385), (-470, -403), (-500, -409), (-540, -398), (-560, -430), (-440, -520), (0, -520), (0, -160),
+         (-46, -150), (-46, -60), (-125, -60), (-125, -120), (-112, -165), (-88, -200), (-84, -232), (-90, -262), (-84, -290), (-84, -320), (-98, -345), (-122, -358), (-152, -362),
+         (-168, -384), (-192, -394), (-220, -394), (-245, -384), (-272, -384), (-298, -368), (-314, -350), (-318, -330), (-316, -306), (-340, -302), (-372, -303), (-386, -300)]
+FEET = [(-322, -330, 0), (-317, -352, 6), (-300, -370, 12), (-245, -388, 16), (-190, -398, 14), (-165, -388, 14), (-120, -362, 17), (-78, -320, 26), (-52, -332, 24), (-80, -290, 13), (-80, -230, 11),
+        (-85, -200, 3), (-108, -150, 0), (-60, -110, -8), (-110, -70, -9), (-400, -270, -6), (-420, -300, -6), (-418, -345, -6), (-435, -388, -6), (-500, -415, -6), (-380, -305, -6), (-345, -310, -4),
+        (-380, -420, 0), (-300, -450, 8), (-200, -450, 10), (-100, -420, 14), (-30, -300, 16), (-30, -200, 8)]
+# (and between the Mage Quarter's houses, under its streets: its outline and height, no trees)
+YARD, YARD_HIGH = [(-245, -325), (-245, -265), (-215, -200), (-120, -190), (-105, -260), (-112, -325), (-160, -345), (-215, -360)], -1.0
+MOUND, END = (-268, -405, 24, 40), (-472, -508)             # (END: over which stretch, southwards, the fill gives way to the hills' far side)
 
 
 def placed(export, x0, y0, tiles):
@@ -49,6 +63,14 @@ def level(x, y, z):
     d = np.min([np.hypot(np.maximum(np.maximum(a - x, x - b), 0), np.maximum(np.maximum(c - y, y - e), 0)) for a, b, c, e in ROOMS], 0)
     low = np.minimum(z, FLOOR + np.maximum(z - FLOOR, 0) * smooth((d - NEAR) / EASE))
     return low + (np.maximum(low, FLOOR) - low) * smooth((y - WALL) / 16) * smooth((EAST - x) / 25) * smooth((np.select([x > a for a, _ in NORTH], [b for _, b in NORTH]) - y) / 16), d
+
+
+def south(x, y, z):
+    """The land south of the city, raised: its new height, where the outline takes it in (0 to 1)."""
+    w = [((x - a) ** 2 + (y - b) ** 2 + 60) ** -1.5 for a, b, _ in FEET]; low = sum(k * h for k, (_, _, h) in zip(w, FEET)) / sum(w)
+    low = low + MOUND[2] * np.exp(-((x - MOUND[0]) ** 2 + (y - MOUND[1]) ** 2) / MOUND[3] ** 2)
+    e = 5.0; up = np.maximum(z, low) + e * np.exp(-np.abs(z - low) / e) / 2          # (the hills run into it, no crease)
+    return np.where(low + 12 > z, z + (np.maximum(up, z) - z) * smooth((y - END[1]) / (END[0] - END[1])), z)
 
 
 def grass(col, px, size):
@@ -87,9 +109,19 @@ def main():
         print("no unfinished ground in this block")
         return
     new, d = level(mx, my, fine - pz); new = np.where(here, new + pz, fine)
+    # the south, its outline drawn on the block's grid (from the model's yards to the land: the other way about once more)
+    at_ = [((-(a * math.cos(turn) - b * math.sin(turn)) - e0) / cell, (a * math.sin(turn) + b * math.cos(turn) - s0) / cell) for a, b in SOUTH]
+    ring = Image.new("L", (N, N)); ImageDraw.Draw(ring).polygon(at_, fill=255); ring = np.asarray(ring.filter(ImageFilter.GaussianBlur(1.2))) / 255.0
+    new = new + (south(mx, my, fine - pz) + pz - fine) * ring
+    yard = np.zeros((N, N))
+    if ring.any():
+        yard = Image.new("L", (N, N)); ImageDraw.Draw(yard).polygon([((-(a * math.cos(turn) - b * math.sin(turn)) - e0) / cell, (a * math.sin(turn) + b * math.cos(turn) - s0) / cell) for a, b in YARD], fill=255)
+        yard = np.asarray(yard) / 255.0; new = np.where(yard > .5, np.maximum(new, YARD_HIGH + pz), new)
+        # the game's holes in the pit's ground, over its cellars and the crypt's stair, are closed with it
+        holes = np.load(folder / "holes.npy"); M = holes.shape[0]; to = (np.arange(M) * (N - 1) / M + .5).astype(int); holes[(ring > .5)[np.ix_(to, to)]] = False; np.save(folder / "holes.npy", holes)
     np.save(folder / "heights_fine.npy", new.astype(np.float32))
     changed = smooth((np.abs(new - fine) - 1) / 5)
-    print("unfinished: the pit filled,", int((changed > .5).sum() * cell * cell), "square yards of new ground")
+    print("unfinished: the pits filled,", int((changed > .5).sum() * cell * cell), "square yards of new ground")
     js, is_ = np.nonzero(changed > 0); col = Image.open(folder / "colour_hi.png").convert("RGB"); size = col.size[0]; k = size / (N - 1)
     box = (max(0, int(is_.min() * k) - 8), max(0, int(js.min() * k) - 8), min(size, int(is_.max() * k) + 8), min(size, int(js.max() * k) + 8))
     layer = grass(col, size // tiles, (box[2] - box[0], box[3] - box[1]))
@@ -101,7 +133,15 @@ def main():
     col.paste(Image.composite(layer, col.crop(box), m), box[:2]); col.save(folder / "colour_hi.png")
     # where trees may stand: on the new ground, clear of the rooms and thicker towards the hills, but not on its steep edges
     room = here & (changed > .3) & (d > 22) & (my > WALL + 26)
-    Image.fromarray(np.where(room, np.clip(60 + (d - 22) * 4, 0, 255), 0).astype(np.uint8)).save(folder / "grove.png")
+    thick = np.where(room, np.clip(60 + (d - 22) * 4, 0, 255), 0)
+    # and in the south: woods with glades between them, clear of the walls
+    off = np.asarray(Image.fromarray((ring * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(13))) > 200          # (a dozen yards in from the outline)
+    gj, gi = np.mgrid[0:N // 4 + 1, 0:N // 4 + 1]; f = np.asarray(Image.fromarray(bounds.fbm((gi * 4 / N * tiles + x0) * 12, (gj * 4 / N * tiles + y0) * 12, 3, 41).astype(np.float32)).resize((N, N), Image.BICUBIC))
+    thick = np.where(off & (changed > .3), np.clip((f * .5 + .5 - .38) / .16, 0, 1) * 255, thick)
+    Image.fromarray(thick.astype(np.uint8)).save(folder / "grove.png")
+    # (200: the pit left under the city round about, where no painted forest is to grow up through the walls)
+    round_ = np.asarray(Image.fromarray(((ring > .5) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(20))) > 0
+    np.save(folder / "filled.npy", np.where((ring > .5) & (changed > .3), 255, np.where((yard > .5) | round_ & (new - pz < -30) & (my > -410), 200, np.where(changed > .3, 128, 0))).astype(np.uint8))
 
 
 if __name__ == "__main__":

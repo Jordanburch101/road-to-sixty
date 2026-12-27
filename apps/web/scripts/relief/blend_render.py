@@ -1000,6 +1000,7 @@ if S.get("wowexport"):
     files = [(f, True) for f in glob.glob(f"{root}/maps/{S.get('map', 'azeroth')}/adt_*_ModelPlacementInformation.csv")]
     files += [(f, False) for f in S.get("extra_csv", [])]            # our own scattered trees and rocks (scatter.py)
     placed_ids = set()
+    FILLED = np.load(f"{folder}/filled.npy") if os.path.exists(f"{folder}/filled.npy") else None
     for f, skip_veg in files:
         base = os.path.dirname(f)
         for row in csv.DictReader(open(f, encoding="utf-8"), delimiter=";"):
@@ -1028,6 +1029,9 @@ if S.get("wowexport"):
             if wooded and cl_ and cl_[0] < float(row["PositionX"]) / TILE_ < cl_[2] and cl_[1] < float(row["PositionZ"]) / TILE_ < cl_[3] \
                     and row["Type"] == "m2" and vegetation(model_path) and extent(model_path) * float(row["ScaleFactor"] or 1) > 25: cleared = True
             else: cleared = False
+            if skip_veg and row["Type"] == "m2" and FILLED is not None and vegetation(model_path):          # (what grew in a pit since filled: its top would stand out of the new ground)
+                i_, j_ = (int(v_ / (N * c) * FILLED.shape[0]) for v_ in (float(row["PositionX"]) - c0 * TILE_, float(row["PositionZ"]) - r0 * TILE_))
+                if 0 <= i_ < FILLED.shape[1] and 0 <= j_ < FILLED.shape[0] and FILLED[j_, i_] in (128, 255): continue
             if skip_veg and row["Type"] == "m2" and vegetation(model_path):
                 nm_t = os.path.basename(model_path).lower()
                 numbered_t = os.path.splitext(nm_t)[0].replace("_", "").isdigit()      # Forever's, leafy by its textures

@@ -171,6 +171,9 @@ def main():
     slope = np.hypot(gx, gy)
     # a grove on ground unfinished.py filled (its grove.png): how thick the trees stand
     grove = np.asarray(Image.open(folder / "grove.png")) if (folder / "grove.png").exists() else None
+    # (in the south of Stormwind, filled.npy's 255, Elwynn's own trees, and no painted forest: that was there to hide the pit)
+    filled = np.load(folder / "filled.npy") if grove is not None and (folder / "filled.npy").exists() else None
+    elwynn = {k: next((s[3] for s in every if s[2] == "tree" and os.path.basename(s[3]).lower() == k + ".obj"), None) for k in ("elwynntreecanopy04", "elwynntreemid01")}
     rows = []
     step = 7.0                                               # yards between possible trees
     size = TILE * tiles
@@ -188,6 +191,13 @@ def main():
                 continue
             if grove is not None and trees and (thick := grove[min(grove.shape[0] - 1, int(-nn / cell)), min(grove.shape[1] - 1, int(e / cell))]):
                 ci, cj = min(N - 1, int(round(e / cell))), min(N - 1, int(round(-nn / cell)))
+                if filled is not None and filled[cj, ci] == 255 and all(elwynn.values()):
+                    if slope[cj, ci] < 0.9 and rng.random() < thick / 255 * 0.34:
+                        big = rng.random() < 0.6
+                        rows.append([elwynn["elwynntreecanopy04" if big else "elwynntreemid01"], f"{e + (x0 - DX) * TILE:.3f}", f"{H[cj, ci] - 0.5:.3f}", f"{(y0 - DY) * TILE - nn:.3f}",
+                                     "0", f"{rng.uniform(0, 360):.2f}", "0", "", f"{rng.uniform(0.3, 0.48) if big else rng.uniform(0.9, 1.5):.3f}", "0", "m2", "0", "0", ""])
+                        k += 1
+                    continue
                 if slope[cj, ci] < 0.6 and rng.random() < thick / 255 * 0.3:
                     rows.append([nearest(trees, e, nn, rng), f"{e + (x0 - DX) * TILE:.3f}", f"{H[cj, ci] - 0.5:.3f}", f"{(y0 - DY) * TILE - nn:.3f}",
                                  "0", f"{rng.uniform(0, 360):.2f}", "0", "", f"{rng.uniform(0.35, 0.6):.3f}", "0", "m2", "0", "0", ""])
@@ -223,6 +233,7 @@ def main():
             rows.append([model, f"{e + (x0 - DX) * TILE:.3f}", f"{h:.3f}", f"{(y0 - DY) * TILE - nn:.3f}",
                          "0", f"{rng.uniform(0, 360):.2f}", "0", "", f"{sc:.3f}", "0", "m2", "0", "0", ""])
             k += 1
+    if filled is not None: slope = np.where(filled >= 200, 99.0, slope)
     # Forest painted on the map (RELIEF_FOREST: notes.py's forest.json, circles on the ground in grid tiles): large
     # trees close together, on any land, the game's too, so the ground under them does not show.
     fp = os.environ.get("RELIEF_FOREST")
