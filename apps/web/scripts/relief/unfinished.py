@@ -1,6 +1,6 @@
 """Ground the game left unfinished under a building: behind Stormwind's wall, where nobody can go, the land is a flat pit sixty yards
 under the keep's rooms. Filled to the rooms' floors, up to where the hills round it rise, and the hills kept off the rooms; the new
-ground is grass (colour_hi.png), as the block's own land has it, and scatter.py plants it (grove.png). castle.py gives the keep its
+ground is grass (colour_hi.png), as the block's own land has it, and scatter.py plants it (grove.png). stormwind.py gives the keep its
 outside. Run after hires.py.
 Usage: python unfinished.py folder x y n export_folder   (the block blend_prep.py made for x y n)"""
 import sys

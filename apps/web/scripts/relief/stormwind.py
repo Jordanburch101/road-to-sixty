@@ -1,4 +1,6 @@
-"""Stormwind Keep finished. Forever's keep has its rooms and no outside: the game shows a rough shell over them, a placeholder since
+"""Stormwind finished: its keep, and the roofs of its houses.
+
+The keep. Forever's keep has its rooms and no outside: the game shows a rough shell over them, a placeholder since
 classic, as nobody can go there. Mists' keep is finished, but its rooms lie elsewhere (its throne room a hundred yards further back and
 higher, its garden and library each by another way), so it can't just be put in its place. Here it is taken apart, and its towers, houses,
 roofs and walls are stood over Forever's own rooms, which stay as they are: PIECES says which piece, from where, to where. The rough shell
@@ -9,12 +11,20 @@ good half is that half twice; and behind arches, under roofs and between the pie
 RAMPART), so that nothing is open from any side. To look at it from all round, with what is open in red, turn the model about in Blender
 with backfaces shown.
 
-It is written into the city's own model, in the shell's place, as groups named castle_...: so whatever draws Stormwind draws it, and
-opened.py lifts it off the rooms ("lifts"). The model as the game has it is kept beside it (.own.obj, .own.mtl) and read each time.
+The houses. The game's streets show a house's front, and its back slope, its chimney's top or the inside of a gatehouse was left open. Mists
+made the city whole, to be flown over, and most of its houses stand where Forever's do, to the yard: its districts' outsides are laid over
+Forever's (DISTRICTS, less what Mists changed: the cathedral, the canals' banks, the burnt park), a little nearer the map's eye, which moves
+nothing in the picture but settles which of two like roofs is seen. Forever's own houses, streets and rooms stay under them.
+The Park is burnt in Mists, so Forever's houses there are finished from themselves (park): their fronts and slopes are stood behind them once
+more, turned about their ridges; a hipped roof's missing side is hung between the edges that wait for it; and the rooms that stick out behind
+get a low roof each.
 
-Usage: blender -b -P castle.py -- <the city's OBJ> <Mists' sw_keep OBJ>     (both from wow.export; Mists' in an export folder of its own,
-as the two games' files share names). Everything is in the models' own yards: x and y on the plan, z up."""
-import math, os, re, shutil, sys
+It is all written into the city's own model, the keep in the shell's place, as groups named castle_... and roofs_...: so whatever draws
+Stormwind draws it, and opened.py lifts the castle off the rooms ("lifts") and opens the roofs as it does the houses' own ("shells"). The model as the game has it is kept beside it (.own.obj, .own.mtl) and read each time.
+
+Usage: blender -b -P stormwind.py -- <the city's OBJ> <Mists' sw_keep OBJ>     (both from wow.export; Mists' districts beside its keep, in an
+export folder of its own, as the two games' files share names). Everything is in the models' own yards: x and y on the plan, z up."""
+import json, math, os, re, shutil, sys
 import bmesh, bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -25,7 +35,7 @@ GARDEN, GARDEN_TOP = r"^cloisterinner", 34.0
 G = -34.0                                      # from Mists' floors to Forever's
 FOOT = 6.0                                     # how far down walls go: well under the ground, which lies at 18
 ROOF, BLOCKS, WALK = "mat_mm_strmwnd_roof_02", "mat_mm_strmwnd_wall_05", "mat_mm_strmwnd_int_floor_02"
-GRAIN = {BLOCKS: (.0603, .0792), WALK: (.08, .08)}      # how often each stone repeats, along a wall and up it, as on Mists' own
+GRAIN = {BLOCKS: (.0603, .0792), WALK: (.08, .08), "mat_21138_8180093": (.0837, .0837)}      # how often each stone repeats, along a wall and up it, as on Mists' own
 
 
 def box(x0, x1, y0, y1):
@@ -73,8 +83,32 @@ PIECES = [
 ]
 # The city wall's towers, open rings or bare stumps in the game, as they are seen from one side only: a finished one round each (near where, and
 # how high over the ring's own top, and its size)
-RINGS = [(-479, 334, 5, .84), (-404, 334, 5, .84), (-541, 330, 5, .84), (-216, 315, 3, .9), (-302, 315, 3, .9)]
+RINGS = [(-479, 334, 5, .84), (-404, 334, 5, .84), (-541, 330, 5, .84), (-216, 315, 3, .9), (-302, 315, 3, .9),
+         (-538, 225, 4, .84), (55, 328, 4, .84), (52, 201, 4, .84)]
+BARE = [(-43, 192)]                            # and one that a tower of Mists' takes the place of
+TOPS = [(-34, 39, 21), (-34, -38, 21)]        # and the two at the front gate, whose floors stand up through Mists' (near where, how wide)
 RING_WIDE = 26.0
+# Mists' districts, and which of their groups' names to leave out: the streets and the canals' banks, which are Forever's own; what Mists built or
+# changed; and what we have finished in our own way (the keep's side of the Dwarven District)
+STREET = r"canal(again|west|bridge|corner|straight|wall|$)|sidewalk|docks|solocanal|shortcanals|magiccanal|bridge$|crates|flotsom|^stairs|square|floatingbug"
+DISTRICTS = dict(tradedistrict=STREET + r"|city_outside|frontentrance|griffon|newtunnel", oldtown=STREET + r"|sewer|unfinished",
+                 dwarvendistrict=STREET + r"|longwall|keepwalls|wallsnorth|wallslanding|^bank$|^straight|gnome|subway|vault", magicdistrict=STREET + r"|jail|crypt|throne",
+                 cathedraldistrict=STREET + r"|^cath|crypt|stepsto|stragglers", harbordistrict=r"^(?!lightbuildings|buildingsgroup)", worgendistrict=r"^(?!gatehouse)")
+TILT, TURNED, NEARER = 35.0, 128.5, 1.2         # the map's eye: how far from straight down, how the city is turned under it; and how far towards it the roofs are moved
+CAPS = [(-747, 11, 69), (-548, -243, 76), (-384, -171, 33)]      # roofs with a square hole at the top that Mists has nothing for
+# The Park, which Mists burnt: Forever's houses there have a front and one slope. Hipped roofs with a side missing, by the two corners of its eaves:
+HIPS = [((-378.9, -192.7), (-378.9, -210.2)), ((-372.7, -206.4), (-368.7, -226)), ((-419.5, -171.1), (-441.1, -178)), ((-380.1, -204.5), (-376.3, -219.4)),
+        ((-436.7, -184.1), (-456.1, -184.1)), ((-424, -313), (-417, -329)), ((-483, -231), (-474, -220.5)), ((-535, -392), (-522, -398))]
+# and its rings of houses, whose fronts are stood behind them once more, turned about their ridges: group, the ring's middle, from which angle to which, whether the ridge is
+# the ring's outer line (1) or its inner (-1), and about how far out it lies, and how deep the houses are; only those with their backs to the map's eye
+ARCS = [("nightelf02", (-490, -335), -145, 47, 1, 72, 20), ("nightelf01", (-393, -317), 76, 143, -1, 60, 11.5)]
+FRONTS = r"8180(077|078|093|094|104|116|117|118|119|120)$|mwindows"
+# the rooms that stick out behind them, open boxes from outside, each to have a low roof of its own: group, and what of it is under the roof (above this)
+ROOMS = [("shopd26", 0), ("shopd27", -9), ("shopc52", 0), ("commonroom07", 2)]
+# plain stone where those houses and the Park's south gate have nothing: middle, half its size, from how low to how high
+FILL = [((-381, -207, 10, 17), -8, 26), ((-371, -196, 9, 8), -8, 17), ((-429, -184, 9, 6), -8, 27), ((-386, -257, 5, 7), -8, 27), ((-446.5, -173, 8.5, 10), -8, 19.5), ((-381.5, -238, 11, 12.4), 17, 21.4)]
+CORNER = ((-438, -280, 4, 4), 10, 33.5)        # the dark corner between the two rings' roofs, in their tiles
+TEETH = [(-250.3, -246.5), (-242, -238), (-233.5, -229.4)]      # (and its battlements, a side of each missing: from where to where)
 # Roofs of our own in Mists' tiles, on walls of our own in its stone: name, from, to, how far the roof reaches either way, how high its eaves and its
 # ridge lie, how far the walls stand back under it, how high its edge is, how often its tiles repeat along it, and how many there are up it
 BODIES = [
@@ -211,12 +245,139 @@ def ring(city, x, y):
     return float(a), float(b), top
 
 
+def houses(folder):
+    """The outsides of Mists' districts, all but what is left out, in place."""
+    out = []; t, a = math.radians(TILT), math.radians(180 - TURNED); eye = Matrix.Rotation(a, 3, "Z") @ Vector((0, -math.sin(t), math.cos(t)))
+    for d, leave in DISTRICTS.items():
+        path = os.path.join(folder, f"sw_{d}_set0"); gs = json.load(open(path + ".json", encoding="utf-8"))["groups"]
+        within = {g["groupName"].lower() for g in gs if g["flags"] & 0x2000}; names = sorted({g["groupName"].lower() for g in gs}, key=len, reverse=True)
+        for o in load(path + ".obj"):
+            g = next((n for n in names if o.name.lower().startswith(n)), o.name.lower())
+            if g in within or re.search(leave, g) or not len(o.data.polygons): continue
+            me = o.data; me.transform(Matrix.Translation(eye * NEARER)); me.name = "roofs_" + d; out.append(me)
+    return out
+
+
+def cap(city, x, y, z):
+    """A roof's square hole closed with a low hipped top, of the roof's own tiles."""
+    for o in city:
+        if not any((v.co - Vector((x, y, z))).length < 14 for v in o.data.vertices): continue
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.02); edge = [e for e in bm.edges if len(e.link_faces) == 1 and all((v.co - Vector((x, y, z))).length < 14 and abs(v.co.z - z) < 1.5 for v in e.verts)]
+        P = list({tuple(v.co) for e in edge for v in e.verts}); mat = o.active_material; bm.free()
+        if len(P) < 4: continue
+        P = [max(P, key=lambda p: p[0] * i + p[1] * j) for i, j in ((1, 1), (-1, 1), (-1, -1), (1, -1))]      # (its corners: some have a point on a side)
+        if len(set(P)) != 4: continue
+        c = sum((Vector(p) for p in P), Vector()) / 4; P = [Vector(p) for p in sorted(P, key=lambda p: math.atan2(p[1] - c.y, p[0] - c.x))]
+        if (P[1] - P[0]).length < (P[2] - P[1]).length: P = P[1:] + P[:1]                # (its first side a long one)
+        long, short = (P[1] - P[0]).length, (P[2] - P[1]).length; d = (P[1] - P[0]).normalized() * (long - short) / 2; up = Vector((0, 0, short * .32)); a, b = c - d + up, c + d + up; u = .0837
+        faces = [[P[0], P[1], b, a], [P[1], P[2], b], [P[2], P[3], a, b], [P[3], P[0], a]]
+        def flat(f):
+            s_ = (f[1] - f[0]).normalized(); n = s_.cross(f[-1] - f[0]).normalized(); w = n.cross(s_); return [((p - f[0]).dot(s_) * u, (p - f[0]).dot(w) * u) for p in f]
+        me = mesh("wall", [([tuple(p) for p in f], flat(f)) for f in faces], mat.name); print("a roof closed at", x, y); return [me]
+    print("no hole found at", x, y); return []
+
+
+def hip(city, a, b):
+    """A hipped roof's missing side, hung between the two edges that wait for it, in the roof's own tiles."""
+    for o in city:
+        if not re.search(r"81800(92|94)$", o.active_material.name): continue
+        bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.03); on = {}
+        for e in bm.edges:
+            if len(e.link_faces) == 1:
+                for v in e.verts: on.setdefault(v, []).append(e.other_vert(v))
+        near = lambda p: min(on, key=lambda v: math.hypot(v.co.x - p[0], v.co.y - p[1]), default=None); A, B = near(a), near(b); ways = []
+        if A and all(math.hypot(v.co.x - p[0], v.co.y - p[1]) < 2.5 for v, p in ((A, a), (B, b))):
+            for first in on[A]:                    # (round the roof's edge both ways: the one over the top is wanted)
+                way = [A, first]
+                while way[-1] is not B:
+                    n = next((v for v in on[way[-1]] if v not in way), None)
+                    if n is None: break
+                    way.append(n)
+                if way[-1] is B: ways.append([v.co.copy() for v in way])
+        bm.free()
+        if not ways: continue
+        way = max(ways, key=lambda w: sum(p.z for p in w) / len(w)); k = max(range(1, len(way)), key=lambda i: way[i].z + way[i - 1].z)
+        def even(P, n=9):
+            t = np.r_[0, np.cumsum([(q - p).length for p, q in zip(P, P[1:])])]; return [Vector([np.interp(s, t, [p[i] for p in P]) for i in range(3)]) for s in np.linspace(0, t[-1], n)], t[-1]
+        (L, long), (R, _) = even(way[:k]), even(way[k:][::-1]); u = .0837; faces = []; m = (L[0] + R[0]) / 2; d = (R[0] - L[0]).normalized()
+        for i in range(8):
+            q = [L[i], R[i], R[i + 1], L[i + 1]]; v0, v1 = long * i / 8 * u, long * (i + 1) / 8 * u; w = [((p - m).dot(d) * u, v) for p, v in zip(q, (v0, v0, v1, v1))]
+            faces.append(([tuple(p) for p in q], w) if (q[1] - q[0]).cross(q[3] - q[0]).z > 0 else ([tuple(p) for p in q[::-1]], w[::-1]))
+        print("a roof's side hung at", *a, "in", len(way), "steps"); return [mesh("wall", faces, o.active_material.name)]
+    print("no roof's edge found at", *a); return []
+
+
+def backs(city, hung, group, mid, low, high, side, about, deep):
+    """A ring of houses' fronts and slopes stood behind them once more, turned about the line of their ridges."""
+    ring = [(o.data, o.active_material) for o in city if o.name.lower().startswith(group)]; to = lambda p: (math.hypot(p.x - mid[0], p.y - mid[1]), (math.degrees(math.atan2(p.y - mid[1], p.x - mid[0])) - low) % 360)
+    tops = {}
+    for me, mat in ring:
+        if not mat.name.endswith("8180093"): continue
+        for v in me.vertices:
+            r, t = to(v.co)
+            if t <= high - low and abs(r - about) < 9 and v.co.z > tops.get(int(t / 5), (0, 0, 0))[0]: tops[int(t / 5)] = (v.co.z, r, t)
+    top = sorted((t, r, z) for z, r, t in tops.values()); at = [p[:2] for p in top]; T, R = [t for t, _ in at], [r for _, r in at]; out = []; print(group, "ridge", [(round(t), round(r)) for t, r in at])
+    # a cap of tiles along the ridge, where the two halves meet
+    where = lambda t, r, z: (mid[0] + r * math.cos(math.radians(t + low)), mid[1] + r * math.sin(math.radians(t + low)), z); faces = []; along = 0.0; u = .0837
+    for (t0, r0, z0), (t1, r1, z1) in zip(top, top[1:]):
+        if abs(z0 - z1) > 1.5 or t1 - t0 > 16: continue
+        long = math.dist(where(t0, r0, 0), where(t1, r1, 0))
+        for d0, d1, h0, h1 in ((-1.3, 0, -1.7, .35), (0, 1.3, .35, -1.7)):
+            q = [where(t0, r0 + d0, z0 + h0), where(t1, r1 + d0, z1 + h0), where(t1, r1 + d1, z1 + h1), where(t0, r0 + d1, z0 + h1)]; w = [(along * u, d0 * u * 1.9), ((along + long) * u, d0 * u * 1.9), ((along + long) * u, d1 * u * 1.9), (along * u, d1 * u * 1.9)]
+            faces.append((q, w) if (Vector(q[1]) - Vector(q[0])).cross(Vector(q[3]) - Vector(q[0])).z > 0 else (q[::-1], w[::-1]))
+        along += long
+    out.append(mesh("wall", faces, "mat_21138_8180093"))
+    for me, mat in ring + [(m, m.materials[0]) for m in hung]:
+        if not re.search(FRONTS, mat.name): continue
+        far = 13 if mat.name.endswith("8180094") else 1.5; bm = bmesh.new(); bm.from_mesh(me); gone = []
+        for f in bm.faces:
+            P = [to(v.co) for v in f.verts]
+            if any(t > high - low or not -deep < (r - np.interp(t, T, R)) * side < far for r, t in P): gone.append(f)
+        bmesh.ops.delete(bm, geom=gone, context="FACES")
+        for v in bm.verts:
+            r, t = to(v.co); k = (2 * (np.interp(t, T, R) + .1 * side) - r) / r; v.co.x = mid[0] + (v.co.x - mid[0]) * k; v.co.y = mid[1] + (v.co.y - mid[1]) * k
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+        if bm.faces:
+            me = bpy.data.meshes.new("roofs_park"); bm.normal_update(); bm.to_mesh(me); me.materials.append(mat); out.append(me)
+        bm.free()
+    return out
+
+
+def annex(city, group, above):
+    """A low hipped roof on plain walls over a room that sticks out behind the houses, laid along the room."""
+    P = np.array([v.co for o in city if o.name.lower().startswith(group) for v in o.data.vertices if v.co.z > above]); best = None
+    for a in np.radians(np.arange(0, 90, 2.5)):
+        q = P[:, :2] @ np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]]); lo, hi = q.min(0) - .5, q.max(0) + .5
+        if best is None or np.prod(hi - lo) < best[0]: best = (np.prod(hi - lo), a, lo, hi)
+    _, a, lo, hi = best; back = lambda x, y: (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)); top = P[:, 2].max() + .4; u = .0837; print("a roof over", group, "from", back(*lo), "to", back(*hi), "at", round(top))
+    c, w = (lo + hi) / 2, (hi - lo) / 2; e = w + .8; h = min(e); k = e - h; rise = h * .55; C = [(c[0] + i * e[0], c[1] + j * e[1], top) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; A, B = (c[0] - k[0], c[1] - k[1], top + rise), (c[0] + k[0], c[1] + k[1], top + rise)
+    faces = []
+    for f in ([C[0], C[1], B, A], [C[1], C[2], B, B], [C[2], C[3], A, B], [C[3], C[0], A, A]) if k[0] >= k[1] else ([C[0], C[1], A, A], [C[1], C[2], B, A], [C[2], C[3], B, B], [C[3], C[0], A, B]):
+        d = (Vector(f[1]) - Vector(f[0])).normalized(); f = [Vector(p) for i, p in enumerate(f) if p not in f[:i]]
+        faces.append(([(*back(p.x, p.y), p.z) for p in f], [((p - f[0]).dot(d) * u, math.sqrt(max(0, (p - f[0]).length_squared - (p - f[0]).dot(d) ** 2)) * u) for p in f]))
+    return [mesh("wall", faces, "mat_21138_8180093")] + core("wall", [back(*p) for p in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))], -14, top, BLOCKS, lid=False)
+
+
+def park(city):
+    hung = [m for a, b in HIPS for m in hip(city, a, b)]; out = list(hung)
+    for a, b in TEETH: out += core("wall", RECT(-386.6, (a + b) / 2, 5.9, (b - a) / 2), 21, 26.25, BLOCKS)
+    for r in ROOMS: out += annex(city, *r)
+    out += core("wall", RECT(*CORNER[0]), *CORNER[1:], "mat_21138_8180093")
+    for at, low, high in FILL: out += core("wall", RECT(*at), low, high, BLOCKS)
+    for a in ARCS: out += backs(city, hung, *a)
+    for m in out: m.name = "roofs_park"
+    return out
+
+
 def castle(city, kit):
     out, crowns = [], []
     for name, groups, planes, held, to, more in PIECES: out += piece(kit, name, groups, planes, held, to, **more)
     for x, y, up, size in RINGS:
         a, b, top = ring(city, x, y); crowns.append((a, b, top)); print("the wall's tower at", round(a), round(b), "stands", round(top), "high")
         out += piece(kit, "wall", ["castle"], TOWER, (-322, 486, 0), (a, b, 0), scale=size, but=["roof"], double=True, top=top + up)
+    crowns += [ring(city, *p) for p in BARE]
+    for c in CAPS: out += cap(city, *c)
+    out += park(city)
     for r in BODIES: out += body(*r)
     for name, plan, low, high, mat in CORES: out += core(name, plan, low, high, mat, lid=name != "garden")
     out += core("garden", INNER, 29.6, 35.0, BLOCKS, inside=True)
@@ -224,28 +385,29 @@ def castle(city, kit):
     return out, crowns
 
 
-def write(obj, meshes, crowns, kit_path):
+def write(obj, meshes, crowns, folder):
     """The city's OBJ from its own, the shell and the wall towers' broken crowns left out, and the castle's meshes put in."""
     own = obj[:-4] + ".own.obj"; mtl = obj[:-4] + ".mtl"
-    seen = [0, 0, 0]; at = []; lines = []; skip = garden = wall = canal = False
+    seen = [0, 0, 0]; at = []; lines = []; skip = garden = wall = canal = front = False
     with open(own, encoding="utf-8") as f:
         for line in f:
             if line.startswith("v "): seen[0] += 1; x, y, z = line.split()[1:4]; at.append((float(x), -float(z), float(y)))
             elif line.startswith("vt "): seen[1] += 1
             elif line.startswith("vn "): seen[2] += 1
-            elif line.startswith("g "): g = line.split()[1].lower(); skip, garden, wall = bool(re.match(SHELL, g)), bool(re.match(GARDEN, g)), bool(re.match("dwarf|warrior|canals", g)); canal = g.startswith("canals")
+            elif line.startswith("g "): g = line.split()[1].lower(); skip, garden, wall = bool(re.match(SHELL, g)), bool(re.match(GARDEN, g)), bool(re.match("dwarf|warrior|canals", g)); front = g.startswith("city_"); canal = g.startswith("canals")
             elif skip and line[:2] in ("f ", "us", "s "): continue
-            elif (garden or wall) and line.startswith("f "):
+            elif (garden or wall or front) and line.startswith("f "):
                 p = [at[int(t.split("/")[0]) - 1] for t in line.split()[1:]]
+                if front and any(all(math.hypot(q[0] - x, q[1] - y) < w and q[2] > 44 for q in p) for x, y, w in TOPS): continue
                 if garden and max(q[2] for q in p) > GARDEN_TOP: continue
                 if wall and any(max(q[2] for q in p) > c[2] - 9 and all(math.hypot(q[0] - c[0], q[1] - c[1]) < RING_WIDE - 1.5 and q[2] > c[2] - 22 for q in p)
                                 or all(math.hypot(q[0] - c[0], q[1] - c[1]) < RING_WIDE + 4 and q[1] > c[1] + 8 for q in p)
                                 or canal and c[2] > 40 and all(math.hypot(q[0] - c[0], q[1] - c[1]) < RING_WIDE + 12 and abs(q[0] + 255.5) > abs(c[0] + 255.5) + 13 and q[1] > c[1] - 14 and q[2] > 0 for q in p) for c in crowns): continue      # (and its stubs behind and beside)
             lines.append(line)
-    used = set()
+    used = {re.sub(r"\.\d{3}$", "", me.materials[0].name) for me in meshes}; kit_has = {l.split()[1] for n in ["keep", *DISTRICTS] for l in open(os.path.join(folder, f"sw_{n}_set0.mtl"), encoding="utf-8") if l.startswith("newmtl ")}; owned = used - kit_has      # (a cap has the city's own tiles)
     for i, me in enumerate(meshes):
-        me.calc_loop_triangles(); mat = me.materials[0].name; used.add(mat); uv = me.uv_layers[0].data
-        lines.append(f"g {me.name.split('.')[0]}_{i}\nusemtl castle_{mat}\ns 1\n")
+        me.calc_loop_triangles(); mat = re.sub(r"\.\d{3}$", "", me.materials[0].name); uv = me.uv_layers[0].data
+        lines.append(f"g {me.name.split('.')[0]}_{i}\nusemtl {'' if mat in owned else 'castle_'}{mat}\ns 1\n")
         for v in me.vertices: lines.append(f"v {v.co.x:.5f} {v.co.z:.5f} {-v.co.y:.5f}\n")
         for l in uv: lines.append(f"vt {l.uv.x:.6f} {l.uv.y:.6f}\n")
         nn = me.corner_normals
@@ -254,11 +416,13 @@ def write(obj, meshes, crowns, kit_path):
             lines.append("f " + " ".join(f"{seen[0] + me.loops[l].vertex_index + 1}/{seen[1] + l + 1}/{seen[2] + l + 1}" for l in t.loops) + "\n")
         seen[0] += len(me.vertices); seen[1] += len(uv); seen[2] += len(nn)
     # Mists' textures by their own names, from its own folder: where both games have a texture of one name, they needn't be the same
-    here, there = os.path.dirname(obj), os.path.dirname(kit_path); add = []; keep = False
-    for line in open(kit_path[:-4] + ".mtl", encoding="utf-8"):
-        if line.startswith("newmtl "): keep = line.split()[1] in used; line = f"newmtl castle_{line.split()[1]}\n"
-        elif line.startswith("map_Kd "): line = "map_Kd " + os.path.relpath(os.path.normpath(os.path.join(there, line[7:].strip())), here) + "\n"
-        if keep: add.append(line if line.endswith("\n") else line + "\n")
+    here = os.path.dirname(obj); add = []
+    for name in ["keep", *DISTRICTS]:
+        keep = False
+        for line in open(os.path.join(folder, f"sw_{name}_set0.mtl"), encoding="utf-8"):
+            if line.startswith("newmtl "): n = line.split()[1]; keep = n in used; used.discard(n); line = f"newmtl castle_{n}\n"
+            elif line.startswith("map_Kd "): line = "map_Kd " + os.path.relpath(os.path.normpath(os.path.join(folder, line[7:].strip())), here) + "\n"
+            if keep: add.append(line if line.endswith("\n") else line + "\n")
     text = open(own[:-4] + ".mtl", encoding="utf-8").read().rstrip("\n") + "\n"
     with open(mtl, "w", encoding="utf-8", newline="\n") as f: f.write(text + "".join(add))
     with open(obj, "w", encoding="utf-8", newline="\n") as f: f.writelines(lines)
@@ -272,8 +436,9 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     kit = load(kit_path); city = load(own + ".obj")          # (the kit first: a second material of one name is numbered)
     meshes, crowns = castle(city, kit)
-    write(obj, meshes, crowns, kit_path)
-    print("castle:", len(meshes), "pieces,", sum(len(m.polygons) for m in meshes), "faces, in", obj)
+    meshes += houses(os.path.dirname(kit_path))
+    write(obj, meshes, crowns, os.path.dirname(kit_path))
+    print("finished:", len(meshes), "pieces,", sum(len(m.polygons) for m in meshes), "faces, in", obj)
 
 
 if __name__ == "__main__":

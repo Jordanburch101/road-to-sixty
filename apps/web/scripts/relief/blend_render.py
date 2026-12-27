@@ -1086,7 +1086,7 @@ if S.get("wowexport"):
 # model's plan they must stand in; lit, which of the rooms' floors get a soft light over them, with its power, as walls
 # keep a low sun out). The city and its land stay as they are, in the sun: only the zone's roofs, upper
 # floors and what stands on them go, its walls given a stone top (wall_strips), and the ground
-# over its rooms is cut down with them ("lifts": a pattern for pieces that go whole, the outside castle.py stands over Stormwind's keep).
+# over its rooms is cut down with them ("lifts": a pattern for pieces that go whole, the outside stormwind.py stands over Stormwind's keep).
 if CITY.get("open") and CITY_AT:
     import bmesh
     Mc = np.array(CITY_AT[0]); Mi = np.linalg.inv(Mc); tilt_ = math.radians(S["tilt"])
@@ -1199,7 +1199,7 @@ if CITY.get("open") and CITY_AT:
                     if (m_ > lo_b).all() and (m_ < hi_b).all(): p_o.hide_render = True
                 o.hide_render = True; o["opened"] = 1
         if z_.get("lifts"):
-            # an outside stood over the rooms (castle.py's): all of it off, down to its foot
+            # an outside stood over the rooms (stormwind.py's): all of it off, down to its foot
             for o in [o_ for o_ in pieces_o if not o_.get("opened") and re.search(z_["lifts"], o_.data.name.lower())]:
                 ghosts.append(o); o["city"] = 3; o["opened"] = 1
         if z_.get("whole"):
