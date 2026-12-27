@@ -12,6 +12,8 @@ TAVERNS = {
     "lamb": dict(city="stormwind", only=r"^(crypthall|cryptrm0[1-5]|stairs02|warlock0[1-8])$", box=(-302, -238, -506, -382)),
     "recluse": dict(city="stormwind", only=r"^(commonroom05|cellar05|taventrance2[1-4])$", box=(-106, -34, -352, -299)),
     "parkinn": dict(city="stormwind", only=r"^(commonroom07|taventrance(29|3[0-2]))$", box=(-438, -368, -408, -350)),
+    # (the Dwarven District's bank, under the keep's lawn)
+    "bank": dict(city="stormwind", only=r"^(bnkentrance0[6-9]|banklobby01)$", box=(-520, -466, 316, 396)),
 }
 MODEL, UID, ORIGIN, TURN = "21138_set0.obj", 10047, (16527.377, 25998.301), 128.5       # where Stormwind stands, and how it is turned (unfinished.py's placed)
 
@@ -47,6 +49,7 @@ def behind(work, out, name):
         elif l.startswith("f ") and not g.startswith("mountains"): F.setdefault(g, []).append([int(q.split("/")[0]) - 1 for q in l.split()[1:4]])
     V = np.array(V)
     for g, f in F.items():
+        if g.startswith("over_"): continue          # (what is lifted off the houses beside it as the quarter opens)
         A = V[np.array(f)]; lo, hi = A.reshape(-1, 3).min(0), A.reshape(-1, 3).max(0)
         if hi[0] < x0 - 60 or lo[0] > x1 + 60 or hi[1] < y0 - 60 or lo[1] > y1 + 60: continue
         on = roof if lo[0] > x0 - 3 and hi[0] < x1 + 3 and lo[1] > y0 - 3 and hi[1] < y1 + 3 else hit          # (the rooms themselves, and the roof they have on the map: that goes)

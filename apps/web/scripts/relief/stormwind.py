@@ -13,7 +13,7 @@ with backfaces shown.
 
 The houses. The game's streets show a house's front, and its back slope, its chimney's top or the inside of a gatehouse was left open. Mists
 made the city whole, to be flown over, and most of its houses stand where Forever's do, to the yard: its districts' outsides are laid over
-Forever's (DISTRICTS, less what Mists changed: the cathedral, the canals' banks, the burnt park), a little nearer the map's eye, which moves
+Forever's (DISTRICTS, less what Mists changed: the canals' banks, the burnt park), a little nearer the map's eye, which moves
 nothing in the picture but settles which of two like roofs is seen. Forever's own houses, streets and rooms stay under them.
 The Park is burnt in Mists, so Forever's houses there are finished from themselves (park): their fronts and slopes are stood behind them once
 more, turned about their ridges; a hipped roof's missing side is hung between the edges that wait for it; and the rooms that stick out behind
@@ -95,7 +95,7 @@ RING_WIDE = 26.0
 STREET = r"canal(again|west|bridge|corner|straight|wall|$)|sidewalk|docks|solocanal|shortcanals|magiccanal|bridge$|crates|flotsom|^stairs|square|floatingbug"
 DISTRICTS = dict(tradedistrict=STREET + r"|city_outside|frontentrance|griffon|newtunnel|ahexterior", oldtown=STREET + r"|sewer|unfinished",
                  dwarvendistrict=STREET + r"|longwall|keepwalls|^bank$|^straight|gnome|subway|vault", magicdistrict=STREET + r"|jail|crypt|throne",
-                 cathedraldistrict=STREET + r"|^cath|crypt|stepsto|stragglers", harbordistrict=r"^(?!lightbuildings|buildingsgroup|keep|talltower|wall)", worgendistrict=r"^(?!gatehouse)")
+                 cathedraldistrict=STREET + r"|crypt|stepsto|stragglers", harbordistrict=r"^(?!lightbuildings|buildingsgroup|keep|talltower|wall)", worgendistrict=r"^(?!gatehouse)")
 TILT, TURNED, NEARER = 35.0, 128.5, 1.2         # the map's eye: how far from straight down, how the city is turned under it; and how far towards it the roofs are moved
 CAPS = [(-548, -243, 76), (-384, -171, 33)]      # roofs with a square hole at the top that Mists has nothing for
 # Troughs between a roof's slopes and the ridge that stands in them, open in both games: a lid of the roof's tiles (x, x, y, y, how high, which)
@@ -122,17 +122,22 @@ ROW = ((-490.5, -159.5), (-463.6, -166.8), 7.4, 12.5, 20.5)
 # (not the Dwarven bank, under the keep's lawn: it would be a hole in the grass. The inns half in the hill have pits of their own, taverns.py's)
 # For the opened city: the rooms whose houses are sliced, the pieces that hold the houses' walls and roofs, and the keep's rooms and how high it is cut
 # (all as opened.py had them)
-OPENED = r"^(bigjailroom01|auctionhouse|wartavern|commonroom0[36]|netavern01|pvp|shopa04|shopb18|shopb29|shopb32|shopc25|shopc27|shopdhalf14|shopd18|shopd26|shopd27)$"
-SHELLS = r"^(cathy_facade01|bazaarfacade03|outside\w*|canals|canals_cs1|bazaar01|warrior01|city_outside|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$"
+OPENED = r"^(shopa0[45]|shopb(01|18|2[4679]|3[234])|shopc(2[4-9]|3[0124679]|4[06-9]|5[12])|shopd(01|1[6-9]|2[2-7])|shopdhalf14|shope01|wineshop01|orphanage|interior(01)?|banklobby|bigjailroom01|mageinterior04|auctionhouse|wartavern|commonroom0[36]|netavern01|pvp)$"
+SHELLS = r"^(alwaysdrawcanal|room0[12]|warrior_yard|magetowerfacade|outside\w*|canals|canals_cs1|bazaar01|warrior01|city_outside|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$"
+# Two more Cathedrals that stand over the real one's front and its fountain: the game shows them only from other quarters, from far off
+DECOYS = ("bazaarfacade03", "cathy_facade01")
+MINSTER = ((-540, -386), (-38, 46), 5.7)          # and the real one, whose back was never finished: Mists' stands there, over the game's own rooms, floors and steps (from, to; above)
+FELLED = [(-475.9, -353.7)]          # a tree of the game's over the Park's moonwell, left out so that the pool is seen (Jordan's note: only this one)
+TILED = ("garrisonyard", "mat_farm_8180080")          # a blue roof among Old Town's, on the back of its fort: in its red tiles (Jordan's note)
 CATHEDRAL = {"cathnave": r"^cathstart", "cathporch": r"^cath0[1-7]", "cathwings": r"^cath(side0[12]|p|stairs)"}          # its nave and its wings, each a box of its own (sections.py's LEVEL)
 KEEP_ROOMS, KEEP_CUT, KEEP_FRONT, FRONT, YARD_OPEN = r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", 28.0, 20.0, (-329.5, 300, -150, 393.5), (-388.4, 364.6, -347.6, 405.4)
-HARBOUR = [(-778, -714, -14, 36, -60), (-826, -784, 17, 134, -60), (-712, -680, -48, -17, 6)]        # (from, to, x and y; above)
+HARBOUR = [(-778, -714, -14, 36, -60), (-830, -784, 17, 190, -60), (-712, -680, -48, -17, 6)]        # (from, to, x and y; above)
 # Walls the game has a foot or two thick, or none of, between towers: the harbour's from Mists laid there, a wide one with a walk of boards
 # (from, to, how high the boards lie). Round the Park, and at the Dwarven District's back
 WALKS = [((-581.5, -219), (-581.5, -269), 28.5), ((-581.5, -287), (-581.5, -319), 28.5), ((-588, -360), (-566, -396), 28.5), ((-555, -411), (-541, -432), 28.5), ((-503, -443), (-428, -436.5), 28.5),
-         ((-524, 331), (-494, 334), 14), ((-462, 334), (-421, 334), 14)]
+         ((-536.7, 276), (-536.7, 297), 14), ((-524, 331), (-494, 334), 14), ((-462, 334), (-421, 334), 14)]
 WALK_FROM, WALK_LONG, WALK_WIDE = "harbordistrict", (-45.0, 45.0), .8            # the straight part of it, and how much narrower
-THROUGH = [(-170, -141, 316, 336, 20.8, 4.5)]          # a wall that ran on through a house and out of its roof (Jordan's note): the house, how low the wall ends in it, and how far in
+THROUGH = [(-170, -141, 316, 336, 20.8, 4.5), (-359, -326, 316, 340, 17.5, 3)]          # a wall that ran on through a house and out of its roof (Jordan's note): the house, how low the wall ends in it, and how far in
 CUT_STONE = "dungeons/textures/walls/mm_strmwnd_wall_05.png"          # what the cuts are filled with
 # The fort over the Stockade, whose middle neither game closed, and its twin with the clock, which Mists finished: the twin's middle stands on both.
 # (the twin's middle, how far from it the Stockade's is, how far out it reaches, along and across together, and from how high)
@@ -348,7 +353,7 @@ def houses(folder, floors):
         for o in load(path + ".obj"):
             g = next((n for n in names if o.name.lower().startswith(n)), o.name.lower())
             if g in within or re.search(leave, g) or not len(o.data.polygons): continue
-            me = o.data; me.transform(Matrix.Translation(eye * NEARER)); me.name = "roofs_" + d; off += cleared(me, floors)
+            me = o.data; me.transform(Matrix.Translation(eye * NEARER)); me.name = "roofs_" + ("cathedral" if g.startswith("cathedralproper") else d); off += cleared(me, floors)
             if len(me.polygons): out.append(me)
     print("finished: Mists' streets left out,", off, "faces"); return twinned(out)
 
@@ -490,6 +495,7 @@ def walks(folder):
 def ended(me):
     """A wall that ran through a house ends in it (THROUGH)."""
     for x0, x1, y0, y1, low, deep in THROUGH:
+        if not len(me.polygons): return
         co = np.array([v.co for v in me.vertices]); a, b = co.min(0), co.max(0)
         if b[0] < x0 or a[0] > x1 or b[1] < y0 or a[1] > y1: continue
         bm = bmesh.new(); bm.from_mesh(me)
@@ -527,6 +533,7 @@ def gone(g, mat, p):
     """What of the city's own a piece of ours takes the place of: the thin walls under WALKS, the fort towers' torn crowns, the row's two strips of roof."""
     if mat.endswith(("8180079", "8180084")) and p[0][2] > 6.5 and any(all(math.hypot(q[0] - x, q[1] - y) < TURRET + 3 for q in p) for x, y in TURRETS): return True
     if g.startswith("canals") and atop(p): return True
+    if g.startswith(DECOYS) or g.startswith("holy01") and max(q[2] for q in p) > MINSTER[2] and all(MINSTER[0][0] < q[0] < MINSTER[0][1] and MINSTER[1][0] < q[1] < MINSTER[1][1] for q in p): return True
     if g.startswith(("harbor", "dwarf", "canals")) and p[0][2] > -12:
         for (ax, ay), (bx, by), top in WALKS:
             long = math.dist((ax, ay), (bx, by)); ux, uy = (bx - ax) / long, (by - ay) / long
@@ -549,7 +556,9 @@ def write(obj, meshes, crowns, folder, cut=()):
             elif line.startswith("vn "): seen[2] += 1
             elif line.startswith("g "): raw = line.split()[1]; g = raw.lower(); skip, garden, wall = bool(re.match(SHELL, g)), bool(re.match(GARDEN, g)), bool(re.match("dwarf|warrior|canals", g)); front = g.startswith("city_"); canal = g.startswith("canals")
             elif skip and line[:2] in ("f ", "us", "s "): continue
-            elif line.startswith("usemtl "): mat = line.split()[1]
+            elif line.startswith("usemtl "):
+                mat = line.split()[1]
+                if g.startswith(TILED[0]) and mat == TILED[1]: line = f"usemtl castle_{RED}\n"
             elif raw in cut and line.startswith("f "): continue                        # (sliced for the opened city: written again below)
             elif line.startswith("f ") and gone(g, mat, [at[int(t.split("/")[0]) - 1] for t in line.split()[1:]]): continue
             elif (garden or wall or front) and line.startswith("f "):
@@ -604,6 +613,7 @@ def main():
     of = lambda o: next((n for n in names if o.name.lower().startswith(n)), o.name.lower()); rooms, keep_rooms, shells = {}, [], [[m, None, False] for m in meshes if m.name.startswith("roofs_")]
     for o in city:
         g = of(o)
+        if g.startswith(TILED[0]) and o.active_material and o.active_material.name.startswith(TILED[1]): o.data.materials[0] = bpy.data.materials[RED]
         if re.search(OPENED, g): rooms.setdefault(g, []).append(sections.triangles(o.data))
         for k, w in CATHEDRAL.items():
             if re.search(w, g): rooms.setdefault(k, []).append(sections.triangles(o.data))
@@ -615,10 +625,13 @@ def main():
             bm = bmesh.new(); bm.from_mesh(o.data); drop = [f for f in bm.faces if gone(g, o.active_material.name, [v.co for v in f.verts])]
             if drop: bmesh.ops.delete(bm, geom=drop, context="FACES"); bm.to_mesh(o.data)
             bm.free(); o.data.name = o.name; shells.append([o.data, o.name, False])
+    # (what is inside a cut counts as the room's: the Cathedral's halls are one, and the stair comes up into the top of the mages' tower)
+    whole = {k: [t for q in CATHEDRAL for t in rooms[q]] for k in CATHEDRAL}; whole["mageinterior04"] = [sections.triangles(o.data) for o in city if of(o).startswith("mageinterior")]
     castle_ = [m for m in meshes if m.name.startswith("castle_") and not m.name.startswith("castle_wall")]
-    walls = [[m, None, False] for m in meshes if m.name.startswith("castle_wall")]; [ended(w[0]) for w in walls]
-    pieces, cuts = sections.houses({k: np.concatenate(v) for k, v in sorted(rooms.items())}, shells, walls, {k: np.concatenate([t for q in CATHEDRAL for t in rooms[q]]) for k in CATHEDRAL}, ways(obj))
+    walls = [[m, None, False] for m in meshes if m.name.startswith("castle_wall")]; [ended(w[0]) for w in walls]; walls = [w for w in walls if len(w[0].polygons)]
+    pieces, cuts = sections.houses({k: np.concatenate(v) for k, v in sorted(rooms.items())}, shells, walls, {k: np.concatenate(v) for k, v in whole.items()}, ways(obj))
     for c in cuts:
+        if c["room"] == "interior": c["groups"] = r"^interior(?!01)"
         if c["room"] in CATHEDRAL: c["groups"] = CATHEDRAL[c["room"]]
     pieces += sections.keep(castle_, keep_rooms, KEEP_CUT, KEEP_FRONT, FRONT, "keep", [YARD_OPEN], GAPS)
     # and nothing before them: the walls and houses between a room and the map's eye
@@ -641,7 +654,7 @@ def main():
     for i, r in enumerate(csv.DictReader(open(obj[:-4] + "_ModelPlacementInformation.csv", encoding="utf-8"), delimiter=";")):
         if re.search(r"tree|bush", os.path.basename(r["ModelFile"].replace("\\", "/")).lower()):
             p = Vector((float(r["PositionX"]), float(r["PositionY"]), float(r["PositionZ"]) + 1.5)); hits = sum(tree.ray_cast(p + Vector((a, b, 0)), Vector((0, 0, 1)), 60)[0] is not None for a, b in ((0, 0), (1.2, 0), (-1.2, 0), (0, 1.2), (0, -1.2)))
-            if hits >= 2: bare.append(i)
+            if hits >= 2 or "tree" in r["ModelFile"].lower() and any(math.dist(p[:2], q) < .5 for q in FELLED): bare.append(i)
             for c in cuts:
                 if c["room"] in stone and stone[c["room"]].ray_cast(p, Vector((0, 0, 1)), 40)[0] is not None: c["plants"].append(i)
     json.dump(cuts, open(obj[:-4] + ".cuts.json", "w"), indent=1); print("finished: plants under cut stone:", {c["room"]: c["plants"] for c in cuts if c["plants"]})

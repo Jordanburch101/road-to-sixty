@@ -15,14 +15,17 @@ EASE = .4                   # the shaft before a room is this much wider than it
 ROUND = 2.6                 # and this far out from its walls
 OUT = 14                    # how far past that a roof may reach that goes whole with its house
 WHOLE, WIDE = .4, 45.0      # it goes whole if this much of what is over the cut lies within, and it is no wider than a house
-LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 38.5, 38.5, 45), "cathnave": (-468, 8, 68, 43, 0), "cathporch": (-397, 8, 4, 28, 0), "cathwings": (-500, 8, 26, 65, 0)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
+LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 38.5, 38.5, 45), "cathnave": (-463.5, 8, 72.5, 43, 0), "cathporch": (-397, 8, 4, 28, 0), "cathwings": (-500, 8, 26, 65, 0), "mageinterior04": (-143, -308.5, 29, 26, 0)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
                                                                        # the Stockade is all guard room
 SMOOTH = 12                 # cells: gaps in a cut narrower than twice this are closed
-PLANE = {"cathnave": 12.0, "cathporch": 12.0, "cathwings": 12.0}          # cut at this height; and where two boxes of one building meet, no wall is drawn between them
-TOWER_OFF = {"commonroom06": (-294, 315.5, 31)}         # a round tower before a room, cut level with it: its middle, how wide
-WHOLLY = {"cathnave": r"^(bazaarfacade03|cathy_facade01)"}          # an outside that goes whole over the cut, however far past the slice it reaches: the Cathedral's front and its spires
-HUNG = r"^(bazaarfacade03|cathy_facade01|holy01)"
-CHAPELS = {"cathnave": [[(-448.5, 33), (-427, 33), (-427, 45), (-448.5, 45)], [(-448.5, -29), (-427, -29), (-427, -17), (-448.5, -17)]]}          # low roofs beside it that the cut would only just take the top off: under its stone too
+PLANE = {"cathnave": 12.0, "cathporch": 12.0, "cathwings": 12.0, "mageinterior04": 52.0}          # cut at this height; and where two boxes of one building meet, no wall is drawn between them
+SPARED = {"banklobby": (-43.5, -37.4, 24, 12)}         # a tower that reaches over a room's corner and is left standing: its middle, how wide, from how high
+TOWER_OFF = {"commonroom06": (-294, 315.5, 31), "wineshop01": (-107.9, -86.9, 13), "shopb32": (-479, 334, 27)}         # a round tower before a room, cut level with it: its middle, how wide (with what of Mists' stands on it, over TOPS)
+TOPS = 19.0
+WHOLLY = {"cathnave": r"^roofs_cathedral(\.|$)"}          # an outside that goes whole over the cut, however far past the slice it reaches: the Cathedral's front and its spires
+HUNG = r"^(roofs_cathedral(\.|$)|holy01)"
+OVERHUNG = ("mageinterior04",)          # whose roof reaches far out over its walls: only what lies in the walls, where they are cut, is solid
+CHAPELS = {"cathnave": [[(-448.5, 33), (-427, 33), (-427, 45), (-448.5, 45)], [(-448.5, -29), (-427, -29), (-427, -17), (-448.5, -17)], [(-463, 20), (-437, 20), (-437, 32), (-463, 32)], [(-463, -20), (-437, -20), (-437, -8), (-463, -8)]]}          # low roofs beside it that the cut would only just take the top off: under its stone too
 FILLED = {"commonroom06": [(-335, 293), (-292, 293), (-292, 346), (-316, 346), (-316, 338), (-335, 338)]}          # a gap between a room's house and its neighbours, solid as they are
 PACKED = ("netavern01", "shopd26", "shopd27", "shopc50", "shopb32")          # in a row under one long roof: that is cut at the slice, or the row had a gap
 UNCUT = {}                  # rooms behind a city's wall, for which nothing wider than this is to be cut
@@ -55,6 +58,15 @@ class Grid:
     def top(s, T):
         """The highest thing in each cell."""
         P = spread(T); h = np.full(s.n, -1e3); q = np.floor(s.to(P) / CELL).astype(int); ok = (q >= 0).all(1) & (q[:, 0] < s.n[1]) & (q[:, 1] < s.n[0]); np.maximum.at(h, (q[ok, 1], q[ok, 0]), P[ok, 2]); return h
+
+
+def crossed(grid, T, z):
+    """Where a mesh's faces pass through a height."""
+    M = np.zeros(grid.n, bool)
+    for t in T[(T[:, :, 2].min(1) < z) & (T[:, :, 2].max(1) > z)]:
+        p = [a + (b - a) * ((z - a[2]) / (b[2] - a[2])) for a, b in zip(t, np.roll(t, -1, 0)) if (a[2] < z) != (b[2] < z)]
+        q = np.floor(grid.to(p[0] + (p[1] - p[0]) * np.linspace(0, 1, int(np.linalg.norm(p[1] - p[0]) / CELL * 2) + 2)[:, None]) / CELL).astype(int); q = q[(q >= 0).all(1) & (q[:, 0] < grid.n[1]) & (q[:, 1] < grid.n[0])]; M[q[:, 1], q[:, 0]] = True
+    return M
 
 
 def wider(a, k, edge=False):
@@ -156,6 +168,7 @@ def split(me, grid_faces, planes, z, whole=()):
 
 def hanging(me, z, box=None):
     """Pieces of a mesh that start only just under a cut, spires on a front: they go from their foot. (what stays, what goes)"""
+    if not len(me.polygons): return me, None
     part = pieces_of(me); co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); vi = np.empty(len(me.loops), np.int64); me.loops.foreach_get("vertex_index", vi); tot = np.empty(len(me.polygons), np.int64); me.polygons.foreach_get("loop_total", tot)
     own = np.repeat(part, tot); P = co[vi]; n = part.max() + 1; lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, own, P); np.maximum.at(hi, own, P)
     off = (lo[:, 2] > z - 5) & (hi[:, 2] > z)
@@ -166,6 +179,12 @@ def hanging(me, z, box=None):
     for keep in (True, False):
         bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(gone == keep)], context="FACES"); m = bpy.data.meshes.new(me.name.split(".")[0]); bm.to_mesh(m); bm.free(); [m.materials.append(q) for q in me.materials]; out.append(m)
     return out[0], out[1]
+
+
+def standing(name, T):
+    """Which of a mesh's triangles are of a tower left standing (SPARED) over this room."""
+    if name not in SPARED: return np.zeros(len(T), bool)
+    x, y, r, z = SPARED[name]; return (np.hypot(T[:, :, 0] - x, T[:, :, 1] - y).max(1) < r) & (T[:, :, 2].min(1) > z)
 
 
 def clear(rooms, planes_of, meshes, eye):
@@ -186,7 +205,7 @@ def clear(rooms, planes_of, meshes, eye):
             if not len(T_): continue
             # each corner back along the look to the cut's height: is it over the room there
             k = (T_[:, :, 2] - z) / ez; x, y = T_[:, :, 0] - ex * k, T_[:, :, 1] - ey * k; a, b = x * u[0] + y * u[1], x * v[0] + y * v[1]
-            q = (a.max(1) > a0) & (a.min(1) < a1) & (b.max(1) > b0) & (b.min(1) < b1) & (T_[:, :, 2].max(1) > z)
+            q = (a.max(1) > a0) & (a.min(1) < a1) & (b.max(1) > b0) & (b.min(1) < b1) & (T_[:, :, 2].max(1) > z) & ~standing(name, T_)
             if not q.any(): continue
             tri = np.empty(len(s[0].loop_triangles), np.int64); s[0].loop_triangles.foreach_get("polygon_index", tri); stay, over = split(s[0], np.unique(tri[q]).tolist(), planes, z)
             if over is None: continue
@@ -218,13 +237,13 @@ def houses(rooms, shells, walls=(), inside={}, floors={}):
         big = Grid(corner - (u + v) * OUT, u, (size[0] + 2 * OUT, size[1] + 2 * OUT)); rest, whole_ = [], []; pad_ = int(OUT / CELL)
         C = np.array([g.at(a, b) for a, b in ((0, 0), (size[0], 0), size, (0, size[1]))]); lo, hi = C.min(0) - .5, C.max(0) + .5; roof = []; many = 0
         for s in [*shells, *(walls if name in LEVEL else ())]:
-            if name in WHOLLY and s[1] and re.match(HUNG, s[1].lower()):
-                stay, off_ = hanging(s[0], z, None if re.match(WHOLLY[name], s[1].lower()) else (-540, -338, -36, 52))
+            if name in WHOLLY and re.match(HUNG, (s[1] or s[0].name).lower()):
+                stay, off_ = hanging(s[0], z, None if re.match(WHOLLY[name], (s[1] or s[0].name).lower()) else (-540, -338, -36, 52))
                 if off_ is not None: s[0] = stay; s[2] = True; roof.append(triangles(off_)); off_.name = f"over_{name}"; new.append(off_); many += 1
             T_ = triangles(s[0])
             if not len(T_): continue
-            q = (T_[:, :, 0].max(1) > lo[0]) & (T_[:, :, 0].min(1) < hi[0]) & (T_[:, :, 1].max(1) > lo[1]) & (T_[:, :, 1].min(1) < hi[1]) & (T_[:, :, 2].max(1) > z)
-            all_of = bool(s[1] and re.match(WHOLLY.get(name, "$^"), s[1].lower()))
+            tower = standing(name, T_); q = ~tower & (T_[:, :, 0].max(1) > lo[0]) & (T_[:, :, 0].min(1) < hi[0]) & (T_[:, :, 1].max(1) > lo[1]) & (T_[:, :, 1].min(1) < hi[1]) & (T_[:, :, 2].max(1) > z)
+            all_of = bool(re.match(WHOLLY.get(name, "$^"), (s[1] or s[0].name).lower()))
             if all_of: q = T_[:, :, 2].max(1) > z
             if not q.any(): continue
             tri = np.empty(len(s[0].loop_triangles), np.int64); s[0].loop_triangles.foreach_get("polygon_index", tri)
@@ -233,7 +252,7 @@ def houses(rooms, shells, walls=(), inside={}, floors={}):
             for k in np.unique(part[q]):
                 f = part == k; w_ = np.ptp(T_[f].reshape(-1, 3)[:, :2], axis=0).max()
                 if w_ > UNCUT.get(name, 1e9): q &= ~f; continue
-                if w_ < WIDE and area[f & up & in_].sum() > (.92 if name in PACKED else WHOLE) * area[f & up].sum(): goes |= f
+                if w_ < WIDE and area[f & up & in_].sum() > (.92 if name in PACKED else WHOLE) * area[f & up].sum(): goes |= f & ~tower
             if all_of: goes = up & q
             if not q.any(): continue
             roof.append(T_[q]); whole_.append(T_[goes & up]); rest.append(T_[q & ~goes])
@@ -250,8 +269,9 @@ def houses(rooms, shells, walls=(), inside={}, floors={}):
         if name in PLANE:
             # the walls are the game's own up to the cut: only a lid on what is solid, right out to them, and none over a floor
             v_, u_ = np.nonzero(np.ones(big.n, bool)); P = big.o + (u_[:, None] + .5) * CELL * big.u + (v_[:, None] + .5) * CELL * big.v
-            walk = np.array([any(-8 < h < z - .5 for h in floors.get((math.floor(x * 2), math.floor(y * 2)), ())) for x, y in P.tolist()]).reshape(big.n)
+            walk = np.array([any(z - 20 < h < z - .5 for h in floors.get((math.floor(x * 2), math.floor(y * 2)), ())) for x, y in P.tolist()]).reshape(big.n)
             house = narrower(wider(within_ & (H > z + .4), 6), 6) & within_ & ~wider(walk, 1)
+            if name in OVERHUNG: house &= narrower(enclosed(wider(crossed(big, np.concatenate(roof), z - .3), 2)), 2)
         else: q = np.pad(house, SMOOTH); house = narrower(wider(q, SMOOTH), SMOOTH)[SMOOTH:-SMOOTH, SMOOTH:-SMOOTH]            # (its notches filled: where eaves and buttresses ran out and in)
         if name in FILLED: n_, m_ = np.mgrid[0:big.n[0], 0:big.n[1]]; more = inside_of(big.o + (m_[..., None] + .5) * CELL * big.u + (n_[..., None] + .5) * CELL * big.v, FILLED[name]) & ~house & ~In; house |= more
         faces = level(big, house & ~In, z - .12, 1.0 if name in PLANE else 7.0 if name not in FILLED else 16.0, In)
@@ -269,10 +289,11 @@ def houses(rooms, shells, walls=(), inside={}, floors={}):
                 faces.append(([(*a_, z - .12), (*b_, z - .12), (*b_, t - .1), (*a_, t - .1)], [(s_, z * u_), (s_ + CELL * u_, z * u_), (s_ + CELL * u_, t * u_), (s_, t * u_)]))
         if name in TOWER_OFF:
             x, y, r = TOWER_OFF[name]; planes = [((x + r * math.cos(t), y + r * math.sin(t), 0), (math.cos(t), math.sin(t), 0)) for t in np.arange(20) * math.pi / 10]; off = []
-            for s in [*walls, *(q for q in shells if q[1] and q[1].lower().startswith("canals"))]:
+            for s in [*walls, *(q for q in shells if not q[1] or q[1].lower().startswith(("canals", "alwaysdrawcanal")))]:
                 T_ = triangles(s[0])
                 if not len(T_): continue
                 q = (np.hypot(T_[:, :, 0] - x, T_[:, :, 1] - y).min(1) < r) & (T_[:, :, 2].max(1) > z)
+                if not s[1] and s not in walls: q &= T_[:, :, 2].min(1) > TOPS
                 if not q.any(): continue
                 tri = np.empty(len(s[0].loop_triangles), np.int64); s[0].loop_triangles.foreach_get("polygon_index", tri); stay, over = split(s[0], np.unique(tri[q]).tolist(), planes, z)
                 if over is None: continue
