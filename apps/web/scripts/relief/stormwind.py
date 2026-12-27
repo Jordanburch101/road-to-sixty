@@ -97,7 +97,7 @@ DISTRICTS = dict(tradedistrict=STREET + r"|city_outside|frontentrance|griffon|ne
                  dwarvendistrict=STREET + r"|longwall|keepwalls|^bank$|^straight|gnome|subway|vault", magicdistrict=STREET + r"|jail|crypt|throne",
                  cathedraldistrict=STREET + r"|crypt|stepsto|stragglers", harbordistrict=r"^(?!lightbuildings|buildingsgroup|keep|talltower|wall)", worgendistrict=r"^(?!gatehouse)")
 TILT, TURNED, NEARER = 35.0, 128.5, 1.2         # the map's eye: how far from straight down, how the city is turned under it; and how far towards it the roofs are moved
-CAPS = [(-548, -243, 76), (-384, -171, 33)]      # roofs with a square hole at the top that Mists has nothing for
+CAPS = [(-548, -243, 76), (-384, -171, 33), (-470.2, -46.4, 33.6)]      # roofs with a square hole at the top that Mists has nothing for
 # Troughs between a roof's slopes and the ridge that stands in them, open in both games: a lid of the roof's tiles (x, x, y, y, how high, which)
 LIDS = [(-74, -61, 198.5, 203.2, 30.1, "wroof"), (-390.6, -374, 219.5, 228.6, 28.2, "droof"), (-384.3, -375.3, 202.6, 219.6, 30.4, "droof")]
 # The Park, which Mists burnt: Forever's houses there have a front and one slope. Hipped roofs with a side missing, by the two corners of its eaves:
