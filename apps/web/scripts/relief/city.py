@@ -26,17 +26,19 @@ import adt
 import cont            # (gives Zephras Isle its place on the grid)
 import gpu
 import finish
+import quarters
 from opened import CITIES
 from caves import CAVES, CRAGS, hue, rock
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
 
-args = [a for k, a in enumerate(sys.argv[1:]) if not a.startswith("--") and sys.argv[k] not in ("--px", "--variant")]
+args = [a for k, a in enumerate(sys.argv[1:]) if not a.startswith("--") and sys.argv[k] not in ("--px", "--variant", "--quarter")]
 work, out = Path(args[0]), Path(args[1])
 names = set(args[2:])
 PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else 0
 again = "--again" in sys.argv
+quarter = sys.argv[sys.argv.index("--quarter") + 1] if "--quarter" in sys.argv else None          # only that part of an opened city, which has a picture of its own (opened.py's "apart")
 closed = "--closed" in sys.argv        # the city as it stands, for a sharper look at it than the map gives: cities/<name>.closed.png
 variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else ""
 # --flat: the city seen straight down (no tilt), as the game's own city maps are, into its work folder only (city_flat.png),
@@ -174,6 +176,7 @@ def as_mapped(size, x, y, px):
 
 
 def render(c):
+    if quarter: c = dict(c, **c["apart"][quarter])
     if closed: c = {q: w for q, w in c.items() if q not in ("open", "shade_too", "variants")}
     cid = c["continent"]
     folder_, _, DX, DY = adt.tiles.CONTINENTS[cid]
@@ -433,13 +436,21 @@ def render(c):
     (out / "cities").mkdir(exist_ok=True)
     # (whole before it takes the old one's place: one cut short was live for a while. Optimised, a big one took minutes for a tenth less)
     file = c["name"] + (".closed" if closed else "")
-    new = out / "cities" / f"{file}.new.png"; pic.save(new, compress_level=6); new.replace(out / "cities" / f"{file}.png")
+    if not quarter: new = out / "cities" / f"{file}.new.png"; pic.save(new, compress_level=6); new.replace(out / "cities" / f"{file}.png")
     # its place on the map picture: the view's corner at sea level, in map pixels, plus the crop
     k = map_px / px
     gx_, gy_ = v[0] + fx + DX, v[1] + fy + DY          # the view's corner in grid tiles
     place = dict(name=c["name"], cut=bool(c.get("cut")), file=f"cities/{file}.png",
                  x=round((gx_ - gx0) * map_px + box[0] * k, 1), y=round((gy_ - gy0) * map_px * cos_t + box[1] * k, 1),
                  w=round(pic.width * k, 1), h=round(pic.height * k, 1), px=px, updated=time.strftime("%Y-%m-%d %H:%M"))
+    # in its quarters too, if it has any: each opens on its own (quarters.py)
+    if c["name"] in quarters.QUARTERS and not closed and not variant:
+        import taverns
+        to = lambda X, Z, h: (((X / T + DX - gx0) * map_px - (gx_ - gx0) * map_px) * px / map_px - box[0], (((Z / T + DY - gy0) - h * R["exag"] * tan_t / T) * map_px * cos_t - (gy_ - gy0) * map_px * cos_t) * px / map_px - box[1]); place["parts"] = []
+        for n_, p_, (i, j), line in quarters.parts(c["name"], pic, export, [taverns.TAVERNS[q]["box"] for q in c.get("pits", [])], to, px, quarter, () if quarter else c.get("apart", ())):
+            f_ = out / "cities" / f"{c['name']}-{n_}.png"; p_.save(f_.with_suffix(".new.png"), compress_level=6); f_.with_suffix(".new.png").replace(f_)
+            place["parts"].append(dict(name=n_, file=f"cities/{f_.name}", x=round(place["x"] + i * k, 1), y=round(place["y"] + j * k, 1), w=round(p_.width * k, 1), h=round(p_.height * k, 1), outline=[[round(place["x"] + a_ * k, 1), round(place["y"] + b_ * k, 1)] for a_, b_ in line], updated=place["updated"]))
+        log(c["name"], "in", len(place["parts"]), "quarters")
     log(c["name"], "rendered in", round(time.time() - t), "s,", pic.size, "px")
     return place
 
@@ -457,7 +468,11 @@ def main():
             if place:
                 # (its closed picture, if it has one, goes with the opened: either is drawn again without the other)
                 if closed and place["name"] in have: have[place["name"]]["closed"] = {k: place[k] for k in ("file", "updated")}
-                elif not closed: have[place["name"]] = {**place, **{k: v for k, v in have.get(place["name"], {}).items() if k == "closed"}}
+                elif quarter: old = have[place["name"]]; old["parts"] = [p for p in old.get("parts", []) if p["name"] != quarter] + place["parts"]
+                elif not closed:
+                    apart = [p for p in have.get(place["name"], {}).get("parts", []) if p["name"] in c.get("apart", ())]
+                    if "parts" in place: place["parts"] += apart
+                    have[place["name"]] = {**place, **{k: v for k, v in have.get(place["name"], {}).items() if k == "closed"}}
                 js.write_text("window.RELIEF_CITIES = " + json.dumps(list(have.values())) + ";\n")
         return have
     for c in CITIES + CAVES:

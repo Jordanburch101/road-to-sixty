@@ -16,7 +16,8 @@ MAGES = dict(groups=HOUSES, within=(-330, -410, -80, -150), plane=13.0)
 SHOPS = dict(groups=HOUSES, plane=4.0)
 # the shops, inns and banks that come away clean, each a storey over its own floor: which they are, and how their houses are sliced, is
 # stormwind.py's and sections.py's
-STREETS = dict(sections=True, ground=True, power=90, cap=(0.52, 0.47, 0.40), wide=0.8)
+STREETS = dict(sections=True, ground=True, power=90, cap=(0.52, 0.47, 0.40), wide=0.8, but=r"commonroom06|shopb32")
+DWARVES = dict({k: v for k, v in STREETS.items() if k != "but"}, only=r"commonroom06|shopb32")          # (against the keep's wall: opened in a picture of its own, with the keep closed behind it, "apart")
 # Dalaran's Violet Citadel: its hall, the round lobby with the stair, the rooms at its windows and its terrace all lie
 # 20 up; cut over the lobby's gallery. The whole spire goes with the cut, so the view reaches north over all it covered.
 CITADEL = dict(groups=r"(^|_)(violettowers|citadel|backrooms|lookout|archcon|leftwindow|rightwindow|connect\d|purple_parlor|vargoth)", plane=40.0,
@@ -106,7 +107,7 @@ CITIES = [
          clip="line", wet=False, look=dict(roof_shade=0, past=PORTAL), render=dict(holes=0)),
     dict(name="stormwind", continent=0, model="21138_set0.obj", rect=(29.2, 46.8, 2.55, 2.35), height=102,     # harbour to gate
          open=[FRONT, KEEP, STREETS], px=2048, wet=False, shade_too=True, look=dict(roof_shade=0, plants=True),      # (so many roofs off: their shade would lie on every street)
-         pits=["lamb", "recluse", "parkinn", "stockade"], variants=dict(plain=[], keep=[FRONT, KEEP], all=[FRONT, KEEP, MAGES, SHOPS])),
+         pits=["lamb", "recluse", "parkinn", "crypts"], apart=dict(dwarven=dict(rect=(30.5, 47.4, 0.78, 0.8), open=[DWARVES], pits=[])), variants=dict(plain=[], keep=[FRONT, KEEP], all=[FRONT, KEEP, MAGES, SHOPS])),
     dict(name="dalaran", continent=0, model="18950_set0.obj", north=0.5, open=[CITADEL]),
     dict(name="darnassus", continent=1, model="darnassis_set0.obj", open=MOON, wet=False, look=dict(roof_shade=0)),
     dict(name="thunderbluff", continent=1, rect=(31.12, 33.75, 1.68, 1.05), height=180, open=BLUFF),   # game tiles: x, y, w, h

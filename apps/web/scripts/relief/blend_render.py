@@ -977,7 +977,9 @@ if S.get("wowexport"):
         sets = os.path.splitext(wmo_path)[0] + "_ModelPlacementInformation.csv"
         if not os.path.exists(sets): return 0
         sbase = os.path.dirname(sets)
-        for d in csv.DictReader(open(sets, encoding="utf-8"), delimiter=";"):
+        bare_ = os.path.splitext(wmo_path)[0] + ".bare.json"; bare_ = set(json.load(open(bare_))) if os.path.exists(bare_) else ()        # (trees under roofs the game has not: stormwind.py)
+        for i_d, d in enumerate(csv.DictReader(open(sets, encoding="utf-8"), delimiter=";")):
+            if i_d in bare_: continue
             p_ = os.path.normpath(os.path.join(sbase, d["ModelFile"]))
             q = Quaternion((float(d["RotationW"]), float(d["RotationX"]), float(d["RotationY"]), float(d["RotationZ"])))
             sd = float(d["ScaleFactor"] or 1)
@@ -1193,8 +1195,13 @@ if CITY.get("open") and CITY_AT:
     def by_sections(z_):
         """Buildings sliced beforehand (sections.py): a zone to each room, that lifts what stood over its cut."""
         path_ = next(k for k in models if os.path.basename(k).lower() == CITY["model"].lower())
-        return [dict({q: v for q, v in z_.items() if q != "sections"}, groups=rf"^{c_['room']}", plane=c_["plane"], lifts=rf"^over_{c_['room']}_") for c_ in json.load(open(os.path.splitext(path_)[0] + ".cuts.json"))]
+        return [dict({q: v for q, v in z_.items() if q != "sections"}, groups=c_.get("groups") or rf"^{c_['room']}", box=c_.get("box"), plane=c_["plane"], lifts=rf"^over_{c_['room']}_") for c_ in json.load(open(os.path.splitext(path_)[0] + ".cuts.json"))
+                if re.search(z_.get("only", ""), c_["room"]) and not (z_.get("but") and re.search(z_["but"], c_["room"]))]
     for z_ in CITY["open"]: zones_ += by_rooms(z_) if z_.get("rooms") else by_sections(z_) if z_.get("sections") else [z_]
+    if any(z_.get("sections") for z_ in CITY["open"]):          # (the slices of what stays closed are not drawn)
+        for o in pieces_o:
+            m_ = re.match(r"section_([a-z]+\d*)", o.data.name.lower())
+            if m_ and not any(z_.get("lifts", "").startswith("^castle_" if m_[1] == "keep" else f"^over_{m_[1]}_") for z_ in zones_): o.hide_render = True; o["opened"] = 1
     for z_ in zones_:
         if z_.get("model"):                       # one of a city's many models, with yards of its own
             if z_["model"] not in CITY_PARTS: print("open: not placed", z_["model"]); continue
@@ -1365,7 +1372,14 @@ if CITY.get("open") and CITY_AT:
                 foot_ = Mi @ np.array([*o.matrix_world.translation, 1.0]); g_ = z_.get("garden")
                 if g_ and g_[0] < foot_[0] < g_[2] and g_[1] < foot_[1] < g_[3]:
                     inside_.append(o); continue
+                # (and one that would grow up through a slice's stone)
+                if z_.get("box") and any((lambda q: q.ray_cast(q.matrix_world.inverted() @ Vector((*o.matrix_world.translation[:2], plane_ + 9)), q.matrix_world.inverted().to_3x3() @ Vector((0, 0, -1)), distance=30)[0])(q) for q in pieces_o if q.data.name.lower().startswith(z_["lifts"].replace("^over_", "section_"))):
+                    ghosts.append(o); o["city"] = 3; gone_ += 1; continue
                 mid = mid - to_cam * max(0.0, (mid[2] - plane_) / to_cam[2]) + np.array([0, 0, .1])
+            # what hung on a sliced house's walls outside its rooms goes with them
+            if z_.get("box") and mid[2] > plane_ - 1:
+                q_ = (Mi @ np.array([*mid, 1.0]))[:2] - z_["box"][:2]; u_ = np.array(z_["box"][2:4]); a_, b_ = q_ @ u_, q_ @ np.array([-u_[1], u_[0]])
+                if -2 < a_ < z_["box"][4] + 2 and -2 < b_ < z_["box"][5] + 2 and o.get("city") != 3: ghosts.append(o); o["city"] = 3; gone_ += 1; continue
             if mid[2] > plane_ and ox < mid[0] < allt[:, :, 0].max() + 6 and oy < mid[1] < allt[:, :, 1].max() + 6 and plan[cells(mid[None])][0]:
                 ghosts.append(o); o["city"] = 3; gone_ += 1
             elif plane_ - 20 < mid[2] <= plane_ and ox < mid[0] < allt[:, :, 0].max() + 6 and oy < mid[1] < allt[:, :, 1].max() + 6 and plan[cells(mid[None])][0]:

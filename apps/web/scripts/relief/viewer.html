@@ -154,7 +154,8 @@ function loadCities() {
   s.src = "cities.js?" + Date.now();
   s.onload = () => {
     s.remove();
-    cities = (window.RELIEF_CITIES || []).map(c => {
+    // (one in quarters, quarters.py, opens a quarter at a time: each is a picture of its own, and the city itself only has its closed one)
+    cities = (window.RELIEF_CITIES || []).flatMap(c => c.parts ? [{ ...c, still: true }, ...c.parts.map(p => ({ ...p, name: `${c.name} ${p.name}`, cut: c.cut, updated: p.updated ?? c.updated }))] : [c]).map(c => {
       const old = cities.find(o => o.name === c.name && o.updated === c.updated && o.closed?.updated === c.closed?.updated);
       if (old) return old;
       return { ...c, img: null, a: 0, shut: null };
@@ -176,16 +177,25 @@ function fetchCity(c) {
 }
 const CITY_SOON = 0.18;          // of the window's width
 function cityAt(x, y) {
-  return cities.find(c => x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
+  return cities.find(c => c.outline ? inside(x, y, c.outline) : !c.still && x >= c.x && x <= c.x + c.w && y >= c.y && y <= c.y + c.h);
 }
+function inside(x, y, line) {
+  let is = false;
+  for (let i = 0, j = line.length - 1; i < line.length; j = i++) {
+    const [ax, ay] = line[i], [bx, by] = line[j];
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) is = !is;
+  }
+  return is;
+}
+let tapped = null;             // where a finger last tapped: a quarter opens under it, and closes at a tap elsewhere
 let fading = false;
 function drawCities() {
   if (!citiesOn) return;
   const near = touched ? Math.min(1, Math.max(0, (scale - CITY_NEAR[0]) / (CITY_NEAR[1] - CITY_NEAR[0]))) : 0;
-  const over = mouse && cityAt(px(mouse[0]), py(mouse[1]));
+  const over = touched ? tapped && cityAt(...tapped) : mouse && cityAt(px(mouse[0]), py(mouse[1]));
   let moving = false;
   for (const c of cities) {
-    const want = Math.max(near, c === over ? 1 : 0), inView = sx(c.x) < canvas.width && sx(c.x + c.w) > 0 && sy(c.y) < canvas.height && sy(c.y + c.h) > 0;
+    const want = Math.max(c.outline ? 0 : near, c === over ? 1 : 0), inView = sx(c.x) < canvas.width && sx(c.x + c.w) > 0 && sy(c.y) < canvas.height && sy(c.y + c.h) > 0;
     if (c.closed && inView && scale > CITY_SHARP[0]) {
       if (!c.shut) { c.shut = new Image(); c.shut.onload = draw; c.shut.src = `${c.closed.file}?${c.closed.updated}`; }
       if (c.shut.complete && c.shut.naturalWidth) {
@@ -193,6 +203,7 @@ function drawCities() {
         tctx.drawImage(c.shut, sx(c.x), sy(c.y), c.w * scale, c.h * scale); tctx.globalAlpha = 1;
       }
     }
+    if (c.still) continue;
     if (c === over || (inView && c.w * scale > canvas.width * CITY_SOON)) fetchCity(c);
     const img = c.img;
     if (!img || !img.complete || !img.naturalWidth) { c.a = 0; continue; }          // (it fades in once it is here)
@@ -372,19 +383,25 @@ function zoomAt(k, x, y) {
 
 // --- moving, zooming and painting ---
 const pts = new Map();
-let panning = false;
+let panning = false, tap = null;
 canvas.addEventListener("contextmenu", e => e.preventDefault());
 canvas.addEventListener("pointerdown", e => {
   touched = e.pointerType === "touch";
   canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
   const r = devicePixelRatio || 1;
   panning = mode === "move" || e.button !== 0 || pts.size > 1;
+  tap = touched && panning && pts.size === 1 ? [e.clientX, e.clientY] : null;
   if (pts.size > 1 && current) { strokes.pop(); current = null; }   // a second finger: a pinch, not paint
   if (!panning && M) {
     current = { r: +$("brush").value * r / scale, pts: [[px(e.clientX * r), py(e.clientY * r)]], erase: mode === "erase" };
     strokes.push(current); tools(); draw();
   }
   canvas.classList.toggle("drag", panning);
+});
+canvas.addEventListener("pointerup", e => {
+  const r = devicePixelRatio || 1;
+  if (tap && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 10) { tapped = [px(e.clientX * r), py(e.clientY * r)]; draw(); }
+  tap = null;
 });
 canvas.addEventListener("pointerup", e => { pts.delete(e.pointerId); if (!pts.size) { canvas.classList.remove("drag"); current = null; } });
 canvas.addEventListener("pointercancel", e => { pts.delete(e.pointerId); current = null; });

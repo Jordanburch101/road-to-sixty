@@ -12,8 +12,8 @@ TAVERNS = {
     "lamb": dict(city="stormwind", only=r"^(crypthall|cryptrm0[1-5]|stairs02|warlock0[1-8])$", box=(-302, -238, -506, -382)),
     "recluse": dict(city="stormwind", only=r"^(commonroom05|cellar05|taventrance2[1-4])$", box=(-106, -34, -352, -299)),
     "parkinn": dict(city="stormwind", only=r"^(commonroom07|taventrance(29|3[0-2]))$", box=(-438, -368, -408, -350)),
-    # the way down to the Stockade, under the canal: a narrow rim of rock round it, as the canal goes on beside it
-    "stockade": dict(city="stormwind", only=r"^jail0[14]$", box=(-397, -317, -143, -130), rim=2.6),
+    # the crypts under the Cathedral, where they run out from under it ("under": the opened city, cut as it is, stands before them)
+    "crypts": dict(city="stormwind", only=r"^(cryptrm(07|09|1[0-6])|stairs1[1-9]|cathbadpeople0[12]|cathside0[34])$", box=(-592, -457, -76, 100), under=True),
 }
 MODEL, UID, ORIGIN, TURN = "21138_set0.obj", 10047, (16527.377, 25998.301), 128.5       # where Stormwind stands, and how it is turned (unfinished.py's placed)
 
@@ -32,6 +32,19 @@ def entries():
     return out
 
 
+def large(M, least=.05):
+    """A mask's own pieces, without the crumbs: those a twentieth as large as the largest, and more, with a little round them."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    im = Image.fromarray((M * 255).astype(np.uint8)).copy(); sizes = {}; k = 0
+    while True:
+        a = np.asarray(im); left = np.argwhere(a == 255)
+        if not len(left) or k == 250: break
+        k += 1; ImageDraw.floodfill(im, (int(left[0][1]), int(left[0][0])), k); sizes[k] = int((np.asarray(im) == k).sum())
+    most = max(sizes.values(), default=0); keep = np.isin(np.asarray(im), [q for q, n in sizes.items() if n >= least * most])
+    return np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0
+
+
 def behind(work, out, name):
     """The rock round a tavern's rooms ends where the city stands: its walls and houses over the ground are kept, the rooms run out from under them."""
     import math
@@ -47,24 +60,30 @@ def behind(work, out, name):
         if l.startswith("v "): p = l.split(); V.append((float(p[1]), -float(p[3]), float(p[2])))
         elif l.startswith("g "): g = l.split()[1].lower()
         elif l.startswith("f ") and not g.startswith("mountains"): F.setdefault(g, []).append([int(q.split("/")[0]) - 1 for q in l.split()[1:4]])
-    V = np.array(V)
+    V = np.array(V); cuts = json.loads((city.export / "world/wmo/autogen-names/stormwindcity" / MODEL.replace(".obj", ".cuts.json")).read_text()) if t.get("under") else []
+    import re
     for g, f in F.items():
-        A = V[np.array(f)]; lo, hi = A.reshape(-1, 3).min(0), A.reshape(-1, 3).max(0)
+        A = V[np.array(f)]
+        if t.get("under"):
+            if g.startswith("over_") or re.search(t["only"].rstrip("$"), g): continue
+            for c in cuts:
+                if re.search(c.get("groups") or "^" + c["room"], g): A = A[A[:, :, 2].min(1) < c["plane"]]
+            if not len(A): continue
+        lo, hi = A.reshape(-1, 3).min(0), A.reshape(-1, 3).max(0)
         if hi[0] < x0 - 60 or lo[0] > x1 + 60 or hi[1] < y0 - 60 or lo[1] > y1 + 60: continue
-        on = roof if lo[0] > x0 - 3 and hi[0] < x1 + 3 and lo[1] > y0 - 3 and hi[1] < y1 + 3 else hit          # (the rooms themselves, and the roof they have on the map: that goes)
+        on = roof if not t.get("under") and lo[0] > x0 - 3 and hi[0] < x1 + 3 and lo[1] > y0 - 3 and hi[1] < y1 + 3 else hit          # (the rooms themselves, and the roof they have on the map: that goes)
         n = np.clip(np.ceil(np.linalg.norm(A - np.roll(A, 1, axis=1), axis=2).max(1) / .2), 1, 300).astype(int)
         for m in np.unique(n):
             ij = np.array([(i, j) for i in range(m + 1) for j in range(m + 1 - i)], np.float32) / m
             for G in np.array_split(A[n == m], max(1, (n == m).sum() * len(ij) // 2000000)):
                 P = (G[:, None, 0] + ij[None, :, :1] * (G[:, None, 1] - G[:, None, 0]) + ij[None, :, 1:] * (G[:, None, 2] - G[:, None, 0])).reshape(-1, 3)
                 X, Z, h = ORIGIN[0] - (P[:, 0] * math.cos(a) - P[:, 1] * math.sin(a)), ORIGIN[1] + P[:, 0] * math.sin(a) + P[:, 1] * math.cos(a), P[:, 2] + 101.957
-                i, j = ((X / T + DX - had["gx"] + 1) * T / cell).round().astype(int), ((Z / T + DY - had["gy"] + 1) * T / cell).round().astype(int); ok = (i >= 0) & (j >= 0) & (i < N) & (j < N); ok[ok] &= h[ok] > H[j[ok], i[ok]] + .3
+                i, j = ((X / T + DX - had["gx"] + 1) * T / cell).round().astype(int), ((Z / T + DY - had["gy"] + 1) * T / cell).round().astype(int); ok = (i >= 0) & (j >= 0) & (i < N) & (j < N); ok[ok] &= (h[ok] > H[j[ok], i[ok]] + .3) | bool(t.get("under") and re.match("cath", g))
                 u = (((X / T + DX - gx0) * MP - at[0]) * k).round().astype(int); v = (((Z / T + DY - gy0) * MP * city.cos_t - at[1] - h * city.R["exag"] * city.tan_t / T * MP * city.cos_t) * k).round().astype(int)
                 ok &= (u >= 0) & (v >= 0) & (u < im.width) & (v < im.height); on[v[ok], u[ok]] = True
-    if "rim" in t: hit[:], roof[:] = True, False           # (under streets and water: nothing but its rim)
     hit &= ~(np.asarray(Image.fromarray((roof * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0)
-    keep = Image.fromarray((hit * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(.7)); near = rooms.filter(ImageFilter.MaxFilter(2 * round(t.get("rim", .8) * 2048 / T) + 1)).filter(ImageFilter.GaussianBlur(1))
-    b = np.asarray(im).astype(np.float32).copy(); b[..., 3] *= 1 - np.asarray(keep) / 255 * (1 - np.minimum(1, np.asarray(near) / 200)); Image.fromarray(b.astype(np.uint8), "RGBA").save(d / "over_plain.png", compress_level=3); print(name, "kept off the city,", round(hit.mean() * 100), "% of it built on")
+    keep = Image.fromarray((hit * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(.7)); near = rooms.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(1))
+    b = np.asarray(im).astype(np.float32).copy(); b[..., 3] *= 1 - np.asarray(keep) / 255 * (1 - (0 if t.get("under") else np.minimum(1, np.asarray(near) / 200))); b[..., 3] *= large(b[..., 3] > 40) if t.get("under") else 1; Image.fromarray(b.astype(np.uint8), "RGBA").save(d / "over_plain.png", compress_level=3); print(name, "kept off the city,", round(hit.mean() * 100), "% of it built on")
 
 
 def main():

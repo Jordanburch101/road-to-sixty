@@ -15,8 +15,13 @@ EASE = .4                   # the shaft before a room is this much wider than it
 ROUND = 2.6                 # and this far out from its walls
 OUT = 14                    # how far past that a roof may reach that goes whole with its house
 WHOLE, WIDE = .4, 45.0      # it goes whole if this much of what is over the cut lies within, and it is no wider than a house
-LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 36.5, 36.5, 45)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
+LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 38.5, 38.5, 45), "cathnave": (-460, 8, 76, 51, 0), "cathwings": (-500, 8, 26, 65, 0)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
                                                                        # the Stockade is all guard room
+SMOOTH = 12                 # cells: gaps in a cut narrower than twice this are closed
+PLANE = {"cathnave": 12.0, "cathwings": 12.0}          # cut at this height; and where two boxes of one building meet, no wall is drawn between them
+TOWER_OFF = {"commonroom06": (-294, 315.5, 31)}         # a round tower before a room, cut level with it: its middle, how wide
+FILLED = {"cathnave": [(-470, 44), (-430, 44), (-418, 40), (-418, -24), (-430, -28), (-470, -28)],
+          "commonroom06": [(-335, 293), (-292, 293), (-292, 346), (-316, 346), (-316, 338), (-335, 338)]}          # a gap between a room's house and its neighbours, solid as they are
 PACKED = ("netavern01", "shopd26", "shopd27", "shopc50", "shopb32")          # in a row under one long roof: that is cut at the slice, or the row had a gap
 UNCUT = {}                  # rooms behind a city's wall, for which nothing wider than this is to be cut
 STONE = "section_stone"
@@ -70,6 +75,14 @@ def enclosed(a):
         if seen.sum() == before: return ~seen[1:-1, 1:-1]
 
 
+def inside_of(P, outline):
+    """Which points lie in an outline."""
+    x, y = P[..., 0], P[..., 1]; In = np.zeros(x.shape, bool)
+    for (ax, ay), (bx, by) in zip(outline, outline[1:] + outline[:1]):
+        if ay != by: In ^= ((ay > y) != (by > y)) & (x < (bx - ax) * (y - ay) / (by - ay) + ax)
+    return In
+
+
 def level(grid, M, z, down, drop_sides=None, top=True):
     """A face over the cells of a plan, and its sides down; faces with their places in the picture."""
     faces = []; left = M.copy() if top else np.zeros_like(M); u = .055
@@ -103,14 +116,11 @@ def stone():
     return bpy.data.materials.get(STONE) or bpy.data.materials.new(STONE)
 
 
-def picture(path):
-    """The cut's own stone: rubble and mortar, even enough to read as one solid face."""
-    n = 512; rng = np.random.default_rng(5); y, x = np.mgrid[0:n, 0:n]; P = rng.uniform(0, n, (420, 2)); near = np.full((2, n, n), 1e9); own = np.zeros((n, n), int)
-    for k, (a, b) in enumerate(P):
-        d = np.hypot((x - a + n / 2) % n - n / 2, (y - b + n / 2) % n - n / 2); first = d < near[0]; near[1] = np.where(first, near[0], np.minimum(near[1], d)); own = np.where(first, k, own); near[0] = np.where(first, d, near[0])
-    joint = np.clip((near[1] - near[0]) / 3.0, 0, 1); tone = rng.uniform(.86, 1.08, len(P))[own]; g = rng.normal(0, .025, (n, n)); v = (.74 + .26 * joint) * tone + g
-    rgb = np.clip(np.stack([v * 148, v * 136, v * 118, np.full_like(v, 255)], -1) / 255, 0, 1).astype(np.float32)
-    im = bpy.data.images.new("section", n, n); im.pixels.foreach_set(rgb.reshape(-1)); im.filepath_raw = path; im.file_format = "PNG"; im.save()
+def picture(path, source, times=3, tone=.74):
+    """The cut's stone: one of the game's own (Jordan's note), so many times over the eighteen yards a picture is laid across, and a little darker than
+    a room's floor, so that the rooms stand out."""
+    im = bpy.data.images.load(source); im.scale(512, 512); a = np.empty(512 * 512 * 4, np.float32); im.pixels.foreach_get(a); a = np.tile(a.reshape(512, 512, 4), (times, times, 1)); a[..., :3] *= tone; a[..., 3] = 1
+    out = bpy.data.images.new("section", 512 * times, 512 * times); out.pixels.foreach_set(a.reshape(-1)); out.filepath_raw = path; out.file_format = "PNG"; out.save()
 
 
 def pieces_of(me):
@@ -175,13 +185,13 @@ def floor_of(T):
     hist, ed = np.histogram(h, bins=np.arange(np.floor(h.min()) - 1, h.max() + 2, 1.0), weights=a[up]); return float(ed[np.flatnonzero(hist > .7 * hist.max())[0]] + .5)
 
 
-def houses(rooms, shells, walls=()):
+def houses(rooms, shells, walls=(), inside={}):
     """Every room's house cut open. rooms: name to its triangles; shells: a list of [mesh, whatever it is known by], whose meshes are
     changed for what stays. Returns the new pieces, and how high each room is cut."""
     new, cuts = [], []
     boxes = lambda me: (lambda c: (c.min(0), c.max(0)))(triangles(me).reshape(-1, 3))
     for name, T in rooms.items():
-        z = floor_of(T) + UP; low = T[T[:, :, 2].min(1) < z]; P = low.reshape(-1, 3)[:, :2]; best = None
+        z = PLANE.get(name) or floor_of(T) + UP; low = T[T[:, :, 2].min(1) < z]; P = low.reshape(-1, 3)[:, :2]; best = None
         for t in np.radians(np.arange(0, 90, 1.5)):
             u = np.array([math.cos(t), math.sin(t)]); v = np.array([-u[1], u[0]]); a, b = P @ u, P @ v; w = np.ptp(a), np.ptp(b)
             if best is None or w[0] * w[1] < best[0]: best = (w[0] * w[1], u, v, a.min(), b.min(), w)
@@ -208,21 +218,40 @@ def houses(rooms, shells, walls=()):
             stay, over = split(s[0], np.unique(tri[q & ~goes]).tolist(), planes, z, np.unique(tri[goes & up]).tolist())
             if over is None: continue
             s[0] = stay; s[2] = True; over.name = f"over_{name}"; new.append(over); many += 1
-        cuts.append(dict(room=name, plane=z))
+        cuts.append(dict(room=name, plane=z, box=[*corner, *u, *size]))
+        if name in inside: low = inside[name][inside[name][:, :, 2].min(1) < z]
         if not roof: print("no house over", name); continue
         # the house: all that had a roof over it within the slice, and past it what went whole; in from the eaves by a yard, but not along the slice
         within_ = np.zeros(big.n, bool); within_[pad_:pad_ + g.n[0], pad_:pad_ + g.n[1]] = True; H = big.top(np.concatenate(roof)); W_ = big.top(np.concatenate(whole_)) if whole_ else np.full(big.n, -1e3)
         house = (within_ & (H > z + .4)) | (W_ > z + .4); house = narrower(wider(house, 2), 2); other = within_ & (big.top(np.concatenate(rest)) > z + .4) if rest else within_ & False
         edge = wider(~within_, 1) & other; house = narrower(house | wider(edge, 8), 5) & (house | edge) | (house & wider(edge, 6)); In = enclosed(wider(big.top(low) > -500, 2))
-        faces = level(big, house & ~In, z - .12, 7.0, In)
+        k = SMOOTH * (3 if name in PLANE else 1); q = np.pad(house, k); house = narrower(wider(q, k), k)[k:-k, k:-k]            # (its notches filled: where eaves and buttresses ran out and in)
+        if name in PLANE: house = enclosed(house)
+        if name in FILLED: n_, m_ = np.mgrid[0:big.n[0], 0:big.n[1]]; more = inside_of(big.o + (m_[..., None] + .5) * CELL * big.u + (n_[..., None] + .5) * CELL * big.v, FILLED[name]) & ~house & ~In; house |= more
+        faces = level(big, house & ~In, z - .12, 7.0 if name not in FILLED else 16.0, In)
+        # (a pier in the middle of a hall, and its pillars, hollow where they are cut: closed)
+        if name in PLANE: faces += level(big, In & ~wider(big.top(low) > -500, 1) & within_, z - .14, 0)
         # the upright faces: along each side, from the cut up to the roof that goes on past it
         W = wide.top(np.concatenate(rest)) if rest else np.full(wide.n, -1e3); n, m = W.shape; k = int(.5 / CELL) - 1; u_ = .055
         for line, a, b in ((W[k, :], (0, 0), (size[0], 0)), (W[n - 1 - k, :], (0, size[1]), size), (W[:, k], (0, 0), (0, size[1])), (W[:, m - 1 - k], (size[0], 0), size)):
             p, q = g.at(*a), g.at(*b); long = math.dist(p, q); h = np.array([line[int(np.clip((s_ + .5) / CELL, 0, len(line) - 1))] for s_ in np.arange(0, long, CELL)])
             for i, t in enumerate(h):
-                if t < z + .3: continue
+                if t < z + .3 or name in PLANE and any(o != name and abs(m_[0] - LEVEL[o][0]) < LEVEL[o][2] and abs(m_[1] - LEVEL[o][1]) < LEVEL[o][3] for o in PLANE for m_ in [p + (q - p) * i * CELL / long]): continue
                 a_, b_ = p + (q - p) * i * CELL / long, p + (q - p) * min(1, (i + 1) * CELL / long); s_ = i * CELL * u_
                 faces.append(([(*a_, z - .12), (*b_, z - .12), (*b_, t - .1), (*a_, t - .1)], [(s_, z * u_), (s_ + CELL * u_, z * u_), (s_ + CELL * u_, t * u_), (s_, t * u_)]))
+        if name in TOWER_OFF:
+            x, y, r = TOWER_OFF[name]; planes = [((x + r * math.cos(t), y + r * math.sin(t), 0), (math.cos(t), math.sin(t), 0)) for t in np.arange(20) * math.pi / 10]; off = []
+            for s in [*walls, *(q for q in shells if q[1] and q[1].lower().startswith("canals"))]:
+                T_ = triangles(s[0])
+                if not len(T_): continue
+                q = (np.hypot(T_[:, :, 0] - x, T_[:, :, 1] - y).min(1) < r) & (T_[:, :, 2].max(1) > z)
+                if not q.any(): continue
+                tri = np.empty(len(s[0].loop_triangles), np.int64); s[0].loop_triangles.foreach_get("polygon_index", tri); stay, over = split(s[0], np.unique(tri[q]).tolist(), planes, z)
+                if over is None: continue
+                s[0] = stay; s[2] = True; over.name = f"over_{name}"; new.append(over); off.append(T_[q])
+            if off:
+                g2 = Grid((x - r - 1, y - r - 1), (1, 0), (2 * r + 2, 2 * r + 2)); v_, u2 = np.mgrid[0:g2.n[0], 0:g2.n[1]]; disc = np.hypot((u2 + .5) * CELL - r - 1, (v_ + .5) * CELL - r - 1) < r
+                body = enclosed(wider(g2.top(np.concatenate(off)) > z + .4, 3)) & disc; body = narrower(body, 2); in2 = enclosed(wider(g2.top(low) > -500, 2)); faces += level(g2, body & ~in2, z - .3, 7.0, in2)
         new.append(made(f"section_{name}", faces)); print(f"sliced: {name} at {z:.1f}, {many} pieces over it, {len(faces)} faces cut")
     return new, cuts
 

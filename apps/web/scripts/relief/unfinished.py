@@ -40,10 +40,16 @@ FEET = [(-322, -330, 0), (-317, -352, 6), (-300, -370, 12), (-245, -388, 16), (-
 WEST = [(-462, -80), (-522, -97), (-532, -60), (-556, -14), (-600, -2), (-640, -10), (-700, -20), (-797, -20), (-803, -8), (-803, 150), (-775, 172), (-745, 240), (-690, 330), (-640, 420),
         (-545, 420), (-530, 352), (-538, 330), (-536, 225), (-540, 205), (-496, 192), (-476, 186), (-474, 112), (-455, 96), (-466, 70), (-478, 44), (-478, -30), (-466, -60)]
 WEST_FEET = [(-540, 0, 5.2), (-508, -42, 5.8), (-508, 60, 5.8), (-500, -78, 4), (-500, 88, 3), (-478, 150, 1), (-560, 260, 3), (-620, 40, 4), (-745, 10, 2), (-790, 90, 3), (-700, -10, 2), (-560, 380, 8)]
-NORTH_PARK = [(-532, -165), (-462, -165), (-438, -176), (-450, -188), (-478, -205), (-492, -240), (-505, -262), (-528, -272), (-552, -290), (-586, -290), (-586, -200), (-560, -190)]
+NORTH_PARK = [(-532, -165), (-462, -165), (-438, -176), (-450, -188), (-478, -205), (-492, -240), (-505, -262), (-528, -272), (-548, -290), (-562, -322), (-590, -322), (-590, -200), (-560, -190)]
 FORT = [(-160, 325), (-132, 300), (-94, 292), (-90, 250), (-60, 240), (-58, 198), (-24, 188), (-20, 128), (70, 128), (125, 250), (110, 400), (-52, 400), (-72, 352), (-98, 338), (-150, 328)]
 FORT_FEET = [(-10, 230, -2.5), (-60, 300, -2.5), (-140, 318, -3), (30, 180, 0), (70, 260, 4), (20, 350, 8), (-50, 370, 8), (0, 145, -2)]
 DWARVES = [(-424, 322), (-400, 298), (-312, 286), (-298, 322), (-318, 323), (-386, 337)]
+# Where the ground beside the Park is to be thick with trees (Jordan's note), planted as the courts are
+LUSH = [(-590, -200), (-532, -165), (-462, -165), (-438, -176), (-450, -188), (-478, -205), (-492, -240), (-505, -262), (-528, -272), (-548, -290), (-562, -322), (-590, -322)]
+# And along the wall under the keep, on both its sides (another): some trees, and more low growth
+HEDGE = [[(-226, 336), (-226, 366), (-150, 372), (-108, 350), (-108, 338), (-171, 330)], [(-141, 294), (-141, 326), (-100, 338), (-84, 322), (-96, 296)]]
+# The harbour's wall, which the hill ran over: from, to, how high its walk is at either end, how far under that the ground is kept, how near, and how it rises past that
+WALLED = ((-799, 14), (-799, 172), 23.2, 2.2, 9.0, 9.5, .75)
 # Where buildings stand on it, and nothing grows: circles, and outlines
 STANDS = [(-402, -373, 27), (-412, -263, 15), (-452, -400, 14), (-556, -366, 14), (-62, -320, 26), (-498, -264, 18), (-762, -8, 62), (-798, 90, 22), (-547, -229, 30), (-541, 330, 27), (-541, 225, 27), (52, 201, 27), (55, 328, 27),
           (-476, 185, 16), (-476, 118, 16), (-479, 334, 27), (-404, 334, 27)]
@@ -108,7 +114,7 @@ def grass(col, px, size):
     return out
 
 
-def courts(export, pz, px, py, turn):
+def courts(export, pz, px, py, turn, land):
     """What grows in the courts between the houses (YARD, YARDS), where nobody can go: small trees where there is room, bushes where it is narrow, none
     where anything is built. A list of (plant, x, height, z, size, turned), in the game's own yards."""
     import cavepit
@@ -121,17 +127,19 @@ def courts(export, pz, px, py, turn):
     A = np.array(V)[np.array(F)]; rng = np.random.default_rng(23)
     # each: how far it must stand from a wall, how much of its width is its own, its least and most size, and how wide it is at size 1
     KINDS = [("elwynntreecanopy04", 5.5, .62, .20, .27, 52.7), ("elwynntreecanopy04", 3.4, .62, .12, .18, 52.7), ("elwynntreemid01", 2.6, .7, .8, 1.2, 7.6), ("elwynnbush09", 1.9, .62, .8, 1.3, 5.7), ("elwynnbush09", 1.1, .7, .45, .7, 5.7)]
-    for outline, h in [(YARD, YARD_HIGH), *YARDS]:
+    for outline, h in [(YARD, YARD_HIGH), *YARDS, (LUSH, -6.0), *((q, 0.0) for q in HEDGE)]:
         P = np.array(outline); (x0, y0), (x1, y1) = P.min(0) - 5, P.max(0) + 5; W, H = int((x1 - x0) / C), int((y1 - y0) / C); built, ring = Image.new("L", (W, H)), Image.new("L", (W, H))
         at = lambda q: [((p[0] - x0) / C, (y1 - p[1]) / C) for p in q]; ImageDraw.Draw(ring).polygon(at(outline), fill=255); d = ImageDraw.Draw(built)
         for t in A[(A[:, :, 0].max(1) > x0) & (A[:, :, 0].min(1) < x1) & (A[:, :, 1].max(1) > y0) & (A[:, :, 1].min(1) < y1) & (A[:, :, 2].max(1) > h - .3)]: d.polygon(at(t), fill=255, outline=255)
+        ways = model.with_name(CITY.replace(".obj", ".walked.npy"))          # (nor where one walks: playable.py's walk)
+        W_ = np.load(ways) if ways.exists() else np.zeros((0, 4)); W_ = W_[(W_[:, 0] > x0) & (W_[:, 0] < x1) & (W_[:, 1] > y0) & (W_[:, 1] < y1) & (W_[:, 2] > h - 6)]; d.point([((x - x0) / C, (y1 - y) / C) for x, y, *_ in W_.tolist()], fill=255)
         free = (np.asarray(ring) > 0) & (np.asarray(built) == 0); r, c = cavepit.nearest(~free); v, u = np.mgrid[0:H, 0:W]; clear = np.hypot(r - v, c - u) * C * free; had = []
-        for name, off, own, least, most, wide in KINDS:
+        for name, off, own, least, most, wide in ([("elwynntreecanopy04", 9.0, .62, .30, .40, 52.7)] if outline is LUSH else [("elwynntreecanopy04", 6.0, 1.5, .22, .30, 52.7)] if outline in HEDGE else []) + KINDS[outline in HEDGE:]:
             spots = np.argwhere(clear > off); rng.shuffle(spots)
             for j, i in spots:
                 s = rng.uniform(least, most); w = wide * s * own; x, y = x0 + (i + .5) * C, y1 - (j + .5) * C
                 if any(math.hypot(x - a, y - b) < (w + q) / 2 for a, b, q in had): continue
-                had.append((x, y, w)); out.append((name, px - (x * math.cos(turn) - y * math.sin(turn)), pz + h - .4, py + x * math.sin(turn) + y * math.cos(turn), s, float(rng.uniform(0, 360))))
+                had.append((x, y, w)); X, Z = px - (x * math.cos(turn) - y * math.sin(turn)), py + x * math.sin(turn) + y * math.cos(turn); out.append((name, X, (land(X, Z) if outline is LUSH or outline in HEDGE else pz + h) - .4, Z, s, float(rng.uniform(0, 360))))
     return out
 
 
@@ -166,6 +174,15 @@ def main():
         for outline, h in [(YARD, YARD_HIGH), *YARDS]: y_ = drawn(outline); yard = np.maximum(yard, y_); new = np.where(y_ > .5, np.maximum(new, h + pz), new)
         # the game's holes in the pit's ground, over its cellars and the crypt's stair, are closed with it
         holes = np.load(folder / "holes.npy"); M = holes.shape[0]; to = (np.arange(M) * (N - 1) / M + .5).astype(int); holes[(ring > .5)[np.ix_(to, to)]] = False; np.save(folder / "holes.npy", holes)
+    (ax, ay), (bx, by), h0, h1, under, near, rise = WALLED; t = np.clip((my - ay) / (by - ay), 0, 1); far = np.hypot(mx - ax, my - (ay + (by - ay) * t)); kept = h0 + (h1 - h0) * t - under + np.maximum(far - near, 0) * rise
+    new = np.where(far < 60, np.minimum(new, np.maximum(kept, -40) + pz), new)
+    # and nowhere over a street of the game's: a yard under the lowest one can walk on under the sky there (playable.py's walk), but for the tram's tunnel, which runs deep under the keep's lawn
+    ways = Path(export) / "world/wmo/autogen-names/stormwindcity" / CITY.replace(".obj", ".walked.npy")
+    if ways.exists():
+        W = np.load(ways); W = W[(W[:, 3] > 0) & ((W[:, 1] < WALL) | (W[:, 2] > 0))]; X, Z = px - (W[:, 0] * math.cos(turn) - W[:, 1] * math.sin(turn)), py + W[:, 0] * math.sin(turn) + W[:, 1] * math.cos(turn); low = np.full((N, N), 1e9)
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1): np.minimum.at(low, (((Z - py - s0) / cell).round().astype(int).clip(1, N - 2) + a, ((X - px - e0) / cell).round().astype(int).clip(1, N - 2) + b), W[:, 2])
+        new = np.where(new > fine, np.maximum(fine, np.minimum(new, low - 1 + pz)), new)
     np.save(folder / "heights_fine.npy", new.astype(np.float32))
     changed = smooth((np.abs(new - fine) - 1) / 5)
     # (the gentle ground inside the outlines is grass too: it was the same bare earth)
@@ -190,13 +207,13 @@ def main():
     thick = np.where((ring > .5) & (changed > .3), np.where(off, np.clip((f * .5 + .5 - .42) / .28 + hill * .45, .01, 1) * 255, 1), 0)
     thick = np.where(here & (changed > .3) & (d > 9) & (my > WALL + 12), np.where(room, np.clip((f * .5 + .5 - .42) / .28 + hill * .45, .01, 1) * 255, 1), thick)
     for a, b, r in STANDS: thick[np.hypot(mx - a, my - b) < r] = 0
-    for outline in STAND: thick[drawn(outline) > 0] = 0
+    for outline in [*STAND, LUSH, *HEDGE]: thick[drawn(outline) > 0] = 0
     Image.fromarray(thick.astype(np.uint8)).save(folder / "grove.png")
     # (200: the pit left under the city round about, where no painted forest is to grow up through the walls)
     round_ = np.asarray(Image.fromarray(((ring > .5) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(20))) > 0
     if yard.any():
         import json
-        grown = courts(export, pz, px, py, turn); (folder / "courts.json").write_text(json.dumps(grown)); print("between the houses:", len(grown), "trees and bushes")
+        grown = courts(export, pz, px, py, turn, lambda X, Z: float(new[min(N - 1, max(0, round((Z - py - s0) / cell))), min(N - 1, max(0, round((X - px - e0) / cell)))])); (folder / "courts.json").write_text(json.dumps(grown)); print("between the houses:", len(grown), "trees and bushes")
     np.save(folder / "filled.npy", np.where(((ring > .5) | here) & (changed > .3), 255, np.where((yard > .5) | (ring > .5) | round_ & (new - pz < -30) & (my > -410), 200, np.where(round_, 100, 0))).astype(np.uint8))
 
 
