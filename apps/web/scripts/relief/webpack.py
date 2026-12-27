@@ -118,18 +118,31 @@ def city(job):
     return size, there, im.size
 
 
+def listed(js):
+    """The viewer's list (cities.js) as the site has it: a city in quarters (quarters.py) as its closed picture ("closer", under all that opens)
+    and a close-up a quarter, "city quarter", each with its outline."""
+    out = []
+    for c in json.loads(js.read_text().split("=", 1)[1].strip().rstrip(";")):
+        parts, closed = c.pop("parts", None), c.pop("closed", None)
+        if not parts:
+            out.append(c); continue
+        out.append({**c, "file": closed["file"], "updated": closed["updated"], "closer": True})
+        out += [{**p, "name": f"{c['name']} {p['name']}", "cut": c["cut"]} for p in parts]
+    return out
+
+
 def cities(src, dest, quality):
     """The close-ups, those with the deeper sea first (the ones the viewer shows), and where they lie."""
     shutil.rmtree(dest / "cities", ignore_errors=True)
-    there = json.loads((src / "cities.js").read_text().split("=", 1)[1].strip().rstrip(";"))
+    there = listed(src / "cities.js")
     jobs = []
     for c in there:
         deep = src / "deep" / c["file"]
-        jobs.append((deep if deep.exists() else src / c["file"], dest / "cities" / c["name"], quality))
+        jobs.append((deep if deep.exists() else src / c["file"], dest / "cities" / c["name"].replace(" ", "-"), quality))
     with ProcessPoolExecutor(4) as pool:
         done = list(pool.map(city, jobs))
     for c, (_, pieces, size) in zip(there, done):
-        c.pop("file"); c.update(folder=f"cities/{c['name']}", piece=PIECE, pixels=size, pieces=pieces)
+        c.pop("file"); c.update(folder=f"cities/{c['name'].replace(' ', '-')}", piece=PIECE, pixels=size, pieces=pieces)
     (dest / "cities.json").write_text(json.dumps(there))
     return sum(j[0].stat().st_size for j in jobs), sum(d[0] for d in done)
 

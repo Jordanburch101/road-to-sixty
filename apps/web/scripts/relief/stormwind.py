@@ -91,10 +91,10 @@ BARE = [(-43, 192)]                            # and one that a tower of Mists' 
 TOPS = [(-34, 39, 21), (-34, -38, 21)]        # and the two at the front gate, whose floors stand up through Mists' (near where, how wide)
 RING_WIDE = 26.0
 # Mists' districts, and which of their groups' names to leave out: the streets and the canals' banks, which are Forever's own; what Mists built or
-# changed; and what we have finished in our own way (the keep's side of the Dwarven District)
+# changed; what we have finished in our own way (the keep's side of the Dwarven District); and a tower by the Park where Forever has its own
 STREET = r"canal(again|west|bridge|corner|straight|wall|$)|sidewalk|docks|solocanal|shortcanals|magiccanal|bridge$|crates|flotsom|^stairs|square|floatingbug"
 DISTRICTS = dict(tradedistrict=STREET + r"|city_outside|frontentrance|griffon|newtunnel|ahexterior", oldtown=STREET + r"|sewer|unfinished",
-                 dwarvendistrict=STREET + r"|longwall|keepwalls|^bank$|^straight|gnome|subway|vault", magicdistrict=STREET + r"|jail|crypt|throne",
+                 dwarvendistrict=STREET + r"|longwall|keepwalls|^bank$|^straight|gnome|subway|vault", magicdistrict=STREET + r"|jail|crypt|throne|nwtowersection",
                  cathedraldistrict=STREET + r"|crypt|stepsto|stragglers", harbordistrict=r"^(?!lightbuildings|buildingsgroup|keep|talltower|wall)", worgendistrict=r"^(?!gatehouse)")
 TILT, TURNED, NEARER = 35.0, 128.5, 1.2         # the map's eye: how far from straight down, how the city is turned under it; and how far towards it the roofs are moved
 CAPS = [(-548, -243, 76), (-384, -171, 33), (-470.2, -46.4, 33.6)]      # roofs with a square hole at the top that Mists has nothing for
@@ -135,7 +135,8 @@ HARBOUR = [(-778, -714, -14, 36, -60), (-830, -784, 17, 190, -60), (-712, -680, 
 # Walls the game has a foot or two thick, or none of, between towers: the harbour's from Mists laid there, a wide one with a walk of boards
 # (from, to, how high the boards lie). Round the Park, and at the Dwarven District's back
 WALKS = [((-581.5, -219), (-581.5, -269), 28.5), ((-581.5, -287), (-581.5, -319), 28.5), ((-588, -360), (-566, -396), 28.5), ((-555, -411), (-541, -432), 28.5), ((-503, -443), (-428, -436.5), 28.5),
-         ((-536.7, 276), (-536.7, 297), 14), ((-524, 331), (-494, 334), 14), ((-462, 334), (-421, 334), 14)]
+         ((-536.7, 276), (-536.7, 297), 14), ((-524, 331), (-494, 334), 14), ((-462, 334), (-421, 334), 14),
+         ((-386, 336), (-354.5, 329), 14), ((-329.5, 323.5), (-318, 321), 14)]          # (the last two under the keep, up to the inn on both its sides: Jordan's note)
 WALK_FROM, WALK_LONG, WALK_WIDE = "harbordistrict", (-45.0, 45.0), .8            # the straight part of it, and how much narrower
 THROUGH = [(-170, -141, 316, 336, 20.8, 4.5), (-359, -326, 316, 340, 17.5, 3)]          # a wall that ran on through a house and out of its roof (Jordan's note): the house, how low the wall ends in it, and how far in
 CUT_STONE = "dungeons/textures/walls/mm_strmwnd_wall_05.png"          # what the cuts are filled with
@@ -177,7 +178,7 @@ CORES = [
 ]
 INNER = RECT(-368, 385, 20.4, 20.4)            # the wall over the garden's arches, seen from within
 # The city's back wall, where the lawn behind it (unfinished.py's) ends: along these, thick, from how low to how high
-RAMPART, THICK, DEEP, HIGH = [[(-386, 336), (-318, 321)], [(-198, 321), (-150, 326), (-98, 338), (-74, 352)], [(-54, 196.5), (36, 199)], [(56.5, 221), (56.5, 308)]], 5.0, -48.0, 23.0
+RAMPART, THICK, DEEP, HIGH = [[(-198, 321), (-150, 326), (-98, 338), (-74, 352)], [(-54, 196.5), (36, 199)], [(56.5, 221), (56.5, 308)]], 5.0, -48.0, 23.0
 
 
 def load(path):
