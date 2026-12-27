@@ -12,6 +12,8 @@ TAVERNS = {
     "lamb": dict(city="stormwind", only=r"^(crypthall|cryptrm0[1-5]|stairs02|warlock0[1-8])$", box=(-302, -238, -506, -382)),
     "recluse": dict(city="stormwind", only=r"^(commonroom05|cellar05|taventrance2[1-4])$", box=(-106, -34, -352, -299)),
     "parkinn": dict(city="stormwind", only=r"^(commonroom07|taventrance(29|3[0-2]))$", box=(-438, -368, -408, -350)),
+    # the way down to the Stockade, under the canal: a narrow rim of rock round it, as the canal goes on beside it
+    "stockade": dict(city="stormwind", only=r"^jail0[14]$", box=(-397, -317, -143, -130), rim=2.6),
 }
 MODEL, UID, ORIGIN, TURN = "21138_set0.obj", 10047, (16527.377, 25998.301), 128.5       # where Stormwind stands, and how it is turned (unfinished.py's placed)
 
@@ -59,8 +61,9 @@ def behind(work, out, name):
                 i, j = ((X / T + DX - had["gx"] + 1) * T / cell).round().astype(int), ((Z / T + DY - had["gy"] + 1) * T / cell).round().astype(int); ok = (i >= 0) & (j >= 0) & (i < N) & (j < N); ok[ok] &= h[ok] > H[j[ok], i[ok]] + .3
                 u = (((X / T + DX - gx0) * MP - at[0]) * k).round().astype(int); v = (((Z / T + DY - gy0) * MP * city.cos_t - at[1] - h * city.R["exag"] * city.tan_t / T * MP * city.cos_t) * k).round().astype(int)
                 ok &= (u >= 0) & (v >= 0) & (u < im.width) & (v < im.height); on[v[ok], u[ok]] = True
+    if "rim" in t: hit[:], roof[:] = True, False           # (under streets and water: nothing but its rim)
     hit &= ~(np.asarray(Image.fromarray((roof * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0)
-    keep = Image.fromarray((hit * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(.7)); near = rooms.filter(ImageFilter.MaxFilter(7)).filter(ImageFilter.GaussianBlur(1))
+    keep = Image.fromarray((hit * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(.7)); near = rooms.filter(ImageFilter.MaxFilter(2 * round(t.get("rim", .8) * 2048 / T) + 1)).filter(ImageFilter.GaussianBlur(1))
     b = np.asarray(im).astype(np.float32).copy(); b[..., 3] *= 1 - np.asarray(keep) / 255 * (1 - np.minimum(1, np.asarray(near) / 200)); Image.fromarray(b.astype(np.uint8), "RGBA").save(d / "over_plain.png", compress_level=3); print(name, "kept off the city,", round(hit.mean() * 100), "% of it built on")
 
 

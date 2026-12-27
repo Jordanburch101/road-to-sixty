@@ -15,7 +15,8 @@ EASE = .4                   # the shaft before a room is this much wider than it
 ROUND = 2.6                 # and this far out from its walls
 OUT = 14                    # how far past that a roof may reach that goes whole with its house
 WHOLE, WIDE = .4, 45.0      # it goes whole if this much of what is over the cut lies within, and it is no wider than a house
-LEVEL = {"pvp": (-71, 136.5, -15, 214)}          # a tower that stands before a room is cut level with it, whole: a box round both (x, y, x, y)
+LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 36.5, 36.5, 45)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
+                                                                       # the Stockade is all guard room
 PACKED = ("netavern01", "shopd26", "shopd27", "shopc50", "shopb32")          # in a row under one long roof: that is cut at the slice, or the row had a gap
 UNCUT = {}                  # rooms behind a city's wall, for which nothing wider than this is to be cut
 STONE = "section_stone"
@@ -186,7 +187,7 @@ def houses(rooms, shells, walls=()):
             if best is None or w[0] * w[1] < best[0]: best = (w[0] * w[1], u, v, a.min(), b.min(), w)
         _, u, v, a0, b0, w = best; pad = ROUND; corner = u * (a0 - pad) + v * (b0 - pad); size = (w[0] + 2 * pad, w[1] + 2 * pad); far = u * (a0 + w[0] + pad) + v * (b0 + w[1] + pad)
         if name in LEVEL:
-            x0, y0, x1, y1 = LEVEL[name]; u, v = np.array([1.0, 0]), np.array([0, 1.0]); corner, far = np.array([x0, y0], float), np.array([x1, y1], float); size = tuple(far - corner)
+            cx, cy, w0, w1, turn = LEVEL[name]; t = math.radians(turn); u = np.array([math.cos(t), math.sin(t)]); v = np.array([-u[1], u[0]]); corner, far = np.array([cx, cy]) - u * w0 - v * w1, np.array([cx, cy]) + u * w0 + v * w1; size = (2.0 * w0, 2.0 * w1)
         planes = [((*corner, 0), (*-u, 0)), ((*corner, 0), (*-v, 0)), ((*far, 0), (*u, 0)), ((*far, 0), (*v, 0))]; g = Grid(corner, u, size); wide = Grid(corner - (u + v) * .5, u, (size[0] + 1, size[1] + 1))
         big = Grid(corner - (u + v) * OUT, u, (size[0] + 2 * OUT, size[1] + 2 * OUT)); rest, whole_ = [], []; pad_ = int(OUT / CELL)
         C = np.array([g.at(a, b) for a, b in ((0, 0), (size[0], 0), size, (0, size[1]))]); lo, hi = C.min(0) - .5, C.max(0) + .5; roof = []; many = 0
