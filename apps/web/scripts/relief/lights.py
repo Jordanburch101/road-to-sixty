@@ -206,6 +206,20 @@ def opened(folder, city):
     return at
 
 
+def rooms_of(folder, cities):
+    """For each city that opens, which of its close-ups shows a spot of the map: {city: (x, y) -> the close-up's name, or None}. A city in quarters
+    (quarters.py) is there as "city quarter", each with an outline; the city's own name is its closed picture's, which shows no room."""
+    from quarters import within
+    alone = {c["name"]: opened(folder, c) for c in cities if not c.get("closer")}; found = {}
+    for c in cities:
+        if c.get("closer"):
+            mine = [q for q in cities if q.get("outline") and q["name"].startswith(c["name"] + " ")]
+            found[c["name"]] = lambda x, y, mine=mine: next((q["name"] for q in mine if alone[q["name"]](x, y) > .5 and within((x * 512, y * 512), [tuple(p) for p in q["outline"]])), None)
+        elif not c.get("outline"):
+            found[c["name"]] = lambda x, y, n=c["name"]: n if alone[n](x, y) > .5 else None
+    return found
+
+
 def covered(out, folder, cities):
     """Takes the lights that go with the ground of each pit out of the lists: {pit: [[kind, x, y, reach, strength], ...]}."""
     gone = {}
@@ -254,7 +268,7 @@ def gathered(export, table, lean, continents, cities, folder):
     # halls lie under the rock beside its cavern, and all their lamps shone on it)
     rooms_only = [c_ for c_ in cities if c_["name"] not in DUG]
     within = lambda c_, x, y, z: c_["x"] < x * 512 < c_["x"] + c_["w"] and c_["y"] < (y - z * lean["rise"]) * lean["cos"] * 512 < c_["y"] + c_["h"]
-    roof, clear = roofed(lists, lean, cities, {c: np.array([not q[3] or bool(q[4]) and not any(within(c_, *q[:3]) for c_ in rooms_only) for q in here]) for c, here in placed.items()}); solid = {k["name"]: opened(folder, k) for k in cities}
+    roof, clear = roofed(lists, lean, cities, {c: np.array([not q[3] or bool(q[4]) and not any(within(c_, *q[:3]) for c_ in rooms_only) for q in here]) for c, here in placed.items()}); shown = rooms_of(folder, cities)
     for c, (found, *_) in lists.items():
         dx, dy = continents[c]["dx"], continents[c]["dy"]
         for n, (lamp, (x, y, z, on_map, buried)) in enumerate(zip(found, placed[c])):
@@ -266,15 +280,17 @@ def gathered(export, table, lean, continents, cities, folder):
             if buried:
                 v = (y - z * lean["rise"]) * lean["cos"]; under += 1
                 for c_ in cities:                        # (in 512 px a tile, as cities.json has them)
+                    if c_.get("outline"): continue
                     if not within(c_, x, y, z): continue
-                    if c_["name"] not in DUG:
+                    name = c_["name"]
+                    if name not in DUG:
                         own = clear[c].get(n) or ((roof[c].get(n) or (0, 0))[1] or (0, 1))
-                        if not (own == c_["name"] or own == (c_["name"], 0)) or solid[c_["name"]](x, v) <= .5: continue
+                        if not (own == c_["name"] or own == (c_["name"], 0)) or not (name := shown[c_["name"]](x, v)): continue
                     far, much = reach, strong
                     if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it; its few lamps light it all)
-                        if solid["gnomepit"](x, v) <= .5: continue
+                        if not shown["gnomepit"](x, v): continue
                         far, much = reach * 2, 1.1
-                    inside.setdefault(c_["name"], []).append([kind, round(x, 4), round(v, 4), far, much, colour, *seen])
+                    inside.setdefault(name, []).append([kind, round(x, 4), round(v, 4), far, much, colour, *seen])
                 continue
             # one that is part of a building stands by its walls: over a smaller yard
             row = [round(x, 4), round((y - z * lean["rise"]) * lean["cos"], 4), round(reach * (.7 if indoors else 1), 1), round(strong * (.6 if indoors else 1), 2), colour, *seen]
@@ -282,7 +298,7 @@ def gathered(export, table, lean, continents, cities, folder):
                 way_out, shows = roof[c][n]
                 if shows:
                     name, down = shows; v = round((y - (z - down) * lean["rise"]) * lean["cos"], 4)
-                    if solid[name](x, v) > .5:           # (only where the close-up's picture has the room, not the roof)
+                    if name := shown[name](x, v):           # (only where the close-up's picture has the room, not the roof)
                         inside.setdefault(name, []).append([kind, row[0], v, *row[2:5], *([0] if down else seen)])
                 if way_out:
                     (a, b, h), much = way_out

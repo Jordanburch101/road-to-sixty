@@ -184,25 +184,6 @@ if S.get("ao", 0.5):
     mix.inputs["Factor"].default_value = S.get("ao", 0.5)
     nt.links.new(tex.outputs["Color"], mix.inputs[6]); nt.links.new(ao.outputs["AO"], mix.inputs[7])
     colour_out = mix.outputs[2]
-# Raised stone ground (unfinished.py's stone_mask.png): its steep sides are block-stone walls, laid on by the shape
-# (box projection) so they do not stretch as the top-down colour would.
-if S.get("stone_mask") and os.path.exists(S["stone_mask"]):
-    mk = nt.nodes.new("ShaderNodeTexImage"); mk.image = bpy.data.images.load(S["stone_mask"]); mk.image.colorspace_settings.name = "Non-Color"
-    mk.extension = "EXTEND"
-    wt = nt.nodes.new("ShaderNodeTexImage"); wt.image = bpy.data.images.load(S["stone_wall"], check_existing=True)
-    wt.projection = "BOX"; wt.projection_blend = 0.3
-    tcg = nt.nodes.new("ShaderNodeTexCoord"); mpg = nt.nodes.new("ShaderNodeMapping")
-    mpg.inputs["Scale"].default_value = (1 / 6.0, 1 / 6.0, 1 / 6.0)
-    nt.links.new(tcg.outputs["Object"], mpg.inputs["Vector"]); nt.links.new(mpg.outputs["Vector"], wt.inputs["Vector"])
-    geo_g = nt.nodes.new("ShaderNodeNewGeometry"); sep_g = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(geo_g.outputs["Normal"], sep_g.inputs["Vector"])
-    st = nt.nodes.new("ShaderNodeMapRange"); st.inputs["From Min"].default_value = 0.75; st.inputs["From Max"].default_value = 0.5
-    nt.links.new(sep_g.outputs["Z"], st.inputs["Value"])
-    both = nt.nodes.new("ShaderNodeMath"); both.operation = "MULTIPLY"
-    nt.links.new(st.outputs["Result"], both.inputs[0]); nt.links.new(mk.outputs["Color"], both.inputs[1])
-    mxg = nt.nodes.new("ShaderNodeMix"); mxg.data_type = "RGBA"
-    nt.links.new(both.outputs[0], mxg.inputs["Factor"]); nt.links.new(colour_out, mxg.inputs[6]); nt.links.new(wt.outputs["Color"], mxg.inputs[7])
-    colour_out = mxg.outputs[2]
 nt.links.new(colour_out, bsdf.inputs["Base Color"])
 if S.get("bump", 0.35):
     bw = nt.nodes.new("ShaderNodeRGBToBW"); nt.links.new(tex.outputs["Color"], bw.inputs["Color"])
@@ -551,7 +532,6 @@ if S.get("wowexport"):
     up_ = S.get("build_up", 1.3)
     half = Matrix.Rotation(math.pi, 4, "Z")
     models = {}
-    restyled = set()
     _fm = {}
     def finished_material(spec):
         key = (spec["wall"], spec["top"], spec.get("broken"), spec.get("dim"))
@@ -570,7 +550,7 @@ if S.get("wowexport"):
         t.links.new(geo.outputs["Normal"], sep.inputs["Vector"])
         ramp = t.nodes.new("ShaderNodeMapRange"); ramp.inputs["From Min"].default_value = 0.35; ramp.inputs["From Max"].default_value = 0.6
         t.links.new(sep.outputs["Z"], ramp.inputs["Value"])
-        # tops high up are towers' and walls' tops, stone, not lawn (S["restyle"]["stone_above"], yards)
+        # tops high up are towers' and walls' tops, stone, not lawn (spec["stone_above"], yards)
         pos = t.nodes.new("ShaderNodeSeparateXYZ"); t.links.new(geo.outputs["Position"], pos.inputs["Vector"])
         high = t.nodes.new("ShaderNodeMath"); high.operation = "LESS_THAN"; high.inputs[1].default_value = spec.get("stone_above", 245.0) * S["exag"]
         t.links.new(pos.outputs["Z"], high.inputs[0])
@@ -744,9 +724,6 @@ if S.get("wowexport"):
         return me
     def obj_model(path, cutout=False, tint=None):
         if path not in models:
-            drop = S.get("drop_groups", {}).get(os.path.basename(path), [])
-            restyle = S.get("restyle_groups", {}).get(os.path.basename(path))
-            only = S.get("keep_groups", {}).get(os.path.basename(path))
             cut_ = CITY.get("cut") and os.path.basename(path).lower() == CITY["model"].lower()
             try:
                 # into a scene of its own, emptied each time: Blender goes over the whole scene it loads into at every
@@ -754,16 +731,10 @@ if S.get("wowexport"):
                 if "loading" not in bpy.data.scenes: bpy.data.scenes.new("loading")
                 ls_ = bpy.data.scenes["loading"]
                 with bpy.context.temp_override(scene=ls_, view_layer=ls_.view_layers[0], collection=ls_.collection):
-                    bpy.ops.wm.obj_import(filepath=path, use_split_groups=bool(drop or restyle or only or cut_ or ((CITY.get("open") or CITY.get("cave")) and os.path.basename(path).lower() in (CITY["model"].lower(), *CITY.get("models", [])))))
+                    bpy.ops.wm.obj_import(filepath=path, use_split_groups=bool(cut_ or ((CITY.get("open") or CITY.get("cave")) and os.path.basename(path).lower() in (CITY["model"].lower(), *CITY.get("models", [])))))
             except Exception as e:
                 print("cannot import", path, e); models[path] = None; return None
             made_ = sorted(ls_.objects, key=lambda o: o.name)
-            if drop:
-                # pieces the game left unfinished, which unfinished.py lays into our ground instead
-                gone = [o for o in made_ if any(p in o.name.lower() for p in drop)]
-                for o in gone: bpy.data.objects.remove(o, do_unlink=True)
-                made_ = [o for o in made_ if o not in gone]
-                print("left out", len(gone), "unfinished pieces of", os.path.basename(path))
             if cut_:
                 # a city cut away (S["city"]): only its indoor groups (the WMO's flag 0x2000), not the outdoor shell round
                 # them (Ironforge's facade). wow.export names each group's pieces by the group and a batch number.
@@ -800,19 +771,6 @@ if S.get("wowexport"):
                     if over: bmesh.ops.delete(bm, geom=over, context="FACES"); bm.to_mesh(o.data)
                     bm.free()
                 for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
-            if only:
-                # just these groups of the model (a tower's finished top, without the tower under it)
-                gone = [o for o in made_ if o.type == "MESH" and not any(re.search(r"(^|_)" + p + r"(\.\d+)?$", o.name.lower()) for p in only)]
-                for o in gone: bpy.data.objects.remove(o, do_unlink=True)
-                made_ = [o for o in made_ if o not in gone]
-            if restyle:
-                # pieces the game left unfinished (one placeholder texture on all), finished: stone on the steep faces,
-                # grass on the gentle, both laid on by the shape itself (box projection), as the rest of the place is
-                done_ = [o for o in made_ if o.type == "MESH" and any(p in o.name.lower() for p in restyle["prefix"])]
-                for o in done_:
-                    o.data.materials.clear(); o.data.materials.append(finished_material(restyle))
-                    restyled.add(o.data.name)
-                print("finished", len(done_), "unfinished pieces of", os.path.basename(path))
             # A building's materials the game cuts out by their texture's alpha (blendMode 1: leaves, vines, grates), by
             # the model's own list: drawn solid, the leaves of Hyjal's great tree were black-backed sheets (note 58)
             cut_out_ = set()
@@ -980,6 +938,7 @@ if S.get("wowexport"):
         return _ext[path]
     fires_lit = []
     in_city = [False, ""]                   # placing the city's own model or its props (S["city"]): marked, to keep when cut
+    growing = [False]                    # what is placed is one of a city's own plants
     def place(parts, M, lamp=False, roof=False, ghost=False):
         f_ = fire_of.get(parts[0].get("file")) if parts else None
         if f_ and not CITY.get("cut"):             # (a city cut away has lights of its own: city_lamps)
@@ -1008,6 +967,7 @@ if S.get("wowexport"):
             if ghost: ghosts.append(ob); ob["tree"] = 1
             if in_city[0]: ob["city"] = in_city[0]; ob["of"] = in_city[1]
             if roof: ob["roof"] = 1
+            if growing[0]: ob["plant"] = 1
             if lamp: ob["lamp"] = 1; ob.visible_shadow = False     # its light shines out of it (city_lamps)          # 2: a piece of the city's own model, 1: one of its props
     def building_props(wmo_path, M_wmo):
         """A building's own props (its WMO set, wow.export's <model>_ModelPlacementInformation.csv beside it): each at
@@ -1017,7 +977,12 @@ if S.get("wowexport"):
         sets = os.path.splitext(wmo_path)[0] + "_ModelPlacementInformation.csv"
         if not os.path.exists(sets): return 0
         sbase = os.path.dirname(sets)
-        for d in csv.DictReader(open(sets, encoding="utf-8"), delimiter=";"):
+        bare_ = os.path.splitext(wmo_path)[0] + ".bare.json"; bare_ = set(json.load(open(bare_))) if os.path.exists(bare_) else ()        # (trees under roofs the game has not: stormwind.py)
+        cut_ = os.path.splitext(wmo_path)[0] + ".cuts.json"; way_ = [z_ for z_ in CITY.get("open") or [] if z_.get("sections")] if was_city and os.path.exists(cut_) else []          # (and those that would grow up through an open room's cut stone)
+        for c_ in json.load(open(cut_)) if way_ else []:
+            if any(re.search(z_.get("only", ""), c_["room"]) and not (z_.get("but") and re.search(z_["but"], c_["room"])) for z_ in way_): bare_ = {*bare_, *c_.get("plants", ())}
+        for i_d, d in enumerate(csv.DictReader(open(sets, encoding="utf-8"), delimiter=";")):
+            if i_d in bare_: continue
             p_ = os.path.normpath(os.path.join(sbase, d["ModelFile"]))
             q = Quaternion((float(d["RotationW"]), float(d["RotationX"]), float(d["RotationY"]), float(d["RotationZ"])))
             sd = float(d["ScaleFactor"] or 1)
@@ -1026,13 +991,17 @@ if S.get("wowexport"):
             # are kept for lights (city_lamps), their models cast no shadow over their own light
             lamp = bool(was_city) and any(k in os.path.basename(p_).lower() for k in LAMPS) and "firework" not in os.path.basename(p_).lower()
             if lamp: city_lamps.append(tuple(Md.translation))
-            if vegetation(p_) or effect(p_): continue
+            # (CITY["plants"]: the city's own trees, bushes and planters are drawn too, but for what flies or drips and the one-sided trees it
+            # stands behind its walls to look like a wood)
+            green = vegetation(p_); low_n = os.path.basename(p_).lower()
+            if green and not (was_city and CITY.get("plants") and not re.search(r"facade|butterfl|firefl|web|bird|insect|drip|lightning", low_n)) or effect(p_): continue
             # steam, smoke and emitters are effects whatever their blending (Ironforge's lava steam stood as grey crumple)
             # (and lava's bubbles are flat red blobs from above)
             if any(k in os.path.basename(p_).lower() for k in ("steam", "smoke", "emitter", "lavabubble")): continue
-            parts_ = obj_model(p_, cutout=True)
+            parts_ = obj_model(p_, cutout=True, tint=None if not green or re.search(r"planter|cloak", low_n) else (0.9, 1.05) if "bush" in low_n else S.get("fill_tint", (0.8, 0.72)))
             if not parts_: continue
-            place(parts_, Md, lamp=lamp, roof=bool(was_city) and "roof" in os.path.basename(p_).lower()); n += 1
+            growing[0] = green
+            place(parts_, Md, lamp=lamp, roof=bool(was_city) and "roof" in os.path.basename(p_).lower()); n += 1; growing[0] = False
         in_city[0] = was_city
         return n
     props = 0
@@ -1042,6 +1011,7 @@ if S.get("wowexport"):
     files = [(f, True) for f in glob.glob(f"{root}/maps/{S.get('map', 'azeroth')}/adt_*_ModelPlacementInformation.csv")]
     files += [(f, False) for f in S.get("extra_csv", [])]            # our own scattered trees and rocks (scatter.py)
     placed_ids = set()
+    FILLED = np.load(f"{folder}/filled.npy") if os.path.exists(f"{folder}/filled.npy") else None
     for f, skip_veg in files:
         base = os.path.dirname(f)
         for row in csv.DictReader(open(f, encoding="utf-8"), delimiter=";"):
@@ -1070,6 +1040,9 @@ if S.get("wowexport"):
             if wooded and cl_ and cl_[0] < float(row["PositionX"]) / TILE_ < cl_[2] and cl_[1] < float(row["PositionZ"]) / TILE_ < cl_[3] \
                     and row["Type"] == "m2" and vegetation(model_path) and extent(model_path) * float(row["ScaleFactor"] or 1) > 25: cleared = True
             else: cleared = False
+            if skip_veg and row["Type"] == "m2" and FILLED is not None and vegetation(model_path):          # (what grew in a pit since filled: its top would stand out of the new ground)
+                i_, j_ = (int(v_ / (N * c) * FILLED.shape[0]) for v_ in (float(row["PositionX"]) - c0 * TILE_, float(row["PositionZ"]) - r0 * TILE_))
+                if 0 <= i_ < FILLED.shape[1] and 0 <= j_ < FILLED.shape[0] and (FILLED[j_, i_] == 255 or FILLED[j_, i_] and "browntree" in model_path.lower()): continue          # (nor Duskwood's dead trees at its edge)
             if skip_veg and row["Type"] == "m2" and vegetation(model_path):
                 nm_t = os.path.basename(model_path).lower()
                 numbered_t = os.path.splitext(nm_t)[0].replace("_", "").isdigit()      # Forever's, leafy by its textures
@@ -1101,7 +1074,8 @@ if S.get("wowexport"):
                 continue
             # (the great trees kept as buildings have leaf cards cut out by alpha, as small models do: drawn solid
             # their crowns stood as hollow shells, notes 24 and 43)
-            parts = obj_model(model_path, cutout=row["Type"] == "m2" or os.path.basename(model_path).lower() in KEEP_GREAT_TREES, tint=None if skip_veg and not own_tree else (0.92, 0.95) if wooded else S.get("fill_tint", (0.8, 0.72)))
+            parts = obj_model(model_path, cutout=row["Type"] == "m2" or os.path.basename(model_path).lower() in KEEP_GREAT_TREES, tint=None if skip_veg and not own_tree else (0.92, 0.95) if wooded
+                              else (0.9, 1.4) if FILLED is not None and os.path.basename(model_path).lower() == "elwynnbush09.obj" else S.get("fill_tint", (0.8, 0.72)))          # (its leaves are half as bright as the trees': dark holes in the lawn)
             if not parts: continue
             rx, ry, rz = float(row["RotationX"]), float(row["RotationY"]), float(row["RotationZ"])
             s_ = float(row["ScaleFactor"] or 1)
@@ -1121,48 +1095,19 @@ if S.get("wowexport"):
             in_city[0] = False
     # effects in the block (east, north: yards from the block's top left corner, as the ground's; z: height)
     json.dump(dict(block=S["block"], effects=effects_at), open(f"{folder}/effects.json", "w"))
+    # an opened city's slices (sections.py), in a file of their own beside its model
+    cuts_ = next((os.path.splitext(k)[0] + ".sections.obj" for k in list(models) if CITY.get("open") and os.path.basename(k).lower() == CITY.get("model", "").lower()), "")
+    if CITY_AT and os.path.exists(cuts_):
+        had_ = set(scene.objects); in_city[0] = 2; place(obj_model(cuts_), CITY_AT[0]); in_city[0] = 0
+        for o in set(scene.objects) - had_: o["opened"] = 1
     print("fires lit:", len(fires_lit)); mark("models"); print("wow.export models placed", count, "and", props, "props inside buildings, from", len([m for m in models.values() if m]), "files")
-
-# Towers the game left open-topped (unfinished.py's towers.json): a shaft with loose merlons round a dark well. Each is
-# capped with a finished tower's top from the game (S["tower_top"]: a model and the groups of its top, the guard tower's
-# battlements and floor, in Stormwind's own stone), scaled to the shaft; the loose merlons where it stands are cut away.
-if S.get("towers") and os.path.exists(S["towers"]) and S.get("tower_top") and S.get("wowexport"):
-    import bmesh
-    tt = S["tower_top"]
-    S.setdefault("keep_groups", {})[os.path.basename(tt["model"])] = tt["groups"]
-    parts_t = obj_model(tt["model"])
-    for o in parts_t:
-        # its floor (tt["floor"], a group) laid with the paving of the ground round it, not the guard tower's planks
-        if tt.get("floor") and re.search(r"(^|_)" + tt["floor"] + r"(\.\d+)?$", o.name.lower()):
-            o.data.materials.clear(); o.data.materials.append(finished_material({"wall": tt["floor_tex"], "top": tt["floor_tex"], "top_size": 5.0}))
-    pts = [o.matrix_world @ v.co for o in parts_t for v in o.data.vertices]
-    t_top = max(p.z for p in pts); t_low = min(p.z for p in pts)
-    t_r = max(math.hypot(p.x, p.y) for p in pts)
-    placed_ = [o for o in scene.objects if o.type == "MESH" and o.data.name in restyled]
-    for tw in json.load(open(S["towers"])):
-        k = tw["radius"] / t_r
-        top_z = tw["z"] * S["exag"]
-        low_z = top_z - (t_top - t_low) * k
-        # the loose merlons and the shaft's top where the finished top will stand
-        cut = 0
-        for o in placed_:
-            bm = bmesh.new(); bm.from_mesh(o.data); mw = o.matrix_world
-            gone = [f for f in bm.faces if (lambda c: math.hypot(c.x - tw["east"], c.y - tw["north"]) < tw["radius"] + 1.0
-                                            and c.z > low_z + 0.5)(mw @ f.calc_center_median())]
-            if gone:
-                bmesh.ops.delete(bm, geom=gone, context="FACES"); bm.to_mesh(o.data); cut += len(gone)
-            bm.free()
-        M = Matrix.Translation((tw["east"], tw["north"], top_z - t_top * k)) @ Matrix.Diagonal((k, k, k, 1))
-        n0_ = set(scene.objects); place(parts_t, M)
-        for o in set(scene.objects) - n0_: o["tower"] = 1
-        print("tower top at", round(tw["east"]), round(tw["north"]), "scaled", round(k, 2), "cut", cut, "faces")
 
 # A city under the open sky with some of its buildings opened (S["city"]["open"], a list of zones: groups, a pattern for
 # the names of the model's groups; plane, the height they are cut at, in the model's own yards; within, a box on the
 # model's plan they must stand in; lit, which of the rooms' floors get a soft light over them, with its power, as walls
 # keep a low sun out). The city and its land stay as they are, in the sun: only the zone's roofs, upper
-# floors and what stands on them go, its walls given a stone top (wall_strips), and the ground over its rooms, such as
-# the castle we raised over Stormwind's unfinished keep, is cut down with them.
+# floors and what stands on them go, its walls given a stone top (wall_strips), and the ground
+# over its rooms is cut down with them ("lifts": a pattern for pieces that go whole, the outside stormwind.py stands over Stormwind's keep).
 if CITY.get("open") and CITY_AT:
     import bmesh
     Mc = np.array(CITY_AT[0]); Mi = np.linalg.inv(Mc); tilt_ = math.radians(S["tilt"])
@@ -1170,12 +1115,6 @@ if CITY.get("open") and CITY_AT:
     pieces_o = [o for o in scene.objects if o.type == "MESH" and o.get("city") == 2]
     props_o = [o for o in scene.objects if o.type == "MESH" and o.get("city") == 1]
     gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); gv = gv.reshape(-1, 3)
-    stone = None
-    if S.get("stone_mask") and os.path.exists(S["stone_mask"]):
-        im_ = bpy.data.images.load(S["stone_mask"], check_existing=True); a_ = np.empty(im_.size[0] * im_.size[1] * 4, np.float32); im_.pixels.foreach_get(a_)
-        a_ = a_.reshape(im_.size[1], im_.size[0], 4)[..., 0]                    # its first row is the south edge
-        su = np.clip((gv[:, 0] / (N * c) * im_.size[0]).astype(int), 0, im_.size[0] - 1); sv = np.clip(((1 + gv[:, 1] / (N * c)) * im_.size[1]).astype(int), 0, im_.size[1] - 1)
-        stone = a_[sv, su] > 0.3
     def heartwood(v_):
         """The face of a sawn trunk: growth rings round its middle, wavering, darker to the rim."""
         m_ = bpy.data.materials.new("heartwood"); m_.use_nodes = True; t = m_.node_tree; N_ = t.nodes.new; b = t.nodes["Principled BSDF"]
@@ -1256,7 +1195,16 @@ if CITY.get("open") and CITY_AT:
         print("open: buildings one by one:", len(plane_of), "rooms,", made, "pieces")
         return [dict({q: v for q, v in z_.items() if q not in ("rooms", "shells", "only", "up", "grow")}, groups=rf"^openroom{k_}x", plane=p_) for k_, p_ in plane_of.items()]
     zones_ = []
-    for z_ in CITY["open"]: zones_ += by_rooms(z_) if z_.get("rooms") else [z_]
+    def by_sections(z_):
+        """Buildings sliced beforehand (sections.py): a zone to each room, that lifts what stood over its cut."""
+        path_ = next(k for k in models if os.path.basename(k).lower() == CITY["model"].lower())
+        return [dict({q: v for q, v in z_.items() if q != "sections"}, groups=c_.get("groups") or rf"^{c_['room']}", box=c_.get("box"), plane=c_["plane"], lifts=rf"^over_{c_['room']}_") for c_ in json.load(open(os.path.splitext(path_)[0] + ".cuts.json"))
+                if re.search(z_.get("only", ""), c_["room"]) and not (z_.get("but") and re.search(z_["but"], c_["room"]))]
+    for z_ in CITY["open"]: zones_ += by_rooms(z_) if z_.get("rooms") else by_sections(z_) if z_.get("sections") else [z_]
+    if any(z_.get("sections") for z_ in CITY["open"]):          # (the slices of what stays closed are not drawn)
+        for o in pieces_o:
+            m_ = re.match(r"section_([a-z]+\d*)", o.data.name.lower())
+            if m_ and not any(z_.get("lifts", "").startswith("^castle_" if m_[1] == "keep" else f"^over_{m_[1]}_") for z_ in zones_): o.hide_render = True; o["opened"] = 1
     for z_ in zones_:
         if z_.get("model"):                       # one of a city's many models, with yards of its own
             if z_["model"] not in CITY_PARTS: print("open: not placed", z_["model"]); continue
@@ -1280,6 +1228,10 @@ if CITY.get("open") and CITY_AT:
                     m_ = np.array([p_o.matrix_world @ Vector(b) for b in p_o.bound_box]).mean(0)
                     if (m_ > lo_b).all() and (m_ < hi_b).all(): p_o.hide_render = True
                 o.hide_render = True; o["opened"] = 1
+        if z_.get("lifts"):
+            # an outside stood over the rooms (stormwind.py's): all of it off, down to its foot
+            for o in [o_ for o_ in pieces_o if not o_.get("opened") and re.search(z_["lifts"], o_.data.name.lower())]:
+                ghosts.append(o); o["city"] = 3; o["opened"] = 1
         if z_.get("whole"):
             # what stands in the rooms and is taller than the cut stays whole, by its material (Blackrock's statues and the
             # chains they hold): taken out of its piece, and left as it is
@@ -1418,12 +1370,22 @@ if CITY.get("open") and CITY_AT:
             if o.get("poured"): continue
             try: mid = np.array(o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8))
             except ReferenceError: continue
+            if o.get("plant"):
+                # a tree of the rooms' own garden ("garden": x, y, x, y) stands; any other goes if it stands over a room, or before one
+                foot_ = Mi @ np.array([*o.matrix_world.translation, 1.0]); g_ = z_.get("garden")
+                if g_ and g_[0] < foot_[0] < g_[2] and g_[1] < foot_[1] < g_[3]:
+                    inside_.append(o); continue
+                mid = mid - to_cam * max(0.0, (mid[2] - plane_) / to_cam[2]) + np.array([0, 0, .1])
+            # what hung on a sliced house's walls outside its rooms goes with them
+            if z_.get("box") and mid[2] > plane_ - 1:
+                q_ = (Mi @ np.array([*mid, 1.0]))[:2] - z_["box"][:2]; u_ = np.array(z_["box"][2:4]); a_, b_ = q_ @ u_, q_ @ np.array([-u_[1], u_[0]])
+                if -2 < a_ < z_["box"][4] + 2 and -2 < b_ < z_["box"][5] + 2 and o.get("city") != 3: ghosts.append(o); o["city"] = 3; gone_ += 1; continue
             if mid[2] > plane_ and ox < mid[0] < allt[:, :, 0].max() + 6 and oy < mid[1] < allt[:, :, 1].max() + 6 and plan[cells(mid[None])][0]:
                 ghosts.append(o); o["city"] = 3; gone_ += 1
             elif plane_ - 20 < mid[2] <= plane_ and ox < mid[0] < allt[:, :, 0].max() + 6 and oy < mid[1] < allt[:, :, 1].max() + 6 and plan[cells(mid[None])][0]:
                 inside_.append(o)
         if floors:
-            # the ground: down under the rooms' floors, and no higher than the cut where it is the castle's own stone
+            # the ground: down under the rooms' floors
             fl = across(np.concatenate(floors)); low = np.full(plan.shape, np.inf); np.minimum.at(low, cells(fl), fl[:, 2])
             for _ in range(1):
                 for ax in (0, 1):
@@ -1462,7 +1424,8 @@ if CITY.get("open") and CITY_AT:
                 f_ = np.where(in_p & np.isfinite(f_), np.maximum(f_, float((Mc @ np.array([0, 0, h_, 1]))[2]) + 1.0), f_)
             if z_.get("bare"): f_ = np.full(len(gv), np.inf)          # (only the mountain is wanted, cut level: city.py sets the city's own picture into it)
             gv0_ = gv.copy()
-            if stone is not None: gv[:, 2] = np.where(inb & stone, np.minimum(gv[:, 2], plane_ - 0.6), gv[:, 2])
+            # (a room that runs on under higher ground stays under it there: dug out, it was a ditch in the lawn over it)
+            if z_.get("lifts"): f_ = np.where(gv[:, 2] > plane_ + 2.0, np.inf, f_)
             gv[:, 2] = np.where(np.isfinite(f_), np.minimum(gv[:, 2], f_ - 1.0), gv[:, 2])
             if z_.get("slice"):
                 # halls inside a mountain that is ground, not a model (Blackrock's): it is cut level with them over their
@@ -1534,7 +1497,7 @@ if CITY.get("open") and CITY_AT:
                 for o, m_, g_ in stood_:             # (and the rest of the same buildings: a piece on uncut ground was left as a ruin)
                     if g_ or len(went_) and np.linalg.norm(went_ - m_, axis=1).min() < 60: ghosts.append(o); o["city"] = 3
             ground.data.vertices.foreach_set("co", gv.reshape(-1)); ground.data.update()
-            low_v = gv0_[:, 2] - gv[:, 2] > 3.0                    # raised ground cut down with the rooms (Stormwind's castle): its shadow too
+            low_v = gv0_[:, 2] - gv[:, 2] > 3.0                    # ground cut down with the rooms: its shadow too
             if low_v.any():
                 gm_ = ground.data; lt_ = np.empty(len(gm_.polygons), np.int64); gm_.polygons.foreach_get("loop_total", lt_); lv2 = np.empty(len(gm_.loops), np.int64); gm_.loops.foreach_get("vertex_index", lv2)
                 if (lt_ == lt_[0]).all():
@@ -1549,9 +1512,6 @@ if CITY.get("open") and CITY_AT:
                 gm_.materials.append(finished_material(dict(wall=z_["rock"], top=z_["rock"], wall_size=float(z_.get("rock_size", 22.0)), top_size=float(z_.get("rock_size", 22.0)), broken=bool(z_.get("rock_all")))))
                 mi_ = np.empty(len(gm_.polygons), np.int32); gm_.polygons.foreach_get("material_index", mi_); mi_[steep_] = len(gm_.materials) - 1
                 gm_.polygons.foreach_set("material_index", mi_); gm_.update(); print("open: rock on", int(steep_.sum()), "faces")
-            for o in [o for o in scene.objects if o.type == "MESH" and o.get("tower")]:
-                w_ = o.matrix_world.translation
-                if ox < w_.x < ox + plan.shape[1] * cs_ and oy < w_.y < oy + plan.shape[0] * cs_: o["tower"] = 0; ghosts.append(o)
         if z_.get("bare"):
             for o in [o for o in scene.objects if o.type == "MESH" and (o.get("city") in (1, 2) or o not in had_)]:
                 if z_.get("below") is not None and o.name != "walls" and not o.name.startswith("walls."):

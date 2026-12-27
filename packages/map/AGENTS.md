@@ -33,7 +33,10 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   without a zoom belongs in `prepare()`, or it pops in.
 - `living.ts` lays what moves over the ground: the relief viewer's own sea,
   Maelstrom and mist, loaded as they are, and the cities that open under
-  the pointer. The mines and caves open the same way (`caves.json`, made by
+  the pointer. Stormwind opens a quarter at a time: each is a place of its own in
+  `cities.json` ("stormwind keep") with an `outline` it opens in (`outline.ts`), and the row marked
+  `closer` is the city closed, sharper than the map's tiles, drawn under them once the view is closer
+  than those hold (`SHARPER`). The mines and caves open the same way (`caves.json`, made by
   `scripts/relief/cavepack.py`), fetched one by one as the pointer or a road comes to
   them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day.
   Each opens by a light that goes in at its gate and runs through its rooms
@@ -59,6 +62,9 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   the map's picture (the towers are); a mask over each one's whole way hides it behind the pole, a mesa or a roof.
   Files in `relief-live/lifts/`, from Smooth Map Assets' `lifts.py`; Smooth Map's `Lifts.lua` does the same: change
   both. The Ships and flights switch is theirs too.
+- `wells.ts` is the moonwells' glow, breathing slowly, on a canvas over the night. Its files
+  (`relief-live/wells/`, `scripts/relief/wells.py`) hold only the water that is seen: make them again when what
+  stands over a well changes.
 - `fleet.ts` has the boats, zeppelins and Zephras Isle's skyships: each on the game's own course, by a
   timetable of ours, as the game tells nobody where one is, with
   what a page says of them (`stage.fleet.at`). The signs where they stop are

@@ -26,17 +26,20 @@ import adt
 import cont            # (gives Zephras Isle its place on the grid)
 import gpu
 import finish
+import quarters
 from opened import CITIES
 from caves import CAVES, CRAGS, hue, rock
 
 T = 533.33333
 FADE = 0.06              # of a side: the fade of an uncut city's picture into the map round it
 
-args = [a for k, a in enumerate(sys.argv[1:]) if not a.startswith("--") and sys.argv[k] not in ("--px", "--variant")]
+args = [a for k, a in enumerate(sys.argv[1:]) if not a.startswith("--") and sys.argv[k] not in ("--px", "--variant", "--quarter")]
 work, out = Path(args[0]), Path(args[1])
 names = set(args[2:])
 PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else 0
 again = "--again" in sys.argv
+quarter = sys.argv[sys.argv.index("--quarter") + 1] if "--quarter" in sys.argv else None          # only that part of an opened city, which has a picture of its own (opened.py's "apart")
+closed = "--closed" in sys.argv        # the city as it stands, for a sharper look at it than the map gives: cities/<name>.closed.png
 variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else ""
 # --flat: the city seen straight down (no tilt), as the game's own city maps are, into its work folder only (city_flat.png),
 # to compare with them; nothing is placed on the map
@@ -173,6 +176,8 @@ def as_mapped(size, x, y, px):
 
 
 def render(c):
+    if quarter: c = dict(c, **c["apart"][quarter])
+    if closed: c = {q: w for q, w in c.items() if q not in ("open", "shade_too", "variants")}
     cid = c["continent"]
     folder_, _, DX, DY = adt.tiles.CONTINENTS[cid]
     (x, y, w, h), z = locate(c)
@@ -208,7 +213,7 @@ def render(c):
             run([sys.executable, "fine.py", str(d), *a], env)
             run([sys.executable, "hires.py", str(d), *a, ex, str(look["hires"])], env)
             run([sys.executable, "glow.py", str(d), *a], env)
-            run([sys.executable, "unfinished.py", str(d), *a, ex, (export / look["paving"]).as_posix()], env)
+            run([sys.executable, "unfinished.py", str(d), *a, ex], env)
             run([sys.executable, "scatter.py", str(d), *a, ex], env)
         if c.get("cut"):
             run([sys.executable, "citylight.py", str(d), str(model_json(c))], env)      # the light the game bakes into it
@@ -228,15 +233,6 @@ def render(c):
         r.update(colour="colour_hi.png", where=1, water_mask=1, wooded=look["wooded"], clearing=[x, y, x + w, y + h], high=max(400.0, z + c.get("high", 200.0)), game_trees="bushes")
         if (d / "fill_ModelPlacementInformation.csv").exists():
             r["extra_csv"] = [(d / "fill_ModelPlacementInformation.csv").as_posix()]
-        wall, pave = (export / look["wall"]).as_posix(), (export / look["paving"]).as_posix()
-        r["restyle_groups"] = {"21138_set0.obj": {"prefix": ["mountains"], "wall": wall, "top": pave, "top_size": 5.0,
-                                                  "stone_above": 300}}
-        if (d / "stone_mask.png").exists():
-            r.update(stone_mask=(d / "stone_mask.png").as_posix(), stone_wall=wall)
-        if (d / "towers.json").exists() and json.loads((d / "towers.json").read_text()):       # its towers topped, as on the map
-            r.update(towers=(d / "towers.json").as_posix(),
-                     tower_top={"model": (export / look["tower_top"]).as_posix(), "groups": ["towerexterior15", "towerexterior7"],
-                                "floor": "towerexterior7", "floor_tex": pave})
     r.update(c.get("render", {}))
     if c.get("cave"):
         r["city"]["rock"] = rock(c, d)
@@ -284,6 +280,12 @@ def render(c):
         fx_ = np.clip(np.minimum(np.arange(W_), W_ - 1 - np.arange(W_)) / (FADE * W_), 0, 1)
         fy_ = np.clip(np.minimum(np.arange(H_), H_ - 1 - np.arange(H_)) / (FADE * H_), 0, 1)
         alpha = (np.minimum(fy_[:, None], fx_[None, :]) ** 0.7 * 255).astype(np.uint8)
+        if closed:
+            # the whole city as the map has it, only sharper; not its water, which moves on the map under it
+            whole = rgb.convert("RGBA"); whole.putalpha(Image.fromarray(alpha)); whole.save(d / "over_closed.png", compress_level=1)
+            (d / "over_closed.json").write_text(json.dumps([(v[0] + fx + DX - gx0) * map_px, (v[1] + fy + DY - gy0) * map_px * cos_t, map_px / px]))
+            if (d / "city_water.png").exists():
+                wet = np.asarray(Image.open(d / "city_water.png").convert("L").resize(rgb.size)).astype(np.float32) / 255; alpha = (alpha * (1 - wet)).astype(np.uint8)
         # drawn only where something was taken off (blend_render's gone pass), so that nothing else changes as it comes in
         if (d / "city_gone.png").exists() and (c.get("open") or c.get("cave") or variant):
             off = np.asarray(Image.open(d / "city_gone.png").convert("RGB"))
@@ -417,6 +419,10 @@ def render(c):
                 alpha = np.minimum(alpha, 255 - np.asarray(mouth.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))      # (the mouth is on the map, and stands over the way in)
             if stands: alpha = np.where(np.asarray(stands[1]) > 0, 0, alpha).astype(np.uint8)
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
+        for n_ in c.get("pits", []) if c.get("open") else []:          # taverns with rooms under the ground, each dug open in a pit of its own (taverns.py)
+            at = work / n_ / "over_plain.json"
+            if not at.exists(): log("no pit yet for", n_, ": run taverns.py"); continue
+            x_, y_ = json.loads(at.read_text())[:2]; pit = Image.open(at.with_suffix(".png")).convert("RGBA"); pit = pit.resize((pit.width * px // 2048, pit.height * px // 2048), Image.BOX) if px != 2048 else pit; pic.alpha_composite(pit, (round((x_ - (v[0] + fx + DX - gx0) * map_px) * px / map_px), round((y_ - (v[1] + fy + DY - gy0) * map_px * cos_t) * px / map_px)))
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
         pic = pic.crop(box)
@@ -429,13 +435,22 @@ def render(c):
         return None
     (out / "cities").mkdir(exist_ok=True)
     # (whole before it takes the old one's place: one cut short was live for a while. Optimised, a big one took minutes for a tenth less)
-    new = out / "cities" / f"{c['name']}.new.png"; pic.save(new, compress_level=6); new.replace(out / "cities" / f"{c['name']}.png")
+    file = c["name"] + (".closed" if closed else "")
+    if not quarter: new = out / "cities" / f"{file}.new.png"; pic.save(new, compress_level=6); new.replace(out / "cities" / f"{file}.png")
     # its place on the map picture: the view's corner at sea level, in map pixels, plus the crop
     k = map_px / px
     gx_, gy_ = v[0] + fx + DX, v[1] + fy + DY          # the view's corner in grid tiles
-    place = dict(name=c["name"], cut=bool(c.get("cut")), file=f"cities/{c['name']}.png",
+    place = dict(name=c["name"], cut=bool(c.get("cut")), file=f"cities/{file}.png",
                  x=round((gx_ - gx0) * map_px + box[0] * k, 1), y=round((gy_ - gy0) * map_px * cos_t + box[1] * k, 1),
                  w=round(pic.width * k, 1), h=round(pic.height * k, 1), px=px, updated=time.strftime("%Y-%m-%d %H:%M"))
+    # in its quarters too, if it has any: each opens on its own (quarters.py)
+    if c["name"] in quarters.QUARTERS and not closed and not variant:
+        import taverns
+        to = lambda X, Z, h: (((X / T + DX - gx0) * map_px - (gx_ - gx0) * map_px) * px / map_px - box[0], (((Z / T + DY - gy0) - h * R["exag"] * tan_t / T) * map_px * cos_t - (gy_ - gy0) * map_px * cos_t) * px / map_px - box[1]); place["parts"] = []
+        for n_, p_, (i, j), line in quarters.parts(c["name"], pic, export, [taverns.TAVERNS[q]["box"] for q in c.get("pits", [])], to, px, quarter, () if quarter else c.get("apart", ())):
+            f_ = out / "cities" / f"{c['name']}-{n_}.png"; p_.save(f_.with_suffix(".new.png"), compress_level=6); f_.with_suffix(".new.png").replace(f_)
+            place["parts"].append(dict(name=n_, file=f"cities/{f_.name}", x=round(place["x"] + i * k, 1), y=round(place["y"] + j * k, 1), w=round(p_.width * k, 1), h=round(p_.height * k, 1), outline=[[round(place["x"] + a_ * k, 1), round(place["y"] + b_ * k, 1)] for a_, b_ in line], updated=place["updated"]))
+        log(c["name"], "in", len(place["parts"]), "quarters")
     log(c["name"], "rendered in", round(time.time() - t), "s,", pic.size, "px")
     return place
 
@@ -451,7 +466,13 @@ def main():
         with gpu.turn(name="cities", poll=1) if place else contextlib.nullcontext():      # (not the join's: a join holds the map for half an hour)
             have = {p["name"]: p for p in json.loads(js.read_text().split("=", 1)[1].rstrip().rstrip(";"))} if js.exists() else {}
             if place:
-                have[place["name"]] = place
+                # (its closed picture, if it has one, goes with the opened: either is drawn again without the other)
+                if closed and place["name"] in have: have[place["name"]]["closed"] = {k: place[k] for k in ("file", "updated")}
+                elif quarter: old = have[place["name"]]; old["parts"] = [p for p in old.get("parts", []) if p["name"] != quarter] + place["parts"]
+                elif not closed:
+                    apart = [p for p in have.get(place["name"], {}).get("parts", []) if p["name"] in c.get("apart", ())]
+                    if "parts" in place: place["parts"] += apart
+                    have[place["name"]] = {**place, **{k: v for k, v in have.get(place["name"], {}).items() if k == "closed"}}
                 js.write_text("window.RELIEF_CITIES = " + json.dumps(list(have.values())) + ";\n")
         return have
     for c in CITIES + CAVES:

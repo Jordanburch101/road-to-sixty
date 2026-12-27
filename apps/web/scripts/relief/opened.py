@@ -6,20 +6,21 @@ from pathlib import Path
 # Stormwind's buildings that can be opened (blend_render.py's "open"), cut in its model's own yards, each about a storey
 # over its own floors: the keep's lie 20 up its ramp, the Mage Quarter's terrace 2 to 14, the other districts' shops at the
 # streets, 6 down. The cathedral, the walls and the mage tower stand. A piece is opened by the first zone that takes it.
-KEEP = dict(groups=r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner|mountains)", within=(-600, 300, -90, 620),
-            plane=32.0, ground=True)
+YARD = (-391, 361, -345, 409)          # the keep's garden: its trees stay
+KEEP = dict(groups=r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", within=(-600, 300, -90, 620),
+            plane=28.0, ground=True, garden=YARD, lifts=r"^castle_(?!wall)")        # (what stormwind.py stood over its rooms, for the same cut level and solid: section_keep; the city wall's towers stay)
+FRONT = dict(KEEP, groups=r"(^|_)(keepconnector|bighall0(04|3)|smallhall0[234]|keeproom04)", plane=20.0)      # (its lower halls, cut lower: before KEEP, which takes the rest)
 HOUSES = (r"(^|_)(shop|tavern|commonroom|bnkentrance|banklobby|flower|wine|auction|orphan|thief|cellar|room|garrison|warrior|holy|"
           r"dwarf|bazaar\d|magic|treefacades|nightelf|interior|jail|bigjail|bigprison|pvp|netavern|foyer|storage|wartavern|mne)")
 MAGES = dict(groups=HOUSES, within=(-330, -410, -80, -150), plane=13.0)
 SHOPS = dict(groups=HOUSES, plane=4.0)
-# or every shop, tavern and bank by itself, a storey over its own floor (blend_render.py's by_rooms), out of the shells that
-# hold a district's fronts and roofs together
-STREETS = dict(rooms=r"^(shop[a-e]\d+|shopdhalf\d+|commonroom\d+|banklobby\d*|auctionhouse|flowershop\d+|orphanage|netavern\d+|interior01|room0[12]|pvp)$",
-               shells=r"^(bazaar01|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$",
-               # those that come away clean: the Trade District round its square, and the few that stand by themselves elsewhere
-               # (a packed district's roofs are one piece, and houses cut out of it leave scraps of it round dark holes)
-               only=r"^(auctionhouse|banklobby|banklobby01|commonroom0[356]|netavern01|pvp|shopa04|shopb18|shopb29|shopb32|shopc25|shopc27|shopc50|shopdhalf14|shopd18|shopd26|shopd27)$",
-               up=6.5, grow=5, ground=True, power=90, cap=(0.52, 0.47, 0.40), wide=0.8)
+# the shops, inns and banks that come away clean, each a storey over its own floor: which they are, and how their houses are sliced, is
+# stormwind.py's and sections.py's
+STREETS = dict(sections=True, ground=True, power=90, cap=(0.52, 0.47, 0.40), wide=0.8)
+# Stormwind's quarters with a picture of their own ("apart"), each opened with the others closed round it, and their rooms: the Dwarven District against
+# the keep's wall; the Cathedral and the shops round its square; the Mage Quarter, the top of its tower too
+APART = dict(dwarven=r"commonroom06|shopb(27|3[23])|shopc(49|51)|shope01", cathedral=r"^cath|orphanage|shopb2[69]|shopc(37|40)|shopd1[89]",
+             mage=r"mageinterior|wartavern|shopc(30|39|4[678])|shopd(01|2[2-5])")
 # Dalaran's Violet Citadel: its hall, the round lobby with the stair, the rooms at its windows and its terrace all lie
 # 20 up; cut over the lobby's gallery. The whole spire goes with the cut, so the view reaches north over all it covered.
 CITADEL = dict(groups=r"(^|_)(violettowers|citadel|backrooms|lookout|archcon|leftwindow|rightwindow|connect\d|purple_parlor|vargoth)", plane=40.0,
@@ -108,8 +109,9 @@ CITIES = [
          stands=[(75.797, 26.9, 76.0, 27.265), (75.8165, 26.9, 76.0, 27.265)],      # (its gatehouse is on the map: the pit ends behind it, the way down at its back wall)
          clip="line", wet=False, look=dict(roof_shade=0, past=PORTAL), render=dict(holes=0)),
     dict(name="stormwind", continent=0, model="21138_set0.obj", rect=(29.2, 46.8, 2.55, 2.35), height=102,     # harbour to gate
-         open=[KEEP, STREETS], px=2048, wet=False, look=dict(roof_shade=0),      # (so many roofs off: their shade would lie on every street)
-         variants=dict(plain=[], keep=[KEEP], all=[KEEP, MAGES, SHOPS])),
+         open=[FRONT, KEEP, dict(STREETS, but="|".join(APART.values()))], px=2048, wet=False, shade_too=True, look=dict(roof_shade=0, plants=True),      # (so many roofs off: their shade would lie on every street)
+         pits=["parkinn"], apart={n: dict(rect=r, open=[dict(STREETS, only=APART[n])], pits=p) for n, r, p in (("dwarven", (30.5, 47.4, 0.78, 0.8), ["bank"]),
+             ("cathedral", (30.05, 47.5, 0.8, 0.9), []), ("mage", (29.8, 48.3, 1.02, 1.05), ["lamb", "recluse"]))}, variants=dict(plain=[], keep=[FRONT, KEEP], all=[FRONT, KEEP, MAGES, SHOPS])),
     dict(name="dalaran", continent=0, model="18950_set0.obj", north=0.5, open=[CITADEL]),
     dict(name="darnassus", continent=1, model="darnassis_set0.obj", open=MOON, wet=False, look=dict(roof_shade=0)),
     dict(name="thunderbluff", continent=1, rect=(31.12, 33.75, 1.68, 1.05), height=180, open=BLUFF),   # game tiles: x, y, w, h

@@ -93,10 +93,18 @@ def main():
                 pools.append(dict(east=float(px - (mx * ca - my * sa) - c0 * TILE), north=float(-(mx * sa + my * ca + pz - r0 * TILE)),
                                   z=float(h.max() * p["scale"] + py), r=float(wide / 2 * p["scale"]), kind=int(kind)))
                 continue
+        # (so is one in a city's own group: the moonwell in Stormwind's Park, a square of 25 tiles, hung out over its lawn)
+        round_ = [l for l in cache[p["file"]] if len(cache[p["file"]]) > 1 and 4 <= len(l[0]) <= 36 and min(np.ptp(l[0]), np.ptp(l[1])) > .8 * max(np.ptp(l[0]), np.ptp(l[1]))
+                  and len(l[0]) > .8 * (np.ptp(l[0]) / UNIT + 1) * (np.ptp(l[1]) / UNIT + 1)]
+        for lx, ly, h, kind in round_:
+            mx, my = (lx.min() + lx.max()) / 2 * p["scale"], (ly.min() + ly.max()) / 2 * p["scale"]
+            pools.append(dict(east=float(px - (mx * ca - my * sa) - c0 * TILE), north=float(-(mx * sa + my * ca + pz - r0 * TILE)),
+                              z=float(h.max() * p["scale"] + py), r=float((np.ptp(lx) + UNIT) / 2 * p["scale"]), kind=int(kind)))
         # each tile sampled at its centre and four points round it: the building's grid lies turned on the
         # ground's, and one sample a tile would leave every other cell dry
         spots = []
         for lx, ly, h, kind in cache[p["file"]]:
+            if any(lx is l[0] for l in round_): continue
             for ox, oy in ((0, 0), (-0.3, -0.3), (0.3, -0.3), (-0.3, 0.3), (0.3, 0.3)):
                 spots.append((lx + ox * UNIT, ly + oy * UNIT, h, kind))
         for lx, ly, h, kind in spots:

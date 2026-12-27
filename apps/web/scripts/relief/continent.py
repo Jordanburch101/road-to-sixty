@@ -134,7 +134,7 @@ def render_block(gx, gy):
     if cid == cont.ISLE:
         run([sys.executable, "islesea.py", str(d), str(gx), str(gy), n], env=env)       # the sea its game files lack
     run([sys.executable, "glow.py", str(d), str(gx), str(gy), n], env=env)               # ground that gives out light
-    run([sys.executable, "unfinished.py", str(d), str(gx), str(gy), n, ex, (export / look["paving"]).as_posix()], env=env)
+    run([sys.executable, "unfinished.py", str(d), str(gx), str(gy), n, ex], env=env)
     run([sys.executable, "scatter.py", str(d), str(gx), str(gy), n, ex], env=env)
     run([sys.executable, "far.py", str(d), str(gx), str(gy), n], env=env)                # high land whose shadow reaches in from beyond
     log(gx, gy, "prepared in", round(time.time() - t), "s")
@@ -152,15 +152,6 @@ def render_block(gx, gy):
         r["game_trees"] = 1 if trees == "1" else trees
     if (d / "fill_ModelPlacementInformation.csv").exists():    # scatter.py writes none where no game trees are near
         r["extra_csv"] = [(d / "fill_ModelPlacementInformation.csv").as_posix()]
-    wall, pave = (export / look["wall"]).as_posix(), (export / look["paving"]).as_posix()
-    r["restyle_groups"] = {"21138_set0.obj": {"prefix": ["mountains"], "wall": wall, "top": pave, "top_size": 5.0,
-                                              "stone_above": 300}}
-    if (d / "stone_mask.png").exists():
-        r.update(stone_mask=(d / "stone_mask.png").as_posix(), stone_wall=wall)
-    if (d / "towers.json").exists() and json.loads((d / "towers.json").read_text()):
-        r.update(towers=(d / "towers.json").as_posix(),
-                 tower_top={"model": (export / look["tower_top"]).as_posix(), "groups": ["towerexterior15", "towerexterior7"],
-                            "floor": "towerexterior7", "floor_tex": pave})
     v = 1 - OVER, BLOCK + 2 * OVER
     # a block too much for the graphics card's memory is drawn again with less standing on it, rather than not at all
     for less in ([{}, dict(min_size=5.0), dict(min_size=5.0, building_props=0)] if DETAIL else [{}]):

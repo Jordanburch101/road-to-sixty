@@ -116,6 +116,17 @@ def cuts(zones, path, T, of, names):
     for z in zones:
         if z.get("model", "").lower() not in ("", os.path.basename(path).lower()):
             continue
+        if z.get("sections"):                                # (sliced by stormwind.py: each room at its own height; and the taverns dug open, up to their ceilings)
+            import taverns
+            for c in json.load(open(os.path.splitext(path)[0] + ".cuts.json")):
+                q = T[np.isin(of, [g for g, n in enumerate(rooms) if n == c["room"]])].reshape(-1, 3)
+                if not len(q):                               # (the Cathedral's halls, several groups to a box)
+                    x, y, ux, uy, w, d = c["box"]; h = c["plane"]; q = np.array([(x + ux * w * i - uy * d * j, y + uy * w * i + ux * d * j, h + v) for i in (0, 1) for j in (0, 1) for v in (-25, 40)])
+                out.append((q.min(0) - 2, q.max(0) + 2, float(c["plane"])))
+            for t in taverns.TAVERNS.values():
+                for g, n in enumerate(names):
+                    if re.search(t["only"], rooms[g]): q = T[of == g].reshape(-1, 3); out.append((q.min(0) - 2, q.max(0) + 2, float(q[:, 2].max()) - 1))
+            continue
         by = {}
         for g, n in enumerate(names):
             if re.search(z.get("only") or z["groups"], rooms[g] if "only" in z else n):
