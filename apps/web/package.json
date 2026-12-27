@@ -12,7 +12,7 @@
   "dependencies": {
     "@astrojs/react": "7.1.9",
     "@fontsource/cinzel": "5.3.1",
-    "@fontsource/marcellus": "5.3.0",
+    "@fontsource/marcellus": "5.3.1",
     "@road-to-sixty/map": "workspace:*",
     "@road-to-sixty/ui": "workspace:*",
     "@tailwindcss/vite": "4.3.5",
