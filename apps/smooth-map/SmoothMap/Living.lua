@@ -105,49 +105,67 @@ local WAVES = setmetatable({}, { __index = function(all, picture)
     return all[picture]
 end })
 
-local water = { active = {}, free = {}, wanted = {} }
+-- Two sizes of waves, and two pictures of each, as one passes into the next: a frame for each of the four, so that fading one
+-- is one call however many pieces it lies in. On each, the pieces are the boxes that hold any water (Lies.lua).
+local water = { active = {}, free = {}, wanted = {}, sheets = {}, pieces = {}, asked = {} }
 
-local function CreateWater(parent)
-    local w = { parent = parent, mask = ns.Soft(parent:CreateMaskTexture()) }
-    for i = 1, 4 do             -- two sizes of waves, and two pictures of each: one passes into the next
-        local tex = parent:CreateTexture(nil, "ARTWORK", nil, math.ceil(i / 2))
-        tex:SetSnapToPixelGrid(false)
-        tex:SetTexelSnappingBias(0)
-        w[i] = tex
+function water:Create(parent)
+    self.parent = parent
+    for i = 1, 4 do
+        self.sheets[i] = ns.Ground.Over(parent, i - 1)
+        self.sheets[i]:Hide()
+        self.pieces[i] = {}         -- (those not in use)
     end
-    return w
 end
 
-local function PlaceWater(key, level, col, row, all, left, top, right, bottom)
-    local w = table.remove(water.free) or CreateWater(water.parent)
+local function PlaceWater(level, col, row, left, top, right, bottom)
+    local w = table.remove(water.free) or { masks = {} }
+    local boxes = ns.Lies.In("water", col and level .. "_" .. col .. "_" .. row)
     -- (its own picture without the gutter: the mask is as large as the texture's whole file)
     local pad = ns.Relief.gutter * ns.Relief:Scale(level)
-    w.mask:ClearAllPoints()
-    w.mask:SetPoint("TOPLEFT", water.parent, "TOPLEFT", left - pad, pad - top)
-    w.mask:SetPoint("BOTTOMRIGHT", water.parent, "TOPLEFT", right + pad, -(bottom + pad))
-    if not all then
-        w.mask:SetTexture(("%swater\\%d\\%d_%d"):format(MEDIA, level, col, row), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    for i, sheet in ipairs(water.sheets) do
+        local mask = w.masks[i]
+        if col then
+            if not mask then
+                mask = ns.Soft(sheet:CreateMaskTexture())
+                w.masks[i] = mask
+            end
+            mask:ClearAllPoints()
+            mask:SetPoint("TOPLEFT", sheet, "TOPLEFT", left - pad, pad - top)
+            mask:SetPoint("BOTTOMRIGHT", sheet, "TOPLEFT", right + pad, -(bottom + pad))
+            mask:SetTexture(("%swater\\%d\\%d_%d"):format(MEDIA, level, col, row), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        end
+        w[i] = {}
+        for n, box in ipairs(boxes) do
+            local tex = table.remove(water.pieces[i])
+            if not tex then
+                tex = ns.Soft(sheet:CreateTexture(nil, "ARTWORK"))
+            end
+            if tex.mask then tex:RemoveMaskTexture(tex.mask) end
+            tex.mask = col and mask or nil
+            if col then tex:AddMaskTexture(mask) end
+            local x, y = right - left, bottom - top
+            tex.left, tex.top, tex.right, tex.bottom = left + box[1] * x, top + box[2] * y, left + box[3] * x, top + box[4] * y
+            tex.size = nil          -- (its part of the waves is still to be set)
+            tex:ClearAllPoints()
+            tex:SetPoint("TOPLEFT", sheet, "TOPLEFT", tex.left, -tex.top)
+            tex:SetPoint("BOTTOMRIGHT", sheet, "TOPLEFT", tex.right, -tex.bottom)
+            tex:Show()
+            w[i][n] = tex
+        end
     end
-    for i = 1, 4 do
-        w[i]:ClearAllPoints()
-        w[i]:SetPoint("TOPLEFT", water.parent, "TOPLEFT", left, -top)
-        w[i]:SetPoint("BOTTOMRIGHT", water.parent, "TOPLEFT", right, -bottom)
-        if w.masked and all then w[i]:RemoveMaskTexture(w.mask) end
-        if not (w.masked or all) then w[i]:AddMaskTexture(w.mask) end
-    end
-    w.masked = not all
-    w.left, w.top, w.right, w.bottom = left, top, right, bottom
-    w.x, w.y, w.side, w.cells = left, top, right - left, not all and CellsOf("water", level, col, row) or nil
-    w.asked = {}
-    water.active[key] = w
+    return w
 end
 
 local function KeepWater(wanted)
     for key, w in pairs(water.active) do
         if not (wanted and wanted[key]) then
-            for i = 1, 4 do
-                w[i].shows = false
-                w[i]:Hide()
+            for i, pieces in ipairs(water.pieces) do
+                for _, tex in ipairs(w[i]) do
+                    tex:Hide()
+                    pieces[#pieces + 1] = tex
+                end
+                w[i] = nil
             end
             water.free[#water.free + 1] = w
             water.active[key] = nil
@@ -209,17 +227,46 @@ function water:Update(x1, y1, x2, y2, perPixel)
         if q[1] < x2 and q[3] > x1 and q[2] < y2 and q[4] > y1 then
             wanted[q] = true
             if not self.active[q] then
-                PlaceWater(q, level, q[5], q[6], not q[5], q[1], q[2], q[3], q[4])
+                self.active[q] = PlaceWater(level, q[5], q[6], q[1], q[2], q[3], q[4])
                 self.dirty = true
             end
-            local w = self.active[q]
-            if w.cells and not ns.Ground.Same(w.asked, level, w.side / CELLS, x1, y1, x2, y2) and Fit(w, 4, self.parent, x1, y1, x2, y2) then self.dirty = true end
         end
     end
     KeepWater(wanted)
+    -- (pieces out of view aren't kept up with the waves; in whole squares, so that none comes in before the next time)
+    local near, floor = 128, math.floor
+    if not ns.Ground.Same(self.asked, level, near, x1, y1, x2, y2) then
+        self[1], self[2], self[3], self[4] = floor(x1 / near) * near, floor(y1 / near) * near, floor(x2 / near + 1) * near, floor(y2 / near + 1) * near
+        self.dirty = true
+    end
     -- (a pan alone moves the frame they are on: nothing of theirs is to be set again)
     if self.perPixel ~= perPixel or self.much ~= ns.db.water then self.dirty = true end
     self.perPixel, self.much = perPixel, ns.db.water
+end
+
+-- One sheet's pieces in view: which picture, which part of it, and the light.
+function water:Keep(slot, file, size, high, r, g, b)
+    local x1, y1, x2, y2 = self[1], self[2], self[3], self[4]
+    for _, w in pairs(self.active) do
+        for _, tex in ipairs(w[slot]) do
+            if tex.left < x2 and tex.right > x1 and tex.top < y2 and tex.bottom > y1 then
+                if tex.size ~= size then
+                    tex.size = size
+                    local u, v = tex.left / size, tex.top / high
+                    local fu, fv = math.floor(u), math.floor(v)
+                    tex:SetTexCoord(u - fu, tex.right / size - fu, v - fv, tex.bottom / high - fv)
+                end
+                if tex.file ~= file then
+                    tex.file = file
+                    tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR")
+                end
+                if tex.r ~= r or tex.g ~= g or tex.b ~= b then
+                    tex.r, tex.g, tex.b = r, g, b
+                    tex:SetVertexColor(r, g, b)
+                end
+            end
+        end
+    end
 end
 
 -- The two sizes of waves for the zoom, each laid out again only when the view
@@ -243,35 +290,21 @@ function water:Draw(now, r, g, b, lit)
         -- (each size its own way round, or the two would repeat together)
         local at = now / WAVE_SECONDS * Pace(size * YARD * 256 / WAVE_YARDS) * frames + math.log(size) * 13
         local n, part = math.floor(at), at % 1
+        local shows = on > 0.02
         for k = 0, 1 do
             local slot = i * 2 - 1 + k
+            local sheet = self.sheets[slot]
             local this = n % 2 == k             -- (this one has picture n, the other the next)
-            local picture = (this and n or n + 1) % frames
-            local alpha, file = on * (this and 1 - part or part), WAVES[picture]
-            for _, w in pairs(self.active) do
-                local tex = w[slot]
-                if moved then
-                    local shows = on > 0.02 and w.left ~= nil
-                    if tex.shows ~= shows then
-                        tex.shows = shows
-                        tex:SetShown(shows)
-                    end
-                end
-                if moved and w.left and on > 0.02 then
-                    local u, v = w.left / size, w.top / high
-                    local fu, fv = math.floor(u), math.floor(v)
-                    tex:SetTexCoord(u - fu, w.right / size - fu, v - fv, w.bottom / high - fv)
-                end
-                if on > 0.02 and w.left then
-                    if tex.file ~= file then
-                        tex.file = file
-                        tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR")
-                    end
-                    if (moved or lit) and (tex.r ~= r or tex.g ~= g or tex.b ~= b) then
-                        tex.r, tex.g, tex.b = r, g, b
-                        tex:SetVertexColor(r, g, b)
-                    end
-                    tex:SetAlpha(alpha)
+            if sheet.shows ~= shows then
+                sheet.shows = shows
+                sheet:SetShown(shows)
+            end
+            if shows then
+                local file = WAVES[(this and n or n + 1) % frames]
+                sheet:SetAlpha(on * (this and 1 - part or part))
+                if moved or lit or sheet.file ~= file then
+                    sheet.file = file
+                    self:Keep(slot, file, size, high, r, g, b)
                 end
             end
         end
@@ -502,12 +535,15 @@ local function CreateAir(parent)
             mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", ns.Relief.width, -ns.Relief.height)
             masks[kind.mask] = mask
         end
-        local tex = parent:CreateTexture(nil, "ARTWORK", nil, n - 4)
-        tex:SetTexture(MEDIA .. "mist\\" .. kind.sheet, "REPEAT", "REPEAT", "TRILINEAR")
-        tex:SetSnapToPixelGrid(false)
-        tex:SetTexelSnappingBias(0)
-        if mask then tex:AddMaskTexture(mask) end
-        air[n] = tex
+        local function Sheet()
+            local tex = ns.Soft(parent:CreateTexture(nil, "ARTWORK", nil, n - 4))
+            tex:SetTexture(MEDIA .. "mist\\" .. kind.sheet, "REPEAT", "REPEAT", "TRILINEAR")
+            if mask then tex:AddMaskTexture(mask) end
+            return tex
+        end
+        air[n] = Sheet()
+        -- (mist lies in few places, and in boxes there it needs no moving with the view: Lies.lua)
+        if kind.kind == "fine" then air[n].banks = { Sheet = Sheet, active = {}, free = {}, asked = {}, wanted = {} } end
     end
     -- A thin blue veil over the night: by the moon there is little colour to see, and darkening alone keeps it all.
     air.veil = parent:CreateTexture(nil, "ARTWORK", nil, 4)
@@ -539,6 +575,39 @@ local function LiesIn(grid, x1, y1, x2, y2)
     return math.max(x1, (left + grid.col - 1) * TILE), math.max(y1, top * TILE), math.min(x2, (right + grid.col) * TILE), math.min(y2, (bottom + 1) * TILE)
 end
 
+-- True when a kind of mist is laid in boxes.
+local function Banks(tex, kind, x1, y1, x2, y2)
+    local banks = tex.banks
+    if not banks then return false end
+    if ns.Ground.Same(banks.asked, 0, TILE, x1, y1, x2, y2) then return true end
+    local wanted, floor = wipe(banks.wanted), math.floor
+    -- (in whole tiles, so that nothing is missing before the next time)
+    local there = ns.Lies.Over("mist", kind.mask, floor(x1 / TILE) * TILE, floor(y1 / TILE) * TILE, floor(x2 / TILE + 1) * TILE, floor(y2 / TILE + 1) * TILE, function(box)
+        wanted[box] = true
+        if banks.active[box] then return end
+        local part = table.remove(banks.free) or banks.Sheet()
+        part.left, part.top, part.right, part.bottom = unpack(box)
+        part:ClearAllPoints()
+        part:SetPoint("TOPLEFT", air.parent, "TOPLEFT", part.left, -part.top)
+        part:SetPoint("BOTTOMRIGHT", air.parent, "TOPLEFT", part.right, -part.bottom)
+        part:SetShown(tex.on)
+        part.on = tex.on
+        banks.active[box] = part
+    end)
+    if not there then
+        tex.banks = nil
+        return false
+    end
+    for key, part in pairs(banks.active) do
+        if not wanted[key] then
+            part:Hide()
+            banks.free[#banks.free + 1] = part
+            banks.active[key] = nil
+        end
+    end
+    return true
+end
+
 function air:Update(x1, y1, x2, y2, perPixel)
     self.perPixel, self.moved = perPixel, true
     self.boxes = self.boxes or {}
@@ -547,7 +616,8 @@ function air:Update(x1, y1, x2, y2, perPixel)
         local tex, kind, box = self[n] or self.veil, AIR[n], self.boxes[n] or {}
         self.boxes[n] = box
         local grid = lies and kind and lies[kind.mask]
-        if grid then box[1], box[2], box[3], box[4] = LiesIn(grid, x1, y1, x2, y2) else box[1], box[2], box[3], box[4] = x1, y1, x2, y2 end
+        if kind and Banks(tex, kind, x1, y1, x2, y2) then box[1] = nil
+        elseif grid then box[1], box[2], box[3], box[4] = LiesIn(grid, x1, y1, x2, y2) else box[1], box[2], box[3], box[4] = x1, y1, x2, y2 end
         if box[1] then
             tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", box[1], -box[2])
             tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", box[3], -box[4])
@@ -559,6 +629,22 @@ local function Shown(tex, on)
     if tex.on ~= on then
         tex.on = on
         tex:SetShown(on)
+    end
+end
+
+-- Slides a sheet's pattern along under its place; its colour too, where one is given.
+local function Drift(tex, x1, y1, x2, y2, size, goX, goY, red, green, blue, much)
+    local u, v = x1 / size - goX, y1 / size - goY
+    u, v = u - math.floor(u), v - math.floor(v)
+    tex:SetTexCoord(u, u + (x2 - x1) / size, v, v + (y2 - y1) / size)
+    if red and (tex.r ~= red or tex.g ~= green or tex.b ~= blue) then
+        tex.r, tex.g, tex.b = red, green, blue
+        tex:SetVertexColor(red, green, blue)
+    end
+    much = math.min(1, much)
+    if tex.much ~= much then
+        tex.much = much
+        tex:SetAlpha(much)
     end
 end
 
@@ -584,22 +670,26 @@ function air:Draw(now, r, g, b, dawn, night, dark, lit)
             much = kind.much * ns.db.clouds * (1 - Between(80, 300, tile)) * Between(3, 15, tile)
         end
         local tex, box = self[n], self.boxes[n]
-        local on = much > 0.004 and box[1] ~= nil
-        Shown(tex, on)
-        if on then
-            local x1, y1, x2, y2 = box[1], box[2], box[3], box[4]
-            local size = (kind.wide or WIDE) * TILE
-            local u = (x1 / TILE - now * (kind.x or GO_X)) * TILE / size
-            local v = (y1 / TILE - now * (kind.y or GO_Y)) * TILE / size
-            u, v = u - math.floor(u), v - math.floor(v)
-            tex:SetTexCoord(u, u + (x2 - x1) / size, v, v + (y2 - y1) / size)
-            if moved or lit then
-                local c = kind.colour
-                local white = kind.kind == "ash" and 0.2 or 0           -- (ash takes less of the sky's colour)
-                tex:SetVertexColor(math.min(1, (c and c[1] or 1) * (r * 1.02 * (1 - white) + white)),
-                    math.min(1, (c and c[2] or 1) * (g * 1.02 * (1 - white) + white)), math.min(1, (c and c[3] or 1) * (b * 1.02 * (1 - white) + white)))
-                tex:SetAlpha(math.min(1, much))
+        local size = (kind.wide or WIDE) * TILE
+        local goX, goY = now * (kind.x or GO_X) * TILE / size, now * (kind.y or GO_Y) * TILE / size
+        local red, green, blue
+        if moved or lit then
+            local c = kind.colour
+            local white = kind.kind == "ash" and 0.2 or 0           -- (ash takes less of the sky's colour)
+            red = math.min(1, (c and c[1] or 1) * (r * 1.02 * (1 - white) + white))
+            green = math.min(1, (c and c[2] or 1) * (g * 1.02 * (1 - white) + white))
+            blue = math.min(1, (c and c[3] or 1) * (b * 1.02 * (1 - white) + white))
+        end
+        if tex.banks then
+            tex.on = much > 0.004
+            for _, part in pairs(tex.banks.active) do
+                Shown(part, tex.on)
+                if tex.on then Drift(part, part.left, part.top, part.right, part.bottom, size, goX, goY, red, green, blue, much) end
             end
+        else
+            local on = much > 0.004 and box[1] ~= nil
+            Shown(tex, on)
+            if on then Drift(tex, box[1], box[2], box[3], box[4], size, goX, goY, red, green, blue, much) end
         end
     end
 end
@@ -607,7 +697,9 @@ end
 -- All of it ------------------------------------------------------------------------
 
 function Living:Create(waterFrame, airFrame)
-    water.parent, molten.parent, surf.parent = waterFrame, waterFrame, waterFrame
+    water:Create(waterFrame)
+    waterFrame = ns.Ground.Over(waterFrame, 4)          -- (the rest lies over the waves)
+    molten.parent, surf.parent = waterFrame, waterFrame
     CreateAir(airFrame)
     ns.Whirl:Create(waterFrame)
     ns.Flames:Create(airFrame)

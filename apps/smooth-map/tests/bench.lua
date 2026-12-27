@@ -25,11 +25,12 @@ end
 -- The game -----------------------------------------------------------------------------------------------------------
 local now, cursor = 1000, { 0, 0 }
 local counting, calls, same, by = false, 0, 0, {}
-local textures = {}
+local textures, pictures = {}, {}
 local Object = {}
 local function New(kind, parent)
     local o = setmetatable({ kind = kind, parent = parent, shown = true, scale = 1, level = 1, w = 0, h = 0, points = {}, set = {}, children = {}, regions = {}, scripts = {} }, Object)
     if kind == "Texture" then textures[#textures + 1] = o end
+    if kind == "Texture" or kind == "Mask" then pictures[#pictures + 1] = o end
     return o
 end
 local real = {}
@@ -43,7 +44,6 @@ function real:GetSize() return self.w, self.h end
 function real:SetSize(w, h) self.w, self.h = w, h end
 function real:GetScale() return self.scale end
 function real:IsObjectLoaded() return true end
-function real:SetTexture(file) self.file = file end
 function real:SetScale(s) self.scale = s end
 function real:GetEffectiveScale()
     local s, o = 1, self
@@ -80,7 +80,7 @@ function real:CreateMaskTexture() return New("Mask", self) end
 -- Every picture of the assets has to be told not to snap to the screen's pixels, masks too, or it shows as squares close by.
 local hard = {}
 function real:SetSnapToPixelGrid(on) self.soft = on == false hard[self] = nil end
-function real:SetTexture(file) if not self.soft and type(file) == "string" and file:find("SmoothMapAssets") then hard[self] = file end end
+function real:SetTexture(file) self.file = file if not self.soft and type(file) == "string" and file:find("SmoothMapAssets") then hard[self] = file end end
 function real:CreateFontString() return New("FontString", self) end
 function real:CreateLine() return New("Line", self) end
 function real:AddMaskTexture(m) self.mask = m end
@@ -210,7 +210,9 @@ SmoothMapDB = nil
 local function Load(file, ...) assert(loadfile(file), file)(...) end
 local before = collectgarbage("count")
 Load(ASSETS .. "Data.lua", "SmoothMapAssets", {})
-for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts" }) do Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end
+for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies" }) do
+    if file ~= "Lies" or io.open(ASSETS .. "Lies.lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end     -- (not in 1.0.0)
+end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
@@ -271,6 +273,27 @@ local function Layers()
     return sum, n, masked, kinds
 end
 
+-- How much the pictures take that ours hold: each file once, shown or not, as the game keeps what a texture was last given.
+local sizes = {}
+local function Held()
+    local seen, sum, kinds = {}, 0, {}
+    for _, t in ipairs(pictures) do
+        local file = t.file
+        if type(file) == "string" and file:find("SmoothMapAssets") and not seen[file] then
+            seen[file] = true
+            if not sizes[file] then
+                local path = ASSETS .. file:gsub(".*SmoothMapAssets\\", ""):gsub("\\", "/")
+                local f = io.open(path .. ".blp", "rb") or io.open(path, "rb")
+                sizes[file] = f and f:seek("end") / 2 ^ 20 or 0
+                if f then f:close() end
+            end
+            local kind = file:gsub(".*SmoothMapAssets\\", ""):gsub("[^\\]*$", "")
+            sum, kinds[kind] = sum + sizes[file], (kinds[kind] or 0) + sizes[file]
+        end
+    end
+    return sum, kinds
+end
+
 -- x, y: a place on the picture; act(i, of): what is done in each frame of it.
 local function Scene(name, hour, x, y, zoom, act)
     if only and not name:find(only, 1, true) then return end
@@ -310,13 +333,17 @@ local function Scene(name, hour, x, y, zoom, act)
         best, worst = math.min(best, sum / frames), math.max(worst, most[math.floor(frames * 0.99)])
     end
     local layers, n, masked, kinds = Layers()
-    print(("%-22s %7.3f ms  1%% %6.2f ms  %6.1f kB  %6.0f calls  %5.0f same  %5.1f layers (%4.1f masked) of %4d"):format(name, best * 1000, worst * 1000, rubbish,
-        counted / frames, again / frames, layers, masked, n))
+    print(("%-22s %7.3f ms  1%% %6.2f ms  %6.1f kB  %6.0f calls  %5.0f same  %5.1f layers (%4.1f masked) of %4d  %5.0f MB held"):format(name, best * 1000, worst * 1000, rubbish,
+        counted / frames, again / frames, layers, masked, n, (Held())))
     if only then
         local list = {}
         for kind, part in pairs(kinds) do list[#list + 1] = ("%s %.1f"):format(kind, part) end
         table.sort(list)
         print("    layers: " .. table.concat(list, ", "))
+        list = {}
+        for kind, much in pairs(select(2, Held())) do list[#list + 1] = ("%s %.0f"):format(kind, much) end
+        table.sort(list)
+        print("    MB held: " .. table.concat(list, ", "))
         list = {}
         for key, v in pairs(names) do list[#list + 1] = { key, v[1] / frames, v[2] / frames } end
         table.sort(list, function(a, b) return a[2] > b[2] end)

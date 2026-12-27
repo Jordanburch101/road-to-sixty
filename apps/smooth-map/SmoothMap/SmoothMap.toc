@@ -11,6 +11,7 @@
 Core.lua
 Relief.lua
 Sky.lua
+Lies.lua
 Ground.lua
 Places.lua
 Whirl.lua

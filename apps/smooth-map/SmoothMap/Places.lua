@@ -121,7 +121,7 @@ do
     end
 end
 
--- A place's floors: [cell] = { height, ... }, read the first time it is asked about.
+-- A place's floors: [cell] = height, or { height, ... } of several over one another, read the first time it is asked about.
 function Places:FloorsOf(place)
     if place.known then return place.known end
     local known, low, text = {}, place.floors[5], place.floors[6]
@@ -133,8 +133,11 @@ function Places:FloorsOf(place)
             at = at + 1
         else
             local a, b = text:byte(at + 1, at + 2)
-            known[cell] = known[cell] or {}
-            table.insert(known[cell], low + (DIGIT[a] * 93 + DIGIT[b]) / 2)
+            local height, there = low + (DIGIT[a] * 93 + DIGIT[b]) / 2, known[cell]
+            -- (nearly all have one: a table for each was most of the memory the whole addon took)
+            if not there then known[cell] = height
+            elseif type(there) == "table" then there[#there + 1] = height
+            else known[cell] = { there, height } end
             at = at + 3
         end
     end
@@ -145,13 +148,17 @@ end
 -- The height of a place's floor at a cell or next to it, and how far off
 -- that is: of floors over one another the one nearest to a height.
 local function FloorAt(place, col, row, height)
-    local f, known = place.floors, Places:FloorsOf(place)
+    local f = place.floors
+    -- (not over its box: its floors needn't be read to know that)
+    if col < f[1] - BESIDE or col >= f[1] + f[3] + BESIDE or row < f[2] - BESIDE or row >= f[2] + f[4] + BESIDE then return end
+    local known = Places:FloorsOf(place)
     local best, off, far
     for v = -BESIDE, BESIDE do
         for u = -BESIDE, BESIDE do
             local c, r = col + u - f[1], row + v - f[2]
             local here = c >= 0 and c < f[3] and r >= 0 and known[r * f[3] + c]
-            for _, z in ipairs(here or {}) do
+            for n = 1, here and (type(here) == "table" and #here or 1) or 0 do
+                local z = type(here) == "table" and here[n] or here
                 local aside, apart = abs(u) + abs(v), abs(z - height)
                 if not best or aside < off or aside == off and apart < far then best, off, far = z, aside, apart end
             end
@@ -186,6 +193,11 @@ function Places:Under(continent, x, y, height)
         if at and off < least then best, least = at, off end
     end
     return best
+end
+
+-- Lets go of all floors read so far: every entrance has asked for its own by the time the map is made.
+function Places:Forget()
+    for _, p in ipairs(self.list) do p.known = nil end
 end
 
 -- The place the character is in, and the height of its floor there where
@@ -366,10 +378,8 @@ function Open:Tiles(both, perPixel, v)
             if lit then
                 R:ForTextures(lit, x1, y1, x2, y2, function(col, row, ...)
                     local key = lit .. ":" .. col .. ":" .. row
-                    shine[key] = true
-                    if lamps.active[key] then return end
                     local _, near, far = R:File(lit, col, row)
-                    lamps:Place(key, ("%snight\\open\\%s\\%d\\%d_%d"):format(LIVING, city.name, lit, col, row), near, far, 0, ...)
+                    lamps:PlaceIn(shine, "night", "open_" .. city.name .. "_" .. lit .. "_" .. col .. "_" .. row, key, ("%snight\\open\\%s\\%d\\%d_%d"):format(LIVING, city.name, lit, col, row), near, far, 0, ...)
                 end, { levels = lights })
             end
         end

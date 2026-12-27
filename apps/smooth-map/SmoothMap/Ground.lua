@@ -29,12 +29,13 @@ end
 Ground.Side = Side
 
 -- A frame on another, for textures that are faded all together: that is one call, not one for each.
-local function Over(parent)
+function Ground.Over(parent, by)
     local frame = CreateFrame("Frame", nil, parent)
     frame:SetAllPoints()
-    frame:SetFrameLevel(parent:GetFrameLevel() + 1)
+    frame:SetFrameLevel(parent:GetFrameLevel() + by)
     return frame
 end
+local Over = Ground.Over
 
 local Pool = {}
 Pool.__index = Pool
@@ -52,13 +53,26 @@ function Ground.CreatePool(parent, layer, blend)
     return setmetatable({ parent = parent, layer = layer, blend = blend, active = {}, free = {} }, Pool)
 end
 
-function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom)
-    local tex = table.remove(self.free) or self.parent:CreateTexture(nil, self.layer)
+-- near, far: the part of the file that is its own picture; box: the part of that to show, if not all of it (Lies.lua).
+function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom, box)
+    local tex = table.remove(self.free)
+    if not tex then
+        tex = self.parent:CreateTexture(nil, self.layer)
+        tex:SetBlendMode(self.blend or "DISABLE")
+    end
     tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
     ns.Soft(tex)
-    tex:SetTexCoord(near, far, near, far)
-    tex:SetDrawLayer(self.layer, sublevel)
-    tex:SetBlendMode(self.blend or "DISABLE")
+    local u1, v1, u2, v2 = near, near, far, far
+    if box then
+        local much, w, h = far - near, right - left, bottom - top
+        u1, v1, u2, v2 = near + box[1] * much, near + box[2] * much, near + box[3] * much, near + box[4] * much
+        left, top, right, bottom = left + box[1] * w, top + box[2] * h, left + box[3] * w, top + box[4] * h
+    end
+    tex:SetTexCoord(u1, u2, v1, v2)
+    if tex.sublevel ~= sublevel then
+        tex.sublevel = sublevel
+        tex:SetDrawLayer(self.layer, sublevel)
+    end
     -- Both corners, not a size, so neighbours share their edges exactly.
     tex:ClearAllPoints()
     tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", left, -top)
@@ -71,6 +85,20 @@ function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom)
     end
     tex:Show()
     self.active[key] = tex
+end
+
+-- The same for a picture that is mostly empty: only where it isn't, each part a texture, under keys of its own in wanted.
+function Pool:PlaceIn(wanted, kind, name, key, file, near, far, sublevel, left, top, right, bottom)
+    -- (the keys are kept: made anew each time they were most of what a zoom left behind)
+    self.parts = self.parts or {}
+    local parts = self.parts[key] or {}
+    self.parts[key] = parts
+    for n, box in ipairs(ns.Lies.In(kind, name)) do
+        local part = parts[n] or key .. "/" .. n
+        parts[n] = part
+        wanted[part] = true
+        if not self.active[part] then self:Place(part, file, near, far, sublevel, left, top, right, bottom, box) end
+    end
 end
 
 -- Lets go of every texture not wanted; of all of them without a list.
@@ -104,7 +132,7 @@ end
 
 function Ground:Create(land)
     self.land = Ground.CreatePool(land, "BACKGROUND")
-    local lights = Over(land)
+    local lights = Over(land, 2)
     self.lights = Ground.CreatePool(lights, "ARTWORK", "ADD")
     self.lights.whole = lights
     self:CreateSlopes(land)
@@ -112,8 +140,8 @@ function Ground:Create(land)
     self.sea:SetTexture(ns.Relief:SeaFile())
     self.sea:SetPoint("TOPLEFT", land, "TOPLEFT", -40000, 40000)
     self.sea:SetPoint("BOTTOMRIGHT", land, "TOPLEFT", ns.Relief.width + 40000, -(ns.Relief.height + 40000))
-    self.wants, self.lamps, self.shines, self.quiet = {}, {}, {}, 0
-    self.dark = 0
+    self.wants, self.lamps, self.shines, self.leans, self.under, self.quiet = {}, {}, {}, {}, {}, 0
+    self.there, self.dark = {}, 0
 end
 
 -- Slopes ------------------------------------------------------------------------
@@ -123,6 +151,7 @@ end
 -- land is added to itself under them, so it keeps its own colour.
 
 local FACING = 0.4
+local SHADED = 512            -- picture units: the squares by which what the view needs of the dark side is looked up
 local AT_ONCE = 6             -- textures of the bright side placed in a frame
 local SLOPES = LIVING .. "slopes\\"
 local function OverAll(region, parent)
@@ -140,14 +169,50 @@ function Ground:CreateSlopes(land)
         pool.masks, pool.alpha = { mask }, 0
         self.shine[i] = pool
     end
+    -- (each on a frame of its own, to be faded in one: all four are black, so it is the same whichever lies on top)
     for i, way in ipairs({ "west", "east", "north", "steep" }) do
-        local tex = ns.Soft(land:CreateTexture(nil, "BORDER", nil, 5))
-        tex:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
-        OverAll(tex, land)
-        tex:Hide()
-        self.shade[i] = tex
+        local frame = Over(land, 1)
+        frame:Hide()
+        frame.way, frame.active, frame.free, frame.wanted = way, {}, {}, {}
+        self.shade[i] = frame
     end
     self.slant = { 0, 0, 0 }
+end
+
+-- The dark side's pictures where the land leans at all: the sea is flat, and is most of the world.
+local ALL = {}
+local function Shade(frame, x1, y1, x2, y2)
+    local wanted = wipe(frame.wanted)
+    frame.lay = frame.lay or function(box)
+        wanted[box] = true
+        if frame.active[box] then return end
+        local left, top, right, bottom = unpack(box)
+        local tex = table.remove(frame.free)
+        if not tex then
+            tex = ns.Soft(frame:CreateTexture(nil, "BORDER"))
+            tex:SetTexture(SLOPES .. frame.way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+        end
+        local w, h = ns.Relief.width, ns.Relief.height
+        -- (the last blocks reach past the picture)
+        right, bottom = math.min(right, w), math.min(bottom, h)
+        tex:SetTexCoord(left / w, right / w, top / h, bottom / h)
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -top)
+        tex:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", right, -bottom)
+        tex:Show()
+        frame.active[box] = tex
+    end
+    if not ns.Lies.Over("slopes", frame.way, x1, y1, x2, y2, frame.lay) then
+        ALL[1], ALL[2], ALL[3], ALL[4] = 0, 0, ns.Relief.width, ns.Relief.height
+        frame.lay(ALL)
+    end
+    for key, tex in pairs(frame.active) do
+        if not wanted[key] then
+            tex:Hide()
+            frame.free[#frame.free + 1] = tex
+            frame.active[key] = nil
+        end
+    end
 end
 
 -- How much each picture shows: side is the share of the light that comes from
@@ -199,14 +264,26 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     local same, more = Ground.Same(self.wants, best, Side(best), x1, y1, x2, y2), self.short
     self.short = nil
     if not same or more then self:Land(best, x1, y1, x2, y2) end
+    if not self.bare and self.level and not Ground.Same(self.under, BASE_LEVEL, Side(BASE_LEVEL), seen[1], seen[2], seen[3], seen[4]) or self.wet then
+        self.sea:SetShown(not self:Covers(BASE_LEVEL, seen))
+    end
     -- (these only for the view itself, not past it)
     same = Ground.Same(self.shines, best, Side(best), seen[1], seen[2], seen[3], seen[4])
     if not same or self.more or self.anew then self:Shine(best, seen[1], seen[2], seen[3], seen[4]) end
+
+    if not Ground.Same(self.leans, 0, SHADED, x1, y1, x2, y2) then
+        -- (in whole squares of SHADED, so that nothing is missing before the next time)
+        local floor = math.floor
+        for _, frame in ipairs(self.shade) do
+            Shade(frame, floor(x1 / SHADED) * SHADED, floor(y1 / SHADED) * SHADED, floor(x2 / SHADED + 1) * SHADED, floor(y2 / SHADED + 1) * SHADED)
+        end
+    end
 
     -- The lights are drawn only by night, one level at a time as they add up.
     local level = self.dark > 0 and living and Ground.NightLevel(living.night, best)
     if not level then
         self.lights:Keep()
+        if self.lamps.level then wipe(self.there) end
         self.lamps.level = nil
     elseif not Ground.Same(self.lamps, level, Side(level), x1, y1, x2, y2) or self.dim then
         local lit = {}
@@ -214,12 +291,17 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
         R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
             local key = level .. ":" .. col .. ":" .. row
             lit[key] = true
-            if not self.lights.active[key] and not self:Later(...) then
+            -- (there: a square has all of its parts or none)
+            if self.there[key] or not self:Later(...) then
                 local _, near, far = R:File(level, col, row)
-                self.lights:Place(key, NIGHT .. level .. "\\" .. col .. "_" .. row, near, far, 0, ...)
+                self.there[key] = true
+                self.lights:PlaceIn(lit, "night", level .. "_" .. col .. "_" .. row, key, NIGHT .. level .. "\\" .. col .. "_" .. row, near, far, 0, ...)
             end
         end, { levels = living.night })
         self.lights:Keep(lit)
+        for key in pairs(self.there) do
+            if not lit[key] then self.there[key] = nil end
+        end
         if self.later < 0 then self.dim, self.short = true, true end
     end
 end
@@ -259,11 +341,30 @@ local RESTS = 1.5
 local function Loaded(tex)
     return not tex.IsObjectLoaded or tex:IsObjectLoaded()
 end
+-- Whether a level's land hides all that is under it in a view: it leaves the open sea out, and may still be loading.
+function Ground:Covers(level, v)
+    self.wet = nil
+    if v[1] < 0 or v[2] < 0 or v[3] > ns.Relief.width or v[4] > ns.Relief.height then return false end
+    local side, floor = Side(level), math.floor
+    for row = floor(v[2] / side), floor(v[4] / side) do
+        for col = floor(v[1] / side), floor(v[3] / side) do
+            local tex = self.land.active[level .. ":" .. col .. ":" .. row]
+            if not tex then return false end
+            if not Loaded(tex) then
+                self.wet = true         -- (to be asked again)
+                return false
+            end
+        end
+    end
+    return true
+end
+
 function Ground:Uncover()
     self.quiet = 0
     if not self.bare then return end
     self.bare = nil
-    self.sea:Show()
+    -- (the coarse land is there at once, and hides the sea where it has no gap)
+    self.sea:SetShown(not self:Covers(BASE_LEVEL, self.seen))
     for key, tex in pairs(self.land.active) do
         if key:find("^" .. BASE_LEVEL .. ":") then tex:Show() end
     end
@@ -273,15 +374,7 @@ function Ground:Rest(elapsed)
     self.quiet = self.quiet + elapsed
     if self.quiet < RESTS then return end
     self.quiet = 0
-    -- (only where the sharp level has no gap: it leaves the open sea to these)
-    local v, side = self.seen, Side(self.level)
-    if v[1] < 0 or v[2] < 0 or v[3] > ns.Relief.width or v[4] > ns.Relief.height then return end
-    for row = math.floor(v[2] / side), math.floor(v[4] / side) do
-        for col = math.floor(v[1] / side), math.floor(v[3] / side) do
-            local tex = self.land.active[self.level .. ":" .. col .. ":" .. row]
-            if not tex or not Loaded(tex) then return end
-        end
-    end
+    if not self:Covers(self.level, self.seen) then return end
     self.bare = true
     self.sea:Hide()
     for key, tex in pairs(self.land.active) do

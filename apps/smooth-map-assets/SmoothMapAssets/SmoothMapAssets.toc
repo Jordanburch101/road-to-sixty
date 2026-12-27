@@ -9,6 +9,7 @@
 
 Data.lua
 Living.lua
+Lies.lua
 Places.lua
 Flyers.lua
 Doors.lua
