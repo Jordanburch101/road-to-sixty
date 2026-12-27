@@ -14,6 +14,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
+| Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
 | Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
@@ -92,10 +93,18 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   the mist's and the slopes' masks did. The simulator doesn't show this;
   `tests/bench.lua` fails on one left out.
 - A masked picture costs the graphics card its whole square, even where the
-  mask lets nothing through. So water, lava and mist are drawn only where
-  they lie (the assets' `cells` and `air` tables), and at rest the coarse
-  land and the sea under loaded sharp land are hidden (`Ground:Rest`, undone
-  by `Uncover` as soon as the view moves).
+  mask lets nothing through. So water, lava, mist, the lamps' light and the
+  slopes' shade are laid in boxes, only where they aren't empty (`Lies.lua`,
+  the assets' `lies.py`; ash and haze by the `air` table), and at rest the
+  coarse land and the sea under loaded sharp land are hidden (`Ground:Rest`,
+  undone by `Uncover` as soon as the view moves). Boxes must never overlap,
+  or what is under both is drawn twice.
+- Changing a texture's file is the dearest call there is (2.5 ms in the
+  simulator, which then says "script ran too long"): only for what is in
+  view, and some at a time (`AT_ONCE`, `Later`).
+- What fades as one lies on a frame of its own, faded in one call: each of
+  the four sheets of waves, each side of the slopes. The levels those take
+  are kept free in Map.lua's `Create`.
 - Everything lies on one frame in picture units; a pan or zoom moves and
   scales only that.
 - The water is the website's (`apps/web/scripts/relief/seaflow.js`), worked
