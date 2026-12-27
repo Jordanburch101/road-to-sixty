@@ -37,6 +37,7 @@ work, out = Path(args[0]), Path(args[1])
 names = set(args[2:])
 PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else 0
 again = "--again" in sys.argv
+closed = "--closed" in sys.argv        # the city as it stands, for a sharper look at it than the map gives: cities/<name>.closed.png
 variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else ""
 # --flat: the city seen straight down (no tilt), as the game's own city maps are, into its work folder only (city_flat.png),
 # to compare with them; nothing is placed on the map
@@ -173,6 +174,7 @@ def as_mapped(size, x, y, px):
 
 
 def render(c):
+    if closed: c = {q: w for q, w in c.items() if q not in ("open", "shade_too", "variants")}
     cid = c["continent"]
     folder_, _, DX, DY = adt.tiles.CONTINENTS[cid]
     (x, y, w, h), z = locate(c)
@@ -275,6 +277,12 @@ def render(c):
         fx_ = np.clip(np.minimum(np.arange(W_), W_ - 1 - np.arange(W_)) / (FADE * W_), 0, 1)
         fy_ = np.clip(np.minimum(np.arange(H_), H_ - 1 - np.arange(H_)) / (FADE * H_), 0, 1)
         alpha = (np.minimum(fy_[:, None], fx_[None, :]) ** 0.7 * 255).astype(np.uint8)
+        if closed:
+            # the whole city as the map has it, only sharper; not its water, which moves on the map under it
+            whole = rgb.convert("RGBA"); whole.putalpha(Image.fromarray(alpha)); whole.save(d / "over_closed.png", compress_level=1)
+            (d / "over_closed.json").write_text(json.dumps([(v[0] + fx + DX - gx0) * map_px, (v[1] + fy + DY - gy0) * map_px * cos_t, map_px / px]))
+            if (d / "city_water.png").exists():
+                wet = np.asarray(Image.open(d / "city_water.png").convert("L").resize(rgb.size)).astype(np.float32) / 255; alpha = (alpha * (1 - wet)).astype(np.uint8)
         # drawn only where something was taken off (blend_render's gone pass), so that nothing else changes as it comes in
         if (d / "city_gone.png").exists() and (c.get("open") or c.get("cave") or variant):
             off = np.asarray(Image.open(d / "city_gone.png").convert("RGB"))
@@ -420,11 +428,12 @@ def render(c):
         return None
     (out / "cities").mkdir(exist_ok=True)
     # (whole before it takes the old one's place: one cut short was live for a while. Optimised, a big one took minutes for a tenth less)
-    new = out / "cities" / f"{c['name']}.new.png"; pic.save(new, compress_level=6); new.replace(out / "cities" / f"{c['name']}.png")
+    file = c["name"] + (".closed" if closed else "")
+    new = out / "cities" / f"{file}.new.png"; pic.save(new, compress_level=6); new.replace(out / "cities" / f"{file}.png")
     # its place on the map picture: the view's corner at sea level, in map pixels, plus the crop
     k = map_px / px
     gx_, gy_ = v[0] + fx + DX, v[1] + fy + DY          # the view's corner in grid tiles
-    place = dict(name=c["name"], cut=bool(c.get("cut")), file=f"cities/{c['name']}.png",
+    place = dict(name=c["name"], cut=bool(c.get("cut")), file=f"cities/{file}.png",
                  x=round((gx_ - gx0) * map_px + box[0] * k, 1), y=round((gy_ - gy0) * map_px * cos_t + box[1] * k, 1),
                  w=round(pic.width * k, 1), h=round(pic.height * k, 1), px=px, updated=time.strftime("%Y-%m-%d %H:%M"))
     log(c["name"], "rendered in", round(time.time() - t), "s,", pic.size, "px")
@@ -442,7 +451,9 @@ def main():
         with gpu.turn(name="cities", poll=1) if place else contextlib.nullcontext():      # (not the join's: a join holds the map for half an hour)
             have = {p["name"]: p for p in json.loads(js.read_text().split("=", 1)[1].rstrip().rstrip(";"))} if js.exists() else {}
             if place:
-                have[place["name"]] = place
+                # (its closed picture, if it has one, goes with the opened: either is drawn again without the other)
+                if closed and place["name"] in have: have[place["name"]]["closed"] = {k: place[k] for k in ("file", "updated")}
+                elif not closed: have[place["name"]] = {**place, **{k: v for k, v in have.get(place["name"], {}).items() if k == "closed"}}
                 js.write_text("window.RELIEF_CITIES = " + json.dumps(list(have.values())) + ";\n")
         return have
     for c in CITIES + CAVES:

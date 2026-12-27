@@ -1084,6 +1084,11 @@ if S.get("wowexport"):
             in_city[0] = False
     # effects in the block (east, north: yards from the block's top left corner, as the ground's; z: height)
     json.dump(dict(block=S["block"], effects=effects_at), open(f"{folder}/effects.json", "w"))
+    # an opened city's slices (sections.py), in a file of their own beside its model
+    cuts_ = next((os.path.splitext(k)[0] + ".sections.obj" for k in list(models) if CITY.get("open") and os.path.basename(k).lower() == CITY.get("model", "").lower()), "")
+    if CITY_AT and os.path.exists(cuts_):
+        had_ = set(scene.objects); in_city[0] = 2; place(obj_model(cuts_), CITY_AT[0]); in_city[0] = 0
+        for o in set(scene.objects) - had_: o["opened"] = 1
     print("fires lit:", len(fires_lit)); mark("models"); print("wow.export models placed", count, "and", props, "props inside buildings, from", len([m for m in models.values() if m]), "files")
 
 # A city under the open sky with some of its buildings opened (S["city"]["open"], a list of zones: groups, a pattern for
@@ -1179,7 +1184,11 @@ if CITY.get("open") and CITY_AT:
         print("open: buildings one by one:", len(plane_of), "rooms,", made, "pieces")
         return [dict({q: v for q, v in z_.items() if q not in ("rooms", "shells", "only", "up", "grow")}, groups=rf"^openroom{k_}x", plane=p_) for k_, p_ in plane_of.items()]
     zones_ = []
-    for z_ in CITY["open"]: zones_ += by_rooms(z_) if z_.get("rooms") else [z_]
+    def by_sections(z_):
+        """Buildings sliced beforehand (sections.py): a zone to each room, that lifts what stood over its cut."""
+        path_ = next(k for k in models if os.path.basename(k).lower() == CITY["model"].lower())
+        return [dict({q: v for q, v in z_.items() if q != "sections"}, groups=rf"^{c_['room']}", plane=c_["plane"], lifts=rf"^over_{c_['room']}_") for c_ in json.load(open(os.path.splitext(path_)[0] + ".cuts.json"))]
+    for z_ in CITY["open"]: zones_ += by_rooms(z_) if z_.get("rooms") else by_sections(z_) if z_.get("sections") else [z_]
     for z_ in zones_:
         if z_.get("model"):                       # one of a city's many models, with yards of its own
             if z_["model"] not in CITY_PARTS: print("open: not placed", z_["model"]); continue
@@ -1389,6 +1398,8 @@ if CITY.get("open") and CITY_AT:
                 f_ = np.where(in_p & np.isfinite(f_), np.maximum(f_, float((Mc @ np.array([0, 0, h_, 1]))[2]) + 1.0), f_)
             if z_.get("bare"): f_ = np.full(len(gv), np.inf)          # (only the mountain is wanted, cut level: city.py sets the city's own picture into it)
             gv0_ = gv.copy()
+            # (a room that runs on under higher ground stays under it there: dug out, it was a ditch in the lawn over it)
+            if z_.get("lifts"): f_ = np.where(gv[:, 2] > plane_ + 2.0, np.inf, f_)
             gv[:, 2] = np.where(np.isfinite(f_), np.minimum(gv[:, 2], f_ - 1.0), gv[:, 2])
             if z_.get("slice"):
                 # halls inside a mountain that is ground, not a model (Blackrock's): it is cut level with them over their

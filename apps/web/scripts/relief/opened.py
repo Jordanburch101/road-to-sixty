@@ -7,20 +7,14 @@ from pathlib import Path
 # over its own floors: the keep's lie 20 up its ramp, the Mage Quarter's terrace 2 to 14, the other districts' shops at the
 # streets, 6 down. The cathedral, the walls and the mage tower stand. A piece is opened by the first zone that takes it.
 KEEP = dict(groups=r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", within=(-600, 300, -90, 620),
-            plane=32.0, ground=True, lifts=r"^castle_(?!wall)")        # (what stormwind.py stood over its rooms; the city wall's towers stay)
+            plane=32.0, ground=True, lifts=r"^castle_(?!wall)")        # (what stormwind.py stood over its rooms, for the same cut level and solid: section_keep; the city wall's towers stay)
 HOUSES = (r"(^|_)(shop|tavern|commonroom|bnkentrance|banklobby|flower|wine|auction|orphan|thief|cellar|room|garrison|warrior|holy|"
           r"dwarf|bazaar\d|magic|treefacades|nightelf|interior|jail|bigjail|bigprison|pvp|netavern|foyer|storage|wartavern|mne)")
 MAGES = dict(groups=HOUSES, within=(-330, -410, -80, -150), plane=13.0)
 SHOPS = dict(groups=HOUSES, plane=4.0)
-# or every shop, tavern and bank by itself, a storey over its own floor (blend_render.py's by_rooms), out of the shells that
-# hold a district's fronts and roofs together
-STREETS = dict(rooms=r"^(shop[a-e]\d+|shopdhalf\d+|commonroom\d+|banklobby\d*|auctionhouse|flowershop\d+|orphanage|netavern\d+|interior01|room0[12]|pvp)$",
-               shells=r"^(bazaar01|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$|^roofs_",
-               # those that come away clean: the Trade District round its square, and the few that stand by themselves elsewhere
-               # (a packed district's roofs are one piece, and houses cut out of it leave scraps of it round dark holes; the Dwarven District's bank
-               # lies under the keep's lawn)
-               only=r"^(auctionhouse|banklobby01|commonroom0[356]|netavern01|pvp|shopa04|shopb18|shopb29|shopb32|shopc25|shopc27|shopc50|shopdhalf14|shopd18|shopd26|shopd27)$",
-               up=6.5, grow=5, ground=True, power=90, cap=(0.52, 0.47, 0.40), wide=0.8)
+# the shops, inns and banks that come away clean, each a storey over its own floor: which they are, and how their houses are sliced, is
+# stormwind.py's and sections.py's
+STREETS = dict(sections=True, ground=True, power=90, cap=(0.52, 0.47, 0.40), wide=0.8)
 # Dalaran's Violet Citadel: its hall, the round lobby with the stair, the rooms at its windows and its terrace all lie
 # 20 up; cut over the lobby's gallery. The whole spire goes with the cut, so the view reaches north over all it covered.
 CITADEL = dict(groups=r"(^|_)(violettowers|citadel|backrooms|lookout|archcon|leftwindow|rightwindow|connect\d|purple_parlor|vargoth)", plane=40.0,
