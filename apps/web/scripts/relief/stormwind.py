@@ -124,6 +124,7 @@ OPENED = r"^(auctionhouse|commonroom0[36]|netavern01|pvp|shopa04|shopb18|shopb29
 SHELLS = r"^(bazaar01|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$"
 KEEP_ROOMS, KEEP_CUT, YARD_OPEN = r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", 32.0, (-388.4, 364.6, -347.6, 405.4)
 HARBOUR = [(-778, -714, -14, 36, -60), (-826, -784, 17, 134, -60), (-712, -680, -48, -17, 6)]        # (from, to, x and y; above)
+BARREL, BOARDS = r"mat_mm_cask_side_01_storm", "mat_mm_strmwnd_int_floor_01"
 CORNER = ((-438, -280, 4, 4), 10, 33.5)        # the dark corner between the two rings' roofs, in their tiles
 TEETH = [(-250.3, -246.5), (-242, -238), (-233.5, -229.4)]      # (and its battlements, a side of each missing: from where to where)
 # Roofs of our own in Mists' tiles, on walls of our own in its stone: name, from, to, how far the roof reaches either way, how high its eaves and its
@@ -407,6 +408,15 @@ def park(city):
     return out
 
 
+def boarded(meshes):
+    """The round towers' tops, a barrel's side in Mists, in the front gate's boards instead (Jordan's note), as wide as they are there."""
+    for me in meshes:
+        if not re.match(BARREL, me.materials[0].name): continue
+        me.materials[0] = bpy.data.materials[BOARDS]; uv = me.uv_layers[0].data
+        for l in me.loops: p = me.vertices[l.vertex_index].co; uv[l.index].uv = (p.x * .0832, p.y * .0832)
+    return meshes
+
+
 def castle(city, kit):
     out, crowns = [], []
     for name, groups, planes, held, to, more in PIECES: out += piece(kit, name, groups, planes, held, to, **more)
@@ -420,7 +430,7 @@ def castle(city, kit):
     for name, plan, low, high, mat in CORES: out += core(name, plan, low, high, mat, lid=name != "garden")
     out += core("garden", INNER, 29.6, 35.0, BLOCKS, inside=True)
     for line in RAMPART: out += rampart(line)
-    return out, crowns
+    return boarded(out), crowns
 
 
 def gone(g, mat, p):
