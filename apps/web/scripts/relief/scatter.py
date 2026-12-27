@@ -22,7 +22,6 @@ NOT_ROCK = ("anvil", "tomb", "wall", "mound", "pile", "fence", "gate", "statue",
 FOREST_STEP = 13.0       # yards between the large trees of a painted forest
 MAX_WIDE = {"tree": 60.0, "bush": 15.0, "rock": 40.0}   # yards across: larger models are not scattered
 SMALL_TREE = 30.0          # yards across: the most a tree of the ordinary scatter may be (painted forest takes up to 60)
-COVER = 9                # cells of 4 yards: the band of thick trees round raised ground (cover, in main)
 SMALL = ("grass", "seaweed", "lilypad", "reed", "flower", "butterfl", "firefl", "mushroom", "detail", "lamp", "post",
          "torch", "sign", "banner", "brazier", "fence", "lantern", "candle", "supplies", "crate", "fallen", "stump", "log",
          "roots", "trunk", "branch", "lillypad")    # (roots: Feralas's lie flat and are the widest "trees" about)
@@ -170,16 +169,8 @@ def main():
     grow = weight
     gy, gx = np.gradient(H, cell)
     slope = np.hypot(gx, gy)
-    # cover: a band of land (the game's too) round the ground unfinished.py raised under a building's unfinished pieces (its
-    # stone_mask.png), where trees grow thick, steep slopes too, to hide the joins and dark gaps the camera would see
-    cover = np.zeros((tiles * 128, tiles * 128), bool)
-    if (folder / "stone_mask.png").exists():
-        from PIL import ImageFilter
-        m = Image.open(folder / "stone_mask.png").convert("L").resize(cover.shape[::-1], Image.BILINEAR)
-        inside = np.asarray(m) > 64
-        grown = np.asarray(m.point(lambda v: 255 if v > 64 else 0).filter(ImageFilter.MaxFilter(2 * COVER + 1))) > 0
-        cover = grown & ~inside
-    towers = json.load(open(folder / "towers.json")) if (folder / "towers.json").exists() else []
+    # a grove on ground unfinished.py filled (its grove.png): how thick the trees stand
+    grove = np.asarray(Image.open(folder / "grove.png")) if (folder / "grove.png").exists() else None
     rows = []
     step = 7.0                                               # yards between possible trees
     size = TILE * tiles
@@ -195,14 +186,18 @@ def main():
             pi, pj = int(e / TILE * 512), int(-nn / TILE * 512)
             if not (0 <= pi < grow.shape[1] and 0 <= pj < grow.shape[0]):
                 continue
-            covered = cover[min(cover.shape[0] - 1, int(-nn / TILE * 128)), min(cover.shape[1] - 1, int(e / TILE * 128))]
+            if grove is not None and trees and (thick := grove[min(grove.shape[0] - 1, int(-nn / cell)), min(grove.shape[1] - 1, int(e / cell))]):
+                ci, cj = min(N - 1, int(round(e / cell))), min(N - 1, int(round(-nn / cell)))
+                if slope[cj, ci] < 0.6 and rng.random() < thick / 255 * 0.3:
+                    rows.append([nearest(trees, e, nn, rng), f"{e + (x0 - DX) * TILE:.3f}", f"{H[cj, ci] - 0.5:.3f}", f"{(y0 - DY) * TILE - nn:.3f}",
+                                 "0", f"{rng.uniform(0, 360):.2f}", "0", "", f"{rng.uniform(0.35, 0.6):.3f}", "0", "m2", "0", "0", ""])
+                    k += 1
+                continue
             ci, cj = int(round(e / cell)), int(round(-nn / cell))
             if not (0 <= ci < N and 0 <= cj < N):
                 continue
-            # on the game's own land the cover takes only slopes: flat ground there is the city's streets and yards
-            covered = covered and (grow[pj, pi] >= 0.35 or slope[cj, ci] > 0.5)
-            if grow[pj, pi] < 0.35 and not covered:
-                continue                                     # the game's own land, but for the cover round raised ground
+            if grow[pj, pi] < 0.35:
+                continue                                     # the game's own land
             edge = np.clip((grow[pj, pi] - 0.35) / 0.5, 0, 1)          # thinning out towards the game's own land
             ci, cj = int(round(e / cell)), int(round(-nn / cell))
             if not (0 <= ci < N and 0 <= cj < N):
@@ -216,14 +211,7 @@ def main():
             glade = bounds.fbm(np.array([wx / TILE * 7.0]), np.array([wy / TILE * 7.0]), 3, 613)[0] * 0.5 + 0.5
             u = rng.random()
             wood = np.clip((forest - 0.44) / 0.12, 0, 1) * np.clip((glade - 0.3) / 0.12, 0, 1)
-            if covered and s < 2.0 and u < 0.55 and not any(math.hypot(e - t["east"], nn - t["north"]) < t["radius"] + 10
-                                                             for t in towers):
-                # mostly bushes, which hug the slope, and a few small trees: the big ones hide the building itself
-                if bushes and (u < 0.45 or not trees):
-                    model = nearest(bushes, e, nn, rng); sc = rng.uniform(1.4, 2.4)
-                else:
-                    model = nearest(trees, e, nn, rng); sc = rng.uniform(0.4, 0.6)
-            elif trees and s < 1.1 and u < wood * (1 - (s / 1.1) ** 2) * 0.8 * edge ** 1.5:
+            if trees and s < 1.1 and u < wood * (1 - (s / 1.1) ** 2) * 0.8 * edge ** 1.5:
                 model = nearest(trees, e, nn, rng); sc = rng.uniform(0.8, 1.3)
             elif rocks and s > 0.6 and u < (0.01 + 0.025 * min(1, (s - 0.6) / 0.6)) * edge:
                 model = nearest(rocks, e, nn, rng); sc = rng.uniform(0.6, 1.3)

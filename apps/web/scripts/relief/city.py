@@ -208,7 +208,7 @@ def render(c):
             run([sys.executable, "fine.py", str(d), *a], env)
             run([sys.executable, "hires.py", str(d), *a, ex, str(look["hires"])], env)
             run([sys.executable, "glow.py", str(d), *a], env)
-            run([sys.executable, "unfinished.py", str(d), *a, ex, (export / look["paving"]).as_posix()], env)
+            run([sys.executable, "unfinished.py", str(d), *a, ex], env)
             run([sys.executable, "scatter.py", str(d), *a, ex], env)
         if c.get("cut"):
             run([sys.executable, "citylight.py", str(d), str(model_json(c))], env)      # the light the game bakes into it
@@ -228,15 +228,6 @@ def render(c):
         r.update(colour="colour_hi.png", where=1, water_mask=1, wooded=look["wooded"], clearing=[x, y, x + w, y + h], high=max(400.0, z + c.get("high", 200.0)), game_trees="bushes")
         if (d / "fill_ModelPlacementInformation.csv").exists():
             r["extra_csv"] = [(d / "fill_ModelPlacementInformation.csv").as_posix()]
-        wall, pave = (export / look["wall"]).as_posix(), (export / look["paving"]).as_posix()
-        r["restyle_groups"] = {"21138_set0.obj": {"prefix": ["mountains"], "wall": wall, "top": pave, "top_size": 5.0,
-                                                  "stone_above": 300}}
-        if (d / "stone_mask.png").exists():
-            r.update(stone_mask=(d / "stone_mask.png").as_posix(), stone_wall=wall)
-        if (d / "towers.json").exists() and json.loads((d / "towers.json").read_text()):       # its towers topped, as on the map
-            r.update(towers=(d / "towers.json").as_posix(),
-                     tower_top={"model": (export / look["tower_top"]).as_posix(), "groups": ["towerexterior15", "towerexterior7"],
-                                "floor": "towerexterior7", "floor_tex": pave})
     r.update(c.get("render", {}))
     if c.get("cave"):
         r["city"]["rock"] = rock(c, d)

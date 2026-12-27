@@ -66,9 +66,6 @@
     "redress": [{"continent": 1, "x": [25, 33], "y": [9, 16], "dirt": 188590, "steep": [188606, 188604], "flat": [188596, 188600, 188602], "above": 40, "keep": [[25.5, 12.4, 27.8, 13.97]]}],
   "south": {"59_22": 900, "59_26": 900, "15_10": 1570, "15_14": 1340, "19_6": 990, "19_10": 1770, "19_14": 1440, "23_6": 1070, "23_10": 1090, "23_14": 1100},
   "hires": 1024,
-  "paving": "dungeons/textures/floor/mm_street_02.png",
-  "wall": "world/wmo/autogen-names/stormwindcity/21138_8180123.png",
-  "tower_top": "world/wmo/azeroth/buildings/guardtower/guardtower_set0.obj",
   "render": {
    "tilt": 35,
    "exag": 1.0,

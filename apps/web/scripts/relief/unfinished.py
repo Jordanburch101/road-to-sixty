@@ -1,182 +1,107 @@
-"""Places the game left unfinished inside a building's own model, given solid ground: the pieces listed in UNFINISHED
-(by model and group name; the shell behind Stormwind Keep, placeholder since classic) float over low ground, with
-dark gaps under and between them. Their gentle, upward faces below their high tops are traced at full detail, and the
-ground is raised to just under them, with sloped skirts down to the land round, so the shell stands on solid rock;
-that ground is paved (the block's colour_hi.png, with paving.png laid over the footprint). blend_render.py gives the
-pieces themselves stone and paving ("restyle_groups"), and caps the open towers listed in TOWER_TOPS with a finished
-tower's top (towers.json, its "tower_tops"). Run after hires.py.
-Usage: python unfinished.py folder x y n export_folder paving.png   (the block blend_prep.py made for x y n)"""
+"""Ground the game left unfinished under a building: behind Stormwind's wall, where nobody can go, the land is a flat pit sixty yards
+under the keep's rooms. Filled to the rooms' floors, up to where the hills round it rise, and the hills kept off the rooms; the new
+ground is grass (colour_hi.png), as the block's own land has it, and scatter.py plants it (grove.png). castle.py gives the keep its
+outside. Run after hires.py.
+Usage: python unfinished.py folder x y n export_folder   (the block blend_prep.py made for x y n)"""
 import sys
 ARGS = sys.argv[1:]
 import csv, math, os
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
+import cont
+import bounds
 
+Image.MAX_IMAGE_PIXELS = None
 TILE = 533.33333
 MAX = 51200 / 3
-import cont
 DX, DY = cont.DX, cont.DY
-# model file name -> the start of its unfinished groups' names
-UNFINISHED = {"21138_set0.obj": ("mountains",)}
-# model file name -> the centres (model x, z) of its towers left open-topped: shafts with loose merlons round a dark
-# well (found by eye on a plan of the keep's heights; their measures come from the model)
-TOWER_TOPS = {"21138_set0.obj": ((-309.4, -522.6), (-316.0, -414.2), (-203.1, -414.2), (-152.6, -407.3), (-121.0, -474.2))}
+CITY = "21138_set0.obj"
+# In the city model's own yards: the keep's rooms and the ways between them (x, x, y, y), the height of their floors less a step, how near the hills
+# may come, and over how far they rise to their own height; and the wall the pit lies behind, the hills to the east, and those to
+# the north, past which lies a valley of its own
+ROOMS = [(-478, -432, 362, 408), (-434, -325, 344, 426), (-392, -344, 424, 496), (-330, -176, 345, 452), (-290, -222, 440, 502), (-279, -228, 500, 562)]
+FLOOR, NEAR, EASE = 18.0, 14.0, 45.0
+WALL, EAST, NORTH = 322.0, -95.0, ((-470, 596.0), (-1e9, 500.0))        # (north: from which x on, how far)
+AREA = (-640, 20, 300, 700)              # all of it, and more
 
 
-def placements(export, x0, y0, tiles):
-    """The listed models placed in the block (once each, by unique id): (obj path, position, rotation, scale)."""
-    seen, out = set(), []
+def placed(export, x0, y0, tiles):
+    """Where the city's model stands in the block, if it does: (x, y, z), and how it is turned."""
     c0, r0 = x0 - DX, y0 - DY
     for j in range(-1, tiles + 1):
         for i in range(-1, tiles + 1):
             f = Path(export) / "maps" / cont.MAP / f"adt_{c0 + i}_{r0 + j}_ModelPlacementInformation.csv"
-            if not f.exists():
-                continue
+            if not f.exists(): continue
             for row in csv.DictReader(open(f, encoding="utf-8"), delimiter=";"):
-                name = os.path.basename(row["ModelFile"].replace("\\", "/"))
-                if row["Type"] != "wmo" or name not in UNFINISHED or row["ModelId"] in seen:
-                    continue
-                seen.add(row["ModelId"])
-                out.append((os.path.normpath(os.path.join(f.parent, row["ModelFile"])),
-                            tuple(float(row[k]) for k in ("PositionX", "PositionY", "PositionZ")),
-                            tuple(float(row[k]) for k in ("RotationX", "RotationY", "RotationZ")),
-                            float(row["ScaleFactor"] or 1), UNFINISHED[name]))
+                if os.path.basename(row["ModelFile"].replace("\\", "/")) == CITY:
+                    return tuple(float(row[k]) for k in ("PositionX", "PositionY", "PositionZ")), float(row["RotationY"])
+    return None
+
+
+def smooth(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def level(x, y, z):
+    """The land's height at the model's x and y, over the model's own zero, with the pit filled."""
+    d = np.min([np.hypot(np.maximum(np.maximum(a - x, x - b), 0), np.maximum(np.maximum(c - y, y - e), 0)) for a, b, c, e in ROOMS], 0)
+    low = np.minimum(z, FLOOR + np.maximum(z - FLOOR, 0) * smooth((d - NEAR) / EASE))
+    return low + (np.maximum(low, FLOOR) - low) * smooth((y - WALL) / 16) * smooth((EAST - x) / 25) * smooth((np.select([x > a for a, _ in NORTH], [b for _, b in NORTH]) - y) / 16), d
+
+
+def grass(col, px, size):
+    """A lawn of that size out of the block's own grass: pieces of its greenest and most even ground, laid over one another at random, soft-edged."""
+    a = np.asarray(col.resize((col.size[0] // 8, col.size[1] // 8), Image.BOX)).astype(np.float32); s = max(4, int(px / 8 * 40 / TILE)); found = []
+    for j in range(0, a.shape[0] - s, s // 2):
+        for i in range(0, a.shape[1] - s, s // 2):
+            b = a[j:j + s, i:i + s]; m = b.mean((0, 1)); found.append((float(m[1] - (m[0] + m[2]) / 2 - 2 * b.std((0, 1)).mean()), i, j))
+    found.sort(reverse=True); w = s * 8; pieces = [col.crop((i * 8, j * 8, i * 8 + w, j * 8 + w)) for _, i, j in found[:16]]
+    even = np.mean([np.asarray(p).mean((0, 1)) for p in pieces], 0)
+    pieces = [Image.fromarray(np.clip(np.asarray(p) + even - np.asarray(p).mean((0, 1)), 0, 255).astype(np.uint8)) for p in pieces]
+    y, x = np.mgrid[0:w, 0:w] / (w - 1) * 2 - 1; soft = Image.fromarray((smooth((1 - np.hypot(x, y)) / .5) * 255).astype(np.uint8))
+    out = Image.new("RGB", size, tuple(int(v) for v in even)); rng = np.random.default_rng(11)
+    turns = [None, Image.ROTATE_90, Image.ROTATE_180, Image.ROTATE_270, Image.FLIP_LEFT_RIGHT, Image.FLIP_TOP_BOTTOM]
+    step = w * .32; at = [(i, j) for j in np.arange(-w, size[1], step) for i in np.arange(-w, size[0], step)]; rng.shuffle(at)
+    for i, j in at:
+        p, t = pieces[rng.integers(len(pieces))], turns[rng.integers(6)]
+        out.paste(p if t is None else p.transpose(t), (int(i + rng.uniform(-.2, .2) * w), int(j + rng.uniform(-.2, .2) * w)), soft)
     return out
-
-
-TOP_DEPTH = 0.38         # a finished tower top's floor below its rim, for each yard of its radius (the guard tower's)
-FILL_BELOW = 300.0       # yards: the ground rises to floors and tower rims below this, not to the tall tower's top
-
-
-def triangles(obj, prefixes):
-    """The triangles of an OBJ's groups whose names start with one of prefixes, as model-space corners."""
-    v, tris, keep = [], [], False
-    with open(obj) as f:
-        for line in f:
-            if line.startswith("v "):
-                v.append(tuple(map(float, line.split()[1:4])))
-            elif line.startswith("g "):
-                keep = line.split()[1].lower().startswith(prefixes)
-            elif keep and line.startswith("f "):
-                idx = [int(t.split("/")[0]) - 1 for t in line.split()[1:]]
-                for k in range(1, len(idx) - 1):
-                    tris.append((idx[0], idx[k], idx[k + 1]))
-    return np.array(v), np.array(tris, int)
 
 
 def main():
     folder, x, y, n, export = Path(ARGS[0]), int(ARGS[1]), int(ARGS[2]), int(ARGS[3]), ARGS[4]
-    tiles = n + 2
-    x0, y0 = x - 1, y - 1
-    c0, r0 = x0 - DX, y0 - DY
-    fine = np.load(folder / "heights_fine.npy").astype(np.float64)
-    N = fine.shape[0]
-    cell = TILE * tiles / (N - 1)
-    traced = np.full(fine.shape, -np.inf)
-    tops = []
-    for obj, (px, py, pz), (rx, ry, rz), sc, prefixes in placements(export, x0, y0, tiles):
-        v, tris = triangles(obj, prefixes)
-        if not len(tris):
-            continue
-        # as blend_render places it (wow.export's add-on, in our frame): the model's y-up corners turned and moved
-        b = np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1) * sc
-        a = math.radians(90 + ry)
-        R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]])
-        w = b @ R.T + np.array([MAX - px, -(MAX - pz), py])
-        e = (MAX - w[:, 0]) - c0 * TILE
-        nn = -((MAX + w[:, 1]) - r0 * TILE)
-        gi, gj, z = e / cell, -nn / cell, w[:, 2]
-        # its towers' open tops (TOWER_TOPS): the shaft's top and outer radius, measured from the pieces round each
-        # centre, for blend_render.py's "tower_tops" to cap with a finished tower's top
-        for mx, mz in TOWER_TOPS.get(os.path.basename(obj), ()):
-            c = np.array([mx, -mz, 0.0]) * sc @ R.T + np.array([MAX - px, -(MAX - pz), py])
-            ce, cn = (MAX - c[0]) - c0 * TILE, -((MAX + c[1]) - r0 * TILE)
-            near = np.unique(tris[np.hypot(e[tris].mean(1) - ce, nn[tris].mean(1) - cn) < 26])
-            if not len(near):
-                continue
-            top = z[near].max()
-            rim = near[z[near] > top - 5]
-            tops.append(dict(east=float(ce), north=float(cn), z=float(top),
-                              radius=float(np.percentile(np.hypot(e[rim] - ce, nn[rim] - cn), 95))))
-        for t in tris:
-            xs, ys, zs = gi[t], gj[t], z[t]
-            p0 = np.array([e[t[0]], nn[t[0]], z[t[0]]]); p1 = np.array([e[t[1]], nn[t[1]], z[t[1]]]); p2 = np.array([e[t[2]], nn[t[2]], z[t[2]]])
-            nrm = np.cross(p1 - p0, p2 - p0); ln = np.linalg.norm(nrm)
-            if ln < 1e-9 or abs(nrm[2]) / ln < 0.5 or zs.max() > FILL_BELOW:
-                continue                                     # walls, and the tall tower's own top: no floor to rise to
-            i0, i1 = max(0, int(np.floor(xs.min()))), min(N - 1, int(np.ceil(xs.max())))
-            j0, j1 = max(0, int(np.floor(ys.min()))), min(N - 1, int(np.ceil(ys.max())))
-            if i1 < i0 or j1 < j0:
-                continue
-            jj, ii = np.mgrid[j0:j1 + 1, i0:i1 + 1]
-            d = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
-            if abs(d) < 1e-9:
-                continue
-            l0 = ((ys[1] - ys[2]) * (ii - xs[2]) + (xs[2] - xs[1]) * (jj - ys[2])) / d
-            l1 = ((ys[2] - ys[0]) * (ii - xs[2]) + (xs[0] - xs[2]) * (jj - ys[2])) / d
-            l2 = 1 - l0 - l1
-            inside = (l0 >= -0.02) & (l1 >= -0.02) & (l2 >= -0.02)
-            zz = l0 * zs[0] + l1 * zs[1] + l2 * zs[2]
-            sub = traced[j0:j1 + 1, i0:i1 + 1]
-            traced[j0:j1 + 1, i0:i1 + 1] = np.where(inside, np.maximum(sub, zz), sub)
-    import json
-    (folder / "towers.json").write_text(json.dumps(tops, indent=1))
-    print("unfinished:", len(tops), "open tower tops")
-    have = np.isfinite(traced)
-    if not have.any():
-        print("no unfinished pieces in this block")
+    tiles, x0, y0 = n + 2, x - 1, y - 1
+    at = placed(export, x0, y0, tiles) if cont.ID == 0 else None
+    fine = np.load(folder / "heights_fine.npy").astype(np.float64); N = fine.shape[0]; cell = TILE * tiles / (N - 1)
+    if at:
+        # as blend_render places it (wow.export's add-on, in our frame), the other way about: from the land to the model's yards
+        (px, pz, py), turn = (at[0][0], at[0][1], at[0][2]), math.radians(90 + at[1])
+        e0, s0 = (x0 - DX) * TILE - px, (y0 - DY) * TILE - py
+        jj, ii = np.mgrid[0:N, 0:N]; u, w = -(e0 + ii * cell), s0 + jj * cell
+        # (the model's x lies turned by turn from west, its y from south)
+        mx, my = u * math.cos(turn) + w * math.sin(turn), -u * math.sin(turn) + w * math.cos(turn)
+        here = (mx > AREA[0]) & (mx < AREA[1]) & (my > AREA[2]) & (my < AREA[3])
+    if not at or not here.any():
+        print("no unfinished ground in this block")
         return
-    from PIL import ImageFilter as F
-    # the ground just under the floors, grown a little to close the gaps between pieces, then skirted down to the land
-    # (a hollow tower's rim and battlements count as floor too: closing the gaps then fills the tower with a floor just
-    # under its rim, as the city's own wall towers have, instead of a dark well down to the low ground)
-    under = np.where(have, traced - 1.5, -1e9)
-    for _ in range(6):                                   # close the gaps between pieces (about 12 yards)
-        p = np.pad(under, 1, constant_values=-1e9)
-        under = np.maximum(under, np.max(np.stack([p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]]), 0))
-    # inside an open tower the ground stops just under the floor of the finished top that caps it (blend_render.py's
-    # "tower_tops"), which lies TOP_DEPTH of the top's radius below its rim, not at the loose merlons' tops
-    jj, ii = np.mgrid[0:N, 0:N]
-    for t in tops:
-        inside = np.hypot(ii * cell - t["east"], -jj * cell - t["north"]) < t["radius"] + 1
-        under = np.where(inside & (under > -1e8), np.minimum(under, t["z"] - TOP_DEPTH * t["radius"] - 0.3), under)
-    solid = under > -1e8
-    # skirts: the raised ground falls away over about 16 yards to the land round
-    dist = np.zeros(fine.shape); cur = solid.copy(); top = np.where(solid, under, 0.0)
-    level = top.copy()
-    for k in range(1, 9):
-        p = np.pad(np.where(cur, level, -1e9), 1, constant_values=-1e9)
-        nb = np.max(np.stack([p[:-2, 1:-1], p[2:, 1:-1], p[1:-1, :-2], p[1:-1, 2:]]), 0)
-        grow = ~cur & (nb > -1e8)
-        level = np.where(grow, nb - cell * 1.1, level)
-        cur |= grow
-    raised = np.where(cur, np.maximum(fine, level), fine)
-    cur = cur & (raised - fine > 1.0)                    # only ground actually raised: the land round keeps its own look
-    np.save(folder / "heights_fine.npy", raised.astype(np.float32))
-    print("unfinished: ground raised under", int(solid.sum()), "cells, with skirts over", int((cur & ~solid).sum()))
-    # pave that ground: paving.png laid over the footprint in colour_hi.png, its edge soft
-    pav = Image.open(ARGS[5]).convert("RGB")
-    col = Image.open(folder / "colour_hi.png").convert("RGB")
-    px = col.size[0] // tiles
-    ys, xs = np.nonzero(cur)
-    k = px / 256 * (256 / ((N - 1) / tiles))             # colour pixels a fine cell
-    y0p, y1p, x0p, x1p = int(ys.min() * k) - 8, int(ys.max() * k) + 8, int(xs.min() * k) - 8, int(xs.max() * k) + 8
-    box = (max(0, x0p), max(0, y0p), min(col.size[0], x1p), min(col.size[1], y1p))
-    region = col.crop(box)
-    rep = max(8, int(px * 6 / TILE))                      # paving repeats every 6 yards
-    tile_ = pav.resize((rep, rep), Image.LANCZOS)
-    layer = Image.new("RGB", region.size)
-    for yy in range(0, region.size[1], rep):
-        for xx in range(0, region.size[0], rep):
-            layer.paste(tile_, (xx, yy))
-    m = Image.fromarray((cur * 255).astype(np.uint8)).resize((N, N)).crop((0, 0, N, N))
-    m = m.resize((int(N * k), int(N * k)), Image.BILINEAR).crop(box).filter(F.GaussianBlur(3))
-    col.paste(Image.composite(layer, region, m), box[:2])
-    col.save(folder / "colour_hi.png")
-    # where the raised ground is, for blend_render.py ("stone_mask"): its steep sides are stone walls, not paving
-    Image.fromarray((cur * 255).astype(np.uint8)).resize((4096, 4096), Image.BILINEAR).save(folder / "stone_mask.png")
-    print("paved", box)
+    new, d = level(mx, my, fine - pz); new = np.where(here, new + pz, fine)
+    np.save(folder / "heights_fine.npy", new.astype(np.float32))
+    changed = smooth((np.abs(new - fine) - 1) / 5)
+    print("unfinished: the pit filled,", int((changed > .5).sum() * cell * cell), "square yards of new ground")
+    js, is_ = np.nonzero(changed > 0); col = Image.open(folder / "colour_hi.png").convert("RGB"); size = col.size[0]; k = size / (N - 1)
+    box = (max(0, int(is_.min() * k) - 8), max(0, int(js.min() * k) - 8), min(size, int(is_.max() * k) + 8), min(size, int(js.max() * k) + 8))
+    layer = grass(col, size // tiles, (box[2] - box[0], box[3] - box[1]))
+    # lighter and darker in broad patches, so that its repeats don't show
+    gj, gi = np.mgrid[0:layer.size[1] // 8 + 1, 0:layer.size[0] // 8 + 1]; f = bounds.fbm((gi * 8 + box[0]) / size * tiles * 9, (gj * 8 + box[1]) / size * tiles * 9, 4, 77)
+    f = np.asarray(Image.fromarray(((f * .5 + .5).clip(0, 1) * 255).astype(np.uint8)).resize(layer.size, Image.BICUBIC)).astype(np.float32)[..., None] / 255
+    layer = Image.fromarray(np.clip(np.asarray(layer) * (.78 + .44 * f), 0, 255).astype(np.uint8))
+    m = Image.fromarray((changed * 255).astype(np.uint8)).resize((int(N * k), int(N * k)), Image.BILINEAR).crop(box).filter(ImageFilter.GaussianBlur(3 * k))
+    col.paste(Image.composite(layer, col.crop(box), m), box[:2]); col.save(folder / "colour_hi.png")
+    # where trees may stand: on the new ground, clear of the rooms and thicker towards the hills, but not on its steep edges
+    room = here & (changed > .3) & (d > 22) & (my > WALL + 26)
+    Image.fromarray(np.where(room, np.clip(60 + (d - 22) * 4, 0, 255), 0).astype(np.uint8)).save(folder / "grove.png")
 
 
 if __name__ == "__main__":

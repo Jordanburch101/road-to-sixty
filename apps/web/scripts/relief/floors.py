@@ -20,7 +20,8 @@ UNDER = 7.0                     # yards under the land from which a floor is ins
 
 def triangles(path):
     """A model's triangles that can be stood on (yards, z up; not steeper than the game lets one walk, 50 degrees)."""
-    lines = open(path).read().split("\n"); v = [l[2:] for l in lines if l[:2] == "v "]; f = [l for l in lines if l[:2] == "f "]
+    own = path[:-4] + ".own.obj"             # (Stormwind as the game has it: nobody walks on the roofs castle.py gave its keep)
+    lines = open(own if os.path.exists(own) else path).read().split("\n"); v = [l[2:] for l in lines if l[:2] == "v "]; f = [l for l in lines if l[:2] == "f "]
     if not f:
         return np.zeros((0, 3, 3), np.float32)
     v = np.array(" ".join(v).split(), np.float32).reshape(len(v), -1)[:, [0, 2, 1]] * (1, -1, 1)

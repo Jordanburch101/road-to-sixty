@@ -6,8 +6,8 @@ from pathlib import Path
 # Stormwind's buildings that can be opened (blend_render.py's "open"), cut in its model's own yards, each about a storey
 # over its own floors: the keep's lie 20 up its ramp, the Mage Quarter's terrace 2 to 14, the other districts' shops at the
 # streets, 6 down. The cathedral, the walls and the mage tower stand. A piece is opened by the first zone that takes it.
-KEEP = dict(groups=r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner|mountains)", within=(-600, 300, -90, 620),
-            plane=32.0, ground=True)
+KEEP = dict(groups=r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", within=(-600, 300, -90, 620),
+            plane=32.0, ground=True, lifts=r"^castle_(?!wall)")        # (what castle.py stood over its rooms; the city wall's towers stay)
 HOUSES = (r"(^|_)(shop|tavern|commonroom|bnkentrance|banklobby|flower|wine|auction|orphan|thief|cellar|room|garrison|warrior|holy|"
           r"dwarf|bazaar\d|magic|treefacades|nightelf|interior|jail|bigjail|bigprison|pvp|netavern|foyer|storage|wartavern|mne)")
 MAGES = dict(groups=HOUSES, within=(-330, -410, -80, -150), plane=13.0)
