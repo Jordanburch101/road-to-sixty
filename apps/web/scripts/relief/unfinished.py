@@ -134,10 +134,12 @@ def main():
     # where trees may stand: on the new ground, clear of the rooms and thicker towards the hills, but not on its steep edges
     room = here & (changed > .3) & (d > 22) & (my > WALL + 26)
     thick = np.where(room, np.clip(60 + (d - 22) * 4, 0, 255), 0)
-    # and in the south: woods with glades between them, clear of the walls
+    # and in the south: how near the middle of a wood a spot is (2 to 255; scatter.py plants woods, their edges and the glades each their own way),
+    # the woods mostly at the hills' feet; 1 along the walls, for bushes only
     off = np.asarray(Image.fromarray((ring * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(13))) > 200          # (a dozen yards in from the outline)
+    hill = np.asarray(Image.fromarray(((new - fine < .5) & (fine - pz > 4) & (my < WALL) * 1).astype(np.uint8) * 255).filter(ImageFilter.BoxBlur(14))) / 255.0
     gj, gi = np.mgrid[0:N // 4 + 1, 0:N // 4 + 1]; f = np.asarray(Image.fromarray(bounds.fbm((gi * 4 / N * tiles + x0) * 12, (gj * 4 / N * tiles + y0) * 12, 3, 41).astype(np.float32)).resize((N, N), Image.BICUBIC))
-    thick = np.where(off & (changed > .3), np.clip((f * .5 + .5 - .38) / .16, 0, 1) * 255, thick)
+    thick = np.where((ring > .5) & (changed > .3), np.where(off, np.clip((f * .5 + .5 - .42) / .28 + hill * .45, .01, 1) * 255, 1), thick)
     Image.fromarray(thick.astype(np.uint8)).save(folder / "grove.png")
     # (200: the pit left under the city round about, where no painted forest is to grow up through the walls)
     round_ = np.asarray(Image.fromarray(((ring > .5) * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(20))) > 0

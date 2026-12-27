@@ -1063,7 +1063,8 @@ if S.get("wowexport"):
                 continue
             # (the great trees kept as buildings have leaf cards cut out by alpha, as small models do: drawn solid
             # their crowns stood as hollow shells, notes 24 and 43)
-            parts = obj_model(model_path, cutout=row["Type"] == "m2" or os.path.basename(model_path).lower() in KEEP_GREAT_TREES, tint=None if skip_veg and not own_tree else (0.92, 0.95) if wooded else S.get("fill_tint", (0.8, 0.72)))
+            parts = obj_model(model_path, cutout=row["Type"] == "m2" or os.path.basename(model_path).lower() in KEEP_GREAT_TREES, tint=None if skip_veg and not own_tree else (0.92, 0.95) if wooded
+                              else (0.9, 1.4) if FILLED is not None and os.path.basename(model_path).lower() == "elwynnbush09.obj" else S.get("fill_tint", (0.8, 0.72)))          # (its leaves are half as bright as the trees': dark holes in the lawn)
             if not parts: continue
             rx, ry, rz = float(row["RotationX"]), float(row["RotationY"]), float(row["RotationZ"])
             s_ = float(row["ScaleFactor"] or 1)

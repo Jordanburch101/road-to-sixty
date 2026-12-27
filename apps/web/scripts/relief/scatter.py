@@ -173,8 +173,9 @@ def main():
     grove = np.asarray(Image.open(folder / "grove.png")) if (folder / "grove.png").exists() else None
     # (in the south of Stormwind, filled.npy's 255, Elwynn's own trees, and no painted forest: that was there to hide the pit)
     filled = np.load(folder / "filled.npy") if grove is not None and (folder / "filled.npy").exists() else None
-    elwynn = {k: next((s[3] for s in every if s[2] == "tree" and os.path.basename(s[3]).lower() == k + ".obj"), None) for k in ("elwynntreecanopy04", "elwynntreemid01")}
-    rows = []
+    elwynn = {k: next((s[3] for s in every if s[2] == "tree" and os.path.basename(s[3]).lower() == k + ".obj"), None) for k in ("elwynntreecanopy04", "elwynntreemid01", "elwynnpine01")}
+    elwynn["elwynnbush09"] = next((s[3] for s in every if os.path.basename(s[3]).lower() == "elwynnbush09.obj"), None); elwynn["elwynncliffrock01"] = next((s[3] for s in every if os.path.basename(s[3]).lower() == "elwynncliffrock01.obj"), None)
+    rows, ours = [], []                                      # (ours: the south's, which no note about painted forest thins out)
     step = 7.0                                               # yards between possible trees
     size = TILE * tiles
     k = 0
@@ -192,10 +193,15 @@ def main():
             if grove is not None and trees and (thick := grove[min(grove.shape[0] - 1, int(-nn / cell)), min(grove.shape[1] - 1, int(e / cell))]):
                 ci, cj = min(N - 1, int(round(e / cell))), min(N - 1, int(round(-nn / cell)))
                 if filled is not None and filled[cj, ci] == 255 and all(elwynn.values()):
-                    if slope[cj, ci] < 0.9 and rng.random() < thick / 255 * 0.34:
-                        big = rng.random() < 0.6
-                        rows.append([elwynn["elwynntreecanopy04" if big else "elwynntreemid01"], f"{e + (x0 - DX) * TILE:.3f}", f"{H[cj, ci] - 0.5:.3f}", f"{(y0 - DY) * TILE - nn:.3f}",
-                                     "0", f"{rng.uniform(0, 360):.2f}", "0", "", f"{rng.uniform(0.3, 0.48) if big else rng.uniform(0.9, 1.5):.3f}", "0", "m2", "0", "0", ""])
+                    # a wood, its edge, a glade or the foot of the wall: how often each plant stands in a spot, and its least and most size
+                    t = thick / 255; low = bounds.fbm(np.array([wx / TILE * 26.0]), np.array([wy / TILE * 26.0]), 2, 907)[0] > 0.05          # (bushes keep together)
+                    big, mid, bush = ("elwynntreecanopy04", .28, .55), ("elwynntreemid01", 1.0, 1.9), ("elwynnbush09", 1.1, 2.2); small = ("elwynntreecanopy04", .10, .18)
+                    kinds = [(.03 + .14 * low, *bush), (.02 + .08 * low, *small)] if thick < 2 else [(.29, *big), (.12, *mid), (.10, *bush), (.10, *small)] if t > .66 else [(.05, *big), (.15, *mid), (.08 + .15 * low, *bush), (.08 + .12 * low, *small)] if t > .36 \
+                        else [(.010, *big), (.035, *mid), (.01 + .09 * low, *bush), (.02 + .07 * low, *small), (.006, "elwynncliffrock01", .2, .4)]
+                    u = rng.random(); pick = next((kd for i_, kd in enumerate(kinds) if u < sum(q[0] for q in kinds[:i_ + 1])), None)
+                    if slope[cj, ci] < 0.9 and pick:
+                        ours.append([elwynn[pick[1]], f"{e + (x0 - DX) * TILE:.3f}", f"{H[cj, ci] - 0.5:.3f}", f"{(y0 - DY) * TILE - nn:.3f}",
+                                     "0", f"{rng.uniform(0, 360):.2f}", "0", "", f"{rng.uniform(pick[2], pick[3]):.3f}", "0", "m2", "0", "0", ""])
                         k += 1
                     continue
                 if slope[cj, ci] < 0.6 and rng.random() < thick / 255 * 0.3:
@@ -376,6 +382,7 @@ def main():
             planted -= before - len(rows)
         print("forest painted on the map:", planted, "large trees")
         k += planted
+    rows += ours
     with open(folder / "fill_ModelPlacementInformation.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f, delimiter=";")
         w.writerow(["ModelFile", "PositionX", "PositionY", "PositionZ", "RotationX", "RotationY", "RotationZ", "RotationW",

@@ -104,7 +104,7 @@ HIPS = [((-378.9, -192.7), (-378.9, -210.2)), ((-372.7, -206.4), (-368.7, -226))
 ARCS = [("nightelf02", (-490, -335), -145, 47, 1, 72, 20), ("nightelf01", (-393, -317), 76, 143, -1, 60, 11.5)]
 FRONTS = r"8180(077|078|093|094|104|116|117|118|119|120)$|mwindows"
 # the rooms that stick out behind them, open boxes from outside, each to have a low roof of its own: group, and what of it is under the roof (above this)
-ROOMS = [("shopd26", 0), ("shopd27", -9), ("shopc52", 0), ("commonroom07", 2)]
+ROOMS = [("shopd26", 0), ("shopd27", -9), ("shopc52", 0), ("commonroom07", 2), ("commonroom05", 13)]
 # plain stone where those houses and the Park's south gate have nothing: middle, half its size, from how low to how high
 FILL = [((-381, -207, 10, 17), -8, 26), ((-371, -196, 9, 8), -8, 17), ((-429, -184, 9, 6), -8, 27), ((-386, -257, 5, 7), -8, 27), ((-446.5, -173, 8.5, 10), -8, 19.5), ((-381.5, -238, 11, 12.4), 17, 21.4)]
 CORNER = ((-438, -280, 4, 4), 10, 33.5)        # the dark corner between the two rings' roofs, in their tiles
