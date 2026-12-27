@@ -7,6 +7,10 @@ release (AGENTS.md, Release).
 
 ### New
 
+- Stormwind is finished: the keep and the Cathedral with their roofs and towers, closed roofs all over the city, walls that join, and
+  trees and lawns round it. It opens a quarter at a time, the one you point at or stand in, with every shop, inn and hall in view.
+  (With Smooth Map Assets 1.0.1.)
+- Caves and cities open more smoothly: the light runs through them evenly, and its edge is finer. (With Smooth Map Assets 1.0.1.)
 - The lifts of Thunder Bluff, Freewind Post and the Great Lift go up and down. (With Smooth Map Assets 1.0.1.)
 - Nefarian circles Blackrock Mountain, and goes out of sight behind it. (With Smooth Map Assets 1.0.1.)
 - A new bar under the map, part of the window's frame, in place of the buttons that lay over it. It shows where you are, what is under

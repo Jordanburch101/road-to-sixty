@@ -681,7 +681,7 @@ def table():
     lines += ["    night = {"] + grids(lights.get("", {}), "        ") + ["    },", "    open = {"]
     for city, levels in lights.items():
         if city:
-            lines += [f"        {city} = {{"] + grids(levels, "            ") + ["        },"]
+            lines += [f'        ["{city}"] = {{'] + grids(levels, "            ") + ["        },"]
     lamps, tints = by_place(sys.argv[1])
     lines += ["    },", "    colours = { " + ", ".join("{ %g, %g, %g }" % c for c in tints) + " },"]
     for name, squares in lamps.items():

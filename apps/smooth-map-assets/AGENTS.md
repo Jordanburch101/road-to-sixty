@@ -83,7 +83,7 @@ scripts above has run.
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
 whole world and is by far the largest: 540 MB. The open cities take 41 MB,
-`Places/` 170 (the caves 115), and `Living/` about 715: the Maelstrom 170,
+`Places/` 260 (the caves 115, the light through them 146), and `Living/` about 715: the Maelstrom 170,
 the night's lights 160, the ships 133, the sea 67, the flyers 113 and the
 surf 36.
 
