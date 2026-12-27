@@ -272,6 +272,9 @@ local function Show(one, on)
     one.on = on
     one.art:SetShown(on)
     one.shadow:SetShown(on)
+    --@debug@
+    if not on then ns.Models:Hide(one) end
+    --@end-debug@
 end
 
 -- Which path one is on just now, how far along it, and how much of it is there.
@@ -365,8 +368,24 @@ local function Draw(one, now, time, r, g, b)
         shadow:SetVertexColor(0, 0, 0)
     end
     art:SetAlpha(there)
+    --@debug@
+    if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b) then art:SetAlpha(UNSEEN) end
+    --@end-debug@
     shadow:SetAlpha(there * 0.34 * exp(-high / (150 + sheet.wide * 2.5)))
 end
+
+--@debug@
+-- The one that flies a round, and where it is just now (Models.lua).
+function Flyers:Of(p)
+    for _, one in ipairs(all) do if one.p == p then return one end end
+end
+function Flyers:At(one)
+    if not self.ahead then return end
+    local p, far = Where(one, GetTime() + self.ahead)
+    local x, south, up = Spot(p, far)
+    return x / YARD, (south * COS - up * SIN) / YARD
+end
+--@end-debug@
 
 function Flyers:Draw(now, r, g, b)
     if not view or not self.data then return end

@@ -1,0 +1,152 @@
+local _, ns = ...
+
+-- Developer only, a trial: Onyxia, Nefarian and Un'Goro's devilsaws as the game's own models in place of our pictures of them
+-- (Flyers.lua), which have only some five wingbeats' pictures a second and are blurred from close by. One scene lies over the
+-- map, its camera leaning as the picture does and so far off that nothing in it looks nearer than the rest; each creature is an
+-- actor in it, put where its picture would be.
+--
+-- /sm models          theirs or ours, in turn; /sm models both shows the two at once, to compare size and place
+-- /sm models 1.2      so many times as large; /sm models anim 135 tries another animation
+-- /sm models go       looks at the next of them from close by
+-- What the game says of each goes to SmoothMapDB.models.
+
+local Models = {}
+ns.Models = Models
+
+local LEAN = math.rad(35)
+local FAR, SEES = 3000, 0.1                     -- how far off the camera is, and how wide it sees (radians)
+local FLY, WALK = 135, 4                        -- the game's animations
+-- the creature's look in the game, its animation, and how much our picture's yards are the model's own (the site's flyers.py, GROWN)
+local LOOKS = {
+    nefarian = { 11380, FLY, 2 }, onyxia = { 8570, 234, 1.8 },
+    devilsaw = { 5238, WALK, 2.5 }, devilsaw_iron = { 5239, WALK, 2.5 }, devilsaw_mosh = { 5305, WALK, 2.5 },
+}
+
+local scene, unit, right, up                    -- the frame, canvas units one of the model's covers, and the camera's own axes
+local actors, factor, spin = {}, 1, 0
+Models.mode = "on"
+
+local function Note(coat, key, value)
+    ns.db.models = ns.db.models or {}
+    ns.db.models[coat] = ns.db.models[coat] or {}
+    ns.db.models[coat][key] = value
+end
+
+local function Scene()
+    if scene then return scene end
+    local canvas = SmoothMapCanvas
+    scene = CreateFrame("ModelScene", nil, canvas)
+    scene:SetAllPoints()
+    scene:SetFrameLevel(canvas:GetFrameLevel() + 19)
+    scene:EnableMouse(false)
+    scene:SetCameraNearClip(10)
+    scene:SetCameraFarClip(FAR * 2)
+    scene:SetCameraFieldOfView(SEES)
+    -- north is away from the camera, and it looks down as the picture does
+    scene:SetCameraOrientationByYawPitchRoll(math.pi / 2, math.pi / 2 - LEAN, 0)
+    local fx, fy, fz = scene:GetCameraForward()
+    scene:SetCameraPosition(-fx * FAR, -fy * FAR, -fz * FAR)
+    right, up = { scene:GetCameraRight() }, { scene:GetCameraUp() }
+    Note("scene", "axes", ("forward %.2f %.2f %.2f, right %.2f %.2f %.2f, up %.2f %.2f %.2f"):format(fx, fy, fz, right[1], right[2], right[3], up[1], up[2], up[3]))
+    -- (black until its fog is cleared; the light is the land's, from the north-west)
+    scene:ClearFog()
+    scene:SetLightVisible(true)
+    scene:SetLightType(Enum.ModelLightType and Enum.ModelLightType.Directional or 0)
+    scene:SetLightDirection(0.375, -0.375, -0.848)
+    return scene
+end
+
+-- How many of the canvas's units one of the model's is: the game projects two places for us.
+local function Measure()
+    local w, h = scene:GetSize()
+    if unit and scene.w == w and scene.h == h then return unit end
+    local x1, y1 = scene:Project3DPointTo2D(0, 0, 0)
+    local x2, y2 = scene:Project3DPointTo2D(up[1] * 10, up[2] * 10, up[3] * 10)
+    if not (x1 and x2) then return end
+    scene.w, scene.h, unit = w, h, math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / 10
+    Note("scene", "unit", ("%.3f, canvas %.0f by %.0f, middle at %.0f %.0f"):format(unit, w, h, x1, y1))
+    return unit > 0 and unit or nil
+end
+
+local function Actor(one, coat)
+    local actor = actors[one]
+    if actor then return actor end
+    local look = LOOKS[coat]
+    actor = Scene():CreateActor()
+    actors[one] = actor
+    local ok = actor:SetModelByCreatureDisplayID(look[1])
+    actor:SetUseCenterForOrigin(true, true, not (Models.stands and look[2] == WALK))
+    actor:SetAnimation(look[2])
+    actor.coat = coat
+    Note(coat, "taken", tostring(ok))
+    return actor
+end
+
+-- Puts one of Flyers' where its picture would be. x, y: on the picture; wide: picture units from wing to wing. True if the picture
+-- isn't to show.
+local function Place(self, one, coat, x, y, wide, yaw, climb, there, r, g, b)
+    -- (behind the mountain our picture has a mask, which a model can't have)
+    if one.behind or there < 0.01 then return self:Hide(one) end
+    local actor = Actor(one, coat)
+    local k = Measure()
+    if not k then return end
+    if not actor.told and actor:IsLoaded() then
+        actor.told = true
+        Note(coat, "box", table.concat({ tostringall(actor:GetMaxBoundingBox()) }, " "))
+        Note(coat, "animations", ("fly %s, glide %s, walk %s"):format(tostringall(actor:HasAnimation(FLY), actor:HasAnimation(234), actor:HasAnimation(WALK))))
+    end
+    local cx, cy, zoom = ns.Map:Look()
+    local dx, dy = (x - cx) * zoom / k, (cy - y) * zoom / k
+    local natural = ns.Flyers.data.sheets[coat].wide / LOOKS[coat][3]
+    local scale = wide * zoom / k / natural * factor
+    actor:SetScale(scale)
+    -- (a place is told in the actor's own size)
+    actor:SetPosition((right[1] * dx + up[1] * dy) / scale, (right[2] * dx + up[2] * dy) / scale, (right[3] * dx + up[3] * dy) / scale)
+    actor:SetYaw(yaw + spin)
+    actor:SetPitch(-math.atan(climb) * 0.6)
+    actor:SetAlpha(there)
+    actor:Show()
+    if scene.r ~= r or scene.g ~= g or scene.b ~= b then
+        scene.r, scene.g, scene.b = r, g, b
+        scene:SetLightAmbientColor(0.66 * r, 0.69 * g, 0.76 * b)
+        scene:SetLightDiffuseColor(0.8 * r, 0.73 * g, 0.6 * b)
+    end
+    return self.mode == "on"
+end
+
+function Models:Hide(one)
+    if actors[one] then actors[one]:Hide() end
+end
+
+function Models:Place(one, coat, ...)
+    if self.mode == "off" or not LOOKS[coat] then return end
+    local ok, instead = pcall(Place, self, one, coat, ...)
+    if ok then return instead end
+    -- (the game refuses something: our pictures again, and what it said is kept)
+    self.mode = "off"
+    Note("scene", "error", tostring(instead))
+    ns.Print("The models can't be shown: " .. tostring(instead))
+    for _, actor in pairs(actors) do pcall(actor.Hide, actor) end
+end
+
+local seen = 0
+function Models:Command(rest)
+    local word, value = rest:match("^(%S*)%s*(.*)$")
+    if tonumber(word) then
+        factor = tonumber(word)
+    elseif word == "anim" and tonumber(value) then
+        for _, actor in pairs(actors) do actor:SetAnimation(tonumber(value)) end
+    elseif word == "turn" and tonumber(value) then
+        spin = math.rad(tonumber(value))
+    elseif word == "go" then
+        local rounds = ns.Flyers.data and ns.Flyers.data.rounds or {}
+        seen = seen % #rounds + 1
+        local one = ns.Flyers:Of(rounds[seen])
+        local x, y = ns.Flyers:At(one)
+        if x then ns.Map:Look(x, y, 2) end
+    else
+        self.mode = word == "both" and "both" or self.mode == "on" and "off" or "on"
+        for _, actor in pairs(actors) do actor:Hide() end
+    end
+    ns.Print(("models: %s, %.2f times"):format(self.mode, factor))
+end

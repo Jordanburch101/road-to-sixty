@@ -11,9 +11,9 @@ local _, ns = ...
 -- passes into the next.
 --
 -- SmoothMapAssets.places:
---   steps, rooms, gutter    on each sheet, 4 by 4 pictures from 0: the steps
---                           of the light, then the rooms alone. The pixels
---                           round each
+--   steps, rooms, gutter    on each sheet, across by down pictures from 0: the
+--                           steps of the light, then the rooms alone. The
+--                           pixels round each. (across, down: 4 if not told)
 --   [n] = { id, x, y, w, h (its box, in picture units), name,
 --           cell     pixels a picture of its sheet has each way
 --           city     true: its art is Relief's, by levels
@@ -265,11 +265,12 @@ local function Lay(mask, parent, p, n)
     if mask.place == p and mask.n == n then return end
     mask.place, mask.n = p, n
     local gutter = Places.data.gutter
+    local across, down = Places.data.across or 4, Places.data.down or 4
     local kx, ky = p.w / (p.cell - 2 * gutter), p.h / (p.cell - 2 * gutter)
-    local x, y = p.x - (n % 4 * p.cell + gutter) * kx, p.y - (floor(n / 4) * p.cell + gutter) * ky
+    local x, y = p.x - (n % across * p.cell + gutter) * kx, p.y - (floor(n / across) * p.cell + gutter) * ky
     mask:ClearAllPoints()
     mask:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-    mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", x + 4 * p.cell * kx, -(y + 4 * p.cell * ky))
+    mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", x + across * p.cell * kx, -(y + down * p.cell * ky))
 end
 
 local CLAMP = "CLAMPTOBLACKADDITIVE"
@@ -423,8 +424,9 @@ function Open:Step(elapsed, wanted, perPixel, view)
         local glow, strong = self.glow[i], self.come == 1 and 0 or i == 1 and (n == 0 and 0 or 1 - share) or share
         if glow.n ~= picture and strong > 0 then
             glow.n = picture
-            local all, x, y = 4 * p.cell, picture % 4 * p.cell, floor(picture / 4) * p.cell
-            glow:SetTexCoord((x + data.gutter) / all, (x + p.cell - data.gutter) / all, (y + data.gutter) / all, (y + p.cell - data.gutter) / all)
+            local across, down = data.across or 4, data.down or 4
+            local x, y, wide, tall = picture % across * p.cell, floor(picture / across) * p.cell, across * p.cell, down * p.cell
+            glow:SetTexCoord((x + data.gutter) / wide, (x + p.cell - data.gutter) / wide, (y + data.gutter) / tall, (y + p.cell - data.gutter) / tall)
         end
         Show(glow, strong)
     end

@@ -32,4 +32,5 @@ Settings.lua
 Bar.lua
 #@debug@
 Bench.lua
+Models.lua
 #@end-debug@
