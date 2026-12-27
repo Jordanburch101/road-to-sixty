@@ -34,7 +34,7 @@ from PIL import Image, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blp
-from build import ADDON, BUILD, CHARS, WORKERS, piece, replace, slow_down, write
+from build import ADDON, BUILD, CHARS, WORKERS, cities_of, piece, replace, slow_down, write
 
 Image.MAX_IMAGE_PIXELS = None
 OUT = ADDON / "Places"
@@ -180,7 +180,7 @@ def city(job):
     grid = np.asarray(a.resize((GRID, GRID), Image.BOX)) > 110
     # (those that lie under the land by their rooms, or by their shape where those aren't known)
     under = (room or a).resize((max(1, round(c["w"])), max(1, round(c["h"]))), Image.BOX)
-    return dict(id=c["name"], name="", city=True, x=c["x"], y=c["y"], w=c["w"], h=c["h"]), ["".join("#" if v else "." for v in r) for r in grid], np.asarray(under), size
+    return dict(id=c["name"], name="", city=True, of=c["of"], line=c.get("line"), x=c["x"], y=c["y"], w=c["w"], h=c["h"]), ["".join("#" if v else "." for v in r) for r in grid], np.asarray(under), size
 
 
 def pack(pictures):
@@ -273,7 +273,7 @@ def main():
     listed = {str(c["uid"]): c for c in json.loads((Path(__file__).resolve().parents[3] / "apps/web/scripts/relief/caves.json").read_text(encoding="utf-8"))}
     rows, ways = json.loads((Path(live) / "caves.json").read_text(encoding="utf-8")), json.loads((Path(live) / "ways.json").read_text())
     uid = lambda r: r[0].split("-")[0]
-    cities = [c for c in json.loads((Path(sharp).parent / "cities.js").read_text().split("=", 1)[1].strip().rstrip(";")) if not c["cut"]]
+    cities = cities_of(Path(sharp).parent)
     exports = {p.name: p for p in Path(exported).glob("world/wmo/**/*_set*.json")}
     areas = {}
     if len(sys.argv) > 5:
@@ -305,8 +305,10 @@ def main():
             parts.append(f'name = {json.dumps(place["name"], ensure_ascii=False)}')
         if place.get("city"):
             parts += ["city = true", f"cell = 128"]
-            if place["id"] in TOWNS:
-                parts.append(f'town = {TOWNS[place["id"]]}')
+            if place["line"]:
+                parts.append("line = { " + ", ".join(f"{v:.1f}" for p in place["line"] for v in p) + " }")
+            if place["of"] in TOWNS:
+                parts.append(f'town = {TOWNS[place["of"]]}')
             elif place["id"] not in UNDER:
                 parts.append("grid = { " + ", ".join(f'"{r}"' for r in art) + " }")
             open_air = place["id"] in OUTDOORS
@@ -317,7 +319,7 @@ def main():
             open_air = outdoors(listed[place["id"]]["model"], exports, areas)
         if open_air:
             parts.append("air = true")
-        under = own(place, small, F) if place["id"] not in TOWNS else None
+        under = own(place, small, F) if place.get("of") not in TOWNS else None
         if under:
             known += 1
             parts.append("floors = {%d, %d, %d, %d, %g, \"%s\"}" % (under["col"], under["row"], under["wide"], under["tall"], under["low"], under["cells"]))

@@ -43,7 +43,7 @@ from PIL import Image, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import blp
 import sea
-from build import ADDON, BUILD, GUTTER, HEIGHT, INNER, SIZE, WIDTH, WORKERS, replace, save, slow_down, write
+from build import ADDON, BUILD, GUTTER, HEIGHT, INNER, SIZE, WIDTH, WORKERS, cities_of, replace, save, slow_down, write
 
 LIVING = ADDON / "Living"
 FRAMES = sea.FRAMES
@@ -292,10 +292,10 @@ def molten(folder):
 
 def covers():
     folder = Path(sys.argv[1]).parent / "relief_world"
-    for c in json.loads((folder / "cities.js").read_text().split("=", 1)[1].strip().rstrip(";")):
-        if not c["cut"]:
-            a = Image.open(folder / c["file"]).convert("RGBA").getchannel("A").resize((1024, 1024), Image.LANCZOS)
-            write(LIVING / "cover" / f"{c['name']}.blp", blp.encode_cover(cover(np.asarray(a).astype(np.float32) / 255)))
+    shutil.rmtree(LIVING / "cover", ignore_errors=True)
+    for c in cities_of(folder):
+        a = Image.open(folder / c["file"]).convert("RGBA").getchannel("A").resize((1024, 1024), Image.LANCZOS)
+        write(LIVING / "cover" / f"{c['name']}.blp", blp.encode_cover(cover(np.asarray(a).astype(np.float32) / 255)))
 
 
 def slopes(folder):
@@ -599,7 +599,7 @@ def night(folder):
             col, row = map(int, path.stem.split("_"))
             jobs.append((folder, lights, path, "", level, col, row))
     for city in json.loads((BUILD / "open.json").read_text()):
-        own = np.concatenate([outside, inside.get(city["name"], outside[:0])])
+        own = np.concatenate([outside, inside.get(city.get("rooms", city["name"]), outside[:0])])
         for level in city["levels"]:
             if int(level) <= 9:
                 for path in sorted((ADDON / "Tiles" / "open" / city["name"] / level).glob("*.blp")):

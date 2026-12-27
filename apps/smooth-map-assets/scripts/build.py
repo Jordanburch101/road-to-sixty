@@ -321,12 +321,23 @@ def open_city(job):
                 total += write(ADDON / "Tiles" / "open" / city["name"] / str(level) / f"{col}_{row}.blp", blp.encode(image, False))
                 rows.setdefault(row, []).append(col)
         levels[level] = rows
-    return {"name": city["name"], "x": city["x"], "y": city["y"], "w": city["w"], "h": city["h"], "levels": levels}, total
+    return {"name": city["name"], "rooms": city["rooms"], "x": city["x"], "y": city["y"], "w": city["w"], "h": city["h"], "levels": levels}, total
+
+
+def cities_of(viewer):
+    """The cities that open, of the viewer's list. One in quarters (the relief's quarters.py) is a place for each, "stormwind-keep",
+    with its outline (line), the city's name (of), and the name its lamps have on the website (rooms)."""
+    out = []
+    for c in json.loads((Path(viewer) / "cities.js").read_text().split("=", 1)[1].strip().rstrip(";")):
+        if c["cut"]:
+            continue
+        for p in c.get("parts") or [None]:
+            out.append(dict(c, of=c["name"], rooms=c["name"]) if p is None else dict(p, name=f'{c["name"]}-{p["name"]}', of=c["name"], rooms=f'{c["name"]} {p["name"]}', line=p["outline"], px=c["px"]))
+    return out
 
 
 def open_cities(folder):
-    text = (Path(folder).parent / "cities.js").read_text()
-    cities = [c for c in json.loads(text.split("=", 1)[1].strip().rstrip(";")) if not c["cut"]]
+    cities = cities_of(Path(folder).parent)
     shutil.rmtree(ADDON / "Tiles" / "open", ignore_errors=True)
     out = []
     with ProcessPoolExecutor(WORKERS, initializer=slow_down) as pool:

@@ -19,6 +19,8 @@ local _, ns = ...
 --           city     true: its art is Relief's, by levels
 --           sheet    { which of the caves' sheets, left, right, top, bottom }
 --           town     the map the game shows in it
+--           line     { x, y, x, y, ... }: the outline it opens in, of a city that
+--                    opens a quarter at a time; its box reaches over others'
 --           grid     rows of "#" where it lies in its box, for a building
 --                    one goes into from the land
 --           air      true: the game doesn't take one for indoors there
@@ -70,7 +72,10 @@ function Places:Use(data, cities)
         if place.sheet or place.art then
             list[#list + 1], named[place.id] = place, place
             Put(tiles, place.x / TILE, place.y / TILE, (place.x + place.w) / TILE, (place.y + place.h) / TILE, place)
-            if place.town then towns[place.town] = place end
+            if place.town then
+                towns[place.town] = towns[place.town] or {}
+                table.insert(towns[place.town], place)
+            end
             local f = place.floors
             if f then Put(grounds, (f[1] - 1) / CELLS, (f[2] - 1) / CELLS, (f[1] + f[3]) / CELLS, (f[2] + f[4]) / CELLS, place) end
         end
@@ -78,12 +83,26 @@ function Places:Use(data, cities)
     self.list = list
 end
 
+-- Whether a point lies in an outline.
+local function InLine(line, x, y)
+    local is, bx, by = false, line[#line - 1], line[#line]
+    for i = 1, #line, 2 do
+        local ax, ay = line[i], line[i + 1]
+        if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then is = not is end
+        bx, by = ax, ay
+    end
+    return is
+end
+Places.InLine = InLine          -- (for the test)
+
 -- The place at a point of the picture, or nil: of several the one whose
--- middle is nearest for its size, as caves lie side by side.
+-- middle is nearest for its size, as caves lie side by side, but a city's
+-- quarter by its outline.
 function Places:At(x, y)
     local best, nearest
     for _, p in ipairs(tiles[floor(x / TILE) * 1000 + floor(y / TILE)] or {}) do
         local off = max(abs((x - p.x) / p.w - 0.5), abs((y - p.y) / p.h - 0.5))
+        if p.line then off = InLine(p.line, x, y) and 0 or 1 end
         if off <= 0.5 and (not best or off < nearest) then best, nearest = p, off end
     end
     return best
@@ -175,8 +194,13 @@ end
 -- is, but whether one is indoors, which over a cave one is not.
 function Places:Within(uiMap, continent, x, y)
     if towns[uiMap] then
-        self.inside, self.height = towns[uiMap], nil
-        return towns[uiMap]
+        -- (in a city of quarters, the one one is in; between two of them, on a bridge, still the last)
+        local here = towns[uiMap]
+        local px, py = ns.Relief:ToPicture(continent, x, y)
+        local best = not here[1].line and here[1] or self.inside and self.inside.town == uiMap and self.inside or nil
+        for _, p in ipairs(here) do if p.line and px and InLine(p.line, px, py) then best = p end end
+        self.inside, self.height = best, nil
+        return best
     end
     local map = ns.Relief.maps[continent]
     if not map then return end
