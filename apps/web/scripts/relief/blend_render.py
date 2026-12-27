@@ -938,6 +938,7 @@ if S.get("wowexport"):
         return _ext[path]
     fires_lit = []
     in_city = [False, ""]                   # placing the city's own model or its props (S["city"]): marked, to keep when cut
+    growing = [False]                    # what is placed is one of a city's own plants
     def place(parts, M, lamp=False, roof=False, ghost=False):
         f_ = fire_of.get(parts[0].get("file")) if parts else None
         if f_ and not CITY.get("cut"):             # (a city cut away has lights of its own: city_lamps)
@@ -966,6 +967,7 @@ if S.get("wowexport"):
             if ghost: ghosts.append(ob); ob["tree"] = 1
             if in_city[0]: ob["city"] = in_city[0]; ob["of"] = in_city[1]
             if roof: ob["roof"] = 1
+            if growing[0]: ob["plant"] = 1
             if lamp: ob["lamp"] = 1; ob.visible_shadow = False     # its light shines out of it (city_lamps)          # 2: a piece of the city's own model, 1: one of its props
     def building_props(wmo_path, M_wmo):
         """A building's own props (its WMO set, wow.export's <model>_ModelPlacementInformation.csv beside it): each at
@@ -984,13 +986,17 @@ if S.get("wowexport"):
             # are kept for lights (city_lamps), their models cast no shadow over their own light
             lamp = bool(was_city) and any(k in os.path.basename(p_).lower() for k in LAMPS) and "firework" not in os.path.basename(p_).lower()
             if lamp: city_lamps.append(tuple(Md.translation))
-            if vegetation(p_) or effect(p_): continue
+            # (CITY["plants"]: the city's own trees, bushes and planters are drawn too, but for what flies or drips and the one-sided trees it
+            # stands behind its walls to look like a wood)
+            green = vegetation(p_); low_n = os.path.basename(p_).lower()
+            if green and not (was_city and CITY.get("plants") and not re.search(r"facade|butterfl|firefl|web|bird|insect|drip|lightning", low_n)) or effect(p_): continue
             # steam, smoke and emitters are effects whatever their blending (Ironforge's lava steam stood as grey crumple)
             # (and lava's bubbles are flat red blobs from above)
             if any(k in os.path.basename(p_).lower() for k in ("steam", "smoke", "emitter", "lavabubble")): continue
-            parts_ = obj_model(p_, cutout=True)
+            parts_ = obj_model(p_, cutout=True, tint=None if not green or re.search(r"planter|cloak", low_n) else (0.9, 1.05) if "bush" in low_n else S.get("fill_tint", (0.8, 0.72)))
             if not parts_: continue
-            place(parts_, Md, lamp=lamp, roof=bool(was_city) and "roof" in os.path.basename(p_).lower()); n += 1
+            growing[0] = green
+            place(parts_, Md, lamp=lamp, roof=bool(was_city) and "roof" in os.path.basename(p_).lower()); n += 1; growing[0] = False
         in_city[0] = was_city
         return n
     props = 0
@@ -1354,6 +1360,12 @@ if CITY.get("open") and CITY_AT:
             if o.get("poured"): continue
             try: mid = np.array(o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8))
             except ReferenceError: continue
+            if o.get("plant"):
+                # a tree of the rooms' own garden ("garden": x, y, x, y) stands; any other goes if it stands over a room, or before one
+                foot_ = Mi @ np.array([*o.matrix_world.translation, 1.0]); g_ = z_.get("garden")
+                if g_ and g_[0] < foot_[0] < g_[2] and g_[1] < foot_[1] < g_[3]:
+                    inside_.append(o); continue
+                mid = mid - to_cam * max(0.0, (mid[2] - plane_) / to_cam[2]) + np.array([0, 0, .1])
             if mid[2] > plane_ and ox < mid[0] < allt[:, :, 0].max() + 6 and oy < mid[1] < allt[:, :, 1].max() + 6 and plan[cells(mid[None])][0]:
                 ghosts.append(o); o["city"] = 3; gone_ += 1
             elif plane_ - 20 < mid[2] <= plane_ and ox < mid[0] < allt[:, :, 0].max() + 6 and oy < mid[1] < allt[:, :, 1].max() + 6 and plan[cells(mid[None])][0]:

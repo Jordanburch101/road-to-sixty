@@ -143,7 +143,8 @@ RECT = lambda x, y, w, d: [(x - w, y - d), (x + w, y - d), (x + w, y + d), (x - 
 DRUM = lambda x, y, r, n=24: [(x + r * math.cos(a), y + r * math.sin(a)) for a in (np.arange(n) + .5) * 2 * math.pi / n]
 # Elsewhere, plain stone with a floor on top (a plan, from how low to how high): the hollow towers of the Stockade and the harbour's wall; the
 # rooms by the Cathedral's choir, as chapels; and the gate rooms of Old Town's fort, whose yards lie open
-TOPS_OF = [(RECT(-548, -104.5, 6, 6), 30, 48), (RECT(-548, -155.7, 6, 6), 30, 48), (RECT(-495, -104.7, 6, 6), 30, 48), (RECT(-494.7, -155.5, 6, 6), 30, 48),
+TOPS_OF = [*[(RECT(x, y, 4.8, 4.8), 15, 21.9) for x in (-388.5, -347.5) for y in (364, 405.5)], (RECT(-330, 385, 1.8, 8), 14, 19.8), (RECT(-368, 346, 22, 1.2), 14, 19.8),         # (holes in the keep's floors: its garden's corners, and by two of its doors)
+           (RECT(-548, -104.5, 6, 6), 30, 48), (RECT(-548, -155.7, 6, 6), 30, 48), (RECT(-495, -104.7, 6, 6), 30, 48), (RECT(-494.7, -155.5, 6, 6), 30, 48),
            (DRUM(-541, -213, 11.5), 5, 27.3), (DRUM(-577, -209, 11.5), -14, 33), (RECT(-582.5, -243, 3.2, 32), -14, 25.5),        # (the turret over the Park hung in the air, on a wall a foot thick)
            (RECT(-490, -33, 14.5, 20.5), -6, 15.8), (RECT(-490, 49, 14.5, 20.5), -6, 15.8), (RECT(-508.5, -22.5, 5, 10), -6, 17.4), (RECT(-508.5, 38.5, 5, 10), -6, 17.4),
            (RECT(-517, -20.5, 4.6, 8), -6, 10.4), (RECT(-517, 36.5, 4.6, 8), -6, 10.4), (RECT(-46, 255.5, 12.6, 7), 0, 6.6), (RECT(-25.5, 234, 8, 12.6), 0, 6.6),]
