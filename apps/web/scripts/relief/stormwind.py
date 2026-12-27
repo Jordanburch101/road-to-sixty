@@ -601,18 +601,26 @@ def main():
     t_, a_ = math.radians(TILT), math.radians(180 - TURNED); eye = Matrix.Rotation(a_, 3, "Z") @ Vector((0, -math.sin(t_), math.cos(t_))); cut_ = [[m, None, False] for m in pieces if m.name.startswith("section_") and not m.name.startswith("section_keep")]
     pieces = [m for m in pieces if m.name.startswith("over_") or m.name.startswith("section_keep")] + sections.clear({k: np.concatenate(v) for k, v in rooms.items()}, {c["room"]: c["plane"] for c in cuts}, shells + walls + cut_, tuple(eye)) + [c[0] for c in cut_]
     meshes = [m for m in meshes if not m.name.startswith(("roofs_", "castle_wall"))] + [w[0] for w in walls] + [s[0] for s in shells if s[1] is None] + [s[0] for s in shells if s[1] and s[2]] + pieces
-    json.dump(cuts, open(obj[:-4] + ".cuts.json", "w"), indent=1); sections.picture(os.path.join(os.path.dirname(obj), "section_stone.png"), os.path.join(os.path.dirname(obj), "../../../..", CUT_STONE))
+    sections.picture(os.path.join(os.path.dirname(obj), "section_stone.png"), os.path.join(os.path.dirname(obj), "../../../..", CUT_STONE))
     # the game's trees that would grow through a roof of Mists' where the game has none: left out (blend_render.py)
     import csv
     from mathutils.bvhtree import BVHTree
     V, F = [], []
     for m in meshes:
         if m.name.startswith(("roofs_", "castle_")): k = len(V); V += [v.co.copy() for v in m.vertices]; F += [[k + i for i in p.vertices] for p in m.polygons]
-    tree = BVHTree.FromPolygons(V, F); bare = []
+    tree = BVHTree.FromPolygons(V, F); bare = []; stone = {}
+    for c in cuts:
+        c["plants"] = []; v_, f_ = [], []
+        for m in meshes:
+            if re.match(rf"section_{c['room']}(\.|$)", m.name): k = len(v_); v_ += [v.co.copy() for v in m.vertices]; f_ += [[k + i for i in p.vertices] for p in m.polygons if p.normal.z > .9]
+        if f_: stone[c["room"]] = BVHTree.FromPolygons(v_, f_)
     for i, r in enumerate(csv.DictReader(open(obj[:-4] + "_ModelPlacementInformation.csv", encoding="utf-8"), delimiter=";")):
         if re.search(r"tree|bush", os.path.basename(r["ModelFile"].replace("\\", "/")).lower()):
             p = Vector((float(r["PositionX"]), float(r["PositionY"]), float(r["PositionZ"]) + 1.5)); hits = sum(tree.ray_cast(p + Vector((a, b, 0)), Vector((0, 0, 1)), 60)[0] is not None for a, b in ((0, 0), (1.2, 0), (-1.2, 0), (0, 1.2), (0, -1.2)))
             if hits >= 2: bare.append(i)
+            for c in cuts:
+                if c["room"] in stone and stone[c["room"]].ray_cast(p, Vector((0, 0, 1)), 40)[0] is not None: c["plants"].append(i)
+    json.dump(cuts, open(obj[:-4] + ".cuts.json", "w"), indent=1); print("finished: plants under cut stone:", {c["room"]: c["plants"] for c in cuts if c["plants"]})
     json.dump(bare, open(obj[:-4] + ".bare.json", "w")); print("finished: trees left out under roofs:", len(bare))
     write(obj, meshes, crowns, os.path.dirname(kit_path), {s[1] for s in shells if s[1] and s[2]})
     print("finished:", len(meshes), "pieces,", sum(len(m.polygons) for m in meshes), "faces, in", obj)

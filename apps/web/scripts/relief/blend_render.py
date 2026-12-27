@@ -978,6 +978,9 @@ if S.get("wowexport"):
         if not os.path.exists(sets): return 0
         sbase = os.path.dirname(sets)
         bare_ = os.path.splitext(wmo_path)[0] + ".bare.json"; bare_ = set(json.load(open(bare_))) if os.path.exists(bare_) else ()        # (trees under roofs the game has not: stormwind.py)
+        cut_ = os.path.splitext(wmo_path)[0] + ".cuts.json"; way_ = [z_ for z_ in CITY.get("open") or [] if z_.get("sections")] if was_city and os.path.exists(cut_) else []          # (and those that would grow up through an open room's cut stone)
+        for c_ in json.load(open(cut_)) if way_ else []:
+            if any(re.search(z_.get("only", ""), c_["room"]) and not (z_.get("but") and re.search(z_["but"], c_["room"])) for z_ in way_): bare_ = {*bare_, *c_.get("plants", ())}
         for i_d, d in enumerate(csv.DictReader(open(sets, encoding="utf-8"), delimiter=";")):
             if i_d in bare_: continue
             p_ = os.path.normpath(os.path.join(sbase, d["ModelFile"]))
@@ -1372,9 +1375,6 @@ if CITY.get("open") and CITY_AT:
                 foot_ = Mi @ np.array([*o.matrix_world.translation, 1.0]); g_ = z_.get("garden")
                 if g_ and g_[0] < foot_[0] < g_[2] and g_[1] < foot_[1] < g_[3]:
                     inside_.append(o); continue
-                # (and one that would grow up through a slice's stone)
-                if z_.get("box") and any((lambda q: q.ray_cast(q.matrix_world.inverted() @ Vector((*o.matrix_world.translation[:2], plane_ + 9)), q.matrix_world.inverted().to_3x3() @ Vector((0, 0, -1)), distance=30)[0])(q) for q in pieces_o if q.data.name.lower().startswith(z_["lifts"].replace("^over_", "section_"))):
-                    ghosts.append(o); o["city"] = 3; gone_ += 1; continue
                 mid = mid - to_cam * max(0.0, (mid[2] - plane_) / to_cam[2]) + np.array([0, 0, .1])
             # what hung on a sliced house's walls outside its rooms goes with them
             if z_.get("box") and mid[2] > plane_ - 1:
