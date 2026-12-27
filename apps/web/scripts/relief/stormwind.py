@@ -117,14 +117,15 @@ TURRETS = [(-59.5, 243.5), (-35.5, 222), (-35, 247), (-31, 267.5), (-14.5, 248),
 TURRET, TURRET_HIGH = 5.2, 15.5
 # a row by the Stockade with two loose strips of roof: one ridged roof over both (as BODIES)
 ROW = ((-490.5, -159.5), (-463.6, -166.8), 7.4, 12.5, 20.5)
-# (not the Dwarven bank, under the keep's lawn, nor the inn behind the Mage Quarter's wall, half in the hill: they would be holes in the grass)
+# (not the Dwarven bank, under the keep's lawn: it would be a hole in the grass. The inns half in the hill have pits of their own, taverns.py's)
 # For the opened city: the rooms whose houses are sliced, the pieces that hold the houses' walls and roofs, and the keep's rooms and how high it is cut
 # (all as opened.py had them)
-OPENED = r"^(auctionhouse|commonroom0[36]|netavern01|pvp|shopa04|shopb18|shopb29|shopb32|shopc25|shopc27|shopc50|shopdhalf14|shopd18|shopd26|shopd27)$"
-SHELLS = r"^(bazaar01|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$"
-KEEP_ROOMS, KEEP_CUT, YARD_OPEN = r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", 32.0, (-388.4, 364.6, -347.6, 405.4)
+OPENED = r"^(auctionhouse|wartavern|commonroom0[36]|netavern01|pvp|shopa04|shopb18|shopb29|shopb32|shopc25|shopc27|shopc50|shopdhalf14|shopd18|shopd26|shopd27)$"
+SHELLS = r"^(bazaar01|warrior01|city_outside|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$"
+KEEP_ROOMS, KEEP_CUT, KEEP_FRONT, FRONT, YARD_OPEN = r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", 28.0, 20.0, (-329.5, 300, -150, 393.5), (-388.4, 364.6, -347.6, 405.4)
 HARBOUR = [(-778, -714, -14, 36, -60), (-826, -784, 17, 134, -60), (-712, -680, -48, -17, 6)]        # (from, to, x and y; above)
 BARREL, BOARDS = r"mat_mm_cask_side_01_storm", "mat_mm_strmwnd_int_floor_01"
+GAPS = [(-318, 340, -289, 376), (-238, 376, -221, 396), (-238, 336, -221, 362)]          # between the keep's front halls
 CORNER = ((-438, -280, 4, 4), 10, 33.5)        # the dark corner between the two rings' roofs, in their tiles
 TEETH = [(-250.3, -246.5), (-242, -238), (-233.5, -229.4)]      # (and its battlements, a side of each missing: from where to where)
 # Roofs of our own in Mists' tiles, on walls of our own in its stone: name, from, to, how far the roof reaches either way, how high its eaves and its
@@ -519,9 +520,13 @@ def main():
             if drop: bmesh.ops.delete(bm, geom=drop, context="FACES"); bm.to_mesh(o.data)
             bm.free(); o.data.name = o.name; shells.append([o.data, o.name, False])
     castle_ = [m for m in meshes if m.name.startswith("castle_") and not m.name.startswith("castle_wall")]
-    pieces, cuts = sections.houses({k: np.concatenate(v) for k, v in sorted(rooms.items())}, shells)
-    pieces += sections.keep(castle_, keep_rooms, KEEP_CUT, "keep", [YARD_OPEN])
-    meshes = [m for m in meshes if not m.name.startswith("roofs_")] + [s[0] for s in shells if s[1] is None] + [s[0] for s in shells if s[1] and s[2]] + pieces
+    walls = [[m, None, False] for m in meshes if m.name.startswith("castle_wall")]
+    pieces, cuts = sections.houses({k: np.concatenate(v) for k, v in sorted(rooms.items())}, shells, walls)
+    pieces += sections.keep(castle_, keep_rooms, KEEP_CUT, KEEP_FRONT, FRONT, "keep", [YARD_OPEN], GAPS)
+    # and nothing before them: the walls and houses between a room and the map's eye
+    t_, a_ = math.radians(TILT), math.radians(180 - TURNED); eye = Matrix.Rotation(a_, 3, "Z") @ Vector((0, -math.sin(t_), math.cos(t_))); cut_ = [[m, None, False] for m in pieces if m.name.startswith("section_") and not m.name.startswith("section_keep")]
+    pieces = [m for m in pieces if m.name.startswith("over_") or m.name.startswith("section_keep")] + sections.clear({k: np.concatenate(v) for k, v in rooms.items()}, {c["room"]: c["plane"] for c in cuts}, shells + walls + cut_, tuple(eye)) + [c[0] for c in cut_]
+    meshes = [m for m in meshes if not m.name.startswith(("roofs_", "castle_wall"))] + [w[0] for w in walls] + [s[0] for s in shells if s[1] is None] + [s[0] for s in shells if s[1] and s[2]] + pieces
     json.dump(cuts, open(obj[:-4] + ".cuts.json", "w"), indent=1); sections.picture(os.path.join(os.path.dirname(obj), "section_stone.png"))
     write(obj, meshes, crowns, os.path.dirname(kit_path), {s[1] for s in shells if s[1] and s[2]})
     print("finished:", len(meshes), "pieces,", sum(len(m.polygons) for m in meshes), "faces, in", obj)

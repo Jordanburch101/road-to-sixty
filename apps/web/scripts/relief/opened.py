@@ -7,7 +7,8 @@ from pathlib import Path
 # over its own floors: the keep's lie 20 up its ramp, the Mage Quarter's terrace 2 to 14, the other districts' shops at the
 # streets, 6 down. The cathedral, the walls and the mage tower stand. A piece is opened by the first zone that takes it.
 KEEP = dict(groups=r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", within=(-600, 300, -90, 620),
-            plane=32.0, ground=True, lifts=r"^castle_(?!wall)")        # (what stormwind.py stood over its rooms, for the same cut level and solid: section_keep; the city wall's towers stay)
+            plane=28.0, ground=True, lifts=r"^castle_(?!wall)")        # (what stormwind.py stood over its rooms, for the same cut level and solid: section_keep; the city wall's towers stay)
+FRONT = dict(KEEP, groups=r"(^|_)(keepconnector|bighall0(04|3)|smallhall0[234]|keeproom04)", plane=20.0)      # (its lower halls, cut lower: before KEEP, which takes the rest)
 HOUSES = (r"(^|_)(shop|tavern|commonroom|bnkentrance|banklobby|flower|wine|auction|orphan|thief|cellar|room|garrison|warrior|holy|"
           r"dwarf|bazaar\d|magic|treefacades|nightelf|interior|jail|bigjail|bigprison|pvp|netavern|foyer|storage|wartavern|mne)")
 MAGES = dict(groups=HOUSES, within=(-330, -410, -80, -150), plane=13.0)
@@ -103,8 +104,8 @@ CITIES = [
          stands=[(75.797, 26.9, 76.0, 27.265), (75.8165, 26.9, 76.0, 27.265)],      # (its gatehouse is on the map: the pit ends behind it, the way down at its back wall)
          clip="line", wet=False, look=dict(roof_shade=0, past=PORTAL), render=dict(holes=0)),
     dict(name="stormwind", continent=0, model="21138_set0.obj", rect=(29.2, 46.8, 2.55, 2.35), height=102,     # harbour to gate
-         open=[KEEP, STREETS], px=2048, wet=False, shade_too=True, look=dict(roof_shade=0),      # (so many roofs off: their shade would lie on every street)
-         variants=dict(plain=[], keep=[KEEP], all=[KEEP, MAGES, SHOPS])),
+         open=[FRONT, KEEP, STREETS], px=2048, wet=False, shade_too=True, look=dict(roof_shade=0),      # (so many roofs off: their shade would lie on every street)
+         pits=["lamb", "recluse", "parkinn"], variants=dict(plain=[], keep=[FRONT, KEEP], all=[FRONT, KEEP, MAGES, SHOPS])),
     dict(name="dalaran", continent=0, model="18950_set0.obj", north=0.5, open=[CITADEL]),
     dict(name="darnassus", continent=1, model="darnassis_set0.obj", open=MOON, wet=False, look=dict(roof_shade=0)),
     dict(name="thunderbluff", continent=1, rect=(31.12, 33.75, 1.68, 1.05), height=180, open=BLUFF),   # game tiles: x, y, w, h

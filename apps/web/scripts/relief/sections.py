@@ -10,10 +10,12 @@ import bmesh, bpy
 import numpy as np
 
 CELL = .25
-UP = 6.5                    # a room is cut this far over its floor
+UP = 5.0                    # a room is cut this far over its floor
+EASE = .4                   # the shaft before a room is this much wider than it
 ROUND = 2.6                 # and this far out from its walls
 OUT = 14                    # how far past that a roof may reach that goes whole with its house
 WHOLE, WIDE = .4, 45.0      # it goes whole if this much of what is over the cut lies within, and it is no wider than a house
+LEVEL = {"pvp": (-71, 136.5, -15, 214)}          # a tower that stands before a room is cut level with it, whole: a box round both (x, y, x, y)
 PACKED = ("netavern01", "shopd26", "shopd27", "shopc50", "shopb32")          # in a row under one long roof: that is cut at the slice, or the row had a gap
 UNCUT = {}                  # rooms behind a city's wall, for which nothing wider than this is to be cut
 STONE = "section_stone"
@@ -67,9 +69,9 @@ def enclosed(a):
         if seen.sum() == before: return ~seen[1:-1, 1:-1]
 
 
-def level(grid, M, z, down, drop_sides=None):
+def level(grid, M, z, down, drop_sides=None, top=True):
     """A face over the cells of a plan, and its sides down; faces with their places in the picture."""
-    faces = []; left = M.copy(); u = .055
+    faces = []; left = M.copy() if top else np.zeros_like(M); u = .055
     for j in range(M.shape[0]):
         i = 0
         while i < M.shape[1]:
@@ -130,7 +132,7 @@ def split(me, grid_faces, planes, z, whole=()):
         fs = [f for f in bm.faces if f[mark] == 1 or f[mark] and no[2]]
         bmesh.ops.bisect_plane(bm, geom=fs + list({e for f in fs for e in f.edges}) + list({v for f in fs for v in f.verts}), plane_co=co, plane_no=no)
     def within(f):
-        c = f.calc_center_median(); return c.z > z and (f[mark] == 2 or all((c.x - co[0]) * no[0] + (c.y - co[1]) * no[1] < 0 for co, no in planes))
+        c = f.calc_center_median(); return c.z > z and (f[mark] == 2 or all((c.x - co[0]) * no[0] + (c.y - co[1]) * no[1] + (c.z - co[2]) * no[2] < 0 for co, no in planes))
     bm.faces.index_update(); ids = {f.index for f in bm.faces if f[mark] and within(f)}; out = []
     if not ids: bm.free(); return me, None
     for keep in (True, False):
@@ -139,13 +141,40 @@ def split(me, grid_faces, planes, z, whole=()):
     bm.free(); return out[0], out[1] if len(out[1].polygons) else None
 
 
+def clear(rooms, planes_of, meshes, eye):
+    """What stands before a room, between it and the map's eye, goes when the city is opened: the slanting shaft from the room's walls at its cut
+    up towards the eye. Its sides run along the look, so they are never seen. meshes: a list of [mesh, known by, changed]. Returns the new pieces."""
+    new = []; ex, ey, ez = eye
+    for name, z in planes_of.items():
+        T = rooms[name]; low = T[T[:, :, 2].min(1) < z]; P = low.reshape(-1, 3); best = None
+        for t in np.radians(np.arange(0, 90, 1.5)):
+            u = np.array([math.cos(t), math.sin(t)]); v = np.array([-u[1], u[0]]); a, b = P[:, :2] @ u, P[:, :2] @ v; w = np.ptp(a) * np.ptp(b)
+            if best is None or w < best[0]: best = (w, u, v, a.min() - EASE, a.max() + EASE, b.min() - EASE, b.max() + EASE)
+        _, u, v, a0, a1, b0, b1 = best; C = [u * a + v * b for a, b in ((a0, b0), (a1, b0), (a1, b1), (a0, b1))]; planes = []
+        # (down at the floor it is as wide as the walls, so it starts there: what is under the cut and before the room stays)
+        for p, q in zip(C, C[1:] + C[:1]):
+            d = np.array([*(q - p), 0.0]); n = np.cross(d, eye); planes.append(((*p, z), tuple(n / np.linalg.norm(n))))
+        for s in meshes:
+            T_ = triangles(s[0])
+            if not len(T_): continue
+            # each corner back along the look to the cut's height: is it over the room there
+            k = (T_[:, :, 2] - z) / ez; x, y = T_[:, :, 0] - ex * k, T_[:, :, 1] - ey * k; a, b = x * u[0] + y * u[1], x * v[0] + y * v[1]
+            q = (a.max(1) > a0) & (a.min(1) < a1) & (b.max(1) > b0) & (b.min(1) < b1) & (T_[:, :, 2].max(1) > z)
+            if not q.any(): continue
+            tri = np.empty(len(s[0].loop_triangles), np.int64); s[0].loop_triangles.foreach_get("polygon_index", tri); stay, over = split(s[0], np.unique(tri[q]).tolist(), planes, z)
+            if over is None: continue
+            s[0] = stay; s[2] = True
+            if not stay.name.startswith("section_"): over.name = f"over_{name}"; new.append(over)
+    return new
+
+
 def floor_of(T):
     """A room's floor: the lowest level with a good part of its own, not its ceiling (as blend_render.py's by_rooms has it)."""
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); a = np.linalg.norm(n, axis=1); up = np.abs(n[:, 2]) > .9 * np.maximum(a, 1e-9); h = T[up][:, :, 2].mean(1)
     hist, ed = np.histogram(h, bins=np.arange(np.floor(h.min()) - 1, h.max() + 2, 1.0), weights=a[up]); return float(ed[np.flatnonzero(hist > .7 * hist.max())[0]] + .5)
 
 
-def houses(rooms, shells):
+def houses(rooms, shells, walls=()):
     """Every room's house cut open. rooms: name to its triangles; shells: a list of [mesh, whatever it is known by], whose meshes are
     changed for what stays. Returns the new pieces, and how high each room is cut."""
     new, cuts = [], []
@@ -156,10 +185,12 @@ def houses(rooms, shells):
             u = np.array([math.cos(t), math.sin(t)]); v = np.array([-u[1], u[0]]); a, b = P @ u, P @ v; w = np.ptp(a), np.ptp(b)
             if best is None or w[0] * w[1] < best[0]: best = (w[0] * w[1], u, v, a.min(), b.min(), w)
         _, u, v, a0, b0, w = best; pad = ROUND; corner = u * (a0 - pad) + v * (b0 - pad); size = (w[0] + 2 * pad, w[1] + 2 * pad); far = u * (a0 + w[0] + pad) + v * (b0 + w[1] + pad)
+        if name in LEVEL:
+            x0, y0, x1, y1 = LEVEL[name]; u, v = np.array([1.0, 0]), np.array([0, 1.0]); corner, far = np.array([x0, y0], float), np.array([x1, y1], float); size = tuple(far - corner)
         planes = [((*corner, 0), (*-u, 0)), ((*corner, 0), (*-v, 0)), ((*far, 0), (*u, 0)), ((*far, 0), (*v, 0))]; g = Grid(corner, u, size); wide = Grid(corner - (u + v) * .5, u, (size[0] + 1, size[1] + 1))
         big = Grid(corner - (u + v) * OUT, u, (size[0] + 2 * OUT, size[1] + 2 * OUT)); rest, whole_ = [], []; pad_ = int(OUT / CELL)
         C = np.array([g.at(a, b) for a, b in ((0, 0), (size[0], 0), size, (0, size[1]))]); lo, hi = C.min(0) - .5, C.max(0) + .5; roof = []; many = 0
-        for s in shells:
+        for s in [*shells, *(walls if name in LEVEL else ())]:
             T_ = triangles(s[0])
             if not len(T_): continue
             q = (T_[:, :, 0].max(1) > lo[0]) & (T_[:, :, 0].min(1) < hi[0]) & (T_[:, :, 1].max(1) > lo[1]) & (T_[:, :, 1].min(1) < hi[1]) & (T_[:, :, 2].max(1) > z)
@@ -195,23 +226,27 @@ def houses(rooms, shells):
     return new, cuts
 
 
-def keep(outside, rooms, z, name, holes=()):
-    """A great building stood over its rooms, cut level: what of it is under the cut, and the cut, solid from its walls to the rooms'."""
-    new = []; line = []
+def keep(outside, rooms, high, low, front, name, holes=(), solid=()):
+    """A great building stood over its rooms, cut level: what of it is under the cut, and the cut, solid from its walls to the rooms'. Its front
+    (a box: x, y, x, y), whose rooms lie lower, is cut lower."""
+    new = []; line = []; fx0, fy0, fx1, fy1 = front
+    def cut_at(bm, z): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_outer=True)
     for me in outside:
         T = triangles(me)
-        if not len(T) or T[:, :, 2].min() > z: continue
-        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_outer=True)
-        m = bpy.data.meshes.new(f"section_{name}"); bm.to_mesh(m); bm.free(); [m.materials.append(q) for q in me.materials]
-        if len(m.polygons): new.append(m)
-        c = T[(T[:, :, 2].min(1) < z - .1) & (T[:, :, 2].max(1) > z - .1)]           # (where its walls pass the cut)
-        for t in c:
-            p = [t[i] + (t[j] - t[i]) * (z - .1 - t[i][2]) / (t[j][2] - t[i][2]) for i, j in ((0, 1), (1, 2), (2, 0)) if (t[i][2] < z - .1) != (t[j][2] < z - .1)]
-            if len(p) == 2: line.append(p)
+        if not len(T) or T[:, :, 2].min() > high: continue
+        for part in (0, 1):
+            bm = bmesh.new(); bm.from_mesh(me)
+            for co, no in (((fx0, 0, 0), (1, 0, 0)), ((fx1, 0, 0), (1, 0, 0)), ((0, fy0, 0), (0, 1, 0)), ((0, fy1, 0), (0, 1, 0))): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+            c = [(f, f.calc_center_median()) for f in bm.faces]; bmesh.ops.delete(bm, geom=[f for f, p in c if (fx0 < p.x < fx1 and fy0 < p.y < fy1) != bool(part)], context="FACES"); z = low if part else high
+            for t in ([v.co.copy() for v in f.verts] for f in bm.faces):           # (where its walls pass the cut)
+                p = [a + (b - a) * ((z - .1 - a.z) / (b.z - a.z)) for a, b in zip(t, t[1:] + t[:1]) if (a.z < z - .1) != (b.z < z - .1)]
+                if len(p) == 2: line.append([tuple(p[0]), tuple(p[1])])
+            cut_at(bm, z); m = bpy.data.meshes.new(f"section_{name}"); bm.to_mesh(m); bm.free(); [m.materials.append(q) for q in me.materials]
+            if len(m.polygons): new.append(m)
     L = np.array(line); lo, hi = L[:, :, :2].reshape(-1, 2).min(0) - 3, L[:, :, :2].reshape(-1, 2).max(0) + 3; g = Grid(lo, (1, 0), hi - lo); W = np.zeros(g.n, bool)
     n = np.ceil(np.linalg.norm(L[:, 1] - L[:, 0], axis=1) / (CELL * .5)).astype(int) + 1
     for (a, b), k in zip(L, n): q = np.floor(((a + (b - a) * np.linspace(0, 1, k)[:, None])[:, :2] - lo) / CELL).astype(int); W[q[:, 1], q[:, 0]] = True
-    body = narrower(enclosed(wider(W, 3)), 3) | W; T = np.concatenate(list(rooms)); In = enclosed(wider(g.top(T[T[:, :, 2].min(1) < z]) > -500, 2))
+    body = narrower(enclosed(wider(W, 3)), 3) | W; T = np.concatenate(list(rooms)); In = enclosed(wider(g.top(T[T[:, :, 2].min(1) < high]) > -500, 2))
     for x0, y0, x1, y1 in holes: In[int((y0 - lo[1]) / CELL):int((y1 - lo[1]) / CELL), int((x0 - lo[0]) / CELL):int((x1 - lo[0]) / CELL)] = True
     # what of the walls under the cut is not on its outside goes: some ran on across the rooms
     deep = narrower(body, int(1.6 / CELL)) | In
@@ -222,4 +257,11 @@ def keep(outside, rooms, z, name, holes=()):
         c = np.array([f.calc_center_median() for f in bm.faces]); q = np.clip(np.floor((c[:, :2] - lo) / CELL).astype(int), 0, (deep.shape[1] - 1, deep.shape[0] - 1)); gone = deep[q[:, 1], q[:, 0]]; bm.faces.ensure_lookup_table()
         bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(gone)], context="FACES"); bm.to_mesh(m); bm.free()
     new = [m for m in new if len(m.polygons)]
-    faces = level(g, body & ~In, z - .15, 14.0, ~body); new.append(made(f"section_{name}", faces)); print(f"sliced: {name} at {z}, {len(new) - 1} pieces under the cut, {(body & ~In).sum() * CELL ** 2:.0f} square yards of cut in {len(faces)} faces"); return new
+    # (gaps between its halls that are no court: solid too)
+    more = np.zeros_like(body)
+    for x0, y0, x1, y1 in solid: more[int((y0 - lo[1]) / CELL):int((y1 - lo[1]) / CELL), int((x0 - lo[0]) / CELL):int((x1 - lo[0]) / CELL)] = True
+    more &= ~body & ~In; body |= more
+    at_front = np.zeros_like(body); at_front[max(0, int((fy0 - lo[1]) / CELL)):max(0, int((fy1 - lo[1]) / CELL)), max(0, int((fx0 - lo[0]) / CELL)):max(0, int((fx1 - lo[0]) / CELL))] = True
+    F, H = body & at_front, body & ~at_front
+    faces = level(g, F & ~In, low + .04, 14.0, ~body) + level(g, H & ~In, high + .04, 14.0, ~body) + level(g, H & ~In, high + .04, high - low, ~F, False) + level(g, more, low + .04, 15.0, body, False)
+    new.append(made(f"section_{name}", faces)); print(f"sliced: {name} at {high} and {low}, {len(new) - 1} pieces under the cut, {(body & ~In).sum() * CELL ** 2:.0f} square yards of cut in {len(faces)} faces"); return new

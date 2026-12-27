@@ -416,6 +416,10 @@ def render(c):
                 alpha = np.minimum(alpha, 255 - np.asarray(mouth.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(1))))      # (the mouth is on the map, and stands over the way in)
             if stands: alpha = np.where(np.asarray(stands[1]) > 0, 0, alpha).astype(np.uint8)
         pic = rgb.convert("RGBA"); pic.putalpha(Image.fromarray(alpha))
+        for n_ in c.get("pits", []) if c.get("open") else []:          # taverns with rooms under the ground, each dug open in a pit of its own (taverns.py)
+            at = work / n_ / "over_plain.json"
+            if not at.exists(): log("no pit yet for", n_, ": run taverns.py"); continue
+            x_, y_ = json.loads(at.read_text())[:2]; pit = Image.open(at.with_suffix(".png")).convert("RGBA"); pit = pit.resize((pit.width * px // 2048, pit.height * px // 2048), Image.BOX) if px != 2048 else pit; pic.alpha_composite(pit, (round((x_ - (v[0] + fx + DX - gx0) * map_px) * px / map_px), round((y_ - (v[1] + fy + DY - gy0) * map_px * cos_t) * px / map_px)))
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
         pic = pic.crop(box)
