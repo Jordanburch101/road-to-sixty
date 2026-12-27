@@ -5,7 +5,7 @@ and not in a gap where the house was. The model gets three kinds of pieces (stor
                   house next door, stands on. In a file of their own, <model>.sections.obj, only drawn when the city is opened
 and <model>.cuts.json says which rooms, and how high each is cut. blend_render.py's zone key "sections" reads it.
 Everything in the model's own yards. Needs Blender's Python."""
-import math
+import math, re
 import bmesh, bpy
 import numpy as np
 
@@ -15,13 +15,15 @@ EASE = .4                   # the shaft before a room is this much wider than it
 ROUND = 2.6                 # and this far out from its walls
 OUT = 14                    # how far past that a roof may reach that goes whole with its house
 WHOLE, WIDE = .4, 45.0      # it goes whole if this much of what is over the cut lies within, and it is no wider than a house
-LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 38.5, 38.5, 45), "cathnave": (-460, 8, 76, 51, 0), "cathwings": (-500, 8, 26, 65, 0)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
+LEVEL = {"pvp": (-43, 175.25, 28, 38.75, 0), "bigjailroom01": (-304, -136, 38.5, 38.5, 45), "cathnave": (-468, 8, 68, 43, 0), "cathporch": (-397, 8, 4, 28, 0), "cathwings": (-500, 8, 26, 65, 0)}          # a tower that stands before a room is cut level with it, whole: a box round both (its middle, half its sides, how it is turned). The fort over
                                                                        # the Stockade is all guard room
 SMOOTH = 12                 # cells: gaps in a cut narrower than twice this are closed
-PLANE = {"cathnave": 12.0, "cathwings": 12.0}          # cut at this height; and where two boxes of one building meet, no wall is drawn between them
+PLANE = {"cathnave": 12.0, "cathporch": 12.0, "cathwings": 12.0}          # cut at this height; and where two boxes of one building meet, no wall is drawn between them
 TOWER_OFF = {"commonroom06": (-294, 315.5, 31)}         # a round tower before a room, cut level with it: its middle, how wide
-FILLED = {"cathnave": [(-470, 44), (-430, 44), (-418, 40), (-418, -24), (-430, -28), (-470, -28)],
-          "commonroom06": [(-335, 293), (-292, 293), (-292, 346), (-316, 346), (-316, 338), (-335, 338)]}          # a gap between a room's house and its neighbours, solid as they are
+WHOLLY = {"cathnave": r"^(bazaarfacade03|cathy_facade01)"}          # an outside that goes whole over the cut, however far past the slice it reaches: the Cathedral's front and its spires
+HUNG = r"^(bazaarfacade03|cathy_facade01|holy01)"
+CHAPELS = {"cathnave": [[(-448.5, 33), (-427, 33), (-427, 45), (-448.5, 45)], [(-448.5, -29), (-427, -29), (-427, -17), (-448.5, -17)]]}          # low roofs beside it that the cut would only just take the top off: under its stone too
+FILLED = {"commonroom06": [(-335, 293), (-292, 293), (-292, 346), (-316, 346), (-316, 338), (-335, 338)]}          # a gap between a room's house and its neighbours, solid as they are
 PACKED = ("netavern01", "shopd26", "shopd27", "shopc50", "shopb32")          # in a row under one long roof: that is cut at the slice, or the row had a gap
 UNCUT = {}                  # rooms behind a city's wall, for which nothing wider than this is to be cut
 STONE = "section_stone"
@@ -152,6 +154,20 @@ def split(me, grid_faces, planes, z, whole=()):
     bm.free(); return out[0], out[1] if len(out[1].polygons) else None
 
 
+def hanging(me, z, box=None):
+    """Pieces of a mesh that start only just under a cut, spires on a front: they go from their foot. (what stays, what goes)"""
+    part = pieces_of(me); co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3); vi = np.empty(len(me.loops), np.int64); me.loops.foreach_get("vertex_index", vi); tot = np.empty(len(me.polygons), np.int64); me.polygons.foreach_get("loop_total", tot)
+    own = np.repeat(part, tot); P = co[vi]; n = part.max() + 1; lo, hi = np.full((n, 3), 1e9), np.full((n, 3), -1e9); np.minimum.at(lo, own, P); np.maximum.at(hi, own, P)
+    off = (lo[:, 2] > z - 5) & (hi[:, 2] > z)
+    if box is not None: off &= (lo[:, 0] > box[0]) & (hi[:, 0] < box[1]) & (lo[:, 1] > box[2]) & (hi[:, 1] < box[3])
+    gone = off[part]
+    if not gone.any(): return me, None
+    out = []
+    for keep in (True, False):
+        bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(gone == keep)], context="FACES"); m = bpy.data.meshes.new(me.name.split(".")[0]); bm.to_mesh(m); bm.free(); [m.materials.append(q) for q in me.materials]; out.append(m)
+    return out[0], out[1]
+
+
 def clear(rooms, planes_of, meshes, eye):
     """What stands before a room, between it and the map's eye, goes when the city is opened: the slanting shaft from the room's walls at its cut
     up towards the eye. Its sides run along the look, so they are never seen. meshes: a list of [mesh, known by, changed]. Returns the new pieces."""
@@ -185,9 +201,9 @@ def floor_of(T):
     hist, ed = np.histogram(h, bins=np.arange(np.floor(h.min()) - 1, h.max() + 2, 1.0), weights=a[up]); return float(ed[np.flatnonzero(hist > .7 * hist.max())[0]] + .5)
 
 
-def houses(rooms, shells, walls=(), inside={}):
+def houses(rooms, shells, walls=(), inside={}, floors={}):
     """Every room's house cut open. rooms: name to its triangles; shells: a list of [mesh, whatever it is known by], whose meshes are
-    changed for what stays. Returns the new pieces, and how high each room is cut."""
+    changed for what stays. floors: where one walks (stormwind.py's ways), which a building cut at PLANE keeps clear of: its steps and its porch. Returns the new pieces, and how high each room is cut."""
     new, cuts = [], []
     boxes = lambda me: (lambda c: (c.min(0), c.max(0)))(triangles(me).reshape(-1, 3))
     for name, T in rooms.items():
@@ -202,9 +218,14 @@ def houses(rooms, shells, walls=(), inside={}):
         big = Grid(corner - (u + v) * OUT, u, (size[0] + 2 * OUT, size[1] + 2 * OUT)); rest, whole_ = [], []; pad_ = int(OUT / CELL)
         C = np.array([g.at(a, b) for a, b in ((0, 0), (size[0], 0), size, (0, size[1]))]); lo, hi = C.min(0) - .5, C.max(0) + .5; roof = []; many = 0
         for s in [*shells, *(walls if name in LEVEL else ())]:
+            if name in WHOLLY and s[1] and re.match(HUNG, s[1].lower()):
+                stay, off_ = hanging(s[0], z, None if re.match(WHOLLY[name], s[1].lower()) else (-540, -338, -36, 52))
+                if off_ is not None: s[0] = stay; s[2] = True; roof.append(triangles(off_)); off_.name = f"over_{name}"; new.append(off_); many += 1
             T_ = triangles(s[0])
             if not len(T_): continue
             q = (T_[:, :, 0].max(1) > lo[0]) & (T_[:, :, 0].min(1) < hi[0]) & (T_[:, :, 1].max(1) > lo[1]) & (T_[:, :, 1].min(1) < hi[1]) & (T_[:, :, 2].max(1) > z)
+            all_of = bool(s[1] and re.match(WHOLLY.get(name, "$^"), s[1].lower()))
+            if all_of: q = T_[:, :, 2].max(1) > z
             if not q.any(): continue
             tri = np.empty(len(s[0].loop_triangles), np.int64); s[0].loop_triangles.foreach_get("polygon_index", tri)
             # roofs, porches, chimneys that are mostly over the room go whole; the rest is cut
@@ -213,6 +234,7 @@ def houses(rooms, shells, walls=(), inside={}):
                 f = part == k; w_ = np.ptp(T_[f].reshape(-1, 3)[:, :2], axis=0).max()
                 if w_ > UNCUT.get(name, 1e9): q &= ~f; continue
                 if w_ < WIDE and area[f & up & in_].sum() > (.92 if name in PACKED else WHOLE) * area[f & up].sum(): goes |= f
+            if all_of: goes = up & q
             if not q.any(): continue
             roof.append(T_[q]); whole_.append(T_[goes & up]); rest.append(T_[q & ~goes])
             stay, over = split(s[0], np.unique(tri[q & ~goes]).tolist(), planes, z, np.unique(tri[goes & up]).tolist())
@@ -225,10 +247,16 @@ def houses(rooms, shells, walls=(), inside={}):
         within_ = np.zeros(big.n, bool); within_[pad_:pad_ + g.n[0], pad_:pad_ + g.n[1]] = True; H = big.top(np.concatenate(roof)); W_ = big.top(np.concatenate(whole_)) if whole_ else np.full(big.n, -1e3)
         house = (within_ & (H > z + .4)) | (W_ > z + .4); house = narrower(wider(house, 2), 2); other = within_ & (big.top(np.concatenate(rest)) > z + .4) if rest else within_ & False
         edge = wider(~within_, 1) & other; house = narrower(house | wider(edge, 8), 5) & (house | edge) | (house & wider(edge, 6)); In = enclosed(wider(big.top(low) > -500, 2))
-        k = SMOOTH * (3 if name in PLANE else 1); q = np.pad(house, k); house = narrower(wider(q, k), k)[k:-k, k:-k]            # (its notches filled: where eaves and buttresses ran out and in)
-        if name in PLANE: house = enclosed(house)
+        if name in PLANE:
+            # the walls are the game's own up to the cut: only a lid on what is solid, right out to them, and none over a floor
+            v_, u_ = np.nonzero(np.ones(big.n, bool)); P = big.o + (u_[:, None] + .5) * CELL * big.u + (v_[:, None] + .5) * CELL * big.v
+            walk = np.array([any(-8 < h < z - .5 for h in floors.get((math.floor(x * 2), math.floor(y * 2)), ())) for x, y in P.tolist()]).reshape(big.n)
+            house = narrower(wider(within_ & (H > z + .4), 6), 6) & within_ & ~wider(walk, 1)
+        else: q = np.pad(house, SMOOTH); house = narrower(wider(q, SMOOTH), SMOOTH)[SMOOTH:-SMOOTH, SMOOTH:-SMOOTH]            # (its notches filled: where eaves and buttresses ran out and in)
         if name in FILLED: n_, m_ = np.mgrid[0:big.n[0], 0:big.n[1]]; more = inside_of(big.o + (m_[..., None] + .5) * CELL * big.u + (n_[..., None] + .5) * CELL * big.v, FILLED[name]) & ~house & ~In; house |= more
-        faces = level(big, house & ~In, z - .12, 7.0 if name not in FILLED else 16.0, In)
+        faces = level(big, house & ~In, z - .12, 1.0 if name in PLANE else 7.0 if name not in FILLED else 16.0, In)
+        for line in CHAPELS.get(name, []):
+            n_, m_ = np.mgrid[0:big.n[0], 0:big.n[1]]; more = inside_of(big.o + (m_[..., None] + .5) * CELL * big.u + (n_[..., None] + .5) * CELL * big.v, line) & ~house & ~In; faces += level(big, more, z - .12, 6.0, house)
         # (a pier in the middle of a hall, and its pillars, hollow where they are cut: closed)
         if name in PLANE: faces += level(big, In & ~wider(big.top(low) > -500, 1) & within_, z - .14, 0)
         # the upright faces: along each side, from the cut up to the roof that goes on past it
@@ -236,7 +264,7 @@ def houses(rooms, shells, walls=(), inside={}):
         for line, a, b in ((W[k, :], (0, 0), (size[0], 0)), (W[n - 1 - k, :], (0, size[1]), size), (W[:, k], (0, 0), (0, size[1])), (W[:, m - 1 - k], (size[0], 0), size)):
             p, q = g.at(*a), g.at(*b); long = math.dist(p, q); h = np.array([line[int(np.clip((s_ + .5) / CELL, 0, len(line) - 1))] for s_ in np.arange(0, long, CELL)])
             for i, t in enumerate(h):
-                if t < z + .3 or name in PLANE and any(o != name and abs(m_[0] - LEVEL[o][0]) < LEVEL[o][2] and abs(m_[1] - LEVEL[o][1]) < LEVEL[o][3] for o in PLANE for m_ in [p + (q - p) * i * CELL / long]): continue
+                if t < z + .3 or name in PLANE and any(o != name and abs(m_[0] - LEVEL[o][0]) < LEVEL[o][2] + 1 and abs(m_[1] - LEVEL[o][1]) < LEVEL[o][3] + 1 for o in PLANE for m_ in [p + (q - p) * i * CELL / long]): continue
                 a_, b_ = p + (q - p) * i * CELL / long, p + (q - p) * min(1, (i + 1) * CELL / long); s_ = i * CELL * u_
                 faces.append(([(*a_, z - .12), (*b_, z - .12), (*b_, t - .1), (*a_, t - .1)], [(s_, z * u_), (s_ + CELL * u_, z * u_), (s_ + CELL * u_, t * u_), (s_, t * u_)]))
         if name in TOWER_OFF:

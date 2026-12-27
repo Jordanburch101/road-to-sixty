@@ -124,7 +124,7 @@ ROW = ((-490.5, -159.5), (-463.6, -166.8), 7.4, 12.5, 20.5)
 # (all as opened.py had them)
 OPENED = r"^(bigjailroom01|auctionhouse|wartavern|commonroom0[36]|netavern01|pvp|shopa04|shopb18|shopb29|shopb32|shopc25|shopc27|shopdhalf14|shopd18|shopd26|shopd27)$"
 SHELLS = r"^(cathy_facade01|bazaarfacade03|outside\w*|canals|canals_cs1|bazaar01|warrior01|city_outside|dwarf01|dwarfroof|holy01|nightelf0\d|magic\d+|garrisonyard|thief01|treefacades\d+|shopb(room|stairs|upstairs|half)\d+|bnkentrance\d+|taventrance\d+)$"
-CATHEDRAL = {"cathnave": r"^cath(\d|start)", "cathwings": r"^cath(side0[12]|p|stairs)"}          # its nave and its wings, each a box of its own (sections.py's LEVEL)
+CATHEDRAL = {"cathnave": r"^cathstart", "cathporch": r"^cath0[1-7]", "cathwings": r"^cath(side0[12]|p|stairs)"}          # its nave and its wings, each a box of its own (sections.py's LEVEL)
 KEEP_ROOMS, KEEP_CUT, KEEP_FRONT, FRONT, YARD_OPEN = r"(^|_)(keep|smallhall|bighall|throneroom|outercloister|cloisterinner)", 28.0, 20.0, (-329.5, 300, -150, 393.5), (-388.4, 364.6, -347.6, 405.4)
 HARBOUR = [(-778, -714, -14, 36, -60), (-826, -784, 17, 134, -60), (-712, -680, -48, -17, 6)]        # (from, to, x and y; above)
 # Walls the game has a foot or two thick, or none of, between towers: the harbour's from Mists laid there, a wide one with a walk of boards
@@ -593,7 +593,7 @@ def main():
             bm.free(); o.data.name = o.name; shells.append([o.data, o.name, False])
     castle_ = [m for m in meshes if m.name.startswith("castle_") and not m.name.startswith("castle_wall")]
     walls = [[m, None, False] for m in meshes if m.name.startswith("castle_wall")]; [ended(w[0]) for w in walls]
-    pieces, cuts = sections.houses({k: np.concatenate(v) for k, v in sorted(rooms.items())}, shells, walls, {k: np.concatenate([t for q in CATHEDRAL for t in rooms[q]]) for k in CATHEDRAL})
+    pieces, cuts = sections.houses({k: np.concatenate(v) for k, v in sorted(rooms.items())}, shells, walls, {k: np.concatenate([t for q in CATHEDRAL for t in rooms[q]]) for k in CATHEDRAL}, ways(obj))
     for c in cuts:
         if c["room"] in CATHEDRAL: c["groups"] = CATHEDRAL[c["room"]]
     pieces += sections.keep(castle_, keep_rooms, KEEP_CUT, KEEP_FRONT, FRONT, "keep", [YARD_OPEN], GAPS)
