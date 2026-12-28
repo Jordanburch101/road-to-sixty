@@ -70,6 +70,12 @@ end
 function real:ClearAllPoints() for _, p in pairs(self.points) do p[2] = nil end end
 function real:GetNumPoints() return 0 end
 function real:SetAllPoints() end
+-- (a scene of the game's models: as much of one as Models.lua asks for)
+function real:GetCameraForward() return 0, 0.5736, -0.8192 end
+function real:GetCameraUp() return 0, 0.8192, 0.5736 end
+function real:Project3DPointTo2D(x, y) return WIDE / 2, HIGH / 2 + y * 4 end
+function real:CreateActor() return New("Actor", self) end
+function real:IsLoaded() return true end
 function real:GetNumChildren() return #self.children end
 function real:GetChildren() return unpack(self.children) end
 function real:GetRegions() return unpack(self.regions) end
@@ -210,8 +216,8 @@ SmoothMapDB = nil
 local function Load(file, ...) assert(loadfile(file), file)(...) end
 local before = collectgarbage("count")
 Load(ASSETS .. "Data.lua", "SmoothMapAssets", {})
-for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies" }) do
-    if file ~= "Lies" or io.open(ASSETS .. "Lies.lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end     -- (not in 1.0.0)
+for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies", "Birds" }) do
+    if file ~= "Lies" and file ~= "Birds" or io.open(ASSETS .. file .. ".lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end     -- (not in 1.0.0, nor the birds)
 end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
@@ -368,6 +374,7 @@ end
 Scene("rest, noon", 12, elwynn[1], elwynn[2], 0.6)
 Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
+Scene("birds, noon", 12, 38500, 16690, 0.45)                    -- (all of them)
 Scene("close, noon", 12, stormwind[1], stormwind[2], 1.8)
 Scene("close, night", 23, stormwind[1], stormwind[2], 1.8)
 local mine

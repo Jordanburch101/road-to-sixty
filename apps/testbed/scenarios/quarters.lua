@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- Stormwind on Smooth Map (with --addon for it and for Smooth Map Assets) opens a quarter at a time: the one the character
 -- stands in, and beside it the one pointed at, each in its own outline. The picture is of the keep, stood in, and the
 -- Cathedral, pointed at.

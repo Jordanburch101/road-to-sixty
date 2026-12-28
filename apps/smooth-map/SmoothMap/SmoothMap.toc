@@ -38,8 +38,11 @@ Timetable.lua
 FerryTip.lua
 Fleet.lua
 Lifts.lua
+Models.lua
 Flyers.lua
+Birds.lua
 Riders.lua
+Hero.lua
 Names.lua
 Markers.lua
 Window.lua
@@ -48,5 +51,4 @@ Settings.lua
 Bar.lua
 #@debug@
 Bench.lua
-Models.lua
 #@end-debug@

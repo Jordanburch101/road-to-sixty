@@ -3,36 +3,42 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
-## 1.0.2
+## 1.1.0
+
+Update Smooth Map Assets to 1.1.0 too: most of what is new needs its pictures. The CurseForge app does it for you.
 
 ### New
 
+- Stormwind is finished: the keep and the Cathedral with their roofs and towers, closed roofs all over the city, walls that join, and
+  trees and lawns round it. It opens a quarter at a time, the one you point at or stand in, with every shop, inn and hall in view.
+- Caves and cities open more smoothly: the light runs through them evenly, and its edge is finer.
+- The lifts of Thunder Bluff, Freewind Post and the Great Lift go up and down.
+- Nefarian circles Blackrock Mountain, and goes out of sight behind it.
+- A new bar under the map, part of the window's frame, in place of the buttons that lay over it. It shows where you are, what is under
+  your pointer and the hour, with buttons for Find me and the settings. Click the hour to drag the day to any time.
+- The names are lettered like those on the painted maps: lands and seas from far off, then zones, then towns, and small places from
+  close up. They keep clear of icons and of each other. In languages other than English they are plain text.
+- Leave the open map alone for half a minute and it glides back to you, at the zoom you had, and goes along with you until you use it
+  again.
+- The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
+  has moved on since, it opens on them at that zoom.
+- Everything that flies on the map moves smoothly now: the gryphons, wyverns, hippogryphs and bats, the one you or your group ride,
+  Onyxia and Nefarian are the game's own models, in place of pictures. The devilsaws of Un'Goro are gone from the map.
+- You are on the map yourself: your own character, in the gear you wear and with a soft light at your feet, in place of the arrow. On a
+  mount you ride it there too, and in a fight you swing your weapon and the light beats red. If you like the arrow better, untick
+  "Your character, not an arrow" in the settings.
+- On a flight you see your own character on the creature you ride, in the gear you wear. Those in your group ride theirs too, while
+  they are near you.
+- Gulls fly over Stormwind's harbour, and a flock of them goes round the city. You can switch them off, with the gryphons and dragons, by
+  "Creatures and birds" in the settings.
 - With the addon DockWatch installed, boats and zeppelins keep to its times. Point at one to see
   how far along it is and when it leaves or arrives, or at a dock to see when each boat goes from there. "About" means DockWatch is
   only estimating, and may be well off. Near land they go at their real speed, and they fade out and in where the real ones skip the
   open sea.
 - DockWatch's own icons and lines are hidden on the painted map, as they are placed for the flat one. Its list of times stays.
   Without DockWatch, nothing changes.
-
-## 1.0.1
-
-### New
-
-- Stormwind is finished: the keep and the Cathedral with their roofs and towers, closed roofs all over the city, walls that join, and
-  trees and lawns round it. It opens a quarter at a time, the one you point at or stand in, with every shop, inn and hall in view.
-  (With Smooth Map Assets 1.0.1.)
-- Caves and cities open more smoothly: the light runs through them evenly, and its edge is finer. (With Smooth Map Assets 1.0.1.)
-- The lifts of Thunder Bluff, Freewind Post and the Great Lift go up and down. (With Smooth Map Assets 1.0.1.)
-- Nefarian circles Blackrock Mountain, and goes out of sight behind it. (With Smooth Map Assets 1.0.1.)
-- A new bar under the map, part of the window's frame, in place of the buttons that lay over it. It shows where you are, what is under
-  your pointer and the hour, with buttons for Find me and the settings. Click the hour to drag the day to any time.
-- The names are lettered like those on the painted maps: lands and seas from far off, then zones, then towns, and small places from
-  close up. They keep clear of icons and of each other. This needs Smooth Map Assets 1.0.1; with the older one you see plain zone
-  names, as before. In languages other than English they are plain text.
-- The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
-  has moved on since, it opens on them at that zoom.
 - The map is lighter on your computer. Water, mist, lava and lamplight are drawn only where there are any, it opens faster and takes
-  less memory, and looks the same as before. (With Smooth Map Assets 1.0.1.)
+  less memory, and looks the same as before.
 - Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once
   on each continent and the map knows all you have learned there. They can be switched off in the settings.
 - In the game's addon list, Smooth Map is under the heading Map, with Smooth Map Assets folded in under it.

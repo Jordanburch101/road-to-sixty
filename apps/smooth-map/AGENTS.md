@@ -28,15 +28,17 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
 | Crossings.lua, Timetable.lua | where the boats truly are, for who has the addon DockWatch: its times through its public API (`DockWatchAPI`), and between them the game's own speed and leaps over the sea; Crossings.lua is generated, `scripts/crossings.py`, for the assets' courses: make it again whenever those change (on others the boats keep to our timetable) |
 | FerryTip.lua | the tooltip of a boat or a dock whose times are known: a line from pier to pier with the ship on it (Jordan's pick), a frame of our own. Where they aren't, Fleet.lua's plain ones show |
-| Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain), Un'Goro's devilsaws: the website's, at the same places |
+| Models.lua | the creatures as the game's own models: a `ModelScene` laid over the map (one for what flies by, one over the pins for the character and their group), each an actor on it; no shadows, by Jordan's choice. Where the game shows none, Flyers.lua and Riders.lua draw the assets' pictures. `Seat` puts the character or a companion on the one they ride with the calls of the game's mount window (`AttachToMount`; seen in game on all four), and a companion only while the client has their look (`UnitIsVisible`). `/sm models` (developers) goes between the two. The game ignores a look's own scale here, and `GetCameraRight` points left |
+| Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain): the website's, at the same places, but for its devilsaws (Jordan's choice) |
+| Birds.lua | gulls over Stormwind's harbour and a flock round the city, nowhere else: the website's (packages/map's `birds.ts`: change both), as pictures from the assets' `birds.py`; none with assets before 1.1.0 |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
+| Hero.lua | the character on foot as their own model with gold light at their feet, in place of the arrow (setting `hero`); the arrow is there while the model loads, or where the game shows none. Mounted they sit on their mount (`Stage:Stand` with its look), in a fight they swing by what is in the main hand and the light beats red. `/sm pace` (developers) has sliders for all of it |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings panel |
 | Bench.lua | developers only, left out of releases: `/sm bench` measures frame times in the game |
-| Models.lua | developers only, a trial: Onyxia, Nefarian and the devilsaws as the game's own models in a `ModelScene` over the map (`/sm models`, what the game says goes to `SmoothMapDB.models`) |
 
 ## Rules that bite
 
