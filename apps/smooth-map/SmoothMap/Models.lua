@@ -8,7 +8,7 @@ local _, ns = ...
 -- /sm models          theirs or ours, in turn; /sm models both shows the two at once, to compare size and place
 -- /sm models 1.2      so many times as large; /sm models anim 135 tries another animation
 -- /sm models go       looks at the next of them from close by
--- What the game says of each goes to SmoothMapDB.models.
+-- What the game says of each goes to SmoothMapDB.models; in each one's "seen", when it came and went, and why.
 
 local Models = {}
 ns.Models = Models
@@ -32,8 +32,23 @@ local function Note(coat, key, value)
     ns.db.models[coat][key] = value
 end
 
+-- Each time one comes, goes or changes how much of it shows: what was asked, and what the game then says of it.
+local function Saw(one, coat, what)
+    if one.told == what then return end
+    one.told = what
+    ns.db.models = ns.db.models or {}
+    local of = ns.db.models[coat] or {}
+    ns.db.models[coat], of.seen = of, of.seen or {}
+    local actor = actors[one]
+    if #of.seen < 60 then
+        of.seen[#of.seen + 1] = ("%.1f %s%s"):format(GetTime() % 1000, what, actor and (", the game: visible %s, alpha %.2f, animation %s"):format(
+            tostring(actor:IsVisible()), actor:GetAlpha(), tostring(actor:GetAnimation())) or "")
+    end
+end
+
 local function Scene()
     if scene then return scene end
+    ns.db.models = {}           -- (what was kept of an earlier try)
     local canvas = SmoothMapCanvas
     scene = CreateFrame("ModelScene", nil, canvas)
     scene:SetAllPoints()
@@ -46,7 +61,9 @@ local function Scene()
     scene:SetCameraOrientationByYawPitchRoll(math.pi / 2, math.pi / 2 - LEAN, 0)
     local fx, fy, fz = scene:GetCameraForward()
     scene:SetCameraPosition(-fx * FAR, -fy * FAR, -fz * FAR)
-    right, up = { scene:GetCameraRight() }, { scene:GetCameraUp() }
+    up = { scene:GetCameraUp() }
+    -- (worked out, not asked for: the game's GetCameraRight points to the left, and all went the wrong way along the map)
+    right = { fy * up[3] - fz * up[2], fz * up[1] - fx * up[3], fx * up[2] - fy * up[1] }
     Note("scene", "axes", ("forward %.2f %.2f %.2f, right %.2f %.2f %.2f, up %.2f %.2f %.2f"):format(fx, fy, fz, right[1], right[2], right[3], up[1], up[2], up[3]))
     -- (black until its fog is cleared; the light is the land's, from the north-west)
     scene:ClearFog()
@@ -56,15 +73,17 @@ local function Scene()
     return scene
 end
 
--- How many of the canvas's units one of the model's is: the game projects two places for us.
+-- How many of the canvas's units one of the model's is: the game projects two places for us. It tells them in units of the
+-- whole screen, not the canvas's own: the middle, where the first lies, says how many of the one the other is.
 local function Measure()
     local w, h = scene:GetSize()
     if unit and scene.w == w and scene.h == h then return unit end
     local x1, y1 = scene:Project3DPointTo2D(0, 0, 0)
     local x2, y2 = scene:Project3DPointTo2D(up[1] * 10, up[2] * 10, up[3] * 10)
-    if not (x1 and x2) then return end
-    scene.w, scene.h, unit = w, h, math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / 10
-    Note("scene", "unit", ("%.3f, canvas %.0f by %.0f, middle at %.0f %.0f"):format(unit, w, h, x1, y1))
+    local x3 = scene:Project3DPointTo2D(right[1] * 10, right[2] * 10, right[3] * 10)
+    if not (x1 and x2 and x3 and x1 > 0) then return end
+    scene.w, scene.h, unit = w, h, math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / 10 * (w / 2) / x1
+    Note("scene", "unit", ("%.3f, canvas %.0f by %.0f, middle at %.0f %.0f, ten to the right at %.0f"):format(unit, w, h, x1, y1, x3))
     return unit > 0 and unit or nil
 end
 
@@ -86,14 +105,17 @@ end
 -- isn't to show.
 local function Place(self, one, coat, x, y, wide, yaw, climb, there, r, g, b)
     -- (behind the mountain our picture has a mask, which a model can't have)
-    if one.behind or there < 0.01 then return self:Hide(one) end
+    if one.behind or there < 0.01 then
+        Saw(one, coat, one.behind and "hidden: behind the mountain" or "hidden: none of it is to show")
+        return self:Hide(one)
+    end
     local actor = Actor(one, coat)
     local k = Measure()
     if not k then return end
-    if not actor.told and actor:IsLoaded() then
+    local loaded = actor:IsLoaded()
+    if loaded and not actor.told then
         actor.told = true
         Note(coat, "box", table.concat({ tostringall(actor:GetMaxBoundingBox()) }, " "))
-        Note(coat, "animations", ("fly %s, glide %s, walk %s"):format(tostringall(actor:HasAnimation(FLY), actor:HasAnimation(234), actor:HasAnimation(WALK))))
     end
     local cx, cy, zoom = ns.Map:Look()
     local dx, dy = (x - cx) * zoom / k, (cy - y) * zoom / k
@@ -106,6 +128,7 @@ local function Place(self, one, coat, x, y, wide, yaw, climb, there, r, g, b)
     actor:SetPitch(-math.atan(climb) * 0.6)
     actor:SetAlpha(there)
     actor:Show()
+    Saw(one, coat, loaded and ("shown, %.1f of it"):format(there) or "not loaded yet")
     if scene.r ~= r or scene.g ~= g or scene.b ~= b then
         scene.r, scene.g, scene.b = r, g, b
         scene:SetLightAmbientColor(0.66 * r, 0.69 * g, 0.76 * b)
@@ -115,7 +138,10 @@ local function Place(self, one, coat, x, y, wide, yaw, climb, there, r, g, b)
 end
 
 function Models:Hide(one)
-    if actors[one] then actors[one]:Hide() end
+    local actor = actors[one]
+    if not actor or not actor:IsShown() then return end
+    actor:Hide()
+    if not one.behind then Saw(one, actor.coat, "hidden: out of the view") end
 end
 
 function Models:Place(one, coat, ...)
@@ -125,7 +151,7 @@ function Models:Place(one, coat, ...)
     -- (the game refuses something: our pictures again, and what it said is kept)
     self.mode = "off"
     Note("scene", "error", tostring(instead))
-    ns.Print("The models can't be shown: " .. tostring(instead))
+    ns.Print("The models can't be shown, so ours are back: " .. tostring(instead))
     for _, actor in pairs(actors) do pcall(actor.Hide, actor) end
 end
 
@@ -144,6 +170,7 @@ function Models:Command(rest)
         local one = ns.Flyers:Of(rounds[seen])
         local x, y = ns.Flyers:At(one)
         if x then ns.Map:Look(x, y, 2) end
+        ns.Print("models: looking at " .. tostring(rounds[seen] and rounds[seen].coat))
     else
         self.mode = word == "both" and "both" or self.mode == "on" and "off" or "on"
         for _, actor in pairs(actors) do actor:Hide() end
