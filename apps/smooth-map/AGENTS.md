@@ -27,7 +27,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Flights.lua, FlightPoints.lua | the flight masters of one's own side, grey until learned (kept for each character from what a flight master's window lists: on Forever `isUndiscovered` is said to be false for all); FlightPoints.lua is generated, `scripts/flight-points.py` |
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain), Un'Goro's devilsaws: the website's, at the same places |
-| Birds.lua | the game's gulls and crows, gulls of ours over Stormwind's harbour and a flock round the city: the website's (packages/map's `birds.ts`: change both), as pictures from the assets' `birds.py`; none with assets before 1.0.2 |
+| Birds.lua | gulls over Stormwind's harbour and a flock round the city, nowhere else: the website's (packages/map's `birds.ts`: change both), as pictures from the assets' `birds.py`; none with assets before 1.0.2 |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |

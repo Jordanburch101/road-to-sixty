@@ -32,8 +32,8 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
   The four that are ridden are drawn a second time, sharper, for the
   character and their group (`near` makes those only). A coat's name draws
   that one only (`nefarian`); the tables and masks are always made.
-- `scripts/birds.py` (half a minute) draws the gulls and crows (`Living/birds/`, `Birds.lua`), new in 1.0.2, from the website's `relief-live/birds/`:
-  every moment of the round the game's model flies, in 8 headings, at three sizes.
+- `scripts/birds.py` (half a minute) draws the gulls over Stormwind (`Living/birds/`, `Birds.lua`), new in 1.0.2, from the website's
+  `relief-live/birds/`: every moment of the round the game's model flies, in 8 headings, at three sizes.
 - `scripts/doors.py` lists the dungeons' and raids' entrances (`Doors.lua`)
   from three of the client's tables. Forever's new dungeons aren't placed in
   those: their entrances are in the script, noted by going in. Add new ones

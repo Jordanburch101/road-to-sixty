@@ -368,7 +368,7 @@ end
 Scene("rest, noon", 12, elwynn[1], elwynn[2], 0.6)
 Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
-Scene("birds, noon", 12, 38643, 18563, 0.45)                    -- (as many of them as ever show at once)
+Scene("birds, noon", 12, 38500, 16690, 0.45)                    -- (all of them)
 Scene("close, noon", 12, stormwind[1], stormwind[2], 1.8)
 Scene("close, night", 23, stormwind[1], stormwind[2], 1.8)
 local mine

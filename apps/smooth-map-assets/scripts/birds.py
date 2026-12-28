@@ -1,11 +1,11 @@
-"""The gulls and crows on Smooth Map: the website's own (apps/web/scripts/relief/birds.py makes them), drawn beforehand, as an addon has no
+"""The gulls over Stormwind on Smooth Map: the website's own (apps/web/scripts/relief/birds.py makes them), drawn beforehand, as an addon has no
 shapes to turn.
 
   python scripts/birds.py <the website's relief-live folder>
 
-Makes Living/birds/<gull | crow>_<48 | 24 | 12>.blp: each moment of the round the game's model flies, seen in each heading (from east round to
-the north), the same at half and at a quarter of the size, as a picture shrunk by the game to less than half would glitter; and Birds.lua: how
-the sheets lie, where on its round a bird is at each moment, and where the birds are. Half a minute."""
+Makes Living/birds/gull_<48 | 24 | 12>_<sheet>.blp: each moment of the round the game's model flies, 30 a second, seen in each heading (from east
+round to the north), the same at half and at a quarter of the size, as a picture shrunk by the game to less than half would glitter; and
+Birds.lua: how the sheets lie, where on its round a gull is at each moment, and where they are. Half a minute."""
 import base64
 import json
 import math
@@ -24,20 +24,22 @@ from build import ADDON, BUILD, WORKERS, replace, slow_down, write
 from living import bled
 
 OUT = ADDON / "Living" / "birds"
-NAMES = "gull", "crow"
 SHEET, CELL, TURNS = 2048, 48, 8                        # a sheet's side, a picture's, and the headings
 ACROSS = SHEET // CELL
+EACH = 4                                                # headings to a sheet
 OVER, EDGE = 8, 1.0                                     # how many times as large each is drawn first; pixels of a picture it goes over its edges, or it would come out thin
 FILLS = 0.8                                             # how much of its cell a bird fills at most: turned in between two headings, the next one's wings stay out of it
 COS, SIN = math.cos(math.radians(35)), math.sin(math.radians(35))
-SUN, PALE = (-0.375, 0.375, 0.848), (1.32, 0.8)         # packages/map's birds.ts: the light, and how light each kind's colours are
+SUN, PALE = (-0.375, 0.375, 0.848), 1.32                # packages/map's birds.ts: the light, and how light their colours are
+FINER = 2                                               # pictures to each of the website's, which it passes from one to the next by itself
 
 
 def drawn(job):
     """A bird in one heading, at each moment of its round."""
-    kind, pale, n = job
+    kind, n = job
     m, yaw = CELL * OVER, 2 * math.pi * n / TURNS
     p = np.frombuffer(base64.b64decode(kind["at"]), "<i2").reshape(kind["frames"], kind["points"], 3) / 4000
+    p = np.stack([p * (1 - i / FINER) + np.roll(p, -1, 0) * i / FINER for i in range(FINER)], 1).reshape(-1, kind["points"], 3)
     p = np.stack([p[..., 0] * math.cos(yaw) - p[..., 1] * math.sin(yaw), p[..., 0] * math.sin(yaw) + p[..., 1] * math.cos(yaw), p[..., 2]], -1)
     q = np.stack([p[..., 0], -(p[..., 1] * COS + p[..., 2] * SIN)], -1) / kind["wide"] * FILLS * m + m / 2
     tri, out = np.array(kind["tri"]).reshape(-1, 3), []
@@ -45,7 +47,7 @@ def drawn(job):
         a, b, c = (points[tri[:, i]] for i in range(3))
         face = np.cross(b - a, c - a)
         face *= np.where(face[:, 2:] < 0, -1, 1) / np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-9)       # (a wing has two sides, and it is the upper one that is seen)
-        lit = pale * (0.62 + 0.5 * np.maximum(0, face @ np.array(SUN)))[:, None]
+        lit = PALE * (0.62 + 0.5 * np.maximum(0, face @ np.array(SUN)))[:, None]
         colour = np.clip(np.array(kind["col"]) * lit, 0, 255).round().astype(int)
         near = ((a + b + c) @ np.array([0, -SIN, COS]))
         picture = Image.new("RGBA", (m, m))
@@ -60,30 +62,25 @@ def drawn(job):
 
 
 def main():
-    started, live = time.time(), json.loads((Path(sys.argv[1]) / "birds" / "birds.json").read_text())
-    kinds, written = live["kinds"], 0
-    assert all(k["frames"] * TURNS <= ACROSS * ACROSS and k["frames"] == kinds[0]["frames"] and k["seconds"] == kinds[0]["seconds"] for k in kinds)
+    started, live = time.time(), json.loads((Path(sys.argv[1]) / "birds" / "gulls.json").read_text())
+    k, sheets = live["gull"], {}
+    frames = k["frames"] * FINER
+    assert frames * EACH <= ACROSS * ACROSS and TURNS % EACH == 0
     with ProcessPoolExecutor(WORKERS + 2, initializer=slow_down) as pool:
-        for name, kind, pale in zip(NAMES, kinds, PALE):
-            sheets = {}
-            for n, sizes in pool.map(drawn, [(kind, pale, n) for n in range(TURNS)]):
-                for size, pictures in sizes.items():
-                    sheet = sheets.setdefault(size, np.zeros((SHEET * size // CELL, SHEET * size // CELL, 4), np.uint8))
-                    for i, picture in enumerate(pictures):
-                        y, x = divmod(n * kind["frames"] + i, ACROSS)
-                        sheet[y * size:(y + 1) * size, x * size:(x + 1) * size] = picture
-            written += sum(pool.map(write, (OUT / f"{name}_{size}.blp" for size in sheets), pool.map(blp.encode_cover, sheets.values())))
-    k = kinds[0]
+        for n, sizes in pool.map(drawn, [(k, n) for n in range(TURNS)]):
+            for size, pictures in sizes.items():
+                sheet = sheets.setdefault(f"gull_{size}_{n // EACH}", np.zeros((SHEET * size // CELL, SHEET * size // CELL, 4), np.uint8))
+                for i, picture in enumerate(pictures):
+                    y, x = divmod(n % EACH * frames + i, ACROSS)
+                    sheet[y * size:(y + 1) * size, x * size:(x + 1) * size] = picture
+        written = sum(pool.map(write, (OUT / f"{name}.blp" for name in sheets), pool.map(blp.encode_cover, sheets.values())))
     lines = ["-- Generated by scripts/birds.py: do not edit, and do not commit. Smooth Map's Birds.lua has the form.", "SmoothMapAssets.birds = {",
-             f'    seconds = {k["seconds"]:g}, frames = {k["frames"]}, turns = {TURNS}, across = {ACROSS}, cell = {CELL / SHEET:.8g}, fills = {FILLS}, wide = {k["wide"]:g}, sizes = {{ {CELL // 4}, {CELL // 2}, {CELL} }},',
-             "    mid = { " + ", ".join(f"{v / 50:g}" for v in k["mid"]) + " },"]
-    for key, long, rows in (("game", 4, [b for b in live["birds"] if len(b) == 4]), ("ours", 7, [b for b in live["birds"] if len(b) == 7])):
-        lines.append(f"    {key} = {{")
-        lines += ["        " + " ".join(f"{v:g}," if i else f"{v + 1}," for i, v in enumerate([b[0], round(b[1]), round(b[2]), *b[3:]])) for b in rows]
-        lines.append("    },")
-    table = write(BUILD / "Birds.new", "\n".join([*lines, "}", ""]).encode("ascii"))
+             f'    seconds = {k["seconds"]:g}, frames = {frames}, turns = {TURNS}, each = {EACH}, across = {ACROSS}, cell = {CELL / SHEET:.8g}, fills = {FILLS}, sizes = {{ {CELL // 4}, {CELL // 2}, {CELL} }},',
+             "    mid = { " + ", ".join(f"{v / 50:g}" for v in k["mid"]) + " },", "    gulls = {"]
+    lines += ["        { " + ", ".join(f"{v}" for v in b) + " }," for b in live["birds"]]
+    table = write(BUILD / "Birds.new", "\n".join([*lines, "    },", "}", ""]).encode("ascii"))
     replace(BUILD / "Birds.new", ADDON / "Birds.lua")
-    print(f"birds: {len(live['birds'])} of them, {written / 1e6:.0f} MB of pictures, {table / 1e3:.0f} kB; {time.time() - started:.0f} s")
+    print(f"birds: {len(live['birds'])} gulls, {written / 1e6:.0f} MB of pictures, {table / 1e3:.0f} kB; {time.time() - started:.0f} s")
 
 
 if __name__ == "__main__":
