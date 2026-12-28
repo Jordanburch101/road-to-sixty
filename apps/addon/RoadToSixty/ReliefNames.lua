@@ -28,7 +28,6 @@ local abs, exp, max, min = math.abs, math.exp, math.max, math.min
 
 local parent, ToCanvas
 local wide, zones = {}, {}      -- the lands and then the seas; { x, y, wide (yards), ... } a zone, the widest first
-local plain                     -- true when the names are text
 local shown = {}                -- [name] = true
 local turn, gliding, at = 0, false, nil
 
@@ -142,7 +141,7 @@ function Names:Update(zoom, perYard, pixels)
         local x, y = ToCanvas(n.x, n.y)
         y = -y
         if s > 0 and x > -120 and y > -30 and x < w + 120 and y < h + 30 then
-            local size = plain and n.size or min(27, max(13, across / 15))
+            local size = not n.pic and n.size or min(27, max(13, across / 15))
             local to, come = Settle(n, x, y, n.long * size / 2 + 7, size * 0.62, min(size * 1.2, across * 0.08), now)
             if to then Draw(n, x, to, size, s * come, pixels) end
         end
@@ -162,7 +161,6 @@ function Names:Create(frame, toMap, toCanvas)
     parent, ToCanvas = frame, toCanvas
     local language = GetLocale()
     local data = (language == "enUS" or language == "enGB") and SmoothMapAssets.names or nil
-    plain = data == nil
     for _, list in ipairs({ "lands", "seas" }) do
         for _, d in ipairs(data and data[list] or {}) do
             local x, y = toMap(d[1], d[2])
@@ -179,7 +177,6 @@ function Names:Create(frame, toMap, toCanvas)
         local px, py = ns.Relief:ToPicture(c, middle.x, middle.y)
         if not px then return end
         local pic = data and data.zones[uiMap]
-        if data and not pic then return end
         local n = { pic = pic, wide = abs(west.y - middle.y) * 2 }
         n.x, n.y = toMap(px, py)
         if pic then

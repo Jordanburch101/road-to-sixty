@@ -381,7 +381,8 @@ The dev install is a junction from the client's `Interface/AddOns/RoadToSixty`
 to this repo's `apps/addon/RoadToSixty/` (the CurseForge app may replace it with a
 release; check it is still a link before testing). `/reload` picks up
 changes. Developer tools: `/rts probe`, `/rts zoneprobe`, `/rts terrain`,
-`/rts swatch`, `/rts icons`, `/rts seed`, `/rts perf`, `/rts perflog`, `/rts tiles`, `/rts lineprobe`.
+`/rts swatch`, `/rts icons`, `/rts seed`, `/rts perf`, `/rts perflog`, `/rts tiles`, `/rts lineprobe`,
+`/rts goto`, `/rts tripseed`.
 
 Jordan tests in game and sends screenshots. For visual choices (icons, line
 styles, effects), build candidates into `/rts swatch` or a probe window

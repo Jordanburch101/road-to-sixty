@@ -81,6 +81,27 @@ if data and living then
     ns.Relief:Use(SmoothMapAssets)
     Trips:Use(SmoothMapAssets.living.fleet, 1, 0)
     local tried = 0
+    local courses = {}
+    for _, path in pairs(SmoothMapAssets.living.fleet) do
+        local c = {}
+        for x, y in path.points:gmatch("(-?%d+),(-?%d+)") do c[#c + 1] = { tonumber(x), tonumber(y) } end
+        c[#c + 1] = c[1]
+        courses[#courses + 1] = c
+    end
+    -- How far a place is from the nearest course; near a trip's ends it may be off, as that runs into its own.
+    local function FromCourse(x, y, along, trip)
+        if along < 700 or along > trip.curve[#trip.curve][3] - 700 then return 0 end
+        local least = math.huge
+        for _, c in ipairs(courses) do
+            for i = 2, #c do
+                local ax, ay, dx, dy = c[i - 1][1], c[i - 1][2], c[i][1] - c[i - 1][1], c[i][2] - c[i - 1][2]
+                local long = dx * dx + dy * dy
+                local f = long > 0 and math.max(0, math.min(1, ((x - ax) * dx + (y - ay) * dy) / long)) or 0
+                least = math.min(least, math.sqrt((ax + dx * f - x) ^ 2 + (ay + dy * f - y) ^ 2))
+            end
+        end
+        return least
+    end
     for _, r in ipairs({
         { 0, -8550, 1450, 1, 6547, 944 }, { 0, -3906, -584, 1, -4018, -4739 }, { 0, -1102, -556, 1, 6547, 944 },
         { 0, -14279, 581, 1, -1009, -3842 }, { 0, -8232, -5801, 1, -6933, -4952 }, { 0, 2063, 236, 1, 1318, -4659 },
@@ -94,9 +115,15 @@ if data and living then
             local trip = Trips.Boat(nil, nil, from, to, from, to)
             local name = ns.BoatRoute(c1, x1, y1, c2, x2, y2) or "?"
             check(trip.curve ~= nil, name .. " has its course")
-            local longest = 0
-            for i = 2, trip.curve and #trip.curve or 0 do longest = math.max(longest, trip.curve[i][3] - trip.curve[i - 1][3]) end
-            check(longest < 400, ("%s goes on without a jump: %.0f"):format(name, longest))
+            local points = trip.curve and #trip.curve or 0
+            local off = 0
+            for i = 2, points do
+                local p, q = trip.curve[i - 1], trip.curve[i]
+                for f = 0, 1, 0.25 do
+                    off = math.max(off, FromCourse(p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f, p[3] + (q[3] - p[3]) * f, trip))
+                end
+            end
+            check(off < 1, ("%s keeps to its course: %.1f units off"):format(name, off))
             tried = tried + 1
         end
     end
@@ -164,8 +191,11 @@ end
 local function pic(n) return { n / 10, n / 10 + 0.05, 0, 0.02, 6, 1.5, 5 } end
 local lettered = Names({
     lands = { { 0, 0, 30, 1.1, pic(1), pic(2) } }, seas = { { 3000, 0, 20, 1.1, pic(3) } },
-    zones = { [1] = pic(4), [2] = pic(5), [3] = pic(6), [2521] = pic(7) },
+    zones = { [1] = pic(4), [2] = pic(5), [2521] = pic(7) },
 })
+local texts = 0
+for _, r in ipairs(lettered.made) do if r.kind == "text" and r.text == "Far" then texts = texts + 1 end end
+check(texts == 1, "a zone without a picture has its name as text")
 check(#lettered.At(1) == 3, "from far off, the land's two lines and the sea's: " .. #lettered.At(1))
 local zoomed = lettered.At(3)
 check(#zoomed == 2, "nearer, the zones in view: " .. #zoomed)
