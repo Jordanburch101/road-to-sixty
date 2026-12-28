@@ -12,7 +12,7 @@ It also runs on Classic Era and the Anniversary realms (The Burning Crusade, to 
 
 ## The map
 
-Open it from the minimap button or with `/rts`. It zooms from the whole world down to a single zone, over the game's own zone maps or real terrain, and opens where you left it.
+Open it from the minimap button or with `/rts`. It zooms from the whole world down to a single zone, and opens where you left it. On WoW Forever the world is a painting, seen from above at an angle, with its mountains, forests and towns; the sea moves, and the cities open as you point at them. The Terrain button takes you to the game's own parchment maps and back. Its pictures come with the addon Smooth Map Assets (about 770 MB). Without it, and on the other clients, your road is drawn over the game's own zone maps or real terrain.
 
 *   Your path changes colour as you level, through the item quality colours. Flights, boats and zeppelins have lines of their own; hearthstones and teleports are portals.
 *   Level ups, dungeons, battlegrounds, quests, groups, guilds, professions, reputation, mounts, rare kills, and the players you killed or who killed you are marked where they happened. Hover any of them for the details.
@@ -20,11 +20,13 @@ Open it from the minimap button or with `/rts`. It zooms from the whole world do
 *   Faint red marks build up where you grinded.
 *   Show all time, or just today, yesterday, or the last 7 or 30 days.
 
-![Road to Sixty](https://media.forgecdn.net/attachments/2146/489/screenshot-2026-10-21-111048-1-png.png)
+![Road to Sixty: Stormwind opens a quarter at a time as the pointer passes](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/main/branding/stormwind-opens.webp)
 
 ## The replay
 
 Press Play to watch the whole road unfold, at up to 32x. Kills and quests pop up with their experience, your level badge flips at each ding, you dive into a portal when you hearth, and each battle with the other faction plays out kill by kill. Drag the timeline to jump anywhere; the map follows you.
+
+![Road to Sixty: a real road from level 1 to 60 growing across both continents](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/main/branding/road-1-to-60.webp)
 
 ## World PvP: battles and wars
 
@@ -33,11 +35,11 @@ Every player of the other faction you kill in the open world, and every time one
 *   **Battles:** four or more kills and deaths close together become a battle on the map, your crest against theirs with the score beneath. Hover over one for its battle report: you against the player who killed you most, in the gear you wore that day, who won, the casualties on each side, and how it went kill by kill. Click it to zoom in on every kill and death.
 *   **Played out in the replay:** when the replay reaches a battle it pauses while the fight plays out, the score counting up kill by kill before the verdict, at the same pace whatever the replay's speed. You can turn this off in the options.
 
-![Road to Sixty: a battle marker springs up and its report plays the fight out kill by kill](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/main/branding/world-pvp-battles.gif)
+![Road to Sixty: a battle marker springs up and its report plays the fight out kill by kill](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/main/branding/world-pvp-battles.webp)
 
 *   **Wars:** places you fight over again and again, such as Tarren Mill, keep one marker that grows with the fighting: your crests, then war banners from the third battle, gilded banners from the tenth. Hover over it for the war record: who holds the place, how each battle went, your nemesis there, and every battle in order (The Battle of Tarren Mill XII), each opening its own report.
 
-![Road to Sixty: Tarren Mill fought over for two weeks, its marker growing from crests to war banners to gilded banners](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/main/branding/world-pvp-wars.gif)
+![Road to Sixty: Tarren Mill fought over for two weeks, its marker growing from crests to war banners to gilded banners](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/main/branding/world-pvp-wars.webp)
 
 ## History
 
