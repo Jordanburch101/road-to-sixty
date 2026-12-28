@@ -3,6 +3,7 @@ local _, ns = ...
 -- The character on foot, in place of the game's arrow: the player's own
 -- model, in the gear they wear (Models.lua), standing where they stand and
 -- looking the way they look, with gold light at their feet to find them by.
+-- In a fight they swing what they hold, and the light beats red.
 -- One size on the screen at every zoom, as the arrow is; it stands, runs and
 -- swims as they do. In the air Riders.lua draws them. The arrow is there
 -- when the setting is off, or the game shows no model.
@@ -19,9 +20,34 @@ local LOOK = { size = 30, light = 96, shine = 0.55, pace = 0.45, walks = false }
 local SOFT, JUMP = 12, 40       -- how quickly they follow their place (it is looked up ten times a second); picture units further than that at once is another place
 local STAND, WALK, RUN, DEAD, FLOAT, SWIM = 0, 4, 5, 6, 41, 42          -- the game's animations
 local PACE = 7                  -- yards a second a run is
+-- A swing and the stance between two, by what is in the main hand: nothing, one hand, two hands, or a staff or polearm.
+local FISTS, ONE, TWO, LONG = { 16, 25 }, { 17, 26 }, { 18, 27 }, { 19, 28 }
+local SWING, ROUND = 1, 2.2     -- seconds a swing takes, and from one to the next
+local GOLD, RED = { 1, 0.78, 0.3 }, { 1, 0.12, 0.06 }
+local BEAT, TURNS = 5.5, 6      -- how fast the light beats in a fight, and how quickly it turns red, and gold again
 
 local stage, glow, parent, ToCanvas
 local x, y
+local swings = FISTS
+local red, began = 0, nil       -- how red the light is, and when the fight began
+
+local function Weapon()
+    local item = GetInventoryItemID("player", 16)
+    local slot, icon, class, kind
+    if item then slot, icon, class, kind = select(4, C_Item.GetItemInfoInstant(item)) end
+    -- (weapons are 2: of those 6 is a polearm, 10 a staff)
+    swings = not item and FISTS or slot ~= "INVTYPE_2HWEAPON" and ONE or class == 2 and (kind == 6 or kind == 10) and LONG or TWO
+end
+
+-- The light: gold, or beating red in a fight.
+local function Light(elapsed, fights)
+    local to = fights and 1 or 0
+    if red == to and to == 0 then return end
+    red = red + (to - red) * (1 - math.exp(-TURNS * elapsed))
+    if math.abs(red - to) < 0.01 then red = to end
+    glow:SetVertexColor(GOLD[1] + (RED[1] - GOLD[1]) * red, GOLD[2] + (RED[2] - GOLD[2]) * red, GOLD[3] + (RED[3] - GOLD[3]) * red)
+    glow:SetAlpha(math.min(1, LOOK.shine * (1 + red * (0.35 + 0.45 * math.sin(GetTime() * BEAT)))))
+end
 
 function Hero:Shine()
     glow:SetAlpha(LOOK.shine)
@@ -34,7 +60,7 @@ function Hero:Create(top, toCanvas)
     glow = ns.Soft(top:CreateTexture(nil, "BACKGROUND"))
     glow:SetTexture(GLOW, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
     glow:SetBlendMode("ADD")
-    glow:SetVertexColor(1, 0.78, 0.3)
+    glow:SetVertexColor(unpack(GOLD))
     glow:Hide()
     --@debug@
     for key, value in pairs(ns.db.tune or {}) do LOOK[key] = value end
@@ -43,7 +69,11 @@ function Hero:Create(top, toCanvas)
     -- (other gear, or another shape)
     local changed = CreateFrame("Frame", nil, top)
     changed:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
-    changed:SetScript("OnEvent", function() stage:Redress("player") end)
+    changed:SetScript("OnEvent", function()
+        Weapon()
+        self.stale = true
+    end)
+    Weapon()
 end
 
 -- Every frame: their place on the picture (nil when there is none to be shown), and which way they look, as the game says it. True
@@ -57,12 +87,26 @@ function Hero:Step(elapsed, px, py, facing)
         local cx, cy = ToCanvas(x, y)
         local speed, swims = GetUnitSpeed("player"), IsSwimming()
         if issecretvalue and issecretvalue(speed) then speed = 0 end
-        local does = UnitIsDead("player") and not UnitIsGhost("player") and DEAD or speed > 0 and (swims and SWIM or LOOK.walks and WALK or RUN) or swims and FLOAT or STAND
+        local fights = InCombatLockdown()
+        --@debug@
+        fights = fights or self.fights
+        --@end-debug@
+        -- (not in the middle of a fight: as a model is made anew it is gone for a moment)
+        if self.stale and not fights then
+            self.stale = nil
+            stage:Redress("player")
+        end
+        began = fights and (began or GetTime()) or nil
+        local still = swims and FLOAT or began and swings[(GetTime() - began) % ROUND < SWING and 1 or 2] or STAND
+        local does = UnitIsDead("player") and not UnitIsGhost("player") and DEAD or speed > 0 and (swims and SWIM or LOOK.walks and WALK or RUN) or still
         -- (the game's nought is north, ours east)
         local stands = stage:Stand("player", cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, LOOK.size, facing + math.pi / 2, does,
-            speed > 0 and does ~= DEAD and LOOK.pace * math.max(0.5, speed / PACE) or 1)
+            speed > 0 and does ~= DEAD and LOOK.pace * math.max(0.5, speed / PACE) or 1, began ~= nil and not swims)
         drawn, coming = stands == true, stands == nil
-        if drawn then glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
+        if drawn then
+            glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy)
+            Light(elapsed, began ~= nil)
+        end
     end
     if self.drawn ~= drawn then
         self.drawn = drawn
@@ -93,7 +137,7 @@ function Hero:Command()
         self:Shine()
     end
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(230, 56 + #SLIDERS * 40 + 30)
+    panel:SetSize(230, 56 + #SLIDERS * 40 + 56)
     panel:SetPoint("TOPLEFT", 50, -10)
     panel:SetFrameLevel(parent:GetFrameLevel() + 50)
     panel:EnableMouse(true)
@@ -119,14 +163,18 @@ function Hero:Command()
         end)
         refresh[i] = function() slider:SetValue(LOOK[key]) end
     end
-    local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    check:SetSize(26, 26)
-    check:SetPoint("BOTTOMLEFT", 10, 34)
-    local label = check:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-    label:SetText("Walking animation")
-    check:SetScript("OnClick", function(box) Set("walks", box:GetChecked() and true or false) end)
-    refresh[#refresh + 1] = function() check:SetChecked(LOOK.walks) end
+    local function Check(y, name, get, set)
+        local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+        check:SetSize(26, 26)
+        check:SetPoint("BOTTOMLEFT", 10, y)
+        local label = check:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        label:SetPoint("LEFT", check, "RIGHT", 4, 0)
+        label:SetText(name)
+        check:SetScript("OnClick", function(box) set(box:GetChecked() and true or false) end)
+        refresh[#refresh + 1] = function() check:SetChecked(get()) end
+    end
+    Check(60, "Walking animation", function() return LOOK.walks end, function(on) Set("walks", on) end)
+    Check(34, "As if in combat", function() return self.fights end, function(on) self.fights = on end)
     local back = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     back:SetSize(90, 22)
     back:SetPoint("BOTTOMLEFT", 12, 10)
@@ -134,7 +182,7 @@ function Hero:Command()
     local function Refresh() for _, one in ipairs(refresh) do one() end end
     back:SetScript("OnClick", function()
         for key, value in pairs(WAS) do LOOK[key] = value end
-        ns.db.tune = nil
+        ns.db.tune, self.fights = nil, nil
         self:Shine()
         Refresh()
     end)

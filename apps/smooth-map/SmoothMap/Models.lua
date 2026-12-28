@@ -216,8 +216,8 @@ function Stage:Seat(key, unit)
 end
 
 -- A unit on its own feet, which are at that place; yard: how many of the parent's units one of its yards is; does: its animation, and at
--- what pace. True once it is there, nil while it is on its way, false when it can't be shown.
-local function Stand(self, unit, dx, dy, yard, yaw, does, pace)
+-- what pace; armed: their weapon is in their hand, not put away. True once it is there, nil while it is on its way, false when it can't be shown.
+local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed)
     local now = GetTime()
     if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
     local actor = self.actors[unit]
@@ -230,7 +230,7 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace)
     if not actor.dressed and now >= (actor.again or 0) then
         actor.again = now + ASKS
         actor.dressed = actor:SetModelByUnit(unit, true, true, false)
-        actor.came, actor.does, actor.asked = nil, nil, now
+        actor.came, actor.does, actor.armed, actor.asked = nil, nil, false, now
     end
     if not actor.came and not actor.dressed then return false end
     if not actor.on then
@@ -244,6 +244,11 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace)
         return nil
     end
     actor.came, actor.stood = actor.came or now, true
+    armed = armed or false
+    if actor.armed ~= armed then
+        actor.armed = armed
+        actor:SetSheathed(not armed)
+    end
     if actor.does ~= does or math.abs(actor.pace - pace) > 0.04 then
         actor.does, actor.pace = does, pace
         actor:SetAnimation(does, nil, pace)

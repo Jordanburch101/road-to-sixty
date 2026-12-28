@@ -46,6 +46,7 @@ function Scene:CreateActor()
     function last:SetModelByUnit(unit) self.look = unit return known end
     function last:CalculateMountScale() return 2 end
     function last:AttachToMount(rider, animation) self.carries, rider.pose = rider, animation return seats end
+    function last:SetSheathed(away) self.away = away end
     function last:DetachFromMount(rider) assert(self.carries == rider) self.carries = nil return true end
     return last
 end
@@ -143,7 +144,11 @@ do
 end
 assert(me.look == "player" and me.animation == 0 and me.alpha == 1 and me.shown and me.yaw == math.pi / 2)
 own:Stand("player", 300, -150, 30, 0, 5, 1.4)
-assert(me.animation == 5)
+assert(me.animation == 5 and not me.away)
+own:Stand("player", 300, -150, 30, 0, 17, 1, true)
+assert(me.animation == 17 and me.away == false, "their weapon stays away")
+own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+assert(me.away == true)
 me.SetModelByUnit = function() sets = sets + 1 return true end
 own:Redress("player")
 own:Stand("player", 300, -150, 30, 0, 5, 1.4)
