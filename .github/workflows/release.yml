@@ -7,9 +7,10 @@
 # settings (Settings > Secrets and variables > Actions):
 #   secret   CF_API_TOKEN      from https://legacy.curseforge.com/account/api-tokens
 #   variable CF_PROJECT_ID     the project ID shown on the CurseForge project page
-# The game version comes from "## Interface" in the toc (run
-# apps/addon/scripts/sync-version.ps1 after a patch). A CF_GAME_VERSIONS variable, if
-# set, overrides it. Run the "CurseForge check" workflow to test without
+# CurseForge gets two files, one for WoW Forever and one for Classic Era and
+# the Anniversary realms, as only Forever's asks for Smooth Map Assets.
+# The game versions come from "## Interface" in the toc (run
+# apps/addon/scripts/sync-version.ps1 after a patch). Run the "CurseForge check" workflow to test without
 # uploading.
 #
 # The zip also goes to the downloads bucket for the desktop app
@@ -76,14 +77,13 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
           CF_REQUIRES: smooth-map-assets:1905081
-          CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
         run: |
           if [ -z "$CF_API_TOKEN" ] || [ -z "$CF_PROJECT_ID" ]; then
             echo "CurseForge upload not configured, skipping."
             exit 0
           fi
-          bash apps/addon/scripts/curseforge.sh upload "${{ steps.package.outputs.zip }}" \
-            "Road to Sixty ${{ steps.package.outputs.version }}" "${{ steps.type.outputs.type }}" \
+          bash apps/addon/scripts/curseforge.sh release "${{ steps.package.outputs.zip }}" \
+            "${{ steps.package.outputs.version }}" "${{ steps.type.outputs.type }}" \
             "$(cat "$RUNNER_TEMP/notes.md")"
 
       # After CurseForge, so a bucket problem never holds up the CurseForge

@@ -3,6 +3,12 @@
 #
 #   scripts/curseforge.sh check            check the token and resolve the game versions
 #   scripts/curseforge.sh upload <zip> <display name> <alpha|beta|release> <changelog>
+#   scripts/curseforge.sh release <zip> <version> <alpha|beta|release> <changelog>
+#
+# release is Road to Sixty's: its zip as two files of the one project, for
+# WoW Forever, asking for CF_REQUIRES, and for Classic Era and the Anniversary
+# realms, asking for nothing (split-zip.py). CurseForge gives each player the
+# one for their game.
 #
 # Environment:
 #   CF_API_TOKEN      API token (legacy.curseforge.com > Account > API Tokens)
@@ -15,12 +21,42 @@
 #   CF_TOC            optional: another addon's toc to take them from
 #   CF_REQUIRES       optional: what CurseForge installs with it, as
 #                     slug:projectID, several with commas between
+#   CF_PART           release only: "forever" or "classic" for that file
+#                     alone, when the other is up already; else both
 set -euo pipefail
 
 API="https://wow.curseforge.com/api"
 TOC="${CF_TOC:-$(dirname "$0")/../RoadToSixty/RoadToSixty.toc}"
 
 : "${CF_API_TOKEN:?CF_API_TOKEN is not set}"
+
+if [ "${1:-}" = "release" ]; then
+    zip="$2"; version="$3"; type="$4"; changelog="$5"
+    parts="${CF_PART:-both}"; parts_asked="$parts"; up=""
+    # (Forever's last, so that it is the project's newest file)
+    case "$parts" in
+        both) parts="classic forever" ;;
+        classic|forever) ;;
+        *) echo "CF_PART is \"$parts\", not forever, classic or both" >&2; exit 2 ;;
+    esac
+    split=$(mktemp -d)
+    python3 "$(dirname "$0")/split-zip.py" "$zip" "$split"
+    for part in $parts; do
+        [ -d "$split/$part" ] || continue
+        name="Road to Sixty $version"; requires="${CF_REQUIRES:-}"
+        if [ "$part" = "classic" ]; then name="$name (Classic Era and Anniversary)"; requires=""; fi
+        # (each file's versions are those of its own toc)
+        CF_GAME_VERSIONS="" CF_TOC=$(echo "$split/$part"/*.toc) CF_REQUIRES="$requires" \
+            bash "$0" upload "$(echo "$split/$part"/*.zip)" "$name" "$type" "$changelog" || {
+            echo >&2          # (the answer before it may not end its line, and GitHub reads these from the start of one)
+            echo "::error::CurseForge did not get the $part file${up:+; the $up file is up}. When the cause is fixed, run the CurseForge check workflow with this tag and part=$([ -n "$up" ] && echo "$part" || echo "$parts_asked")." >&2
+            exit 1
+        }
+        up="$part"
+    done
+    rm -rf "$split"
+    exit 0
+fi
 
 if [ -z "${CF_GAME_VERSIONS:-}" ]; then
     interfaces=$(grep -m1 '^## Interface:' "$TOC" | sed 's/[^0-9,]//g')
@@ -100,7 +136,7 @@ case "${1:-}" in
         echo
         ;;
     *)
-        echo "usage: $0 check | upload <zip> <display name> <alpha|beta|release> <changelog>" >&2
+        echo "usage: $0 check | upload <zip> <display name> <alpha|beta|release> <changelog> | release <zip> <version> <alpha|beta|release> <changelog>" >&2
         exit 2
         ;;
 esac
