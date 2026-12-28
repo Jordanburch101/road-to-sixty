@@ -368,10 +368,14 @@ local function Draw(one, now, time, r, g, b)
         shadow:SetVertexColor(0, 0, 0)
     end
     art:SetAlpha(there)
+    local dim = exp(-high / (150 + sheet.wide * 2.5))
+    shadow:SetAlpha(there * 0.34 * dim)
     --@debug@
-    if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b) then art:SetAlpha(UNSEEN) end
+    if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b, x + 0.442 * high / YARD, y + (high * SIN + 0.442 * high * COS) / YARD, dim) then
+        art:SetAlpha(UNSEEN)
+        shadow:SetAlpha(UNSEEN)
+    end
     --@end-debug@
-    shadow:SetAlpha(there * 0.34 * exp(-high / (150 + sheet.wide * 2.5)))
 end
 
 --@debug@
