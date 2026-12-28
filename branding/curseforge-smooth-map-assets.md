@@ -2,7 +2,7 @@
 
 # Smooth Map Assets
 
-These are the pictures for two addons, **Smooth Map** and **[Road to Sixty](https://www.curseforge.com/wow/addons/road-to-sixty)**. On its own this addon does nothing, so install at least one of those as well.
+These are the pictures for two addons, **[Smooth Map](https://www.curseforge.com/wow/addons/smooth-map)** and **[Road to Sixty](https://www.curseforge.com/wow/addons/road-to-sixty)**. On its own this addon does nothing, so install at least one of those as well.
 
 CurseForge adds this one for you when you install either of them. If you have both, they share it, so you only download it once.
 
