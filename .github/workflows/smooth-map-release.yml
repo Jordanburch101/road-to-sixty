@@ -4,8 +4,11 @@
 # "beta" are pre-releases. The notes are the version's section of
 # apps/smooth-map/CHANGELOG.md; the run fails at once if it has none.
 #
+# A new release is told on the Discord server: a full one in #releases,
+# pinging the Smooth Map role, an alpha or beta in #beta-testing.
+#
 # Run by hand with a tag, it uploads that GitHub release's zip again: for
-# when only the upload failed.
+# when only the upload failed. (Discord has been told by then.)
 #
 # Smooth Map Assets is uploaded by hand: its pictures are only on Jordan's PC.
 name: Smooth Map release
@@ -54,6 +57,7 @@ jobs:
 
       # (never the repo's "latest": that is Road to Sixty's)
       - name: GitHub release
+        id: github-release
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,3 +87,23 @@ jobs:
           ZIP: ${{ steps.about.outputs.zip }}
         run: |
           bash apps/addon/scripts/curseforge.sh upload "$ZIP" "Smooth Map $VERSION" "$TYPE" "$(cat "$RUNNER_TEMP/notes.md")"
+
+      # As Road to Sixty's (release.yml): once the GitHub release is made, even
+      # if the upload failed. Never fails the run.
+      - name: Discord
+        if: ${{ !cancelled() && steps.github-release.outcome == 'success' }}
+        env:
+          RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          BETA_WEBHOOK: ${{ secrets.DISCORD_BETA_WEBHOOK }}
+          # The Smooth Map role, or Tester
+          DISCORD_ROLE: ${{ steps.about.outputs.type == 'release' && '1587028407911190572' || '1578625960029323385' }}
+          DISCORD_COLOR: "1752220"
+          DISCORD_USERNAME: Smooth Map
+          DISCORD_AVATAR: https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/icon.png
+          VERSION: ${{ steps.about.outputs.version }}
+          TYPE: ${{ steps.about.outputs.type }}
+        run: |
+          link="https://www.curseforge.com/wow/addons/smooth-map"
+          export DISCORD_WEBHOOK="$RELEASES_WEBHOOK"
+          if [ "$TYPE" != release ]; then DISCORD_WEBHOOK="$BETA_WEBHOOK" link="$link/files"; fi
+          bash apps/addon/scripts/discord-release.sh "Smooth Map $VERSION" "$TYPE" "$RUNNER_TEMP/notes.md" "$link"
