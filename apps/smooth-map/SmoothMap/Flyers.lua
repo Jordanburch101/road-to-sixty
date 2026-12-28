@@ -371,9 +371,14 @@ local function Draw(one, now, time, r, g, b)
     local dim = exp(-high / (150 + sheet.wide * 2.5))
     shadow:SetAlpha(there * 0.34 * dim)
     --@debug@
-    if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b, x + 0.442 * high / YARD, y + (high * SIN + 0.442 * high * COS) / YARD, dim) then
+    local step = sheet.stride and one.steps or (time + own * 0.37) / sheet.seconds[1] % 1
+    if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b, step) then
         art:SetAlpha(UNSEEN)
-        shadow:SetAlpha(UNSEEN)
+        -- (the model never glides, so its shadow doesn't; and what walks has its body over the ground, though it is on it)
+        Take(shadow, p.coat, sheet, Heading(sheet, yaw, floor(step * sheet.flap)))
+        local body = sheet.stride and wide * 0.07 or 0
+        shadow:SetPoint("CENTER", parent, "TOPLEFT", x + 0.442 * (high / YARD + body), -(y + (high / YARD + body) * (SIN + 0.442 * COS)))
+        shadow:SetAlpha(min(1, there * (sheet.stride and 0.45 or 0.34) * dim * ns.Models.dark))
     end
     --@end-debug@
 end
