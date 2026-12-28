@@ -54,7 +54,7 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
   game's models, Zephras Isle's skyships too), `fleet_render.py` (Blender, 32 headings of each,
   and again with `night` for their lamps and windows),
   `fleet_icons.py` (turned to our headings, and a plain wake for the website) and
-  `fleet.py` (the courses: the game's `TaxiPathNode` near land, and a way
+  `fleet.py` (run `apps/smooth-map/scripts/crossings.py` after it; the courses: the game's `TaxiPathNode` near land, and a way
   found over open sea between the continents). `fleet_wake.mjs` draws the
   waves they make with the website's own sea shader: again when that changes.
 - To see it without the game, run the test bed's `relief` scenario with both

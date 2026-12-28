@@ -50,6 +50,9 @@ end
 function Timetable:Give(r, path)
     local crossings, ways = ns.Crossings[path], WAYS[path]
     if not (crossings and ways and #crossings == #r.stops) then return end
+    -- (made for one course: on another, of older or newer assets, it would leap in the wrong places)
+    if crossings.points ~= #r.x - 1 then return end
+    for i, stop in ipairs(crossings.stops) do if stop ~= r.stops[i] then return end end
     local legs, at = {}, 0
     for i, c in ipairs(crossings) do
         at = at + c[1]

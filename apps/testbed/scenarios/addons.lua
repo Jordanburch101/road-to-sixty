@@ -1,4 +1,5 @@
 -- seconds: 45
+-- unstopped
 -- Smooth Map with other map addons, the real ones from the game's folder (each --addon: HandyNotes, HandyNotes_ForeverBooks,
 -- QuestieDB, Questie, and RXPGuides if it is given): whether what they put on the map lies where it should. Each marker's
 -- place on the screen is compared with where the place its owner gave for it (Questie's own spawns, a note's coordinate) is

@@ -1,4 +1,5 @@
 -- seconds: 32
+-- unstopped
 -- Smooth Map with the real RXPGuides (--addon for it, Smooth Map and its assets): a guide's pins and lines lie where the
 -- guide's own coordinates are. See addons.lua.
 return function(Drive, World)

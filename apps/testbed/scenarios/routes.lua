@@ -1,4 +1,5 @@
 -- seconds: 28
+-- unstopped
 -- Smooth Map with Questie (--addon for it, QuestieDB, Smooth Map and its assets): lines that other addons draw on the map,
 -- a walking route by Questie's own code and a guide's arrow as RXPGuides makes one, lie where they should. See addons.lua.
 return function(Drive, World)

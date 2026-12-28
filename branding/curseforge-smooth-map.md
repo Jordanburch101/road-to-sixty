@@ -16,6 +16,10 @@ Point at Ironforge and the mountain comes off, so you can see the streets.
 
 ![The mountain over Ironforge opens](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/ironforge-opens.webp)
 
+Stormwind opens a quarter at a time. Point at Old Town, the Cathedral or the keep and its roofs lift off, with the shops, inns and halls inside.
+
+![Stormwind's quarters open one after another](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/stormwind-opens.webp)
+
 The same goes for the Undercity, Blackrock Mountain, Gnomeregan and close to 300 mines, caves and dens. Walk into one and the map opens it for you, with you inside it, so you can tell which tunnel you are in.
 
 ![The Wailing Caverns open at night](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/wailing-caverns.webp)
@@ -44,7 +48,7 @@ There are waves on the sea, mist in the valleys and lava in the Searing Gorge. T
 
 Boats, zeppelins and the Zephras skyships sail the routes they have in the game. Point at one to see where it is heading, or click a dock to jump to the other end.
 
-If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), they are where they really are. Point at a boat or a dock to see when it leaves.
+If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), they keep to its times. Point at a boat or a dock to see when it leaves. A `~` means DockWatch is only estimating, for instance after a server restart, and may be well off.
 
 ![A boat at Booty Bay, with the time until it leaves for Ratchet](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/dockwatch-booty-bay.webp)
 
@@ -75,7 +79,7 @@ If something doesn't look right with an addon you use, tell me which one and I'l
 
 *   **It is a big download.** The pictures are in a second addon, Smooth Map Assets, which CurseForge installs for you. That one is about 740 MB, and 1.7 GB on your disk.
 *   **You can't turn or tilt the map.** It is always seen from the same side.
-*   **Boats aren't live without DockWatch.** They follow their real routes, but the game doesn't tell addons where each boat is right now. DockWatch works it out from what players see, so with it installed you can time your boat by the map. Flights are never live.
+*   **Boats aren't live without DockWatch.** They follow their real routes, but the game doesn't tell addons where each boat is right now. DockWatch works it out from what players see. Flights are never live.
 *   **You can turn things off.** Water, mist, clouds, lights, boats and the rest each have a setting. Open the map and click Settings in the corner. If your game slows down with the map open, start with mist and water.
 *   **WoW Forever only.** It doesn't run on Classic Era, the Anniversary realms or retail.
 

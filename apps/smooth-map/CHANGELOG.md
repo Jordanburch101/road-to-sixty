@@ -7,8 +7,8 @@ release (AGENTS.md, Release).
 
 ### New
 
-- With the addon DockWatch installed, boats and zeppelins are where they really are. Point at one to see when it leaves or arrives, or
-  at a dock to see when the next one goes. A ~ means the time is an estimate. Near land they go at their real speed, and they
+- With the addon DockWatch installed, boats and zeppelins keep to its times. Point at one to see when it leaves or arrives, or
+  at a dock to see when the next one goes. A ~ means DockWatch is only estimating, and may be well off. Near land they go at their real speed, and they
   fade out and in where the real ones skip the open sea.
 - DockWatch's own icons and lines are hidden on the painted map, as they are placed for the flat one. Its list of times stays.
   Without DockWatch, nothing changes.
