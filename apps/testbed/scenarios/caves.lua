@@ -1,4 +1,5 @@
 -- seconds: 60
+-- unstopped
 -- Smooth Map's places (with --addon for it and for Smooth Map Assets): a cave opens by itself while the character is in it,
 -- with the arrow on its floor, and not while they stand on the hill over it; one pointed at opens beside it. The picture is of
 -- a cave half open, the light on its way through.

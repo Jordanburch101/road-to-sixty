@@ -1,4 +1,5 @@
 -- seconds: 45
+-- unstopped
 -- The lifts on Smooth Map (--addon for it and its assets): eight cars, each up and down once in its round without a leap, one of a
 -- tower's two up while the other is down, drawn only where they can be made out. The picture is of Freewind Post's half way.
 return function(Drive, World)

@@ -4,8 +4,9 @@ local _, ns = ...
 -- another: on the gryphon, wyvern, hippogryph or bat they ride, in place of
 -- the arrow or the dot. It lies over the pins at one size on the screen, as
 -- the arrow does, with light under it (gold, or a companion's class colour)
--- to tell it from the ones that only fly by (Flyers.lua, whose pictures
--- these are).
+-- to tell it from the ones that only fly by. It is the game's own model
+-- (Models.lua) with them on it, or one of Flyers.lua's pictures where that
+-- can't be shown.
 --
 -- One rides the creature of the flight master one left, all the way, also
 -- past others. Which that is, the assets' flight paths tell: each has a
@@ -33,7 +34,7 @@ local SIDES = { Horde = { wyvern = true, bat = true }, Alliance = { gryphon = tr
 
 local max, min, exp, sqrt = math.max, math.min, math.exp, math.sqrt
 
-local parent, ToCanvas
+local parent, ToCanvas, stage
 local all = {}                  -- [unit] = its creature, once it has flown
 
 -- Where a unit is in the world: the continent, x and y; or nil.
@@ -142,13 +143,17 @@ end
 
 local function Show(r, on)
     r.on = on
-    r.art:SetShown(on)
-    r.shadow:SetShown(on)
     r.glow:SetShown(on)
+    if on then return end
+    r.art:Hide()
+    r.shadow:Hide()
+    r.pictured = false
+    stage:Hide(r)
 end
 
 function Riders:Create(top, toCanvas)
     parent, ToCanvas = top, toCanvas
+    stage = ns.Models.Stage(top, top:GetFrameLevel() + 1)
     self.all = all              -- (for the test)
 end
 
@@ -224,6 +229,20 @@ local function Draw(r, elapsed, now)
         yaw = r.yaw or (r.unit == "player" and GetPlayerFacing() or 0) + math.pi / 2
     end
 
+    local x, y, high = r.x / YARD, (r.y * COS - r.up * SIN) / YARD, max(0, r.up - r.ground)
+    local cx, cy = ToCanvas(x, y)
+    local wide = r.unit == "player" and OWN or OTHERS
+    r.glow:SetSize(wide * LIGHT, wide * LIGHT * COS)
+    r.glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy)
+    if r.mark then r.mark:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
+    local pictured = not stage:Place(r, r.kind, cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, wide, yaw, r.climb, 1, 1, 1, 1)
+    if r.pictured ~= pictured then
+        r.pictured = pictured
+        r.art:SetShown(pictured)
+        r.shadow:SetShown(pictured)
+    end
+    if not pictured then return stage:Seat(r, r.unit) end
+
     local Flyers = ns.Flyers
     local sheets = Flyers.data.sheets
     if r.sized ~= r.kind then r.coat = sheets[r.kind .. "_near"] and r.kind .. "_near" or r.kind end
@@ -234,17 +253,11 @@ local function Draw(r, elapsed, now)
     Flyers.Take(r.shadow, coat, sheet, n, by)
     if r.sized ~= r.kind then
         r.sized = r.kind
-        local wide = r.unit == "player" and OWN or OTHERS
         local size = sheet.span * wide / sheet.wide
         r.art:SetSize(size, size)
         r.shadow:SetSize(size * 0.92, size * 0.8)
-        r.glow:SetSize(wide * LIGHT, wide * LIGHT * COS)
     end
-    local x, y, high = r.x / YARD, (r.y * COS - r.up * SIN) / YARD, max(0, r.up - r.ground)
-    local cx, cy = ToCanvas(x, y)
     r.art:SetPoint("CENTER", parent, "TOPLEFT", cx, cy)
-    r.glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy)
-    if r.mark then r.mark:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
     r.shadow:SetPoint("CENTER", parent, "TOPLEFT", ToCanvas(x + 0.442 * high / YARD, y + (high * SIN + 0.442 * high * COS) / YARD))
     r.shadow:SetAlpha(0.34 * exp(-high / 200))
 end

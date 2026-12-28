@@ -1,4 +1,5 @@
 -- seconds: 60
+-- unstopped
 -- The character and a companion on flight paths, on Smooth Map (with --addon for it and for Smooth Map Assets): the creature of the
 -- flight master they left, also past another's, where the flight path is, the way it goes; the arrow again once they have landed.
 return function(Drive, World)
@@ -8,6 +9,7 @@ return function(Drive, World)
     Drive.Wait(1)
     local frame = assert(SmoothMapCanvas, "the map did not open")
     local map, flyers, riders = frame.map, frame.flyers, frame.riders
+    frame.models.off = true                     -- (our pictures: the simulator draws none of the game's models)
     local T, COS = 1600 / 3, math.cos(math.rad(35))
     local own, side = {}, "Alliance"
     UnitFactionGroup = function() return side, side end

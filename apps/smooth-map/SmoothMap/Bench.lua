@@ -22,6 +22,8 @@ local SCENES = {
     { "Burning Steppes, night", 23, STEPPES, 0.5 },
     { "the Maelstrom, noon", 12, { x = 29300, y = 15700 }, 0.25 },
     { "all of it, noon", 12, { x = 23296, y = 11953 }, 0.03 },
+    { "a continent, ten in the air", 12, { x = 38000, y = 15000 }, 0.25 },
+    { "the same without them", 12, { x = 38000, y = 15000 }, 0.25, nil, { flyers = false } },
     { "a drag, noon", 12, ELWYNN, 0.6, "drag" },
     { "a drag, night", 23, ELWYNN, 0.6, "drag" },
     { "zooming, noon", 12, ELWYNN, 0.6, "zoom" },

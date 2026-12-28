@@ -1,4 +1,4 @@
-# Smooth Map's release: on a tag such as smooth-map-v1.0.1, tests, the zip
+# Smooth Map's release: on a tag such as smooth-map-v1.1.0, tests, the zip
 # (apps/smooth-map/scripts/package.py), a GitHub release and the CurseForge
 # upload, with Smooth Map Assets named as required. Tags with "alpha" or
 # "beta" are pre-releases. The notes are the version's section of
@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Upload this existing release again (e.g. smooth-map-v1.0.1)"
+        description: "Upload this existing release again (e.g. smooth-map-v1.1.0)"
         required: true
 
 permissions:
@@ -53,6 +53,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y luajit
           luajit tests/sky_test.lua
           luajit tests/places_test.lua
+          luajit tests/timetable_test.lua
+          luajit tests/models_test.lua
           python3 scripts/package.py "$VERSION"
 
       # (never the repo's "latest": that is Road to Sixty's)

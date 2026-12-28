@@ -1,10 +1,10 @@
-"""What flies the flight paths on Smooth Map, with Onyxia over her lair, Nefarian about Blackrock Mountain and Un'Goro's devilsaws: the website's own creatures and
+"""What flies the flight paths on Smooth Map, with Onyxia over her lair and Nefarian about Blackrock Mountain: the website's own creatures and
 paths (apps/web/scripts/relief/flyers.py makes them), drawn beforehand, as an addon has no shapes to turn.
 
   python scripts/flyers.py <the website's relief-live folder> [tables | near | <coat> ...]
 
 Makes Living/flyers/<coat>_<sheet>.blp: each creature in every heading (from east round to the north), and in each of those the
-pictures of its wings beating (or its steps), then those of it gliding; and Flyers.lua: how the sheets lie, the paths, and in
+pictures of its wings beating, then those of it gliding; and Flyers.lua: how the sheets lie, the paths, and in
 which order they are flown. That is the website's too (packages/map's flyers.ts, rotas), so that the same gryphon is at the
 same place on both. Five minutes; with tables only that is made anew, with near also the <kind>_near ones: the four that are ridden,
 twice as sharp, for the character and their group (Smooth Map's Riders.lua), who are drawn larger; and with coats named only
@@ -34,7 +34,7 @@ COS, SIN = math.cos(math.radians(35)), math.sin(math.radians(35))
 SUN = np.float32([-0.375, 0.375, 0.848])                # (flyers.ts's: the light, and what of it each side gets)
 # the model, a picture's pixels, headings, pictures of the wings' beat and of the glide
 COATS = {"gryphon": ("gryphon", 96, 32, 10, 3), "wyvern": ("wyvern", 96, 32, 10, 3), "hippogryph": ("hippogryph", 96, 32, 10, 3), "bat": ("bat", 96, 32, 10, 3),
-         "onyxia": ("onyxia", 256, 24, 8, 2), "nefarian": ("nefarian", 256, 24, 8, 2), "devilsaw": ("devilsaw", 128, 24, 10, 0), "devilsaw_iron": ("devilsaw", 128, 24, 10, 0), "devilsaw_mosh": ("devilsaw", 128, 24, 10, 0)}
+         "onyxia": ("onyxia", 256, 24, 8, 2), "nefarian": ("nefarian", 256, 24, 8, 2)}
 COATS |= {f"{kind}_near": (kind, 192, 24, 10, 3) for kind in ("gryphon", "wyvern", "hippogryph", "bat")}
 KEEP, WAS = 3, 5                                        # every which of a path's points is kept; the numbers each has in the file
 BETWEEN, RESTS, HASTE = 55, 8, 3                        # rotas(): where the continents part on the grid, and seconds between flights
@@ -181,7 +181,7 @@ def main():
             jobs += [(str(live), coat, n, spans[coat]) for n in range(turns)]
         across = SHEET // cell
         lines.append(f'        {coat} = {{ cell = {cell / SHEET:.8g}, across = {across}, each = {across * across}, turns = {turns}, flap = {flap}, glide = {glide}, '
-                     f'seconds = {{ {shape["seconds"][0]:g}, {shape["seconds"][1]:g} }}, wide = {shape["wide"]:g}, span = {spans[coat]:.2f}' + (f', stride = {shape["stride"]:g}' if "stride" in shape else "") + " },")
+                     f'seconds = {{ {shape["seconds"][0]:g}, {shape["seconds"][1]:g} }}, wide = {shape["wide"]:g}, span = {spans[coat]:.2f}' + " },")
     sheets = {}
     with ProcessPoolExecutor(WORKERS + 2, initializer=slow_down) as pool:
         for coat, n, pictures in () if tables else pool.map(drawn, jobs):
@@ -202,7 +202,9 @@ def main():
         lines.append("        },")
     lines += ["    },", "    rounds = {"]
     for p in json.loads((live / "rounds.json").read_text()):
-        extra = "".join(f", {k} = {v}" for k, v in (("walks", str(p.get("walks", False)).lower()), ("large", p.get("large", 1)), ("coat", f'"{p.get("coat", p["kind"])}"')))
+        if p.get("walks"):                              # (the website's devilsaws aren't on this map)
+            continue
+        extra = "".join(f", {k} = {v}" for k, v in (("large", p.get("large", 1)), ("coat", f'"{p.get("coat", p["kind"])}"')))
         if veil := p.get("veil"):
             extra += f', veil = {{ name = "{veil["name"]}", at = {veil["at"]}, {", ".join(map(str, veil["box"]))} }}'
             size += write(OUT / f"veil_{veil['name']}.blp", blp.encode_cover(np.asarray(Image.open(live / f"veil_{veil['name']}.webp").convert("RGBA"))))

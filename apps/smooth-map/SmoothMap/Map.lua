@@ -280,8 +280,32 @@ end
 local askedX, askedY           -- the place last looked up under the pointer
 local resized
 local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
+local left = { since = 0 }     -- the map left alone: for how long, and once it has gone back to the character, where they were then
+local LEFT, OFF = 30, 0.15     -- seconds, and how much of the window they go from there before it follows
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
+
+-- Nobody has used the map for a while: it goes back to the character, as close by as it was, and after them as they go on. moved: the
+-- view has just moved, by whatever.
+local function Return(elapsed, moved, px, py)
+    local cx, cy = GetCursorPosition()
+    local pointer = (cx ~= left.cx or cy ~= left.cy) and canvas:IsMouseOver()
+    left.cx, left.cy = cx, cy
+    local ours = left.going         -- (its last step too is no use of the map)
+    if not fly then left.going = nil end
+    if pointer or drag or zoomTo or moved and not ours or ns.Settings:Open() then
+        left.since, left.x = 0, nil
+        return
+    end
+    left.since = left.since + elapsed
+    if left.since < LEFT or not px or fly then return end
+    -- (from where they were then, not from the middle: at the picture's edge the view can't have them there)
+    local dx, dy = math.abs(px - (left.x or view.x)) * view.zoom, math.abs(py - (left.y or view.y)) * view.zoom
+    if left.x and dx < canvas:GetWidth() * OFF and dy < canvas:GetHeight() * OFF then return end
+    left.x, left.y = px, py
+    if dx + dy > 4 then fly, left.going = { px, py, view.zoom }, true end
+end
+
 local function Step(_, elapsed)
     local moved
     Unscroll()
@@ -344,12 +368,15 @@ local function Step(_, elapsed)
         if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
     end
     local px, py = me.x, me.y
+    Return(elapsed, moved, px, py)
+    local facing = px and GetPlayerFacing() or 0
+    local stands = ns.Hero:Step(elapsed, not me.flies and px or nil, py, facing)
+    if stands ~= me.stands then me.stands, placed = stands, true end
     if placed then
         placed = nil
-        arrow:SetShown(px ~= nil and not me.flies)
+        arrow:SetShown(px ~= nil and not me.flies and not stands)
         if px then arrow:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(px, py)) end
     end
-    local facing = px and GetPlayerFacing() or 0
     if facing ~= me.facing then
         me.facing = facing
         arrow:SetRotation(facing)
@@ -435,6 +462,7 @@ end
 function Map:Look(x, y, zoom)
     if x then
         drag, glide, zoomTo, fly = nil, nil, nil, nil
+        left.since, left.x = 0, nil
         view.x, view.y, view.zoom = x, y, zoom or view.zoom
         rested, looked = 0, nil
         Apply()
@@ -528,7 +556,8 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts        -- (for the test bed, which looks at places)
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds
+    canvas.models = ns.Models        -- (for the test bed, which looks at places)
     canvas:SetPoint("TOPLEFT", container)
     canvas:SetPoint("BOTTOMRIGHT", container)       -- (the bar moves that up)
     -- (over the flat map's art, under its pins, which begin at 2000)
@@ -571,8 +600,10 @@ local function Create()
     ns.Doors:Create(stops, ToCanvas)
     ns.Flights:Create(stops, ToCanvas)
     ns.Places:Forget()
-    ns.Flyers:Create(layers.boats)
+    ns.Birds:Create(layers.boats)
+    ns.Flyers:Create(layers.boats, canvas)
     ns.Riders:Create(top, ToCanvas)
+    ns.Hero:Create(top, ToCanvas)
     ns.Names:Create(overlay, ToCanvas)
     ns.Markers:Create(world, canvas, content)
 
