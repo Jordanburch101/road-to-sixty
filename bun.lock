@@ -81,6 +81,9 @@
     "packages/map": {
       "name": "@road-to-sixty/map",
     },
+    "packages/painted-map": {
+      "name": "@road-to-sixty/painted-map",
+    },
     "packages/ui": {
       "name": "@road-to-sixty/ui",
       "dependencies": {
@@ -348,6 +351,8 @@
     "@road-to-sixty/desktop": ["@road-to-sixty/desktop@workspace:apps/desktop"],
 
     "@road-to-sixty/map": ["@road-to-sixty/map@workspace:packages/map"],
+
+    "@road-to-sixty/painted-map": ["@road-to-sixty/painted-map@workspace:packages/painted-map"],
 
     "@road-to-sixty/server": ["@road-to-sixty/server@workspace:apps/server"],
 

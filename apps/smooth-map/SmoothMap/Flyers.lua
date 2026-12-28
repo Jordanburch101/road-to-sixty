@@ -297,7 +297,7 @@ local function Veil(one, veil, south)
     if one.behind == behind then return end
     one.behind = behind
     if not one.veil then
-        local mask = ns.Soft(parent:CreateMaskTexture())
+        local mask = ns.Layers.Soft(parent:CreateMaskTexture())
         -- (past its box nothing is hidden: it is clear all along its edge)
         mask:SetTexture(FOLDER .. "veil_" .. veil.name, "CLAMP", "CLAMP", "TRILINEAR")
         mask:SetPoint("TOPLEFT", parent, "TOPLEFT", veil[1], -veil[2])

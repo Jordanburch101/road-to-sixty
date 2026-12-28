@@ -30,7 +30,7 @@ for data, its exact format; read that before changing a module.
 
 | File | Role |
 |---|---|
-| Core.lua | saved variable defaults, `ns.On` (event bus), `ns.Command` (slash commands), `ns.SafeCall`, `ns.Print`, `ns.CreditButton` (the credit, whose click copies the Patreon link) |
+| Core.lua | saved variable defaults, `ns.On` (event bus), `ns.Command` (slash commands), `ns.SafeCall`, `ns.Print`, `ns.CreditButton` (the credit, whose click copies the Patreon link; also the line about Smooth Map on the painted map, ReliefMap.lua) |
 | Packed.lua | the packed kill and path formats as plain functions (no game calls) |
 | Tidy.lua | the login repairs of saved journeys as plain functions (no game calls) |
 | Parse.lua | reads and writes saved data in the game's format, refusing anything that isn't data (no game calls) |
@@ -60,8 +60,9 @@ for data, its exact format; read that before changing a module.
 | Routes.lua | boat and zeppelin docks (`ns.Dock`, `ns.BoatRoute`) and boat sea courses (`ns.SeaCourse`, `ns.CourseCurve`) |
 | Style.lua | the journey's look: path colours, jump styles, event and class icons, the item button frame for icon markers (`Style.Frame`), History categories (`ns.Style`) |
 | Map.lua | journey map window, layers, replay, markers; the `Together` table is replaying several journeys at once |
-| Relief.lua | the painted relief map (#283): where a world position lands on the leaning picture, the ground's height, which textures a view needs; reads the table of the addon Smooth Map Assets, whose form is in its header (no game calls) |
-| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on; without it Map.lua draws what it always did. Not in releases before 2.0: its `SHIPS` is only true in a dev install |
+| PaintedMap/ | what places and moves the painted relief map (#283), shared with Smooth Map: where a world position lands on the leaning picture, the ground's height, which textures a view needs, the land and the light on it, the moving water. Copies: the source is `packages/painted-map/lua`, then `bun run sync` |
+| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on, always by the light of one hour (`HOUR`) and without Smooth Map's Maelstrom, both Jordan's choice; without it, or with terrain off, Map.lua draws what it always did. The Terrain button goes between the two while the map is open (Map.lua's `SwapGround`). Not in releases before 2.0: its `SHIPS` is only true in a dev install |
+| ReliefTrips.lua | boat and zeppelin trips on the relief: each along its own course from the assets, joined to where tracking stopped and started again (no game calls) |
 | LiveMap.lua | the map kept up to date while open on this character's journey: the arrow at the player, points added as they are stored (#136); Map.lua hands it what it needs in `Map.inner` |
 | ZoneArt.lua | zone map art: overlays, outline and edge masks, `ZoneView` |
 | Gaps.lua | land and sea no zone map covers, painted as zone maps paint theirs (`Gaps/`, Era's set in `Gaps/Era/`, the Anniversary realms' in `Gaps/Anniversary/`), and the soft feather and rim masks (#73) |
@@ -113,6 +114,9 @@ releases come from `app-v*` tags: CI uploads them to the public R2 bucket
 `packages/map/` is the browser's world map (#274): where the game's places lie on
 it, the drawing, and how the world timeline's nightly files are written and
 read. The website shows it and the server writes the files with it.
+`packages/painted-map/` is the same map's code for the addons, in Lua: Road to
+Sixty and Smooth Map each carry a copy of it (`PaintedMap/`, made by `bun run
+sync` and committed), as the game loads files only from an addon's own folder.
 `packages/api/` holds the request and response types the server, website
 and app share.
 `apps/smooth-map-assets/` is the painted relief map's pictures as an addon
@@ -152,6 +156,7 @@ bun install                         # once, for turbo
 bun run test                        # every test: the addon's under LuaJIT and Lua 5.1 if installed, the server's (needs Docker, see below)
 bun run check                       # check.ps1 through turbo (needs PowerShell)
 bun run typecheck                   # TypeScript in the server and packages
+bun run sync                        # copies packages/painted-map/lua into both addons, after a change there
 
 # From apps/addon
 ./check.ps1                         # LuaJIT syntax check, LuaLS diagnostics, offline tests (tests/*_test.lua)
@@ -325,6 +330,10 @@ Verified in game; trust these over web guides, and re-check after patches.
   `time()`, outside developer tools. The one exception is `ns.PCTime()`, the
   PC's clock, only to compare with times the client gives by it (the death
   recap's timestamps), never saved.
+- The addon list takes its headings from the toc's `## Category` (ours is
+  "Map", in every language as other map addons spell it) and shows an addon
+  under another by `## Group`, the parent's folder name; without one the game
+  guesses by names and dependencies (Blizzard's AddonList.lua, `forever`).
 - SavedVariables are written only on logout, quit, disconnect or `/reload`.
   `ReloadUI()` needs a hardware event (a click or key), never a timer.
 - Some UI values are retail-style "secret values"; reading their rects or
@@ -379,7 +388,8 @@ The dev install is a junction from the client's `Interface/AddOns/RoadToSixty`
 to this repo's `apps/addon/RoadToSixty/` (the CurseForge app may replace it with a
 release; check it is still a link before testing). `/reload` picks up
 changes. Developer tools: `/rts probe`, `/rts zoneprobe`, `/rts terrain`,
-`/rts swatch`, `/rts icons`, `/rts seed`, `/rts perf`, `/rts perflog`, `/rts tiles`, `/rts lineprobe`.
+`/rts swatch`, `/rts icons`, `/rts seed`, `/rts perf`, `/rts perflog`, `/rts tiles`, `/rts lineprobe`,
+`/rts goto`, `/rts tripseed`.
 
 Jordan tests in game and sends screenshots. For visual choices (icons, line
 styles, effects), build candidates into `/rts swatch` or a probe window

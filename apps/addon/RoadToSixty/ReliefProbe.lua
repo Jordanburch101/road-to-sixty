@@ -26,6 +26,92 @@ local function Relief()
     return ok
 end
 
+-- Ground ------------------------------------------------------------------------
+-- The relief's textures on a frame laid out in units of its own: ToFrame is
+-- how many of those a picture unit is, and x, y where its corner goes. (Plain,
+-- and with switches: the journey map's own is Ground.lua, of which there is one.)
+
+local BASE_LEVEL = 4            -- always drawn under the rest, so a texture still loading isn't a hole
+local AHEAD = 0.2               -- textures are shown this far past the view, in views, so they are loaded as it gets there
+
+local Ground = {}
+Ground.__index = Ground
+
+local function CreateGround(parent, scale, x, y)
+    local sea = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
+    sea:SetTexture(ns.Relief:SeaFile())
+    return setmetatable({ parent = parent, scale = scale, x = x, y = y, sea = sea,
+        active = {}, free = {}, count = 0, snap = false, sharp = true }, Ground)
+end
+
+function Ground:Place(key, level, col, row, left, top, right, bottom, city)
+    local R = ns.Relief
+    local tex = table.remove(self.free) or self.parent:CreateTexture(nil, "BACKGROUND")
+    local file, near, far = R:File(level, col, row, city)
+    tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
+    -- Snapped to the screen's pixels, neighbours can part by one and art
+    -- zoomed far in draws as blocks (Map.lua's AddArt).
+    tex:SetSnapToPixelGrid(self.snap)
+    tex:SetTexelSnappingBias(self.snap and 1 or 0)
+    tex:SetTexCoord(near, far, near, far)
+    tex:SetDrawLayer("BACKGROUND", city and 7 or level - 6)
+    tex:SetAlpha(1)
+    -- Both corners, not a size, so neighbours share their edges exactly.
+    local s = self.scale
+    tex:ClearAllPoints()
+    tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + left * s, -(self.y + top * s))
+    tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", self.x + right * s, -(self.y + bottom * s))
+    tex:Show()
+    self.active[key] = tex
+end
+
+-- Shows the textures for x1, y1 - x2, y2 (the parent's units), with a
+-- screen pixel covering perPixel of those units.
+function Ground:Update(x1, y1, x2, y2, perPixel)
+    local R, s = ns.Relief, self.scale
+    self.sea:ClearAllPoints()
+    self.sea:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x1 - (x2 - x1), -(y1 - (y2 - y1)))
+    self.sea:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2 + (x2 - x1), -(y2 + (y2 - y1)))
+    local best, part = R:LevelsFor(perPixel / s)
+    if not self.sharp then part = nil end
+    local mx, my = (x2 - x1) * AHEAD, (y2 - y1) * AHEAD
+    local left, top, right, bottom = (x1 - mx - self.x) / s, (y1 - my - self.y) / s, (x2 + mx - self.x) / s, (y2 + my - self.y) / s
+    -- (a texture of the sharpest level drawn is the least that moves one)
+    self.asked = self.asked or {}
+    if ns.Layers.Same(self.asked, part or best, ns.Layers.Side(part or best), left, top, right, bottom) then return end
+    local wanted, count = {}, 0
+    local function Want(level)
+        R:ForTextures(level, left, top, right, bottom,
+            function(col, row, ...)
+                local key = level .. ":" .. col .. ":" .. row
+                wanted[key], count = true, count + 1
+                if not self.active[key] then self:Place(key, level, col, row, ...) end
+            end)
+    end
+    if best > BASE_LEVEL then Want(BASE_LEVEL) end
+    Want(best)
+    local before = count
+    if part then Want(part) end
+    for key, tex in pairs(self.active) do
+        if not wanted[key] then
+            tex:Hide()
+            self.free[#self.free + 1] = tex
+            self.active[key] = nil
+        end
+    end
+    self.count, self.level = count, count > before and best .. " and " .. part or best
+end
+
+-- Lets go of every texture, for a switch that changes them all.
+function Ground:Clear()
+    self.asked = nil
+    for key, tex in pairs(self.active) do
+        tex:Hide()
+        self.free[#self.free + 1] = tex
+        self.active[key] = nil
+    end
+end
+
 -- Probe window ------------------------------------------------------------------
 
 local W, H = 900, 520           -- the view
@@ -315,7 +401,7 @@ local function CreateMap()
     canvas:EnableMouseWheel(true)
     content = CreateFrame("Frame", nil, canvas)
     content:SetSize(ns.Relief.width, ns.Relief.height)
-    ground = ns.ReliefMap.CreateGround(content, 1, 0, 0)
+    ground = CreateGround(content, 1, 0, 0)
     overlay = CreateFrame("Frame", nil, canvas)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(content:GetFrameLevel() + 5)
@@ -423,4 +509,75 @@ ns.Command("reliefprobe", "the relief map tried out: which texture formats load,
     else
         readout:SetText("The map needs the data addon, which did not load (see chat). The pictures above don't.")
     end
+end)
+
+-- /rts goto <continent> <x> <y> [zoom]: the journey map at a place, for
+-- pictures of it (the test bed's tour).
+ns.Command("goto", "show a place on the journey map: continent, x, y, zoom (developer)", function(arg)
+    local c, x, y, zoom = arg:match("^(%d+)%s+(-?[%d.]+)%s+(-?[%d.]+)%s*([%d.]*)$")
+    if not c then
+        ns.Print("Use /rts goto 0 -8900 500 12, with the map open.")
+        return
+    end
+    ns.Map:JumpTo(ns.Now(), tonumber(c), tonumber(x), tonumber(y), tonumber(zoom))
+end)
+
+-- /rts light <hour> [colour] [slopes]: the journey map by another hour, to
+-- choose the one it keeps (ReliefMap.lua). Lasts until /reload.
+ns.Command("light", "the painted journey map by another hour: 0 to 24, how much of its colour, of its slopes (developer)", function(arg)
+    local hour, colour, slopes = arg:match("^([%d.]+)%s*([%d.]*)%s*([%d.]*)$")
+    if not (hour and ns.ReliefMap.on) then
+        ns.Print("Use /rts light 17.5 1 1, once the painted map has been opened.")
+        return
+    end
+    ns.ReliefMap:Light(tonumber(hour), tonumber(colour) or 1, tonumber(slopes) or 1)
+end)
+
+-- /rts tripseed: a trip each way with every boat and zeppelin between two
+-- maps, at the end of a seeded journey, each ridden some way out before the
+-- loading screen and some way in after it, as they are recorded.
+local TRIPS = {     -- the course's number, and the map and dock at each of its stops
+    { 241, 1, 0 }, { 292, 0, 1 }, { 11391, 1, 0 }, { 11616, 1, 0 }, { 285, 0, 1 }, { 302, 1, 0 }, { 11398, 0, 2991 }, { 11457, 1, 2991 },
+}
+local RIDDEN = 5    -- of the course's points, each about 130 yards at most
+
+ns.Command("tripseed", "add a trip by every boat and zeppelin to a seeded journey (developer)", function()
+    local char = ns.char
+    if not char.seeded or not Relief() then
+        ns.Print("Only for a seeded journey (/rts seed), with Smooth Map Assets.")
+        return
+    end
+    local R, t = ns.Relief, ns.Now() - 40000
+    -- The place in the world a place of the picture is, at the sea's height.
+    local function World(c, px, py)
+        local x0, y0 = R:ToPicture(c, 0, 0, 0)
+        local x1, y1 = R:ToPicture(c, 1000, 1000, 0)
+        return (py - y0) / (y1 - y0) * 1000, (px - x0) / (x1 - x0) * 1000
+    end
+    for _, trip in ipairs(TRIPS) do
+        local path, points = SmoothMapAssets.living.fleet[trip[1]], {}
+        for x, y in path.points:gmatch("(-?%d+),(-?%d+)") do points[#points + 1] = { tonumber(x), tonumber(y) } end
+        for way = 1, 2 do
+            local from, to = path.stops[way], path.stops[3 - way]
+            for part, stop in ipairs({ from, to }) do
+                local c, steps, seg = trip[part == 1 and way + 1 or 4 - way], {}, nil
+                local px, py
+                for k = 0, RIDDEN do
+                    local p = points[(stop - 1 + (part == 1 and k or k - RIDDEN)) % #points + 1]
+                    local x, y = World(c, p[1], p[2])
+                    x, y, t = math.floor(x), math.floor(y), t + 5
+                    if seg then
+                        steps[k] = ("5,%d,%d"):format(x - px, y - py)
+                    else
+                        seg = { m = "w", c = c, t = t, x = x, y = y, j = part == 2 and "b" or "p" }
+                    end
+                    px, py = x, y
+                end
+                seg.d = table.concat(steps, ";")
+                table.insert(char.segments, #char.segments, seg)     -- (before the one being recorded)
+                t = t + 60
+            end
+        end
+    end
+    ns.Print(("%d trips added; open the map again."):format(#TRIPS * 2))
 end)

@@ -12,12 +12,9 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | File | Role |
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
-| Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
-| Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
-| Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
-| Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
+| PaintedMap/ | where a world position lands on the picture and which textures a view needs (Relief.lua), small helpers (Layers.lua), where there is anything on a see-through picture (Lies.lua), the waves, surf, lava and fel (Water.lua), the light by the hour (Sky.lua), the land's textures, the low sun and moon on its slopes and its lights by night (Ground.lua). Copies, as Road to Sixty has: change `packages/painted-map/lua`, then `bun run sync` |
+| Whirl.lua | the Maelstrom (not on Road to Sixty's map) |
 | Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
-| Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
 | Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
@@ -28,7 +25,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain), Un'Goro's devilsaws: the website's, at the same places |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
-| Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
+| Living.lua | the clock, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
@@ -81,14 +78,14 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   to itself under a mask of where it faces, and darkens them with black under
   another.
 - Set nothing every frame that hasn't changed, and work nothing out more
-  often than it shows (`Ground.Same`, the caches in Living.lua, `sleeps` in
+  often than it shows (`Layers.Same`, the caches in Living.lua, `sleeps` in
   Fleet.lua). Whatever is kept back must be let go when the view changes,
   whoever changed it: put that in `Apply`, not in `Step`.
 - What goes by the view (mist, waves, lava) is drawn after the view is laid
   out (`Living:Draw` after `Apply`), or it lags a frame and shakes with every
   pan, as Jordan saw in game. `run pan` looks for it in every frame.
 - A pan goes by whole pixels of the screen (`offX`), as names and icons do.
-- Every picture and every mask gets `ns.Soft` (or the two calls in it), or
+- Every picture and every mask gets `ns.Layers.Soft` (or the two calls in it), or
   the game snaps it to the screen's pixels and it shows as squares close by:
   the mist's and the slopes' masks did. The simulator doesn't show this;
   `tests/bench.lua` fails on one left out.
@@ -118,7 +115,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   odd on another, each changed while it is unseen), so few are enough and
   one still loading never shows. Opaque ones lie whole with the next fading
   in over them, or what is under them would show through halfway.
-- Patterns keep their size on the screen (`Sky.Octaves`), or they shimmer
+- Patterns keep their size on the screen (`Octaves` in Water.lua), or they shimmer
   from far off and show as squares close by.
 - Boats and zeppelins keep to the game's own courses and speed, but to a
   timetable of ours: the client doesn't tell where they are, and the tooltip
@@ -170,7 +167,7 @@ that one in the test bed too. The page's text is
 ## Trying it
 
 ```
-luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
+luajit tests/places_test.lua            # from here: which place and floor one is on (the light's test is packages/painted-map's)
 bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 

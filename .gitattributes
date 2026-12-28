@@ -1,3 +1,5 @@
 * text=auto
 *.png binary
 *.tga binary
+# Copies of packages/painted-map/lua (bun run sync)
+apps/*/*/PaintedMap/** linguist-generated

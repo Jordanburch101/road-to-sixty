@@ -65,8 +65,7 @@ local SECTIONS = {
         title = "Journey map",
         {
             label = "Show terrain",
-            tip = "Draw the land under your path. Off shows the plain parchment map."
-                .. (ns.ReliefMap.SHIPS and " With Smooth Map Assets installed, a change shows after /reload." or ""),
+            tip = "Draw the land under your path. Off shows the plain parchment map. Same as the map's Terrain button.",
             get = function() return ns.db.terrain end,
             set = function(on) ns.db.terrain = on end,
         },
@@ -84,6 +83,15 @@ local SECTIONS = {
             tip = "Small motes of light drifting along your journey.",
             get = function() return ns.db.motes end,
             set = function(on) ns.db.motes = on end,
+        },
+        {
+            label = "Show boat and zeppelin routes",
+            tip = "A dotted line on the map for each trip by boat or zeppelin. History lists the trips either way.",
+            get = function() return ns.db.boatPaths end,
+            set = function(on)
+                ns.db.boatPaths = on
+                ns.Map:RefreshFilters()
+            end,
         },
         {
             label = "Show quest turn-ins during the replay",
@@ -115,6 +123,13 @@ local SECTIONS = {
             get = function() return ns.db.showGear end,
             set = function(on) ns.db.showGear = on end,
         },
+        -- (last, as it is only there where the painted map can be)
+        ns.Forever and ns.ReliefMap.SHIPS and {
+            label = "Moving water on the painted map",
+            tip = "Waves, surf and lava. Off keeps them still, which is lighter on your computer.",
+            get = function() return ns.db.water > 0 end,
+            set = function(on) ns.db.water = on and 1 or 0 end,
+        } or nil,
     },
     {
         title = "Sessions",

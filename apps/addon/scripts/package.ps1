@@ -91,7 +91,7 @@ function Write-Lines([string]$path, [string[]]$lines) {
 
 # 2 and 3. Strip the toc and set the version.
 $tocPath = Join-Path $build "$addonName.toc"
-$toc = Remove-Blocks (Get-Content $tocPath) "#@debug@" "#@end-debug@" "$addonName.toc"
+$toc = Remove-Blocks (Get-Content $tocPath -Encoding UTF8) "#@debug@" "#@end-debug@" "$addonName.toc"
 $toc = $toc | ForEach-Object { $_.Replace("@project-version@", $Version) }
 Write-Lines $tocPath $toc
 
@@ -103,7 +103,7 @@ foreach ($file in Get-ChildItem $build -Filter *.lua -Recurse) {
         Remove-Item $file.FullName
         continue
     }
-    $lines = Get-Content $file.FullName
+    $lines = Get-Content $file.FullName -Encoding UTF8
     $stripped = Remove-Blocks $lines "--@debug@" "--@end-debug@" $relative
     if ($stripped.Count -ne $lines.Count) {
         Write-Host ("  stripped {0} debug lines from {1}" -f ($lines.Count - $stripped.Count), $relative)

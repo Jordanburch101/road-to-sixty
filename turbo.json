@@ -3,6 +3,7 @@
   "agentGuidance": false,
   "tasks": {
     "test": { "env": ["LUA51"] },
+    "@road-to-sixty/painted-map#test": { "cache": false },
     "@road-to-sixty/server#test": { "cache": false, "env": ["LUA51"] },
     "check": {},
     "typecheck": {},

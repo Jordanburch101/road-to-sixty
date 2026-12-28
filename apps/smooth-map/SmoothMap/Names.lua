@@ -58,7 +58,7 @@ end
 
 local function Texture(pic, layer)
     local tex = parent:CreateTexture(nil, layer)
-    ns.Soft(tex)
+    ns.Layers.Soft(tex)
     tex:SetTexCoord(pic[1], pic[2], pic[3], pic[4])
     tex:Hide()
     return tex

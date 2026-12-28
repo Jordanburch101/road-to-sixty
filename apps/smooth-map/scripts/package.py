@@ -60,6 +60,7 @@ def main():
     shutil.rmtree(BUILD, ignore_errors=True)
     BUILD.mkdir(parents=True)
     for name, text in build.items():
+        (BUILD / name).parent.mkdir(parents=True, exist_ok=True)
         (BUILD / name).write_text(text, "utf-8", newline="\n")
         if name.endswith(".lua") and shutil.which("luajit") and subprocess.run(["luajit", "-e", f"assert(loadfile([[{BUILD / name}]]))"]).returncode:
             stop(f"{name} doesn't compile")

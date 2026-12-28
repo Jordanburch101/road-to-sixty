@@ -3,7 +3,9 @@ local _, ns = ...
 -- The painted relief map (#283): where a game position lands on the picture,
 -- how high the ground is there, and which textures a view needs. It has no
 -- window, saves nothing and makes no game calls, so the offline tests run
--- this same file. ReliefMap.lua draws the journey map with it.
+-- this same file.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 --
 -- The pictures are in an addon of their own, Smooth Map Assets
 -- (apps/smooth-map-assets), which other addons can draw on too. It holds

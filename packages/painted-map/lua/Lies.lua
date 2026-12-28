@@ -4,6 +4,8 @@ local _, ns = ...
 -- themselves. A picture costs the graphics card its whole square, also where nothing of it shows, and most of what lies over
 -- the land is mostly empty. So each is laid in boxes, only where it isn't: the map looks the same and costs less.
 -- Without that table (Smooth Map Assets before 1.0.1) everything is laid whole, as it was.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 
 local Lies = {}
 ns.Lies = Lies

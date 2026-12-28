@@ -4,6 +4,8 @@ local _, ns = ...
 -- night.ts): the colour the land is multiplied by, and the share of night.
 -- By day it is the picture's own light, untouched. No game calls, so the
 -- tests run this same file.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 
 local Sky = {}
 ns.Sky = Sky
@@ -68,16 +70,4 @@ end
 -- How much of the morning's mist there is, 0 to 1.
 function Sky.Dawn(hour)
     return math.max(0, 1 - math.abs(hour % 24 - 6.5) / 2.5)
-end
-
--- The octaves of a pattern that repeats: which two sizes (powers of two, in
--- picture units) to draw when a screen pixel covers perPixel of them, for the
--- pattern to stay about SIZE pixels wide, and how much of the larger. Zooming,
--- one passes into the next, so it never jumps nor ever gets too fine to see.
-local SIZE = 330
-function Sky.Octaves(perPixel, size)
-    local k = math.log(perPixel * (size or SIZE)) / math.log(2)
-    local small = math.floor(k)
-    local share = k - small
-    return 2 ^ small, 2 ^ (small + 1), share * share * (3 - 2 * share)
 end

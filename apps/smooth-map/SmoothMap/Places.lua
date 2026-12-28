@@ -83,16 +83,7 @@ function Places:Use(data, cities)
     self.list = list
 end
 
--- Whether a point lies in an outline.
-local function InLine(line, x, y)
-    local is, bx, by = false, line[#line - 1], line[#line]
-    for i = 1, #line, 2 do
-        local ax, ay = line[i], line[i + 1]
-        if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then is = not is end
-        bx, by = ax, ay
-    end
-    return is
-end
+local InLine = ns.Layers.InLine
 Places.InLine = InLine          -- (for the test)
 
 -- The place at a point of the picture, or nil: of several the one whose

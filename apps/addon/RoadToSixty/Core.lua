@@ -72,6 +72,8 @@ local defaults = {
     terrain = true,
     cityArt = true,     -- with terrain off, capitals show their own street plans
     motes = true,
+    boatPaths = false,  -- the lines of boat and zeppelin trips on the map
+    water = 1,          -- the painted map's moving water, 0 to 1 (Water.lua)
     showPaths = {},     -- roster key -> true to draw that character's path on the map
     hidden = {},        -- roster key -> true to leave that character out of the lists and map (#147)
     historyFilter = {   -- history category -> false when hidden
@@ -154,6 +156,8 @@ ns.Print = Print
 -- a box, to copy with Ctrl+C. The box is made at the first click, not as
 -- this file loads, which the offline tests do without the game's UI.
 ns.PATREON = "https://www.patreon.com/Hotdoghands"
+-- (by its number, which holds whatever its page is called)
+ns.SMOOTH_MAP = "https://www.curseforge.com/projects/1905371"
 local LINK_POPUP = {
     text = "Press Ctrl+C to copy the link, then paste it into your browser.",
     button1 = "Close",
@@ -182,29 +186,35 @@ local LINK_POPUP = {
 }
 
 -- A line of text in font on parent that copies the link when clicked: it
--- lights up under the mouse, with a tooltip saying so.
-function ns.CreditButton(parent, font, text)
+-- lights up under the mouse, with a tooltip saying so. The Patreon link, or
+-- another: { title, tip, address, and how much of the line shows until it is
+-- pointed at, if not all }.
+function ns.CreditButton(parent, font, text, link)
+    link = link or { "Support Road to Sixty", "Click to copy the Patreon link.", ns.PATREON }
     local button = CreateFrame("Button", nil, parent)
     local label = button:CreateFontString(nil, "OVERLAY", font)
     label:SetPoint("CENTER")
     label:SetText(text)
     button.label = label
+    button:SetAlpha(link[4] or 1)
     button:SetSize(label:GetStringWidth() + 4, label:GetStringHeight() + 4)
     local r, g, b = label:GetTextColor()
     button:SetScript("OnEnter", function(self)
         label:SetTextColor(1, 1, 1)
+        self:SetAlpha(1)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Support Road to Sixty")
-        GameTooltip:AddLine("Click to copy the Patreon link.", 1, 1, 1, true)
+        GameTooltip:AddLine(link[1])
+        GameTooltip:AddLine(link[2], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function()
         label:SetTextColor(r, g, b)
+        button:SetAlpha(link[4] or 1)
         GameTooltip:Hide()
     end)
     button:SetScript("OnClick", function()
         StaticPopupDialogs.ROADTOSIXTY_LINK = StaticPopupDialogs.ROADTOSIXTY_LINK or LINK_POPUP
-        local dialog = StaticPopup_Show("ROADTOSIXTY_LINK", nil, nil, ns.PATREON)
+        local dialog = StaticPopup_Show("ROADTOSIXTY_LINK", nil, nil, link[3])
         if dialog then dialog:SetFrameStrata("FULLSCREEN_DIALOG") end
     end)
     return button

@@ -7,7 +7,8 @@
     "test": "turbo run test",
     "check": "turbo run check",
     "package": "turbo run package",
-    "typecheck": "turbo run typecheck"
+    "typecheck": "turbo run typecheck",
+    "sync": "bun packages/painted-map/sync.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

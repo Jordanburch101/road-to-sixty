@@ -65,7 +65,7 @@ function Flames:Update(x1, y1, x2, y2, perPixel)
     local living = SmoothMapAssets.living
     local near = living and living.flames and perPixel <= NEAR
     self.much = near and math.min(1, (NEAR - perPixel) / (NEAR * 0.4)) or 0
-    local same = ns.Ground.Same(self.asked, near and (self.dark and 2 or 1) or 0, MARGIN, x1, y1, x2, y2)
+    local same = ns.Layers.Same(self.asked, near and (self.dark and 2 or 1) or 0, MARGIN, x1, y1, x2, y2)
     if same and not self.short then return end
     self.short = nil
     x1, y1, x2, y2 = x1 - MARGIN, y1 - MARGIN, x2 + MARGIN, y2 + MARGIN

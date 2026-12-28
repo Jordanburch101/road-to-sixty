@@ -17,8 +17,11 @@ local SECONDS = 8               -- the film's length
 local SHOTS = { "far", "near" }
 local NEAR, FAR = 4, 7          -- picture units a screen pixel covers: up to NEAR the funnel's own film shows whole, from FAR not at all
 
-local films, flash = {}, nil
+local films = {}
+---@type any
+local flash
 
+---@return any
 local function Texture(parent, sublevel)
     local tex = parent:CreateTexture(nil, "OVERLAY", nil, sublevel)
     tex:SetSnapToPixelGrid(false)
@@ -36,11 +39,14 @@ function Whirl:Create(parent)
     local size = SmoothMapAssets.living and SmoothMapAssets.living.whirl
     if not size then return end
     for i, shot in ipairs(SHOTS) do
-        local mask = ns.Soft(parent:CreateMaskTexture())
+        ---@type any
+        local mask = ns.Layers.Soft(parent:CreateMaskTexture())
         mask:SetTexture(MEDIA .. "round", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         Lay(mask, parent, size[shot])
+        ---@type any
         local film = { shot = shot, Texture(parent, i * 2 - 2), Texture(parent, i * 2 - 1) }
-        for _, tex in ipairs(film) do
+        for n = 1, 2 do
+            local tex = film[n]
             Lay(tex, parent, size[shot])
             tex:AddMaskTexture(mask)
         end
