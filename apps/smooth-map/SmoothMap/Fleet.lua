@@ -9,7 +9,9 @@ local _, ns = ...
 -- from one continent to the other, one was found for them (Smooth Map
 -- Assets' fleet.py). They go at the game's speed and wait as long, but where
 -- each is just now the game doesn't tell: they keep a timetable of ours, by
--- the server's clock, so that all players see the same.
+-- the server's clock, so that all players see the same. With the addon
+-- DockWatch they are where they really are (Timetable.lua), and their and
+-- their stops' tooltips show how far they are (FerryTip.lua).
 
 local Fleet = {}
 ns.Fleet = Fleet
@@ -131,8 +133,10 @@ local function Read(path, kind)
     return r
 end
 
--- Where on its course something is: how far along it, and the stop it is at or else the one it goes to.
+-- Where on its course something is: how far along it, the stop it is at or else the one it goes to, and where the real one is
+-- known, what else Timetable:Where says.
 local function Whereabouts(r, now)
+    if r.live then return ns.Timetable:Where(r, now) end
     local t, from = (now + r.first) % r.round, r.far[r.stops[1]]
     for i = 1, #r.stops do
         if t < STOP then return r.far[r.stops[i]], i, i % #r.stops + 1 end
@@ -187,22 +191,26 @@ local function Onward(r, stop)
 end
 
 local function StopTip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(self.place.name)
-    local lead = {}
+    local ways, known, lead = {}, false, {}
     for _, s in ipairs(self.place.stops) do
-        local line = ("%s to %s"):format(SAYS[s.route.kind], Onward(s.route, s.stop))
-        if not lead[line] then
-            lead[line] = true
-            GameTooltip:AddLine(line, 1, 1, 1)
+        local to = Onward(s.route, s.stop)
+        if not lead[SAYS[s.route.kind] .. to] then
+            lead[SAYS[s.route.kind] .. to] = true
+            ways[#ways + 1] = { route = s.route, stop = s.stop, to = to }
+            known = known or s.route.live ~= nil
         end
     end
+    if known then return ns.FerryTip:Place(self, self.place, ways) end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText(self.place.name)
+    for _, way in ipairs(ways) do GameTooltip:AddLine(("%s to %s"):format(SAYS[way.route.kind], way.to), 1, 1, 1) end
     GameTooltip:AddLine("Click to go to the other end", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
 local function ShipTip(self)
     local r = self.route
+    if r.live then return ns.FerryTip:Ship(self, r) end
     local _, at, to = Whereabouts(r, Fleet.now)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(SAYS[r.kind])
@@ -216,6 +224,7 @@ local function ShipTip(self)
 end
 
 local function NoTip()
+    ns.FerryTip:Hide()
     GameTooltip:Hide()
 end
 
@@ -470,7 +479,7 @@ function Fleet:Create(boatFrame, skyFrame, stopFrame, toCanvas)
         if SmoothMapAssets.living.fleet[path] then waiting[#waiting + 1] = path end
     end
     table.sort(waiting)
-    self.routes, self.places = routes, places       -- (for the test)
+    self.routes, self.places, self.tip = routes, places, ns.FerryTip        -- (for the test)
 end
 
 -- One more of them; its icons show with the next Update. It joins the others last: the game stops a script that takes too
@@ -478,6 +487,7 @@ end
 local function Make()
     local path = table.remove(waiting)
     local r = Read(path, ROUTES[path])
+    ns.Timetable:Give(r, path)
     CreateShip(r)
     for stop = 1, #r.stops do Place(r, stop) end
     for _, p in ipairs(places) do
@@ -494,6 +504,17 @@ function Fleet:Where(r, t)
     local far, at = Whereabouts(r, t - r.first)
     local x, y, turn = Along(r, far)
     return x, y, at, turn
+end
+
+-- For the test too: where the real one is then, the stop it is at, how much of it shows and the seconds it says; and when it leaves.
+function Fleet:Real(r, now)
+    local far, at, _, share, left = Whereabouts(r, now)
+    local x, y, turn = Along(r, far)
+    return x, y, at, turn, share, left
+end
+
+function Fleet:Leaves(r, stop)
+    return ns.Timetable:Leaves(r, stop, self.now)
 end
 
 -- The stops on the map now, for the names to keep out of their way: tell(x, y, size) of each.
@@ -555,6 +576,7 @@ function Fleet:Draw(now, elapsed, r, g, b, dark)
     self.now = now + self.ahead
     if waiting[1] then Make() end
     if not (self.shown and view) then return end
+    ns.Timetable:Step(routes, self.now)
     for i, route in ipairs(routes) do
         if route.near and now >= route.sleeps then self:Sail(i, route, now, elapsed, r, g, b) end
     end
@@ -562,7 +584,7 @@ end
 
 -- One of them, whose course comes through the view.
 function Fleet:Sail(i, route, now, elapsed, r, g, b)
-    local far, at = Whereabouts(route, self.now)
+    local far, at, _, share, _, gone = Whereabouts(route, self.now)
     local x, y, turn = Along(route, far)
     local ship, room = route.ship, route.size
     local right, down = Middle(route.kind, turn, room)
@@ -579,6 +601,12 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
     elapsed = now - (route.sailed or now)
     route.sailed = now
     if seen then
+        -- (a real one is gone from one side of the sea, and there on the other)
+        share = share or 1
+        if ship.share ~= share then
+            ship.share = share
+            ship:SetAlpha(share)
+        end
         -- (a zeppelin hangs in the wind, a boat rides the swell a little)
         y = y + room * (ship.shadow and 0.02 or 0.004) * math.sin(now * 1.1 + i)
         ship:SetPoint("CENTER", ship:GetParent(), "TOPLEFT", x, -y)
@@ -594,7 +622,7 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
         end
         Show(ship, route, far, turn, now)
         Lights(ship, route, turn)
-        if ship.wisps and room / view.perPixel > 36 then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b) end
+        if ship.wisps and room / view.perPixel > 36 then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b, share, gone) end
         if ship.r ~= r or ship.g ~= g or ship.b ~= b then
             ship.r, ship.g, ship.b = r, g, b
             ship.art:SetVertexColor(r, g, b)

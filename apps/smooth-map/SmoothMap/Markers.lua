@@ -319,6 +319,33 @@ local function Scan(all)
     end
 end
 
+-- DockWatch lays its own boats, their ways and its clocks over the map, by the flat map's places. Here the boats are the map's
+-- own, at DockWatch's times (Timetable.lua), and none of its are ever to show on the painted one, ours turned off or not
+-- (Jordan's choice). Its list of times stays.
+local watch
+local function DockWatchPins(hidden)
+    if not (watch or DockWatchAPI) then return end
+    if not watch then
+        for _, layer in ipairs({ canvas:GetParent():GetChildren() }) do
+            for _, child in ipairs({ layer:GetChildren() }) do
+                if child.isDockWatch then watch = layer end
+            end
+        end
+        if not watch then return end
+    end
+    -- (the layer as a whole, so that what it makes next never shows either; its list, which has a title, doesn't go with it)
+    watch:SetAlpha(hidden and 0 or 1)
+    for _, child in ipairs({ watch:GetChildren() }) do
+        if child.title then
+            child:SetIgnoreParentAlpha(hidden)
+        elseif child.isDockWatch then
+            child:SetMouseMotionEnabled(not hidden)
+            -- (as it has them: a click on a dock's clock follows that way)
+            child:SetMouseClickEnabled(not hidden and child.kind == "dock")
+        end
+    end
+end
+
 -- Back to the flat map: what still hangs on an anchor of ours gets the point it had.
 local function Restore()
     for frame, own in pairs(placed) do
@@ -369,9 +396,11 @@ function Markers:Set(state)
         on, shown = true, nil
         Look()
         Scan(true)
+        DockWatchPins(true)
     else
         on = false
         Restore()
+        DockWatchPins(false)
     end
 end
 
@@ -409,6 +438,7 @@ function Markers:Step(elapsed)
     if since > 0.1 then
         since = 0
         Scan()
+        DockWatchPins(true)
     end
 end
 

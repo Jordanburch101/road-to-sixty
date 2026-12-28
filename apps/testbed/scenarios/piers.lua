@@ -1,4 +1,5 @@
 -- seconds: 20
+-- unstopped
 -- Smooth Map's boat stops in the towns with several piers (--addon for it and its assets): each pier has an icon that says where
 -- its own boat goes, and from so far off that they would lie over each other there is one for the town. The picture is of
 -- Menethil Harbor.

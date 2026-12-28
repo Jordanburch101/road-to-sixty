@@ -16,6 +16,10 @@ Point at Ironforge and the mountain comes off, so you can see the streets.
 
 ![The mountain over Ironforge opens](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/ironforge-opens.webp)
 
+Stormwind opens a quarter at a time. Point at Old Town, the Cathedral or the keep and its roofs lift off, with the shops, inns and halls inside.
+
+![Stormwind's quarters open one after another](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/stormwind-opens.webp)
+
 The same goes for the Undercity, Blackrock Mountain, Gnomeregan and close to 300 mines, caves and dens. Walk into one and the map opens it for you, with you inside it, so you can tell which tunnel you are in.
 
 ![The Wailing Caverns open at night](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/wailing-caverns.webp)
@@ -44,6 +48,10 @@ There are waves on the sea, mist in the valleys and lava in the Searing Gorge. T
 
 Boats, zeppelins and the Zephras skyships sail the routes they have in the game. Point at one to see where it is heading, or click a dock to jump to the other end.
 
+If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), they keep to its times. Point at a boat to see how far along it is, or at a dock to see when each one leaves. "About" means DockWatch is only estimating, for instance after a server restart, and may be well off.
+
+![A boat at Booty Bay, with the time until it leaves for Ratchet](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/dockwatch-booty-bay.webp)
+
 ![A zeppelin comes in to land in Durotar](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/zeppelin-durotar.webp)
 
 ![A skyship on its way to Zephras Isle](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/skyship-sea.webp)
@@ -62,6 +70,7 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, devilsaws walk aro
 ## With other addons
 
 *   **Questie and HandyNotes:** their pins sit where they should.
+*   **DockWatch:** its times show when you point at a boat or a dock. Its own icons are hidden on this map.
 *   **Leatrix Maps:** works alongside it. Leatrix keeps charge of the window, and if you have its dungeon icons on, Smooth Map hides its own.
 
 If something doesn't look right with an addon you use, tell me which one and I'll have a look.
@@ -70,11 +79,11 @@ If something doesn't look right with an addon you use, tell me which one and I'l
 
 *   **It is a big download.** The pictures are in a second addon, Smooth Map Assets, which CurseForge installs for you. That one is about 740 MB, and 1.7 GB on your disk.
 *   **You can't turn or tilt the map.** It is always seen from the same side.
-*   **Boats and flights aren't live.** They follow their real routes, but the game doesn't tell addons where each boat is right now, so don't use the map to time your boat.
+*   **Boats aren't live without DockWatch.** They follow their real routes, but the game doesn't tell addons where each boat is right now. DockWatch works it out from what players see. Flights are never live.
 *   **You can turn things off.** Water, mist, clouds, lights, boats and the rest each have a setting. Open the map and click Settings in the corner. If your game slows down with the map open, start with mist and water.
 *   **WoW Forever only.** It doesn't run on Classic Era, the Anniversary realms or retail.
 
-The moving pictures on this page were filmed on the map's web version. The art is the same; a few effects look slightly different in game.
+Most of the moving pictures on this page were filmed on the map's web version. The art is the same; a few effects look slightly different in game.
 
 ## Commands
 

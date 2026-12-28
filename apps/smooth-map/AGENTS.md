@@ -26,6 +26,8 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Names.lua | the names of lands, seas, zones, towns and places, by the rules of packages/map's `names.ts` (change both): pictures from the assets' `names.py`, or plain text in the client's language where there are none for it |
 | Flights.lua, FlightPoints.lua | the flight masters of one's own side, grey until learned (kept for each character from what a flight master's window lists: on Forever `isUndiscovered` is said to be false for all); FlightPoints.lua is generated, `scripts/flight-points.py` |
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
+| Crossings.lua, Timetable.lua | where the boats truly are, for who has the addon DockWatch: its times through its public API (`DockWatchAPI`), and between them the game's own speed and leaps over the sea; Crossings.lua is generated, `scripts/crossings.py`, for the assets' courses: make it again whenever those change (on others the boats keep to our timetable) |
+| FerryTip.lua | the tooltip of a boat or a dock whose times are known: a line from pier to pier with the ship on it (Jordan's pick), a frame of our own. Where they aren't, Fleet.lua's plain ones show |
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain), Un'Goro's devilsaws: the website's, at the same places |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
@@ -122,8 +124,12 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   from far off and show as squares close by.
 - Boats and zeppelins keep to the game's own courses and speed, but to a
   timetable of ours: the client doesn't tell where they are, and the tooltip
-  says so. Titanview, which gave the idea, allows no copying: its code, art
-  and data stay out of here.
+  says so. With DockWatch they are the real ones (`r.live`), and only its API
+  is used, never its tables. The real rounds take 4 to 8 minutes where ours
+  take up to 40, as the real ones never sail the open sea: they fade out
+  before the leap and in after it. DockWatch's own pins go by the flat map,
+  so `Markers.lua` hides them. Titanview, which gave the idea, allows no
+  copying: its code, art and data stay out of here.
 - A picture drawn much smaller or larger than it is looks poor, as textures
   have no mipmaps: the ships come in four sizes (`CELLS`). The simulator
   holds only four textures over 512 px and shrinks the rest, so judge no
@@ -172,8 +178,8 @@ that one in the test bed too. The page's text is
 ## Trying it
 
 ```
-luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on, and timetable_test.lua, DockWatch's times
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run dockwatch` with the game's own DockWatch and `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

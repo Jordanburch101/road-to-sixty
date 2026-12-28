@@ -33,6 +33,9 @@ Wisps.lua
 Doors.lua
 FlightPoints.lua
 Flights.lua
+Crossings.lua
+Timetable.lua
+FerryTip.lua
 Fleet.lua
 Lifts.lua
 Flyers.lua

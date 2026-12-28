@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- Smooth Map beside Leatrix Maps (with --addon for it, for Smooth Map Assets and for Leatrix Maps): that one has the window, and
 -- ours stays out of its way, with the painted map in it at both sizes, moved, and switched off and on.
 return function(Drive, World)
