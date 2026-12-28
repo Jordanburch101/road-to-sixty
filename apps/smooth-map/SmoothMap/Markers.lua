@@ -320,8 +320,9 @@ local function Scan(all)
 end
 
 -- DockWatch lays its own boats, their ways and its clocks over the map, by the flat map's places. Here the boats are the map's
--- own, at DockWatch's times (Timetable.lua), so those are out of sight while the painted map shows. Its list of times stays.
-local watch, watched
+-- own, at DockWatch's times (Timetable.lua), and none of its are ever to show on the painted one, ours turned off or not
+-- (Jordan's choice). Its list of times stays.
+local watch
 local function DockWatchPins(hidden)
     if not (watch or DockWatchAPI) then return end
     if not watch then
@@ -332,18 +333,16 @@ local function DockWatchPins(hidden)
         end
         if not watch then return end
     end
-    watched = watch:GetNumChildren()
+    -- (the layer as a whole, so that what it makes next never shows either; its list, which has a title, doesn't go with it)
+    watch:SetAlpha(hidden and 0 or 1)
     for _, child in ipairs({ watch:GetChildren() }) do
-        -- (its list has a title)
-        if not child.title and child:GetAlpha() ~= (hidden and 0 or 1) then
-            child:SetAlpha(hidden and 0 or 1)
-            if child.isDockWatch then
-                child:SetMouseMotionEnabled(not hidden)
-                -- (as it has them: a click on a dock's clock follows that way)
-                child:SetMouseClickEnabled(not hidden and child.kind == "dock")
-            end
+        if child.title then
+            child:SetIgnoreParentAlpha(hidden)
+        elseif child.isDockWatch then
+            child:SetMouseMotionEnabled(not hidden)
+            -- (as it has them: a click on a dock's clock follows that way)
+            child:SetMouseClickEnabled(not hidden and child.kind == "dock")
         end
-        if hidden and child.isDockWatch and not child.title and child:IsMouseClickEnabled() then child:SetMouseClickEnabled(false) end
     end
 end
 
@@ -397,7 +396,7 @@ function Markers:Set(state)
         on, shown = true, nil
         Look()
         Scan(true)
-        DockWatchPins(ns.db.fleet)
+        DockWatchPins(true)
     else
         on = false
         Restore()
@@ -429,8 +428,6 @@ local since = 0
 function Markers:Step(elapsed)
     if not on then return end
     since = since + elapsed
-    -- (one it has just made would show until the next look)
-    if watch and watch:GetNumChildren() ~= watched then DockWatchPins(ns.db.fleet) end
     if again then
         again = again - elapsed
         if again < 0 then
@@ -441,7 +438,7 @@ function Markers:Step(elapsed)
     if since > 0.1 then
         since = 0
         Scan()
-        DockWatchPins(ns.db.fleet)
+        DockWatchPins(true)
     end
 end
 

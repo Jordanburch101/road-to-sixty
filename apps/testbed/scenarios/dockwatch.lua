@@ -3,6 +3,7 @@
 -- Smooth Map's boats at DockWatch's times (--addon for Smooth Map, its assets and the game's own DockWatch): each lies at its
 -- pier and leaves it when DockWatch says, goes as the real one does, and is gone where that leaps over the sea. The picture is
 -- of a boat's tooltip at Menethil Harbor.
+-- (Over a continent the simulator stops DockWatch's own handler, DockWatchMap.lua, so the run ends in FAILED with only that said.)
 return function(Drive, World)
     World.Stand(0, -3850, -600, 0.6)
     Drive.Slash("/sm time 12")
@@ -62,18 +63,39 @@ return function(Drive, World)
     local function Seen()
         local pins, list = 0, false
         for _, c in ipairs({ layer:GetChildren() }) do
-            if c.title then list = c:IsVisible() and c:GetAlpha() > 0 elseif c:IsVisible() and c:GetAlpha() > 0 then pins = pins + 1 end
+            if c.title then list = c:IsVisible() and c:GetEffectiveAlpha() > 0 elseif c:IsVisible() and c:GetEffectiveAlpha() > 0 then pins = pins + 1 end
+        end
+        for _, line in ipairs({ layer:GetRegions() }) do
+            if line:IsVisible() and line:GetAlpha() * layer:GetEffectiveAlpha() > 0 then pins = pins + 1 end
         end
         return pins, list
     end
     local pins, list = Seen()
     assert(pins == 0 and list, "DockWatch shows " .. pins .. " pins, its list " .. tostring(list))
+    for _, c in ipairs({ layer:GetChildren() }) do
+        assert(c.title or not c.isDockWatch or not (c:IsMouseMotionEnabled() or c:IsMouseClickEnabled()), "an unseen pin takes the mouse")
+    end
     Drive.Slash("/sm off")
     Drive.Wait(0.5)
     assert(Seen() > 0, "DockWatch's pins don't come back")
     Drive.Slash("/sm on")
     Drive.Wait(0.5)
     assert(Seen() == 0, "DockWatch's pins stay")
+
+    -- Nor with our own boats turned off, nor over a whole continent, where it moves its clocks apart.
+    SmoothMapDB.fleet = false
+    for _, id in ipairs({ 1439, 1415, 1437 }) do
+        Testbed.Land.Go(Drive, id)
+        Drive.Wait(0.5)
+        local n = 0
+        for _ in pairs({ layer:GetRegions() }) do n = n + 1 end
+        Testbed.Say("note", ("map %d: DockWatch has %d frames and %d lines there"):format(id, layer:GetNumChildren(), n))
+        assert(Seen() == 0, "DockWatch shows something on map " .. id)
+    end
+    SmoothMapDB.fleet = true
+    Testbed.Land.Go(Drive, 1439)
+    Testbed.Land.Go(Drive, 1437)
+    Drive.Wait(1)
 
     -- The tooltips, and that they count down.
     local function Lines()
