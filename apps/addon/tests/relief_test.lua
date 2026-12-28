@@ -28,7 +28,13 @@ wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 C_Map = { GetMapArtLayers = function() return { { layerWidth = 100, layerHeight = 80 } } end, GetMapRectOnMap = function() end,
     GetMapChildrenInfo = function() end, GetMapInfo = function() end, GetWorldPosFromMapPos = function() end }
 local still = setmetatable({ GetFrameLevel = function() return 1 end }, { __index = function(t) return function() return t end end })
-CreateFrame = function() return still end
+local frames                    -- those made for a map, in order; the painted map's own is the first
+CreateFrame = function()
+    local frame = setmetatable({ GetFrameLevel = function() return 1 end }, getmetatable(still))
+    frame.Hide = function() frame.hidden = true end
+    frames[#frames + 1] = frame
+    return frame
+end
 CreateVector2D = function(u, v) return { x = u, y = v } end
 GetLocale = function() return "enUS" end
 Enum = { UIMapType = {} }
@@ -43,13 +49,14 @@ local function Map(assets, terrain, forever, broken)
     ns.Range = { IsAll = function() return true end }
     ns.Now = function() return 1 end
     ns.SafeShow = function(fn, ...) if not pcall(fn, ...) then ns.errors = ns.errors + 1 end end
-    SmoothMapAssets, T.loads = nil, 0
+    SmoothMapAssets, T.loads, frames = nil, 0, {}
+    T.frames = frames
     C_AddOns = { LoadAddOn = function()
         T.loads = T.loads + 1
         SmoothMapAssets = assets
         return assets ~= nil, assets == nil and "MISSING" or nil
     end }
-    for _, file in ipairs({ "PaintedMap/Relief", "PaintedMap/Layers", "PaintedMap/Lies", "PaintedMap/Water", "PaintedMap/Whirl", "ReliefTrips", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
+    for _, file in ipairs({ "PaintedMap/Relief", "PaintedMap/Layers", "PaintedMap/Lies", "PaintedMap/Water", "PaintedMap/Whirl", "PaintedMap/Sky", "PaintedMap/Ground", "ReliefTrips", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
     if broken then ns.Water.Create = function() error("a fault") end end
     if assets then ns.Relief.ToPicture = function(_, mapID, px, py) return px + mapID, py end end
     T.Setup, T.Cache = assert(loadstring([[
@@ -81,6 +88,7 @@ for name, plain in pairs({
     ["after a fault in the relief"] = Map(small, true, true, true),
 }) do
     check(plain.art and not plain.ns.ReliefMap.on and next(plain.state.toContent) == nil, name .. ", the map is the usual one")
+    check(not plain.frames[1] or plain.frames[1].hidden, name .. ", nothing of the relief shows")
     check(plain.Cache()[1] == nil, name .. ", its merged lines are not the relief's")
 end
 check(Map(small, false, true).loads == 0, "with terrain off, the assets are not loaded")

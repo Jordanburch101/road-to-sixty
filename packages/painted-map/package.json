@@ -4,6 +4,6 @@
   "type": "module",
   "scripts": {
     "sync": "bun sync.ts",
-    "test": "bun sync.ts --check && luajit tests/relief_test.lua"
+    "test": "bun sync.ts --check && luajit tests/relief_test.lua && luajit tests/sky_test.lua"
   }
 }

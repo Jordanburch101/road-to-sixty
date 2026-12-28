@@ -60,8 +60,8 @@ for data, its exact format; read that before changing a module.
 | Routes.lua | boat and zeppelin docks (`ns.Dock`, `ns.BoatRoute`) and boat sea courses (`ns.SeaCourse`, `ns.CourseCurve`) |
 | Style.lua | the journey's look: path colours, jump styles, event and class icons, the item button frame for icon markers (`Style.Frame`), History categories (`ns.Style`) |
 | Map.lua | journey map window, layers, replay, markers; the `Together` table is replaying several journeys at once |
-| PaintedMap/ | what places and moves the painted relief map (#283), shared with Smooth Map: where a world position lands on the leaning picture, the ground's height, which textures a view needs, the moving water. Copies: the source is `packages/painted-map/lua`, then `bun run sync` |
-| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on; without it Map.lua draws what it always did. Not in releases before 2.0: its `SHIPS` is only true in a dev install |
+| PaintedMap/ | what places and moves the painted relief map (#283), shared with Smooth Map: where a world position lands on the leaning picture, the ground's height, which textures a view needs, the land and the light on it, the moving water. Copies: the source is `packages/painted-map/lua`, then `bun run sync` |
+| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on, always by the light of one hour (`HOUR`); without it Map.lua draws what it always did. Not in releases before 2.0: its `SHIPS` is only true in a dev install |
 | ReliefTrips.lua | boat and zeppelin trips on the relief: each along its own course from the assets, joined to where tracking stopped and started again (no game calls) |
 | LiveMap.lua | the map kept up to date while open on this character's journey: the arrow at the player, points added as they are stored (#136); Map.lua hands it what it needs in `Map.inner` |
 | ZoneArt.lua | zone map art: overlays, outline and edge masks, `ZoneView` |

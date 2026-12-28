@@ -26,6 +26,92 @@ local function Relief()
     return ok
 end
 
+-- Ground ------------------------------------------------------------------------
+-- The relief's textures on a frame laid out in units of its own: ToFrame is
+-- how many of those a picture unit is, and x, y where its corner goes. (Plain,
+-- and with switches: the journey map's own is Ground.lua, of which there is one.)
+
+local BASE_LEVEL = 4            -- always drawn under the rest, so a texture still loading isn't a hole
+local AHEAD = 0.2               -- textures are shown this far past the view, in views, so they are loaded as it gets there
+
+local Ground = {}
+Ground.__index = Ground
+
+local function CreateGround(parent, scale, x, y)
+    local sea = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
+    sea:SetTexture(ns.Relief:SeaFile())
+    return setmetatable({ parent = parent, scale = scale, x = x, y = y, sea = sea,
+        active = {}, free = {}, count = 0, snap = false, sharp = true }, Ground)
+end
+
+function Ground:Place(key, level, col, row, left, top, right, bottom, city)
+    local R = ns.Relief
+    local tex = table.remove(self.free) or self.parent:CreateTexture(nil, "BACKGROUND")
+    local file, near, far = R:File(level, col, row, city)
+    tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
+    -- Snapped to the screen's pixels, neighbours can part by one and art
+    -- zoomed far in draws as blocks (Map.lua's AddArt).
+    tex:SetSnapToPixelGrid(self.snap)
+    tex:SetTexelSnappingBias(self.snap and 1 or 0)
+    tex:SetTexCoord(near, far, near, far)
+    tex:SetDrawLayer("BACKGROUND", city and 7 or level - 6)
+    tex:SetAlpha(1)
+    -- Both corners, not a size, so neighbours share their edges exactly.
+    local s = self.scale
+    tex:ClearAllPoints()
+    tex:SetPoint("TOPLEFT", self.parent, "TOPLEFT", self.x + left * s, -(self.y + top * s))
+    tex:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", self.x + right * s, -(self.y + bottom * s))
+    tex:Show()
+    self.active[key] = tex
+end
+
+-- Shows the textures for x1, y1 - x2, y2 (the parent's units), with a
+-- screen pixel covering perPixel of those units.
+function Ground:Update(x1, y1, x2, y2, perPixel)
+    local R, s = ns.Relief, self.scale
+    self.sea:ClearAllPoints()
+    self.sea:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x1 - (x2 - x1), -(y1 - (y2 - y1)))
+    self.sea:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2 + (x2 - x1), -(y2 + (y2 - y1)))
+    local best, part = R:LevelsFor(perPixel / s)
+    if not self.sharp then part = nil end
+    local mx, my = (x2 - x1) * AHEAD, (y2 - y1) * AHEAD
+    local left, top, right, bottom = (x1 - mx - self.x) / s, (y1 - my - self.y) / s, (x2 + mx - self.x) / s, (y2 + my - self.y) / s
+    -- (a texture of the sharpest level drawn is the least that moves one)
+    self.asked = self.asked or {}
+    if ns.Layers.Same(self.asked, part or best, ns.Layers.Side(part or best), left, top, right, bottom) then return end
+    local wanted, count = {}, 0
+    local function Want(level)
+        R:ForTextures(level, left, top, right, bottom,
+            function(col, row, ...)
+                local key = level .. ":" .. col .. ":" .. row
+                wanted[key], count = true, count + 1
+                if not self.active[key] then self:Place(key, level, col, row, ...) end
+            end)
+    end
+    if best > BASE_LEVEL then Want(BASE_LEVEL) end
+    Want(best)
+    local before = count
+    if part then Want(part) end
+    for key, tex in pairs(self.active) do
+        if not wanted[key] then
+            tex:Hide()
+            self.free[#self.free + 1] = tex
+            self.active[key] = nil
+        end
+    end
+    self.count, self.level = count, count > before and best .. " and " .. part or best
+end
+
+-- Lets go of every texture, for a switch that changes them all.
+function Ground:Clear()
+    self.asked = nil
+    for key, tex in pairs(self.active) do
+        tex:Hide()
+        self.free[#self.free + 1] = tex
+        self.active[key] = nil
+    end
+end
+
 -- Probe window ------------------------------------------------------------------
 
 local W, H = 900, 520           -- the view
@@ -315,7 +401,7 @@ local function CreateMap()
     canvas:EnableMouseWheel(true)
     content = CreateFrame("Frame", nil, canvas)
     content:SetSize(ns.Relief.width, ns.Relief.height)
-    ground = ns.ReliefMap.CreateGround(content, 1, 0, 0)
+    ground = CreateGround(content, 1, 0, 0)
     overlay = CreateFrame("Frame", nil, canvas)
     overlay:SetAllPoints()
     overlay:SetFrameLevel(content:GetFrameLevel() + 5)
@@ -434,6 +520,17 @@ ns.Command("goto", "show a place on the journey map: continent, x, y, zoom (deve
         return
     end
     ns.Map:JumpTo(ns.Now(), tonumber(c), tonumber(x), tonumber(y), tonumber(zoom))
+end)
+
+-- /rts light <hour> [colour] [slopes]: the journey map by another hour, to
+-- choose the one it keeps (ReliefMap.lua). Lasts until /reload.
+ns.Command("light", "the painted journey map by another hour: 0 to 24, how much of its colour, of its slopes (developer)", function(arg)
+    local hour, colour, slopes = arg:match("^([%d.]+)%s*([%d.]*)%s*([%d.]*)$")
+    if not (hour and ns.ReliefMap.on) then
+        ns.Print("Use /rts light 17.5 1 1, once the painted map has been opened.")
+        return
+    end
+    ns.ReliefMap:Light(tonumber(hour), tonumber(colour) or 1, tonumber(slopes) or 1)
 end)
 
 -- /rts tripseed: a trip each way with every boat and zeppelin between two

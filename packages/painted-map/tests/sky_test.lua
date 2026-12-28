@@ -1,4 +1,4 @@
--- Offline test of Smooth Map's light by the hour (Sky.lua). Run with LuaJIT from apps/smooth-map: luajit tests/sky_test.lua
+-- Offline test of the painted map's light by the hour (Sky.lua). Run with LuaJIT from packages/painted-map: luajit tests/sky_test.lua
 local failures = 0
 local function check(ok, message)
     if not ok then
@@ -7,7 +7,7 @@ local function check(ok, message)
     end
 end
 local ns = {}
-assert(loadfile("SmoothMap/Sky.lua"))("SmoothMap", ns)
+assert(loadfile("lua/Sky.lua"))("PaintedMap", ns)
 local Sky = ns.Sky
 
 local r, g, b, dark = Sky.At(12)

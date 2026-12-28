@@ -2,7 +2,12 @@ local _, ns = ...
 
 -- The map's own textures on a frame laid out in picture units (Relief.lua):
 -- the land, the low sun and moon on its slopes, and its lights by night over
--- it. (What opens on it is in Places.lua, on a frame over the water.)
+-- it. (What opens on it is each addon's own, on a frame over the water.)
+-- Land lies on the frame given, the dark slopes one level over it and the
+-- lights two. While short or more is set, some is still to come: it has to be
+-- laid out again in the next frame; else Rest is called, as the view rests.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 
 local Ground = {}
 ns.Ground = Ground

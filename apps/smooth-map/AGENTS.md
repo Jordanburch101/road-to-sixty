@@ -12,9 +12,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | File | Role |
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
-| PaintedMap/ | where a world position lands on the picture and which textures a view needs (Relief.lua), small helpers (Layers.lua), where there is anything on a see-through picture (Lies.lua), the waves, surf, lava and fel (Water.lua), the Maelstrom (Whirl.lua). Copies, as Road to Sixty has: change `packages/painted-map/lua`, then `bun run sync` |
-| Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
-| Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
+| PaintedMap/ | where a world position lands on the picture and which textures a view needs (Relief.lua), small helpers (Layers.lua), where there is anything on a see-through picture (Lies.lua), the waves, surf, lava and fel (Water.lua), the Maelstrom (Whirl.lua), the light by the hour (Sky.lua), the land's textures, the low sun and moon on its slopes and its lights by night (Ground.lua). Copies, as Road to Sixty has: change `packages/painted-map/lua`, then `bun run sync` |
 | Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
@@ -168,7 +166,7 @@ that one in the test bed too. The page's text is
 ## Trying it
 
 ```
-luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
+luajit tests/places_test.lua            # from here: which place and floor one is on (the light's test is packages/painted-map's)
 bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 

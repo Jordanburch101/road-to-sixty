@@ -134,16 +134,18 @@ end
 
 -- Quarters -------------------------------------------------------------------------
 -- Two whose boxes cover the same ground, and a city without an outline.
-local cursor, sized = { 400, 50 }, {}
+local cursor, sized, tints = { 400, 50 }, {}, {}
 ---@type any
 local laid
 local more, drawn = false, 0
 GetCursorPosition = function() return cursor[1], -cursor[2] end
 GetTime = function() return 0 end
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 GetPhysicalScreenSize = function() return 1366, 768 end
 local function Frame()
     return setmetatable({ GetEffectiveScale = function() return 1 end, GetLeft = function() return 0 end, GetTop = function() return 0 end,
         GetFrameLevel = function() return 1 end, GetScale = function() return 1 end, SetTexture = function(_, file) sized[#sized + 1] = file end,
+        SetVertexColor = function(_, r) tints[#tints + 1] = r end,
         SetScript = function(_, _, fn) Tick = fn end }, { __index = function(t) return function() return t end end })
 end
 CreateFrame = Frame
@@ -162,7 +164,7 @@ own.Water = { PAST = 0.1, Create = function(_, frame) return frame end, Update =
     Draw = function() drawn = drawn + 1 end }
 own.Whirl = { Create = function() end, Update = function() end, Draw = function() end }
 own.ReliefTrips = { Use = function() end }
-for _, file in ipairs({ "PaintedMap/Layers", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", own) end
+for _, file in ipairs({ "PaintedMap/Layers", "PaintedMap/Lies", "PaintedMap/Sky", "PaintedMap/Ground", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", own) end
 own.ReliefMap.SHIPS = true
 check(own.ReliefMap:Begin({ W = 1000, H = 700, toContent = {} }, Frame()), "the map begins")
 own.ReliefMap:Update(0, 0, 500, 350)
@@ -187,6 +189,18 @@ check(Points(25, 50) == "left", "a quarter opens inside its outline")
 check(Points(75, 50) == "right", "and the next in its own, though their boxes are one")
 check(Points(250, 50) == "town", "a city without an outline by its box")
 check(Points(400, 50) == "", "and none beside them")
+
+-- The light: one hour for all of it, whatever the clock says, the open city and the water too.
+check(own.Ground.land.r == own.Sky.At(12), "the map keeps its hour")
+local shone
+own.Water.Draw = function(_, _, r, _, _, lit) shone = lit and r or shone end
+own.ReliefMap:Light(18.25, 1, 1)
+check(shone == nil and own.Ground.land.b < 0.7 and own.Ground.shine[2].alpha > 0 and own.Ground.shine[1].alpha == 0, "of an evening the light is warm, and from the west")
+tints = {}
+check(Points(25, 50) == "left" and near(tints[#tints] or 0, (own.Sky.At(18.25)), 1e-6), "a city opens in the same light")
+check(near(shone or 0, (own.Sky.At(18.25)), 1e-6), "and the water takes it")
+own.ReliefMap:Light(18.25, 0, 1)
+check(own.Ground.land.b == 1 and own.Ground.shine[2].alpha > 0, "or only the slopes")
 
 if failures > 0 then os.exit(1) end
 print("Relief trips test passed.")

@@ -7,9 +7,11 @@ in Lua. The website's is `packages/map`, in TypeScript.
   how high the ground is, which textures a view needs (its header has the form
   of Smooth Map Assets' table); `Layers.lua` small helpers; `Lies.lua` where
   there is anything on a see-through picture; `Water.lua` the waves, surf, lava
-  and fel; `Whirl.lua` the Maelstrom.
+  and fel; `Whirl.lua` the Maelstrom; `Sky.lua` the light by the hour (the
+  website's `night.ts`: change both); `Ground.lua` the land's textures, the low
+  sun and moon on its slopes and its lights by night.
 - `sync.ts`: copies `lua/` into `PaintedMap/` of both addons.
-- `tests/`: Relief.lua and the waves' sizes. What each addon does with them is
+- `tests/`: Relief.lua, Sky.lua and the waves' sizes. What each addon does with them is
   tested in the addon.
 
 ## Rules that bite

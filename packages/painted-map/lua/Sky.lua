@@ -4,6 +4,8 @@ local _, ns = ...
 -- night.ts): the colour the land is multiplied by, and the share of night.
 -- By day it is the picture's own light, untouched. No game calls, so the
 -- tests run this same file.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 
 local Sky = {}
 ns.Sky = Sky
