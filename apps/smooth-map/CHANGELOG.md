@@ -3,6 +3,14 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.1.1
+
+### Fixed
+
+- Left alone for half a minute the map goes back to you from any zoom. Zoomed far out it stayed where it was; now it comes in to your
+  zone. A small stir of the mouse no longer counts as using the map.
+- Sent to a place near its edge, such as by Find me, the map no longer goes on working in the background after it has arrived.
+
 ## 1.1.0
 
 Update Smooth Map Assets to 1.1.0 too: most of what is new needs its pictures. The CurseForge app does it for you.

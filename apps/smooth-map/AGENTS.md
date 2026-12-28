@@ -181,7 +181,7 @@ that one in the test bed too. The page's text is
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on, and timetable_test.lua, DockWatch's times
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run dockwatch` with the game's own DockWatch and `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`, `run alone` and `run alonefar`; `run dockwatch` with the game's own DockWatch and `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

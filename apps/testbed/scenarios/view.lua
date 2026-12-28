@@ -1,4 +1,5 @@
 -- seconds: 30
+-- unstopped
 -- Smooth Map opens where it was left (--addon for it and its assets): the same place from as close by, also in a window of another
 -- size; over the character where they have gone out of that view since; and on the zone it is opened to see.
 -- (The simulator's own errors as a window closes, "rawget" and "SecureHelper", are those window.lua tells of.)

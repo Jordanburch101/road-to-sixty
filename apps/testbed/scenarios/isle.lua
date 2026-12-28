@@ -1,4 +1,5 @@
 -- seconds: 30
+-- unstopped
 -- On Zephras Isle (with --addon for Smooth Map and for its assets): the game's map stays the isle's once the view has come to rest, as
 -- every pin is that map's. The isle lies in a sea that both continents' maps reach over. And over open sea the nearer continent's shows.
 return function(Drive, World)
