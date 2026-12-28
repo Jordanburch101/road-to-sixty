@@ -129,9 +129,11 @@ mod tests {
         // Its icon is the addon's own, and it is shown under it.
         assert!(toc.contains("\n## Group: RoadToSixty\n"));
         let icon = toc.lines().find(|l| l.starts_with("## IconTexture:")).unwrap();
-        assert!(include_str!("../../../addon/RoadToSixty/RoadToSixty.toc")
-            .lines()
-            .any(|l| l == icon));
+        assert!(
+            include_str!("../../../addon/RoadToSixty/RoadToSixty.toc")
+                .lines()
+                .any(|l| l == icon)
+        );
         assert!(!write(game.path(), "pc-1", &d).unwrap());
         assert!(!sync_folder(game.path()).join("data.tmp").exists());
     }
