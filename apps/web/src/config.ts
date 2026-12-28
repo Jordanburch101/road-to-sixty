@@ -19,6 +19,9 @@ export const DOWNLOADS: string = link("PUBLIC_DOWNLOADS", env.PUBLIC_DOWNLOADS |
 // Read when a page uses them, so the tests can load this file without them.
 export const addonUrl = () => link("PUBLIC_ADDON_URL", env.PUBLIC_ADDON_URL);
 
+// The addon with the timeline's map in the game (apps/smooth-map).
+export const SMOOTH_MAP = "https://www.curseforge.com/wow/addons/smooth-map";
+
 // Where the world timeline's nightly files are: the timeline and what the
 // Privacy page says of it are only in a build that has this set
 // (astro.config.mjs), so neither goes live before the app's switch.
