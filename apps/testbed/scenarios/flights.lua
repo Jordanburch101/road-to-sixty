@@ -1,4 +1,5 @@
 -- seconds: 25
+-- unstopped
 -- The flight masters on Smooth Map (--addon for it and its assets): one's own side's and everyone's, grey until learned. What a
 -- flight master's window lists is learned, and so is one just found; the game's own word counts only where it tells any apart, for
 -- on Forever it has been seen to call them all found. The picture is of Elwynn and Westfall, some learned.
