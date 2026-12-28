@@ -173,6 +173,7 @@ C_Map = { GetMapArtLayers = function() return { { layerWidth = 100, layerHeight 
 local still = setmetatable({ GetFrameLevel = function() return 1 end }, { __index = function(t) return function() return t end end })
 CreateFrame = function() return still end
 CreateVector2D = function(u, v) return { x = u, y = v } end
+GetLocale = function() return "enUS" end
 Enum = { UIMapType = {} }
 
 -- Sets the map up with the assets' table given (nil: not installed).
@@ -193,7 +194,7 @@ local function Map(assets, terrain, forever, broken)
     end }
     C_Map.GetMapInfo = function() if broken then error("a fault") end end
     C_Map.GetMapChildrenInfo = function() return broken and { { mapID = 1 } } or {} end
-    for _, file in ipairs({ "Relief", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
+    for _, file in ipairs({ "Relief", "ReliefTrips", "ReliefNames", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
     if assets then ns.Relief.ToPicture = function(_, mapID, px, py) return px + mapID, py end end
     T.Setup, T.Cache = assert(loadstring([[
 local T = ...

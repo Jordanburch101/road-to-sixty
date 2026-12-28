@@ -10,7 +10,8 @@ local _, ns = ...
 -- (state.toContent), so its path, markers and replay follow the picture's
 -- lean by themselves once those functions do. The world map art, zone art,
 -- islands and minimap tiles are left out, as they are drawn flat, and with
--- them the terrain button; the zones' names are written here instead.
+-- them the terrain button; ReliefNames.lua has the names instead, and
+-- ReliefTrips.lua the boats' courses.
 --
 -- on is true once the map stands on the relief: chosen as the map is first
 -- set up, and the same until the interface is loaded again.
@@ -88,10 +89,19 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     self.sea:SetPoint("BOTTOMRIGHT", self.parent, "TOPLEFT", x2 + (x2 - x1), -(y2 + (y2 - y1)))
     local best, part = R:LevelsFor(perPixel / s)
     if not self.sharp then part = nil end
-    local wanted, count = {}, 0
     local mx, my = (x2 - x1) * AHEAD, (y2 - y1) * AHEAD
+    local left, top, right, bottom = (x1 - mx - self.x) / s, (y1 - my - self.y) / s, (x2 + mx - self.x) / s, (y2 + my - self.y) / s
+    -- The same textures as last time, which is most of a drag's or a replay's
+    -- frames: a texture of the sharpest level drawn is the least that moves one.
+    local side = (R.size - 2 * R.gutter) * R:Scale(part or best)
+    local a, b, c, d = math.floor(left / side), math.floor(top / side), math.floor(right / side), math.floor(bottom / side)
+    local at = self.at
+    if at and at[1] == a and at[2] == b and at[3] == c and at[4] == d and at[5] == best and at[6] == part then return end
+    at = at or {}
+    self.at, at[1], at[2], at[3], at[4], at[5], at[6] = at, a, b, c, d, best, part
+    local wanted, count = {}, 0
     local function Want(level)
-        R:ForTextures(level, (x1 - mx - self.x) / s, (y1 - my - self.y) / s, (x2 + mx - self.x) / s, (y2 + my - self.y) / s,
+        R:ForTextures(level, left, top, right, bottom,
             function(col, row, ...)
                 local key = level .. ":" .. col .. ":" .. row
                 wanted[key], count = true, count + 1
@@ -114,6 +124,7 @@ end
 
 -- Lets go of every texture, for a switch that changes them all.
 function Ground:Clear()
+    self.at = nil
     for key, tex in pairs(self.active) do
         tex:Hide()
         self.free[#self.free + 1] = tex
@@ -126,11 +137,37 @@ end
 -- pointer is on it and while the character shown is in it, once it is wide
 -- enough on screen. Its textures lie on a ground of their own over the map's,
 -- all of it shown at once and faded in and out together.
+--
+-- Stormwind opens a quarter at a time (Smooth Map Assets 1.0.1): their boxes
+-- reach over one another, so each has an outline to be found by,
+-- SmoothMapAssets.places[n].line = { x, y, x, y, ... }, by its id.
 
 local OPEN_WIDTH = 0.2          -- of the view's width: from further off it stays shut
+local QUARTER_WIDTH = 0.05      -- the same for a city's quarter, so a whole city's worth of them opens from about as far
 local OPEN_SECONDS = 0.25
 
-local Cities = {}
+local Cities = { lines = {} }   -- lines: [a quarter's name] = its outline
+
+-- Whether a point lies in an outline.
+local function InLine(line, x, y)
+    local is, bx, by = false, line[#line - 1], line[#line]
+    for i = 1, #line, 2 do
+        local ax, ay = line[i], line[i + 1]
+        if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then is = not is end
+        bx, by = ax, ay
+    end
+    return is
+end
+
+-- The city at a place of the picture, or its quarter there, or nil.
+function Cities:At(x, y)
+    for _, city in ipairs(ns.Relief.cities or {}) do
+        if x >= city.x and y >= city.y and x < city.x + city.w and y < city.y + city.h
+            and (not self.lines[city.name] or InLine(self.lines[city.name], x, y)) then
+            return city
+        end
+    end
+end
 
 -- x1 to y2: the view, in the parent's units, or nil to leave it as it was.
 function Cities:Update(elapsed, x1, y1, x2, y2)
@@ -143,13 +180,13 @@ function Cities:Update(elapsed, x1, y1, x2, y2)
     local parent = ground.parent
     local function In(x, y)         -- the city at a place in the view, in the parent's units
         if x and x >= x1 and x <= x2 and y >= y1 and y <= y2 then
-            return R:CityAt((x - ground.x) / s, (y - ground.y) / s)
+            return self:At((x - ground.x) / s, (y - ground.y) / s)
         end
     end
     local cx, cy = GetCursorPosition()
     local k = parent:GetEffectiveScale()
     local wanted = In(cx / k - parent:GetLeft(), parent:GetTop() - cy / k) or In(self.state.headX, self.state.headY)
-    if wanted and wanted.w * s < (x2 - x1) * OPEN_WIDTH then wanted = nil end
+    if wanted and wanted.w * s < (x2 - x1) * (self.lines[wanted.name] and QUARTER_WIDTH or OPEN_WIDTH) then wanted = nil end
 
     -- One at a time: the one shown closes before another opens.
     if not self.city and wanted then self.city, self.share = wanted, 0 end
@@ -180,40 +217,8 @@ end
 
 -- Journey map -------------------------------------------------------------------
 
-local mapGround
-local labels, labelFrame = {}, nil      -- zone names: { text, c, x, y (world), width (yards) }
-local LABEL_ROOM = 1.1          -- a zone's name shows once the zone is this much wider on screen than it
-local LABEL_ZOOM = 24           -- and until the map is this far in, where only one would be in view
-
--- The zones' names, which the usual map's art has painted into it: each at
--- the middle of its zone's map, on the ground there.
-local function CreateLabels(canvas, content)
-    labelFrame = CreateFrame("Frame", nil, canvas)
-    labelFrame:SetAllPoints()
-    -- Over the path, under the markers (Map.lua's overlay is at 12).
-    labelFrame:SetFrameLevel(content:GetFrameLevel() + 11)
-    local function Add(uiMap)
-        local info = C_Map.GetMapInfo(uiMap)
-        local c, middle = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0.5, 0.5))
-        local _, west = C_Map.GetWorldPosFromMapPos(uiMap, CreateVector2D(0, 0.5))
-        if not (info and c and middle and west and ns.Relief.maps[c]) then return end
-        local text = labelFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        text:SetText(info.name)
-        labels[#labels + 1] = { text, c, middle.x, middle.y, math.abs(west.y - middle.y) * 2 }
-    end
-    for _, continent in ipairs({ 1414, 1415 }) do
-        for _, zone in ipairs(C_Map.GetMapChildrenInfo(continent, Enum.UIMapType.Zone) or {}) do Add(zone.mapID) end
-    end
-    Add(2521)       -- Zephras Isle, on no continent
-end
-
-local function PlaceLabels(zoom)
-    for _, l in ipairs(labels) do
-        local show = zoom <= LABEL_ZOOM and l[5] * ReliefMap.perYard * zoom > l[1]:GetStringWidth() * LABEL_ROOM
-        l[1]:SetShown(show)
-        if show then l[1]:SetPoint("CENTER", labelFrame, "TOPLEFT", ns.Map:WorldToCanvas(l[2], l[3], l[4])) end
-    end
-end
+local mapGround                 -- its ground
+local overlay                    -- the frame the names lie on
 
 -- Puts the map on the relief if there is one and terrain is on. A fault in
 -- it is reported, and leaves the map as it always was.
@@ -223,7 +228,7 @@ function ReliefMap:Begin(state, layer)
     if not self.on then
         wipe(state.toContent)
         if mapGround then mapGround:Clear() mapGround.sea:Hide() end
-        if labelFrame then labelFrame:Hide() end
+        if overlay then overlay:Hide() end
     end
     return self.on
 end
@@ -243,13 +248,25 @@ function ReliefMap:Setup(state, layer)
             return px * scale, top + py * scale
         end
     end
+    ns.ReliefTrips:Use(SmoothMapAssets.living and SmoothMapAssets.living.fleet, scale, top)
     local content = layer:GetParent()
-    CreateLabels(content:GetParent(), content)
+    overlay = CreateFrame("Frame", nil, content:GetParent())
+    overlay:SetAllPoints()
+    -- Over the path, under the markers (Map.lua's overlay is at 12).
+    overlay:SetFrameLevel(content:GetFrameLevel() + 11)
+    ns.ReliefNames:Create(overlay, function(px, py) return px * scale, top + py * scale end,
+        function(x, y) return ns.Map:ContentToCanvas(x, y) end)
     Cities.state = state
+    for _, place in ipairs(SmoothMapAssets.places or {}) do
+        if place.line then Cities.lines[place.id] = place.line end
+    end
     Cities.ground = ReliefMap.CreateGround(layer, scale, 0, top)
     Cities.ground.sea:Hide()
     -- (runs only while the map is shown, as the pointer moves without the view moving)
-    assert(labelFrame):SetScript("OnUpdate", function(_, elapsed) Cities:Update(elapsed) end)
+    overlay:SetScript("OnUpdate", function(_, elapsed)
+        Cities:Update(elapsed)
+        ns.ReliefNames:Step()
+    end)
     self.on = true
 end
 
@@ -257,5 +274,6 @@ end
 function ReliefMap:Update(x1, y1, x2, y2)
     mapGround:Update(x1, y1, x2, y2, 1 / ReliefMap.PixelsPerUnit(mapGround.parent))
     Cities:Update(0, x1, y1, x2, y2)
-    PlaceLabels(mapGround.parent:GetParent():GetScale())
+    local zoom = mapGround.parent:GetParent():GetScale()
+    ns.ReliefNames:Update(zoom, self.perYard * zoom, self.PixelsPerUnit(overlay))
 end

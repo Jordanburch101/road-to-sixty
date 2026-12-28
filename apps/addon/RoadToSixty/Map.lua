@@ -550,7 +550,8 @@ local function BuildPoints(paths)
     local n = 0
     -- Jumps across the sea follow a line drawn in Routes.lua (seaTrips:
     -- point index -> ns.BoatTrip for boat trips between known docks,
-    -- ns.SeaLane for hearthstones and teleports); a boat trip carries on
+    -- ns.SeaLane for hearthstones and teleports; on the relief map
+    -- ns.ReliefTrips.Boat has the boats'); a boat trip carries on
     -- along the line recorded on the boat at each end. Boat trips on one
     -- route the same way share a list of their point indexes in time order
     -- (trips); only the first is drawn, the rest are marked dupe, and its
@@ -586,7 +587,7 @@ local function BuildPoints(paths)
                         if fromContent and to then
                             local ox, oy = ns.BoatHeading(previous.x, previous.y, last, -1, from[3], from[4])
                             local ix, iy = ns.BoatHeading(path.x, path.y, 1, 1, to[3], to[4])
-                            seaTrips[n] = ns.BoatTrip(from, to,
+                            seaTrips[n] = (ns.ReliefMap.on and ns.ReliefTrips.Boat or ns.BoatTrip)(from, to,
                                 { fromContent(previous.x[last], previous.y[last]) }, { px[n], py[n] },
                                 { fromContent(from[3], from[4]) }, { toContent(to[3], to[4]) },
                                 state.W, state.H, ox and { fromContent(ox, oy) }, ix and { toContent(ix, iy) })
@@ -595,10 +596,11 @@ local function BuildPoints(paths)
                             trips[#trips + 1] = n
                             seaTrips[n].trips, seaTrips[n].dupe = trips, #trips > 1
                         end
-                    elseif previous and state.toContent[previous.c]
+                    elseif previous and state.toContent[previous.c] and not ns.ReliefMap.on
                         and Style.Jump(pj[n]).style ~= "portal" then
                         -- Hearthstones and teleports across the sea take their
-                        -- lane, when drawn as a line rather than portals.
+                        -- lane, when drawn as a line rather than portals (the
+                        -- lanes keep clear of the usual map's isles only).
                         local last = #previous.x
                         seaTrips[n] = ns.SeaLane(pj[n], previous.c,
                             { state.toContent[previous.c](previous.x[last], previous.y[last]) },
@@ -610,8 +612,6 @@ local function BuildPoints(paths)
         previous = path
     end
     state.boats, state.seaTrips = boats, seaTrips
-    -- Sea courses are drawn for the world map's art, not the relief's sea.
-    if ns.ReliefMap.on then state.seaTrips = {} end
 
     local x1, y1, x2, y2 = math.huge, math.huge, -math.huge, -math.huge
     for i = 1, n do

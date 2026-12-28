@@ -58,6 +58,8 @@ PathShape.lua
 PathLines.lua
 Style.lua
 Relief.lua
+ReliefTrips.lua
+ReliefNames.lua
 ReliefMap.lua
 Map.lua
 LiveMap.lua

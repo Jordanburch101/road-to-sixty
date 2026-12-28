@@ -424,3 +424,63 @@ ns.Command("reliefprobe", "the relief map tried out: which texture formats load,
         readout:SetText("The map needs the data addon, which did not load (see chat). The pictures above don't.")
     end
 end)
+
+-- /rts goto <continent> <x> <y> [zoom]: the journey map at a place, for
+-- pictures of it (the test bed's tour).
+ns.Command("goto", "show a place on the journey map: continent, x, y, zoom (developer)", function(arg)
+    local c, x, y, zoom = arg:match("^(%d+)%s+(-?[%d.]+)%s+(-?[%d.]+)%s*([%d.]*)$")
+    if not c then
+        ns.Print("Use /rts goto 0 -8900 500 12, with the map open.")
+        return
+    end
+    ns.Map:JumpTo(ns.Now(), tonumber(c), tonumber(x), tonumber(y), tonumber(zoom))
+end)
+
+-- /rts tripseed: a trip each way with every boat and zeppelin between two
+-- maps, at the end of a seeded journey, each ridden some way out before the
+-- loading screen and some way in after it, as they are recorded.
+local TRIPS = {     -- the course's number, and the map and dock at each of its stops
+    { 241, 1, 0 }, { 292, 0, 1 }, { 11391, 1, 0 }, { 11616, 1, 0 }, { 285, 0, 1 }, { 302, 1, 0 }, { 11398, 0, 2991 }, { 11457, 1, 2991 },
+}
+local RIDDEN = 5    -- of the course's points, each about 130 yards at most
+
+ns.Command("tripseed", "add a trip by every boat and zeppelin to a seeded journey (developer)", function()
+    local char = ns.char
+    if not char.seeded or not Relief() then
+        ns.Print("Only for a seeded journey (/rts seed), with Smooth Map Assets.")
+        return
+    end
+    local R, t = ns.Relief, ns.Now() - 40000
+    -- The place in the world a place of the picture is, at the sea's height.
+    local function World(c, px, py)
+        local x0, y0 = R:ToPicture(c, 0, 0, 0)
+        local x1, y1 = R:ToPicture(c, 1000, 1000, 0)
+        return (py - y0) / (y1 - y0) * 1000, (px - x0) / (x1 - x0) * 1000
+    end
+    for _, trip in ipairs(TRIPS) do
+        local path, points = SmoothMapAssets.living.fleet[trip[1]], {}
+        for x, y in path.points:gmatch("(-?%d+),(-?%d+)") do points[#points + 1] = { tonumber(x), tonumber(y) } end
+        for way = 1, 2 do
+            local from, to = path.stops[way], path.stops[3 - way]
+            for part, stop in ipairs({ from, to }) do
+                local c, steps, seg = trip[part == 1 and way + 1 or 4 - way], {}, nil
+                local px, py
+                for k = 0, RIDDEN do
+                    local p = points[(stop - 1 + (part == 1 and k or k - RIDDEN)) % #points + 1]
+                    local x, y = World(c, p[1], p[2])
+                    x, y, t = math.floor(x), math.floor(y), t + 5
+                    if seg then
+                        steps[k] = ("5,%d,%d"):format(x - px, y - py)
+                    else
+                        seg = { m = "w", c = c, t = t, x = x, y = y, j = part == 2 and "b" or "p" }
+                    end
+                    px, py = x, y
+                end
+                seg.d = table.concat(steps, ";")
+                table.insert(char.segments, #char.segments, seg)     -- (before the one being recorded)
+                t = t + 60
+            end
+        end
+    end
+    ns.Print(("%d trips added; open the map again."):format(#TRIPS * 2))
+end)
