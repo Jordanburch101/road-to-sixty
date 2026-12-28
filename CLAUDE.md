@@ -60,10 +60,9 @@ for data, its exact format; read that before changing a module.
 | Routes.lua | boat and zeppelin docks (`ns.Dock`, `ns.BoatRoute`) and boat sea courses (`ns.SeaCourse`, `ns.CourseCurve`) |
 | Style.lua | the journey's look: path colours, jump styles, event and class icons, the item button frame for icon markers (`Style.Frame`), History categories (`ns.Style`) |
 | Map.lua | journey map window, layers, replay, markers; the `Together` table is replaying several journeys at once |
-| Relief.lua | the painted relief map (#283): where a world position lands on the leaning picture, the ground's height, which textures a view needs; reads the table of the addon Smooth Map Assets, whose form is in its header (no game calls) |
+| PaintedMap/ | what places and moves the painted relief map (#283), shared with Smooth Map: where a world position lands on the leaning picture, the ground's height, which textures a view needs, the moving water. Copies: the source is `packages/painted-map/lua`, then `bun run sync` |
 | ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on; without it Map.lua draws what it always did. Not in releases before 2.0: its `SHIPS` is only true in a dev install |
 | ReliefTrips.lua | boat and zeppelin trips on the relief: each along its own course from the assets, joined to where tracking stopped and started again (no game calls) |
-| Lies.lua, Water.lua, Whirl.lua | the painted map's moving water: the waves, surf, lava and fel, and the Maelstrom, laid only where the pictures have any. Smooth Map's own files, letter for letter (as Relief.lua is): change both, the tests hold them alike |
 | LiveMap.lua | the map kept up to date while open on this character's journey: the arrow at the player, points added as they are stored (#136); Map.lua hands it what it needs in `Map.inner` |
 | ZoneArt.lua | zone map art: overlays, outline and edge masks, `ZoneView` |
 | Gaps.lua | land and sea no zone map covers, painted as zone maps paint theirs (`Gaps/`, Era's set in `Gaps/Era/`, the Anniversary realms' in `Gaps/Anniversary/`), and the soft feather and rim masks (#73) |
@@ -115,6 +114,9 @@ releases come from `app-v*` tags: CI uploads them to the public R2 bucket
 `packages/map/` is the browser's world map (#274): where the game's places lie on
 it, the drawing, and how the world timeline's nightly files are written and
 read. The website shows it and the server writes the files with it.
+`packages/painted-map/` is the same map's code for the addons, in Lua: Road to
+Sixty and Smooth Map each carry a copy of it (`PaintedMap/`, made by `bun run
+sync` and committed), as the game loads files only from an addon's own folder.
 `packages/api/` holds the request and response types the server, website
 and app share.
 `apps/smooth-map-assets/` is the painted relief map's pictures as an addon
@@ -154,6 +156,7 @@ bun install                         # once, for turbo
 bun run test                        # every test: the addon's under LuaJIT and Lua 5.1 if installed, the server's (needs Docker, see below)
 bun run check                       # check.ps1 through turbo (needs PowerShell)
 bun run typecheck                   # TypeScript in the server and packages
+bun run sync                        # copies packages/painted-map/lua into both addons, after a change there
 
 # From apps/addon
 ./check.ps1                         # LuaJIT syntax check, LuaLS diagnostics, offline tests (tests/*_test.lua)

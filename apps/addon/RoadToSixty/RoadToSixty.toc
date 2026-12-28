@@ -57,11 +57,12 @@ Portals.lua
 PathShape.lua
 PathLines.lua
 Style.lua
-Relief.lua
+PaintedMap/Relief.lua
+PaintedMap/Layers.lua
+PaintedMap/Lies.lua
+PaintedMap/Water.lua
+PaintedMap/Whirl.lua
 ReliefTrips.lua
-Lies.lua
-Water.lua
-Whirl.lua
 ReliefMap.lua
 Map.lua
 LiveMap.lua

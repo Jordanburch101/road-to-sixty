@@ -215,7 +215,7 @@ for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts",
 end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
-    local file = line:match("^(%w+%.lua)%s*$")
+    local file = line:match("^([%w/]+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
 ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true, rects = {} }
@@ -389,6 +389,6 @@ Scene("drag far, noon", 12, 36000, 15000, 0.08, Drag)
 Scene("wheel, noon", 12, elwynn[1], elwynn[2], 0.6, Wheel)
 Scene("wheel, night", 23, elwynn[1], elwynn[2], 0.6, Wheel)
 for region, file in pairs(hard) do
-    print(("%s of %s snaps to the screen's pixels: ns.Soft it"):format(region.kind or "one", file))
+    print(("%s of %s snaps to the screen's pixels: ns.Layers.Soft it"):format(region.kind or "one", file))
     os.exit(1)
 end

@@ -1,11 +1,9 @@
 local _, ns = ...
 
 -- The water on the painted map: the website's sea, the surf along the shores,
--- and the lava and fel (the Maelstrom is Whirl.lua). Smooth Map's and Road to
--- Sixty's are this same file, letter for letter: change both, their tests
--- hold them alike. An addon has no shaders, so each is a picture that
--- repeats, slid along under a mask of where it lies (Smooth Map Assets'
--- living.py):
+-- and the lava and fel (the Maelstrom is Whirl.lua). An addon has no shaders,
+-- so each is a picture that repeats, slid along under a mask of where it lies
+-- (Smooth Map Assets' living.py):
 --   water   the website's sea as pictures of one square of it, gone round,
 --           over every stretch of water in view
 --   surf    small squares along the shores, each with a wave's way in as
@@ -14,8 +12,9 @@ local _, ns = ...
 -- same at any zoom: two sizes are drawn, one passing into the other.
 --
 -- It is laid on a frame in picture units (Relief.lua), and needs of each
--- addon ns.db.water (how strong it is, 0 to 1), ns.Soft and ns.Ground's Same,
--- Side and Over.
+-- addon ns.db.water, how strong it is, 0 to 1.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 
 local Water = {}
 ns.Water = Water
@@ -70,7 +69,7 @@ local water = { active = {}, free = {}, wanted = {}, sheets = {}, pieces = {}, a
 function water:Create(parent, apart)
     self.parent = parent
     for i = 1, 4 do
-        self.sheets[i] = ns.Ground.Over(parent, (i - 1) * apart)
+        self.sheets[i] = ns.Layers.Over(parent, (i - 1) * apart)
         self.sheets[i]:Hide()
         self.pieces[i] = {}         -- (those not in use)
     end
@@ -82,7 +81,7 @@ local function PlaceWater(level, col, row, left, top, right, bottom)
     -- (its own picture without the gutter: the mask is as large as the texture's whole file)
     local pad = ns.Relief.gutter * ns.Relief:Scale(level)
     -- (one for all four sheets: a mask may be another frame's, as the player frame's health bar has its container's)
-    local mask = col and (w.mask or ns.Soft(water.parent:CreateMaskTexture()))
+    local mask = col and (w.mask or ns.Layers.Soft(water.parent:CreateMaskTexture()))
     if col then
         w.mask = mask
         mask:ClearAllPoints()
@@ -95,7 +94,7 @@ local function PlaceWater(level, col, row, left, top, right, bottom)
         for n, box in ipairs(boxes) do
             local tex = table.remove(water.pieces[i])
             if not tex then
-                tex = ns.Soft(sheet:CreateTexture(nil, "ARTWORK", nil, i))
+                tex = ns.Layers.Soft(sheet:CreateTexture(nil, "ARTWORK", nil, i))
             end
             if tex.mask ~= (mask or nil) then
                 if tex.mask then tex:RemoveMaskTexture(tex.mask) end
@@ -204,7 +203,7 @@ function water:Update(x1, y1, x2, y2, perPixel)
     KeepWater(wanted)
     -- (pieces out of view aren't kept up with the waves; in whole squares, so that none comes in before the next time)
     local near, floor = 128, math.floor
-    if not ns.Ground.Same(self.asked, level, near, x1, y1, x2, y2) then
+    if not ns.Layers.Same(self.asked, level, near, x1, y1, x2, y2) then
         self[1], self[2], self[3], self[4] = floor(x1 / near) * near, floor(y1 / near) * near, floor(x2 / near + 1) * near, floor(y2 / near + 1) * near
         self.dirty = true
     end
@@ -308,7 +307,7 @@ function surf:Update(x1, y1, x2, y2, perPixel)
     local much = ns.db.water * Between(0.09, 0.30, 1 / perPixel)
     -- (the same squares at the same zoom: nothing to do)
     local least = data and (data.cell - 2 * data.rim) * ns.Relief:Scale(6)
-    if data and ns.Ground.Same(self.asked, 6, least, x1, y1, x2, y2) and self.perPixel == perPixel and self.much == much then return end
+    if data and ns.Layers.Same(self.asked, 6, least, x1, y1, x2, y2) and self.perPixel == perPixel and self.much == much then return end
     self.perPixel, self.much = perPixel, much
     if data and much > 0 then
         local before = 0
@@ -419,7 +418,7 @@ function molten:Update(x1, y1, x2, y2, perPixel)
     local living, wanted = SmoothMapAssets.living, {}
     self.much = math.min(1, ns.db.water * 2)
     self.perPixel = perPixel
-    if ns.Ground.Same(self.asked, self.much > 0 and 6 or 0, ns.Ground.Side(6), x1, y1, x2, y2) then return end
+    if ns.Layers.Same(self.asked, self.much > 0 and 6 or 0, ns.Layers.Side(6), x1, y1, x2, y2) then return end
     self.dirty = true
     if living and living.lava and self.much > 0 then
         for k, name in ipairs(MOLTEN) do
@@ -427,7 +426,7 @@ function molten:Update(x1, y1, x2, y2, perPixel)
                 local key = k .. ":" .. col .. ":" .. row
                 wanted[key] = true
                 if self.active[key] then return end
-                local m = table.remove(self.free) or { mask = ns.Soft(self.parent:CreateMaskTexture()), {}, {} }
+                local m = table.remove(self.free) or { mask = ns.Layers.Soft(self.parent:CreateMaskTexture()), {}, {} }
                 m.mask:SetTexture(("%s%s\\6\\%d_%d"):format(MEDIA, name, col, row), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
                 local pad = ns.Relief.gutter * ns.Relief:Scale(6)
                 m.mask:ClearAllPoints()
@@ -439,7 +438,7 @@ function molten:Update(x1, y1, x2, y2, perPixel)
                     for n, box in ipairs(boxes) do
                         local tex = m[i][n]
                         if not tex then
-                            tex = ns.Soft(self.parent:CreateTexture(nil, "ARTWORK", nil, 2 + i))
+                            tex = ns.Layers.Soft(self.parent:CreateTexture(nil, "ARTWORK", nil, 2 + i))
                             tex:SetBlendMode(i == 1 and "BLEND" or "ADD")
                             tex:AddMaskTexture(m.mask)
                             tex:SetVertexColor(0.86, 0.78, 0.78)
@@ -496,7 +495,7 @@ end
 -- frame over the waves, for what else is on the water.
 function Water:Create(parent, apart)
     water:Create(parent, apart)
-    local over = ns.Ground.Over(parent, 3 * apart + 1)
+    local over = ns.Layers.Over(parent, 3 * apart + 1)
     molten.parent, surf.parent = over, over
     return over
 end

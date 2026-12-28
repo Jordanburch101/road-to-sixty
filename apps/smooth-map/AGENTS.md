@@ -12,13 +12,10 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | File | Role |
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
-| Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter, as are Lies.lua, Water.lua and Whirl.lua: change both, the test holds them alike |
+| PaintedMap/ | where a world position lands on the picture and which textures a view needs (Relief.lua), small helpers (Layers.lua), where there is anything on a see-through picture (Lies.lua), the waves, surf, lava and fel (Water.lua), the Maelstrom (Whirl.lua). Copies, as Road to Sixty has: change `packages/painted-map/lua`, then `bun run sync` |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
-| Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
 | Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
-| Water.lua | the waves, the surf, the lava and fel |
-| Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
 | Doors.lua | an icon at the entrance of each dungeon and raid; from far off those close together are one |
@@ -82,14 +79,14 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   to itself under a mask of where it faces, and darkens them with black under
   another.
 - Set nothing every frame that hasn't changed, and work nothing out more
-  often than it shows (`Ground.Same`, the caches in Living.lua, `sleeps` in
+  often than it shows (`Layers.Same`, the caches in Living.lua, `sleeps` in
   Fleet.lua). Whatever is kept back must be let go when the view changes,
   whoever changed it: put that in `Apply`, not in `Step`.
 - What goes by the view (mist, waves, lava) is drawn after the view is laid
   out (`Living:Draw` after `Apply`), or it lags a frame and shakes with every
   pan, as Jordan saw in game. `run pan` looks for it in every frame.
 - A pan goes by whole pixels of the screen (`offX`), as names and icons do.
-- Every picture and every mask gets `ns.Soft` (or the two calls in it), or
+- Every picture and every mask gets `ns.Layers.Soft` (or the two calls in it), or
   the game snaps it to the screen's pixels and it shows as squares close by:
   the mist's and the slopes' masks did. The simulator doesn't show this;
   `tests/bench.lua` fails on one left out.

@@ -12,8 +12,8 @@ local _, ns = ...
 -- islands and minimap tiles are left out, as they are drawn flat, and with
 -- them the terrain button. No names are written on it, by choice (Jordan):
 -- the road is what one looks at. ReliefTrips.lua has the boats' courses. Its water moves: the waves, the surf
--- and the lava are Water.lua's, the Maelstrom Whirl.lua's, both Smooth Map's
--- own files.
+-- and the lava are Water.lua's, the Maelstrom Whirl.lua's. Those and what
+-- places all of it (PaintedMap/) are Smooth Map's too: packages/painted-map.
 --
 -- on is true once the map stands on the relief: chosen as the map is first
 -- set up, and the same until the interface is loaded again.
@@ -45,43 +45,6 @@ end
 -- the other way round).
 function ReliefMap.PixelsPerUnit(frame)
     return frame:GetEffectiveScale() * select(2, GetPhysicalScreenSize()) / 768
-end
-
--- What Water.lua and Whirl.lua need of each addon ---------------------------------
--- (Smooth Map has these in its Ground.lua.)
-
--- Snapped to the screen's pixels, as the game does unless told not to, a
--- picture drawn larger than it is shows as squares, and so does a mask.
-function ns.Soft(region)
-    region:SetSnapToPixelGrid(false)
-    region:SetTexelSnappingBias(0)
-    return region
-end
-
-ns.Ground = {}
-
--- Whether a view needs the same squares of a level as the last one asked
--- about with this cache (a table of the caller's), as in most of a drag's
--- and a replay's frames: then there is nothing to do.
-function ns.Ground.Same(cache, level, side, x1, y1, x2, y2)
-    local floor = math.floor
-    local a, b, c, d = floor(x1 / side), floor(y1 / side), floor(x2 / side), floor(y2 / side)
-    if cache.level == level and cache[1] == a and cache[2] == b and cache[3] == c and cache[4] == d then return true end
-    cache.level, cache[1], cache[2], cache[3], cache[4] = level, a, b, c, d
-    return false
-end
-
--- How many picture units a texture of a level is wide.
-function ns.Ground.Side(level)
-    return (ns.Relief.size - 2 * ns.Relief.gutter) * ns.Relief:Scale(level)
-end
-
--- A frame on another, so many levels over it.
-function ns.Ground.Over(parent, by)
-    local frame = CreateFrame("Frame", nil, parent)
-    frame:SetAllPoints()
-    frame:SetFrameLevel(parent:GetFrameLevel() + by)
-    return frame
 end
 
 -- Ground ------------------------------------------------------------------------
@@ -132,7 +95,7 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     local left, top, right, bottom = (x1 - mx - self.x) / s, (y1 - my - self.y) / s, (x2 + mx - self.x) / s, (y2 + my - self.y) / s
     -- (a texture of the sharpest level drawn is the least that moves one)
     self.asked = self.asked or {}
-    if ns.Ground.Same(self.asked, part or best, ns.Ground.Side(part or best), left, top, right, bottom) then return end
+    if ns.Layers.Same(self.asked, part or best, ns.Layers.Side(part or best), left, top, right, bottom) then return end
     local wanted, count = {}, 0
     local function Want(level)
         R:ForTextures(level, left, top, right, bottom,
@@ -182,22 +145,11 @@ local OPEN_SECONDS = 0.25
 
 local Cities = { lines = {} }   -- lines: [a quarter's name] = its outline
 
--- Whether a point lies in an outline.
-local function InLine(line, x, y)
-    local is, bx, by = false, line[#line - 1], line[#line]
-    for i = 1, #line, 2 do
-        local ax, ay = line[i], line[i + 1]
-        if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then is = not is end
-        bx, by = ax, ay
-    end
-    return is
-end
-
 -- The city at a place of the picture, or its quarter there, or nil.
 function Cities:At(x, y)
     for _, city in ipairs(ns.Relief.cities or {}) do
         if x >= city.x and y >= city.y and x < city.x + city.w and y < city.y + city.h
-            and (not self.lines[city.name] or InLine(self.lines[city.name], x, y)) then
+            and (not self.lines[city.name] or ns.Layers.InLine(self.lines[city.name], x, y)) then
             return city
         end
     end
@@ -311,13 +263,13 @@ function ReliefMap:Setup(state, layer)
     -- Frames over the land's, in the levels the usual map's art leaves empty
     -- here: the water, in picture units, what else is on it, and the open
     -- cities, which have water of their own in the picture.
-    waterFrame = ns.Ground.Over(layer, 1)
+    waterFrame = ns.Layers.Over(layer, 1)
     waterFrame:ClearAllPoints()
     waterFrame:SetScale(scale)
     waterFrame:SetSize(R.width, R.height)
     waterFrame:SetPoint("TOPLEFT", 0, -top / scale)
     ns.Whirl:Create(ns.Water:Create(waterFrame, 0))
-    Cities.ground = ReliefMap.CreateGround(ns.Ground.Over(layer, 3), scale, 0, top)
+    Cities.ground = ReliefMap.CreateGround(ns.Layers.Over(layer, 3), scale, 0, top)
     Cities.ground.sea:Hide()
     -- (runs only while the map is shown, as the pointer moves without the view moving)
     waterFrame:SetScript("OnUpdate", function(_, elapsed)

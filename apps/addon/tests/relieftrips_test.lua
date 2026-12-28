@@ -15,7 +15,7 @@ end
 local function near(a, b, within) return math.abs(a - b) <= within end
 
 local ns = {}
-for _, file in ipairs({ "Routes", "Relief", "ReliefTrips" }) do
+for _, file in ipairs({ "Routes", "PaintedMap/Relief", "ReliefTrips" }) do
     assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns)
 end
 local Trips = ns.ReliefTrips
@@ -162,7 +162,7 @@ own.Water = { PAST = 0.1, Create = function(_, frame) return frame end, Update =
     Draw = function() drawn = drawn + 1 end }
 own.Whirl = { Create = function() end, Update = function() end, Draw = function() end }
 own.ReliefTrips = { Use = function() end }
-assert(loadfile("RoadToSixty/ReliefMap.lua"))("RoadToSixty", own)
+for _, file in ipairs({ "PaintedMap/Layers", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", own) end
 own.ReliefMap.SHIPS = true
 check(own.ReliefMap:Begin({ W = 1000, H = 700, toContent = {} }, Frame()), "the map begins")
 own.ReliefMap:Update(0, 0, 500, 350)

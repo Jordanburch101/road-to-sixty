@@ -7,7 +7,7 @@ $addon = Join-Path $PSScriptRoot "RoadToSixty"
 $failed = $false
 $scratch = [System.IO.Path]::GetTempFileName()
 
-foreach ($file in Get-ChildItem $addon -Filter *.lua) {
+foreach ($file in Get-ChildItem $addon -Filter *.lua -Recurse) {
     $out = luajit -b $file.FullName $scratch 2>&1
     if ($LASTEXITCODE -ne 0) {
         Write-Host $out

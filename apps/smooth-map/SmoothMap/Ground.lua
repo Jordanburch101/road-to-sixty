@@ -13,40 +13,10 @@ local SOON = 3                  -- of those past it, how many are placed in one 
 local LIVING = "Interface\\AddOns\\SmoothMapAssets\\Living\\"
 local NIGHT = LIVING .. "night\\"
 
--- Whether a view needs the same squares of a level as the last one asked about with this cache (a table of the caller's),
--- so that a pan's every frame isn't spent on finding out that nothing is to be done.
-function Ground.Same(cache, level, side, x1, y1, x2, y2)
-    local floor = math.floor
-    local a, b, c, d = floor(x1 / side), floor(y1 / side), floor(x2 / side), floor(y2 / side)
-    if cache.level == level and cache[1] == a and cache[2] == b and cache[3] == c and cache[4] == d then return true end
-    cache.level, cache[1], cache[2], cache[3], cache[4] = level, a, b, c, d
-    return false
-end
-
-local function Side(level)
-    return (ns.Relief.size - 2 * ns.Relief.gutter) * ns.Relief:Scale(level)
-end
-Ground.Side = Side
-
--- A frame on another, for textures that are faded all together: that is one call, not one for each.
-function Ground.Over(parent, by)
-    local frame = CreateFrame("Frame", nil, parent)
-    frame:SetAllPoints()
-    frame:SetFrameLevel(parent:GetFrameLevel() + by)
-    return frame
-end
-local Over = Ground.Over
+local Over, Side = ns.Layers.Over, ns.Layers.Side
 
 local Pool = {}
 Pool.__index = Pool
-
--- Snapped to the screen's pixels, as the game does unless told not to, neighbours can part by one, and what is drawn larger
--- than it is shows as squares. A mask needs telling as much as a picture does: it is the mask's own squares that show then.
-function ns.Soft(region)
-    region:SetSnapToPixelGrid(false)
-    region:SetTexelSnappingBias(0)
-    return region
-end
 
 -- Textures of one kind on one frame, kept by a key, used again when let go.
 function Ground.CreatePool(parent, layer, blend)
@@ -61,7 +31,7 @@ function Pool:Place(key, file, near, far, sublevel, left, top, right, bottom, bo
         tex:SetBlendMode(self.blend or "DISABLE")
     end
     tex:SetTexture(file, "CLAMP", "CLAMP", "TRILINEAR")
-    ns.Soft(tex)
+    ns.Layers.Soft(tex)
     local u1, v1, u2, v2 = near, near, far, far
     if box then
         local much, w, h = far - near, right - left, bottom - top
@@ -136,7 +106,7 @@ function Ground:Create(land)
     self.lights = Ground.CreatePool(lights, "ARTWORK", "ADD")
     self.lights.whole = lights
     self:CreateSlopes(land)
-    self.sea = ns.Soft(land:CreateTexture(nil, "BACKGROUND", nil, -8))
+    self.sea = ns.Layers.Soft(land:CreateTexture(nil, "BACKGROUND", nil, -8))
     self.sea:SetTexture(ns.Relief:SeaFile())
     self.sea:SetPoint("TOPLEFT", land, "TOPLEFT", -40000, 40000)
     self.sea:SetPoint("BOTTOMRIGHT", land, "TOPLEFT", ns.Relief.width + 40000, -(ns.Relief.height + 40000))
@@ -162,7 +132,7 @@ end
 function Ground:CreateSlopes(land)
     self.shine, self.shade = {}, {}
     for i, way in ipairs({ "east", "west", "south" }) do
-        local mask = ns.Soft(land:CreateMaskTexture())
+        local mask = ns.Layers.Soft(land:CreateMaskTexture())
         mask:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
         OverAll(mask, land)
         local pool = Ground.CreatePool(land, "BORDER", "ADD")
@@ -189,7 +159,7 @@ local function Shade(frame, x1, y1, x2, y2)
         local left, top, right, bottom = unpack(box)
         local tex = table.remove(frame.free)
         if not tex then
-            tex = ns.Soft(frame:CreateTexture(nil, "BORDER"))
+            tex = ns.Layers.Soft(frame:CreateTexture(nil, "BORDER"))
             tex:SetTexture(SLOPES .. frame.way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
         end
         local w, h = ns.Relief.width, ns.Relief.height
@@ -261,18 +231,18 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     view[1], view[2], view[3], view[4] = x1, y1, x2, y2
     self:Uncover()
     self.later = SOON
-    local same, more = Ground.Same(self.wants, best, Side(best), x1, y1, x2, y2), self.short
+    local same, more = ns.Layers.Same(self.wants, best, Side(best), x1, y1, x2, y2), self.short
     self.short = nil
     if not same or more then self:Land(best, x1, y1, x2, y2) end
     -- (by the level too: from far off the coarse land isn't there)
-    if not self.bare and self.level and not Ground.Same(self.under, best, Side(BASE_LEVEL), seen[1], seen[2], seen[3], seen[4]) or self.wet then
+    if not self.bare and self.level and not ns.Layers.Same(self.under, best, Side(BASE_LEVEL), seen[1], seen[2], seen[3], seen[4]) or self.wet then
         self.sea:SetShown(not self:Covers(BASE_LEVEL, seen))
     end
     -- (these only for the view itself, not past it)
-    same = Ground.Same(self.shines, best, Side(best), seen[1], seen[2], seen[3], seen[4])
+    same = ns.Layers.Same(self.shines, best, Side(best), seen[1], seen[2], seen[3], seen[4])
     if not same or self.more or self.anew then self:Shine(best, seen[1], seen[2], seen[3], seen[4]) end
 
-    if not Ground.Same(self.leans, 0, SHADED, x1, y1, x2, y2) then
+    if not ns.Layers.Same(self.leans, 0, SHADED, x1, y1, x2, y2) then
         -- (in whole squares of SHADED, so that nothing is missing before the next time)
         local floor = math.floor
         for _, frame in ipairs(self.shade) do
@@ -286,7 +256,7 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
         self.lights:Keep()
         if self.lamps.level then wipe(self.there) end
         self.lamps.level = nil
-    elseif not Ground.Same(self.lamps, level, Side(level), x1, y1, x2, y2) or self.dim then
+    elseif not ns.Layers.Same(self.lamps, level, Side(level), x1, y1, x2, y2) or self.dim then
         local lit = {}
         self.dim = nil
         R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)

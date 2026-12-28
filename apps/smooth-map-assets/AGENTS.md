@@ -9,7 +9,7 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
   code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua`, `Lifts.lua` and `Lies.lua` (the tables), `Tiles/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
-  reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
+  reads them is in the addon that draws them (`Relief.lua` of `packages/painted-map`,
   whose header has the form of the table), so a fix there never makes
   players fetch the pictures again.
 - `scripts/build.py` builds those from the renderer's tile pyramid and the

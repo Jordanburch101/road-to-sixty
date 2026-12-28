@@ -33,7 +33,7 @@ local function Icon(parent, name, size, colour, layer)
     tex:SetTexture(ART .. name)
     tex:SetSize(size, size)
     tex:SetVertexColor(unpack(colour))
-    ns.Soft(tex)
+    ns.Layers.Soft(tex)
     return tex
 end
 

@@ -6,10 +6,9 @@ local _, ns = ...
 -- funnel alone, sharper, laid over the first. Their pictures are few, so each
 -- passes into the next: the one that shows, whole, and over it the next,
 -- coming in.
---
--- Smooth Map's and Road to Sixty's are this same file, letter for letter:
--- change both, their tests hold them alike. It needs of each addon
--- ns.db.whirl (how strong it is, 0 to 1) and ns.Soft.
+-- It needs of each addon ns.db.whirl, how strong it is, 0 to 1.
+-- (packages/painted-map has the source, for Road to Sixty and Smooth Map
+-- alike. Change it there; bun run sync copies it into both addons.)
 
 local Whirl = {}
 ns.Whirl = Whirl
@@ -44,12 +43,13 @@ function Whirl:Create(parent)
     if not size then return end
     for i, shot in ipairs(SHOTS) do
         ---@type any
-        local mask = ns.Soft(parent:CreateMaskTexture())
+        local mask = ns.Layers.Soft(parent:CreateMaskTexture())
         mask:SetTexture(MEDIA .. "round", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         Lay(mask, parent, size[shot])
         ---@type any
         local film = { shot = shot, Texture(parent, i * 2 - 2), Texture(parent, i * 2 - 1) }
-        for _, tex in ipairs(film) do
+        for n = 1, 2 do
+            local tex = film[n]
             Lay(tex, parent, size[shot])
             tex:AddMaskTexture(mask)
         end

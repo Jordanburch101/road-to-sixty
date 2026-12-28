@@ -21,13 +21,14 @@
 ## OptionalDeps: SmoothMapAssets, Leatrix_Maps
 
 Core.lua
-Relief.lua
+PaintedMap/Relief.lua
+PaintedMap/Layers.lua
+PaintedMap/Lies.lua
+PaintedMap/Water.lua
+PaintedMap/Whirl.lua
 Sky.lua
-Lies.lua
 Ground.lua
 Places.lua
-Water.lua
-Whirl.lua
 Flames.lua
 Living.lua
 Wisps.lua

@@ -9,7 +9,7 @@ local indoors
 local clock = 0
 GetTime = function() return clock end
 IsIndoors = function() return indoors end
-assert(loadfile("SmoothMap/Places.lua"))("SmoothMap", ns)
+for _, file in ipairs({ "PaintedMap/Layers", "Places" }) do assert(loadfile("SmoothMap/" .. file .. ".lua"))("SmoothMap", ns) end
 local Places = ns.Places
 
 -- As places.py writes floors: how many cells on from the last, and the height in half yards over the lowest.

@@ -68,14 +68,14 @@ local function CreateAir(parent)
     for n, kind in ipairs(AIR) do
         local mask = kind.mask and masks[kind.mask]
         if kind.mask and not mask then
-            mask = ns.Soft(parent:CreateMaskTexture())
+            mask = ns.Layers.Soft(parent:CreateMaskTexture())
             mask:SetTexture(MEDIA .. "mist\\" .. kind.mask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
             mask:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
             mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", ns.Relief.width, -ns.Relief.height)
             masks[kind.mask] = mask
         end
         local function Sheet()
-            local tex = ns.Soft(parent:CreateTexture(nil, "ARTWORK", nil, n - 4))
+            local tex = ns.Layers.Soft(parent:CreateTexture(nil, "ARTWORK", nil, n - 4))
             tex:SetTexture(MEDIA .. "mist\\" .. kind.sheet, "REPEAT", "REPEAT", "TRILINEAR")
             if mask then tex:AddMaskTexture(mask) end
             return tex
@@ -121,7 +121,7 @@ end
 local function Banks(tex, kind, x1, y1, x2, y2)
     local banks = tex.banks
     if not banks then return false end
-    if ns.Ground.Same(banks.asked, 0, TILE, x1, y1, x2, y2) then return true end
+    if ns.Layers.Same(banks.asked, 0, TILE, x1, y1, x2, y2) then return true end
     local wanted, floor = wipe(banks.wanted), math.floor
     -- (in whole tiles, so that nothing is missing before the next time)
     local there = ns.Lies.Over("mist", kind.mask, floor(x1 / TILE) * TILE, floor(y1 / TILE) * TILE, floor(x2 / TILE + 1) * TILE, floor(y2 / TILE + 1) * TILE, function(box)

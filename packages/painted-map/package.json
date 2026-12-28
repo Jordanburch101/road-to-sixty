@@ -1,0 +1,9 @@
+{
+  "name": "@road-to-sixty/painted-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync": "bun sync.ts",
+    "test": "bun sync.ts --check && luajit tests/relief_test.lua"
+  }
+}
