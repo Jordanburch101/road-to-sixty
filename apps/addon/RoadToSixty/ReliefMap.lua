@@ -170,7 +170,7 @@ end
 -- have it: the painted map in place of the game's own. Faint, as a watermark
 -- is, until it is pointed at.
 function ReliefMap:Invite(overlay)
-    if C_AddOns.DoesAddOnExist("SmoothMap") then return end
+    if not ns.Forever or C_AddOns.DoesAddOnExist("SmoothMap") then return end
     local line = ns.CreditButton(overlay, "GameFontHighlightSmall", "Like this map? Try my Smooth Map addon", {
         "Smooth Map", "The painted map in place of the game's own (M), with day and night, boats and caves to look into. Click to copy its link.",
         ns.SMOOTH_MAP, 0.6,

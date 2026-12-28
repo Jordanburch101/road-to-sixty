@@ -481,12 +481,11 @@ local function SetupWorld(worldLayer)
     -- The painted relief map in place of all of it, for who has it (#283),
     -- while terrain is on. Either is set up when it first shows, and kept.
     if ns.ReliefMap:Begin(state, state.artLayers) then return true end
-    if state.artPlaces then
-        state.toContent = state.artPlaces
+    if state.art then
+        state.toContent, state.area, state.minZoom = state.art.toContent, state.art.area, state.art.minZoom
         return true
     end
     state.toContent = {}
-    state.artPlaces = state.toContent
     local cosmic = ns.Cosmic:Available(world)
     AddArt(worldLayer, world, 0, 0, W, H, cosmic and ns.Gaps.Mask(worldLayer, ns.Gaps.FEATHER, 0, 0, W, H))
 
@@ -522,6 +521,7 @@ local function SetupWorld(worldLayer)
     end
     -- Islands the world map leaves out, such as Zephras Isle (Islands.lua).
     ns.Islands:Add(worldLayer, state.toContent, W, H)
+    state.art = { toContent = state.toContent, area = state.area, minZoom = state.minZoom }
     return next(state.toContent) ~= nil
 end
 
@@ -4277,7 +4277,7 @@ function Map:SwapGround()
         local d = dx * dx + dy * dy
         if not least or d < least then near, least = i, d end
     end
-    local n, cur, at = state.n, state.cur, state.pt[state.cur]
+    local n, cur, at = state.n, state.cur, state.pt[math.floor(state.cur)]     -- (between two points while it plays)
     local nearAt, fromX, fromY = state.pt[near], x - (state.px[near] or 0), y - (state.py[near] or 0)
     Map.BuildJourney()
     if state.n ~= n then        -- (one of the two has land the other hasn't)

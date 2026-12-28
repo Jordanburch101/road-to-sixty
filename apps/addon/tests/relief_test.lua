@@ -41,11 +41,14 @@ GetLocale = function() return "enUS" end
 Enum = { UIMapType = {} }
 
 -- Sets the map up with the assets' table given (nil: not installed).
-local function Map(assets, terrain, forever, broken)
+local function Map(assets, terrain, forever, broken, cosmic)
     local T = { state = { toContent = {}, artLayers = { setmetatable({ GetFrameLevel = still.GetFrameLevel, SetShown = function(self, on) self.shown = on end }, getmetatable(still)) } }, ns = { Command = function() end, errors = 0 } }
     local ns = T.ns
     ns.view, ns.Forever, ns.db = { journeyId = "Player-1:1" }, forever, { terrain = terrain }
-    ns.Cosmic = { Available = function() end }
+    ns.Cosmic = { Available = function() return cosmic end, Add = function(_, _, _, _, m)
+        m.state.area, m.state.minZoom = { -1, -2, 300, 200 }, 0.34
+    end }
+    ns.Gaps = { Mask = function() end }
     ns.Islands = { Add = function() end }
     ns.Range = { IsAll = function() return true end }
     ns.Now = function() return 1 end
@@ -110,6 +113,13 @@ for name, plain in pairs({
     check(not plain.frames[1] or plain.frames[1].hidden, name .. ", nothing of the relief shows")
     check(plain.Cache()[1] ~= "relief", name .. ", its merged lines are not the relief's")
 end
+-- A change in the settings goes through all of this again: the Anniversary realms' view, which the Cosmic map has made
+-- larger, stays as it is.
+local cosmic = Map(nil, true, false, nil, true)
+check(cosmic.state.minZoom == 0.34 and cosmic.state.area[1] == -1, "the Cosmic map's view, as the map is first set up")
+cosmic.Setup(still)
+check(cosmic.state.minZoom == 0.34 and cosmic.state.area[1] == -1, "and after a change in the settings")
+
 local off = Map(small, false, true)
 check(off.loads == 0, "with terrain off, the assets are not loaded")
 RoadToSixtyCache.merged["Player-1:1|1|1rabc"] = { levels = { "relief" }, at = 1 }

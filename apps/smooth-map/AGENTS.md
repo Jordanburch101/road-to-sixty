@@ -115,7 +115,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   odd on another, each changed while it is unseen), so few are enough and
   one still loading never shows. Opaque ones lie whole with the next fading
   in over them, or what is under them would show through halfway.
-- Patterns keep their size on the screen (`Sky.Octaves`), or they shimmer
+- Patterns keep their size on the screen (`Octaves` in Water.lua), or they shimmer
   from far off and show as squares close by.
 - Boats and zeppelins keep to the game's own courses and speed, but to a
   timetable of ours: the client doesn't tell where they are, and the tooltip
