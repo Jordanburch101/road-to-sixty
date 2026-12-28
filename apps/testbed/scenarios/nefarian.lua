@@ -1,4 +1,5 @@
 -- seconds: 25
+-- unstopped
 -- Nefarian about Blackrock Mountain on Smooth Map (--addon for it and its assets): before it he is all there, and on its far side
 -- the mountain's mask is on him and his shadow, and off again after. The picture has his wings over the peak.
 return function(Drive, World)
@@ -7,6 +8,7 @@ return function(Drive, World)
     Drive.Slash("/sm") Drive.Slash("/sm time 13")
     Drive.Wait(0.5)
     local map, flyers = SmoothMapCanvas.map, SmoothMapCanvas.flyers
+    SmoothMapCanvas.models.off = true           -- (our pictures: the simulator draws none of the game's models)
     local he
     for _, one in ipairs(flyers.all) do if one.p and one.p.kind == "nefarian" then he = one end end
     assert(he, "no Nefarian")

@@ -70,6 +70,12 @@ end
 function real:ClearAllPoints() for _, p in pairs(self.points) do p[2] = nil end end
 function real:GetNumPoints() return 0 end
 function real:SetAllPoints() end
+-- (a scene of the game's models: as much of one as Models.lua asks for)
+function real:GetCameraForward() return 0, 0.5736, -0.8192 end
+function real:GetCameraUp() return 0, 0.8192, 0.5736 end
+function real:Project3DPointTo2D(x, y) return WIDE / 2, HIGH / 2 + y * 4 end
+function real:CreateActor() return New("Actor", self) end
+function real:IsLoaded() return true end
 function real:GetNumChildren() return #self.children end
 function real:GetChildren() return unpack(self.children) end
 function real:GetRegions() return unpack(self.regions) end

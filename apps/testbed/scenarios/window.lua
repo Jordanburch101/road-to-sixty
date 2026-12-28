@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- Smooth Map's window (with --addon for it and for Smooth Map Assets): dragged by its title and by its sides, as large as it was
 -- after a toggle and once opened again, no black round the maximised one, and the game's own again with the settings' Defaults.
 -- (The simulator lacks something the game's gamepad code asks for as the quest log changes and as a window closes: "rawget" and

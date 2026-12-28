@@ -34,6 +34,7 @@ return function(Drive, World)
     assert(Seen("onyxia"), "no Onyxia")
     Over("devilsaw")
     assert(Seen("devilsaw"), "no devilsaw")
+    Testbed.Say("note", frame.models.off and "our pictures: the models can't be shown here" or "the game's models (which the simulator doesn't draw)")
     Drive.Slash("/sm time 23")
     for _, r in ipairs(fleet.routes) do
         if r.kind == "skyblue" then

@@ -20,6 +20,8 @@ Update Smooth Map Assets to 1.1.0 too: most of what is new needs its pictures. T
   close up. They keep clear of icons and of each other. In languages other than English they are plain text.
 - The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
   has moved on since, it opens on them at that zoom.
+- Everything that flies or walks on the map moves smoothly now: the gryphons, wyverns, hippogryphs and bats, the one you or your group
+  ride, Onyxia, Nefarian and Un'Goro's devilsaws are the game's own models, in place of pictures.
 - Gulls fly over Stormwind's harbour, and a flock of them goes round the city. You can switch them off, with the gryphons, dragons and
   devilsaws, by "Creatures and birds" in the settings.
 - With the addon DockWatch installed, boats and zeppelins keep to its times. Point at one to see

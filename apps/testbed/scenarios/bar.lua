@@ -1,4 +1,5 @@
 -- seconds: 45
+-- unstopped
 -- The bar under Smooth Map (--addon for it and its assets, and once more with the game's own Leatrix_Maps): the map ends above it,
 -- its buttons do what they say, the day is dragged to any hour, the pointer's place gives way in a narrow window, and the game's
 -- own line of coordinates is back when the painted map is off. The picture is of the narrow window with the day open.
