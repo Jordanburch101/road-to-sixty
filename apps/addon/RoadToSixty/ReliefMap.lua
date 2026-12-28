@@ -167,19 +167,15 @@ function ReliefMap:Light(hour, colour, slopes)
 end
 
 -- A line in the map's bottom right corner about Smooth Map, for who doesn't
--- have it: the painted map in place of the game's own.
+-- have it: the painted map in place of the game's own. Faint, as a watermark
+-- is, until it is pointed at.
 function ReliefMap:Invite(overlay)
-    local line = ns.CreditButton(overlay, "GameFontNormalSmall", "Like this map? Try my Smooth Map addon", {
+    local line = ns.CreditButton(overlay, "GameFontHighlightSmall", "Like this map? Try my Smooth Map addon", {
         "Smooth Map", "The painted map in place of the game's own (M), with day and night, boats and caves to look into. Click to copy its link.",
-        ns.SMOOTH_MAP,
+        ns.SMOOTH_MAP, 0.6,
     })
     line:SetFrameLevel(overlay:GetFrameLevel() + 30)
-    line:SetPoint("BOTTOMRIGHT", -8, 9)
-    -- (over bright land the letters alone can't be read)
-    line:SetSize(line:GetWidth() + 14, 20)
-    local plate = line:CreateTexture(nil, "BACKGROUND")
-    plate:SetAllPoints()
-    plate:SetColorTexture(0, 0, 0, 0.6)
+    line:SetPoint("BOTTOMRIGHT", -8, 8)
     line:Hide()
     local has = C_AddOns.DoesAddOnExist("SmoothMap")
     --@debug@

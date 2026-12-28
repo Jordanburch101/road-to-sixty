@@ -187,7 +187,8 @@ local LINK_POPUP = {
 
 -- A line of text in font on parent that copies the link when clicked: it
 -- lights up under the mouse, with a tooltip saying so. The Patreon link, or
--- another: { title, tip, address }.
+-- another: { title, tip, address, and how much of the line shows until it is
+-- pointed at, if not all }.
 function ns.CreditButton(parent, font, text, link)
     link = link or { "Support Road to Sixty", "Click to copy the Patreon link.", ns.PATREON }
     local button = CreateFrame("Button", nil, parent)
@@ -195,10 +196,12 @@ function ns.CreditButton(parent, font, text, link)
     label:SetPoint("CENTER")
     label:SetText(text)
     button.label = label
+    button:SetAlpha(link[4] or 1)
     button:SetSize(label:GetStringWidth() + 4, label:GetStringHeight() + 4)
     local r, g, b = label:GetTextColor()
     button:SetScript("OnEnter", function(self)
         label:SetTextColor(1, 1, 1)
+        self:SetAlpha(1)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine(link[1])
         GameTooltip:AddLine(link[2], 1, 1, 1, true)
@@ -206,6 +209,7 @@ function ns.CreditButton(parent, font, text, link)
     end)
     button:SetScript("OnLeave", function()
         label:SetTextColor(r, g, b)
+        button:SetAlpha(link[4] or 1)
         GameTooltip:Hide()
     end)
     button:SetScript("OnClick", function()
