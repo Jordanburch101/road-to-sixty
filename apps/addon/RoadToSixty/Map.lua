@@ -4175,6 +4175,7 @@ local function CreateWindow()
     gearButton:SetFrameLevel(overlay:GetFrameLevel() + 30)
     gearButton:SetPoint("LEFT", terrainButton, "RIGHT", 4, 0)
     gearButton:SetText(ns.db.showGear and "Gear card: On" or "Gear card: Off")
+    ns.ReliefMap:Invite(overlay)
 
     -- The range shown (Range.lua, RangeBar.lua): the mode, and From and To
     -- for a stretch. Any change opens the map again on it.

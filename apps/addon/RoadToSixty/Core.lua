@@ -156,6 +156,8 @@ ns.Print = Print
 -- a box, to copy with Ctrl+C. The box is made at the first click, not as
 -- this file loads, which the offline tests do without the game's UI.
 ns.PATREON = "https://www.patreon.com/Hotdoghands"
+-- (by its number, which holds whatever its page is called)
+ns.SMOOTH_MAP = "https://www.curseforge.com/projects/1905371"
 local LINK_POPUP = {
     text = "Press Ctrl+C to copy the link, then paste it into your browser.",
     button1 = "Close",
@@ -184,8 +186,10 @@ local LINK_POPUP = {
 }
 
 -- A line of text in font on parent that copies the link when clicked: it
--- lights up under the mouse, with a tooltip saying so.
-function ns.CreditButton(parent, font, text)
+-- lights up under the mouse, with a tooltip saying so. The Patreon link, or
+-- another: { title, tip, address }.
+function ns.CreditButton(parent, font, text, link)
+    link = link or { "Support Road to Sixty", "Click to copy the Patreon link.", ns.PATREON }
     local button = CreateFrame("Button", nil, parent)
     local label = button:CreateFontString(nil, "OVERLAY", font)
     label:SetPoint("CENTER")
@@ -196,8 +200,8 @@ function ns.CreditButton(parent, font, text)
     button:SetScript("OnEnter", function(self)
         label:SetTextColor(1, 1, 1)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Support Road to Sixty")
-        GameTooltip:AddLine("Click to copy the Patreon link.", 1, 1, 1, true)
+        GameTooltip:AddLine(link[1])
+        GameTooltip:AddLine(link[2], 1, 1, 1, true)
         GameTooltip:Show()
     end)
     button:SetScript("OnLeave", function()
@@ -206,7 +210,7 @@ function ns.CreditButton(parent, font, text)
     end)
     button:SetScript("OnClick", function()
         StaticPopupDialogs.ROADTOSIXTY_LINK = StaticPopupDialogs.ROADTOSIXTY_LINK or LINK_POPUP
-        local dialog = StaticPopup_Show("ROADTOSIXTY_LINK", nil, nil, ns.PATREON)
+        local dialog = StaticPopup_Show("ROADTOSIXTY_LINK", nil, nil, link[3])
         if dialog then dialog:SetFrameStrata("FULLSCREEN_DIALOG") end
     end)
     return button

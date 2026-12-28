@@ -166,6 +166,28 @@ function ReliefMap:Light(hour, colour, slopes)
     if seen[1] then Lay() end
 end
 
+-- A line in the map's bottom right corner about Smooth Map, for who doesn't
+-- have it: the painted map in place of the game's own.
+function ReliefMap:Invite(overlay)
+    local line = ns.CreditButton(overlay, "GameFontNormalSmall", "Like this map? Try my Smooth Map addon", {
+        "Smooth Map", "The painted map in place of the game's own (M), with day and night, boats and caves to look into. Click to copy its link.",
+        ns.SMOOTH_MAP,
+    })
+    line:SetFrameLevel(overlay:GetFrameLevel() + 30)
+    line:SetPoint("BOTTOMRIGHT", -8, 9)
+    -- (over bright land the letters alone can't be read)
+    line:SetSize(line:GetWidth() + 14, 20)
+    local plate = line:CreateTexture(nil, "BACKGROUND")
+    plate:SetAllPoints()
+    plate:SetColorTexture(0, 0, 0, 0.6)
+    line:Hide()
+    local has = C_AddOns.DoesAddOnExist("SmoothMap")
+    --@debug@
+    has = false         -- (a dev install shows it either way)
+    --@end-debug@
+    if not has then self.invite = line end
+end
+
 -- Puts the map on the relief if there is one and terrain is on, else takes it
 -- off it, and says which. A fault in setting it up is reported, and leaves
 -- the map as it always was. layers: those of the usual map's art.
@@ -179,6 +201,7 @@ function ReliefMap:Begin(state, layers)
     self.on = on
     if on then state.toContent = places end
     if land then land:SetShown(on) end
+    if self.invite then self.invite:SetShown(on) end
     for _, layer in ipairs(layers) do layer:SetShown(not on) end
     if ns.Islands.layer then ns.Islands.layer:SetShown(not on) end
     return on
