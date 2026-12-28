@@ -165,7 +165,6 @@ own.Water = { PAST = 0.1, Create = function(_, frame) return frame end, Update =
 own.Islands = {}
 own.ReliefTrips = { Use = function() end }
 for _, file in ipairs({ "PaintedMap/Layers", "PaintedMap/Lies", "PaintedMap/Sky", "PaintedMap/Ground", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", own) end
-own.ReliefMap.SHIPS = true
 check(own.ReliefMap:Begin({ W = 1000, H = 700, toContent = {} }, { Frame() }), "the map begins")
 own.ReliefMap:Update(0, 0, 500, 350)
 local function Points(x, y)

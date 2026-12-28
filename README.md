@@ -25,7 +25,7 @@ Records each character's road from level 1 to 60, then replays it on a
 zoomable world map, in the spirit of Zelda's Hero's Path. It can only record
 from the moment it is installed, so the earlier you add it the better.
 
-![The journey map: a road across Kalimdor and the Eastern Kingdoms from level 1 to 30, with the day-by-day history beside it](apps/web/src/assets/journey/map-1.jpg)
+![The journey map: a road growing across the painted lands of Kalimdor and the Eastern Kingdoms from level 1 to 60, with the day-by-day history beside it](branding/road-1-to-60.webp)
 
 ## What it records
 
@@ -54,7 +54,7 @@ guild when you saw them, and the honor it gave.
   while the fight plays out, the score counting up kill by kill before the
   verdict, at the same pace whatever the replay's speed.
 
-![A journey's road through Hillsbrad Foothills: at each fight a battle marker springs up and its report plays the fight out kill by kill](branding/world-pvp-battles.gif)
+![A journey's road through Hillsbrad Foothills: at each fight a battle marker springs up and its report plays the fight out kill by kill](branding/world-pvp-battles.webp)
 
 - **Wars:** places you fight over again and again, such as Tarren Mill,
   keep one marker that grows with the fighting: your crests, then war
@@ -63,7 +63,7 @@ guild when you saw them, and the honor it gave.
   nemesis there, and every battle in order (The Battle of Tarren Mill XII),
   each opening its own report.
 
-![Tarren Mill fought over for two weeks: its marker grows from crests to war banners to gilded banners, then the war record opens and its battles' reports show beside it](branding/world-pvp-wars.gif)
+![Tarren Mill fought over for two weeks: its marker grows from crests to war banners to gilded banners, then the war record opens and its battles' reports show beside it](branding/world-pvp-wars.webp)
 
 ## The app: one road on every PC
 

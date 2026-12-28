@@ -3,7 +3,8 @@
 #
 # With a tag (v1.4.0), uploads that GitHub release's zip to CurseForge
 # instead, with its notes from CHANGELOG.md: for when the Release
-# workflow's upload failed after the GitHub release was made.
+# workflow's upload failed after the GitHub release was made. If one of the
+# two files is up already, choose the other as the part.
 name: CurseForge check
 
 on:
@@ -13,6 +14,11 @@ on:
         description: "Upload this existing release (e.g. v1.4.0); empty to only check"
         required: false
         default: ""
+      part:
+        description: "Which of its two files; not one that is up already"
+        type: choice
+        options: [both, forever, classic]
+        default: both
 
 permissions:
   contents: read
@@ -33,7 +39,8 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
-          CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
+          CF_REQUIRES: smooth-map-assets:1905081
+          CF_PART: ${{ inputs.part }}
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
         run: |
@@ -44,5 +51,5 @@ jobs:
             *)       type=release ;;
           esac
           gh release download "$TAG" --pattern "RoadToSixty-$version.zip" --dir dist
-          bash apps/addon/scripts/curseforge.sh upload "dist/RoadToSixty-$version.zip" \
-            "Road to Sixty $version" "$type" "$(bash apps/addon/scripts/changelog.sh "$TAG")"
+          bash apps/addon/scripts/curseforge.sh release "dist/RoadToSixty-$version.zip" \
+            "$version" "$type" "$(bash apps/addon/scripts/changelog.sh "$TAG")"

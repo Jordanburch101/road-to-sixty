@@ -61,7 +61,7 @@ for data, its exact format; read that before changing a module.
 | Style.lua | the journey's look: path colours, jump styles, event and class icons, the item button frame for icon markers (`Style.Frame`), History categories (`ns.Style`) |
 | Map.lua | journey map window, layers, replay, markers; the `Together` table is replaying several journeys at once |
 | PaintedMap/ | what places and moves the painted relief map (#283), shared with Smooth Map: where a world position lands on the leaning picture, the ground's height, which textures a view needs, the land and the light on it, the moving water. Copies: the source is `packages/painted-map/lua`, then `bun run sync` |
-| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on, always by the light of one hour (`HOUR`) and without Smooth Map's Maelstrom, both Jordan's choice; without it, or with terrain off, Map.lua draws what it always did. The Terrain button goes between the two while the map is open (Map.lua's `SwapGround`). Not in releases before 2.0: its `SHIPS` is only true in a dev install |
+| ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on, always by the light of one hour (`HOUR`) and without Smooth Map's Maelstrom, both Jordan's choice; without it, or with terrain off, Map.lua draws what it always did. The Terrain button goes between the two while the map is open (Map.lua's `SwapGround`). |
 | ReliefTrips.lua | boat and zeppelin trips on the relief: each along its own course from the assets, joined to where tracking stopped and started again (no game calls) |
 | LiveMap.lua | the map kept up to date while open on this character's journey: the arrow at the player, points added as they are stored (#136); Map.lua hands it what it needs in `Map.inner` |
 | ZoneArt.lua | zone map art: overlays, outline and edge masks, `ZoneView` |
@@ -219,11 +219,12 @@ anything new is ours to fix.
    `beta` or `alpha` become pre-releases.
 4. The Release workflow fails at once if the changelog section is missing,
    then checks, builds (with the in-game changelog's notes), makes the GitHub release with the zip and the notes,
-   puts the zip in the downloads bucket for the app (`apps/addon/scripts/publish.sh`; a full release moves `addon/latest.json`), and uploads to CurseForge. Watch it to the end (`gh run watch <id>
+   puts the zip in the downloads bucket for the app (`apps/addon/scripts/publish.sh`; a full release moves `addon/latest.json`), and uploads to CurseForge: two files of the one project, for Forever (which brings Smooth Map Assets with it) and for Classic Era and Anniversary (which doesn't, as they can't use it). Watch it to the end (`gh run watch <id>
    --exit-status`): the GitHub release can succeed while the upload fails.
 5. If only the CurseForge upload failed, fix the cause on `main`, then run
    `gh workflow run curseforge-check.yml -f tag=vX.Y.Z`. It uploads the
-   existing GitHub release's zip with its notes. Never move or re-push a
+   existing GitHub release's zip with its notes; add `-f part=forever` or
+   `-f part=classic` if the other file is up already. Never move or re-push a
    tag. Without a tag, that workflow only checks the token and game version.
 6. If only the bucket step failed, run `gh workflow run addon-publish.yml -f tag=vX.Y.Z`;
    it signs and publishes that GitHub release's zip.

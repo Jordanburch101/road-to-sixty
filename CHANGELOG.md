@@ -6,6 +6,31 @@ is none. Write for players: what they can now do or see, and what was
 broken and now works. Leave out internal changes. Sections are
 `### New` and `### Fixed`; skip one that would be empty.
 
+## 2.0.0
+
+### New
+- Your journey on a painted map. On WoW Forever, the map under your road is
+  now a painting of the whole world, with its mountains, forests, towns and
+  ruins, from both continents and Zephras Isle down to single houses. Your
+  road climbs its hills and your flights pass over its peaks.
+- The pictures come from an addon of their own, Smooth Map Assets. On WoW
+  Forever, the CurseForge app installs it with this one; it is a big
+  download, about 770 MB. Without it, and on Classic Era and the
+  Anniversary realms, the map is the one you know, and your journey is
+  recorded either way.
+- With the painted map, the Terrain button goes between it and the
+  parchment one, as you like, even in the middle of a replay.
+- On the painted map, cities open as you point at them or as your replay
+  passes through: roofs come off, and the Undercity and Ironforge show
+  their streets.
+- Its water moves: waves on the sea, surf along the shores and lava in the
+  Burning Steppes. You can keep it still in the options.
+- The dotted lines of boat and zeppelin trips are now off, so the sea stays
+  clear. Turn on Show boat and zeppelin routes in the options to see them
+  again; on the painted map they follow the course the ships really take,
+  round the coasts.
+- In the game's addon list, Road to Sixty is now under the heading Map.
+
 ## 1.24.2
 
 ### Fixed

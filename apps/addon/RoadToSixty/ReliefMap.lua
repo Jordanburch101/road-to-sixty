@@ -20,13 +20,7 @@ local _, ns = ...
 -- on the usual map's art, and on again back here (Map.lua's SwapGround): each
 -- is set up the first time it shows, and kept.
 
--- SHIPS says whether players get it: not before 2.0, so a release build
--- strips the lines that set it. For 2.0, set it true and drop them.
-
-local ReliefMap = { on = false, SHIPS = false }
---@debug@
-ReliefMap.SHIPS = true
---@end-debug@
+local ReliefMap = { on = false }
 ns.ReliefMap = ReliefMap
 
 local ASSETS = "SmoothMapAssets"
@@ -185,7 +179,7 @@ end
 -- off it, and says which. A fault in setting it up is reported, and leaves
 -- the map as it always was. layers: those of the usual map's art.
 function ReliefMap:Begin(state, layers)
-    local on = self.SHIPS and ns.db.terrain and places ~= false and self:Load() or false
+    local on = ns.db.terrain and places ~= false and self:Load() or false
     if on and not places then
         places = false
         ns.SafeShow(self.Setup, self, state, layers[1])     -- (gives places once all of it is there)

@@ -124,7 +124,7 @@ local SECTIONS = {
             set = function(on) ns.db.showGear = on end,
         },
         -- (last, as it is only there where the painted map can be)
-        ns.Forever and ns.ReliefMap.SHIPS and {
+        ns.Forever and {
             label = "Moving water on the painted map",
             tip = "Waves, surf and lava. Off keeps them still, which is lighter on your computer.",
             get = function() return ns.db.water > 0 end,
