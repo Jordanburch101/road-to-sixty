@@ -63,9 +63,38 @@ local function Scene(parent, level)
     return scene, { fy * up[3] - fz * up[2], fz * up[1] - fx * up[3], fx * up[2] - fy * up[1] }, up
 end
 
+-- An actor for key, new or one that was let go.
+--
+-- Two that are attached are never touched again but to be placed, and let go together, both cleared, as the game's own mount window does:
+-- to give a mount another look with its rider on it, and then ask the rider off, crashes the whole client (seen 2026-12-28).
+-- Nothing catches that, so DetachFromMount is never called.
+function Stage:Take(key)
+    local actor = table.remove(self.free) or self.scene:CreateActor()
+    actor:SetUseCenterForOrigin(false, false, false)
+    actor:SetAlpha(0)
+    if key then self.actors[key] = actor end
+    return actor
+end
+local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "stood" }
+function Stage:Release(key)
+    local actor = self.actors[key]
+    if not actor then return end
+    self.actors[key] = nil
+    for _, one in ipairs({ actor.rider or actor, actor.rider and actor or nil }) do
+        one:Hide()
+        one:ClearModel()
+        self.free[#self.free + 1] = one
+    end
+    local rider = actor.rider
+    for _, name in ipairs(STATE) do
+        actor[name] = nil
+        if rider then rider[name] = nil end
+    end
+end
+
 -- A stage over parent, all of it. It is made as the first creature comes.
 function Models.Stage(parent, level)
-    local stage = setmetatable({ parent = parent, level = level, actors = {} }, Stage)
+    local stage = setmetatable({ parent = parent, level = level, actors = {}, free = {} }, Stage)
     stages[#stages + 1] = stage
     return stage
 end
@@ -111,11 +140,11 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     local look, now = LOOKS[coat], GetTime()
     if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
     local actor = self.actors[key]
-    if not actor then
-        actor = self.scene:CreateActor()
-        actor:SetUseCenterForOrigin(false, false, false)
-        self.actors[key] = actor
+    if actor and actor.rider and actor.coat ~= coat then
+        self:Release(key)
+        actor = nil
     end
+    actor = actor or self:Take(key)
     -- (one that lands flies on as the creature of its next flight)
     if actor.coat ~= coat then
         actor.coat, actor.asked, actor.came = coat, now, nil
@@ -163,33 +192,27 @@ end
 function Stage:Hide(key)
     local actor = self.actors[key]
     if not actor or not actor.on then return end
+    -- (by the next flight they may wear something else)
+    if actor.rider then return self:Release(key) end
     actor.on = false
     actor:Hide()
-    local rider = actor.rider
-    if rider then
-        -- (by the next flight they may wear something else)
-        rider.who, rider.again = nil, nil
-        rider:Hide()
-    end
 end
 
-local function Seat(self, actor, unit)
+local function Seat(self, key, actor, unit)
     local rider, now, who = actor.rider, GetTime(), UnitGUID(unit)
     if not rider then
-        rider = self.scene:CreateActor()
-        rider:SetAlpha(0)
+        rider = self:Take()
         actor.rider = rider
     end
-    if rider.who ~= who or rider.coat ~= actor.coat then
+    if rider.who ~= who then
+        -- (somebody else: both anew, from the next frame on)
+        if rider.seated then return self:Release(key) end
         if now < (rider.again or 0) then return end
         rider.again = now + ASKS
-        if rider.seated then actor:DetachFromMount(rider) end
-        rider.seated = false
-        rider:SetAlpha(0)
         rider:Show()
         -- (the client knows the looks only of those near by; their weapons are left out, as in the mount window)
         if not UnitIsVisible(unit) or not rider:SetModelByUnit(unit, true, true, true) then return end
-        rider.who, rider.coat, rider.tries = who, actor.coat, 0
+        rider.who, rider.tries = who, 0
     end
     if not rider.seated then
         if rider.tries >= TRIES or not rider:IsLoaded() then return end
@@ -208,7 +231,7 @@ end
 function Stage:Seat(key, unit)
     local actor = self.actors[key]
     if self.seatless or not actor or not actor.on or not actor.came then return end
-    local ok, why = pcall(Seat, self, actor, unit)
+    local ok, why = pcall(Seat, self, key, actor, unit)
     if ok then return end
     self.seatless = true
     if actor.rider then pcall(actor.rider.Hide, actor.rider) end
@@ -224,14 +247,12 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed, mount)
     local now, key = GetTime(), mount and MOUNT or unit
     if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
     local actor = self.actors[key]
-    if not actor then
-        actor = self.scene:CreateActor()
-        actor:SetUseCenterForOrigin(false, false, false)
-        actor:SetAlpha(0)
-        self.actors[key] = actor
+    if actor and actor.coat ~= mount then
+        self:Release(key)
+        actor = nil
     end
-    -- (another mount: at once)
-    if actor.coat ~= mount then actor.coat, actor.dressed, actor.again, actor.stood = mount, nil, nil, nil end
+    actor = actor or self:Take(key)
+    actor.coat = mount
     if not actor.dressed and now >= (actor.again or 0) then
         actor.again = now + ASKS
         if mount then
@@ -286,8 +307,6 @@ end
 -- What it wears is another: looked at anew, but not more than now and then.
 function Stage:Redress(unit)
     if self.actors[unit] then self.actors[unit].dressed = nil end
-    local mount = self.actors[MOUNT]
-    if mount and mount.rider then mount.rider.who = nil end
 end
 
 --@debug@

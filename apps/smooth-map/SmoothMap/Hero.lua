@@ -14,9 +14,10 @@ ns.Hero = Hero
 local GLOW = "Interface\\AddOns\\SmoothMapAssets\\Living\\whirl\\flash"
 local COS = math.cos(math.rad(35))
 -- size: how large a yard of them is, in the window's units (from so far above, a human is some 35 high at 25); light, shine: how wide
--- the light is, and how strong; pace: how fast their legs go, as a part of the animation's own; walks: with the walking one.
+-- the light is, and how strong; pace: how fast their legs go, as a part of the animation's own; walks: with the walking one;
+-- ride: how large they are on a mount, as a part of that.
 -- They are drawn many times larger than the land, so at its own pace they ran as on a treadmill, and at the land's they would hardly move.
-local LOOK = { size = 25, light = 95, shine = 0.45, pace = 0.4, walks = false }
+local LOOK = { size = 25, light = 95, shine = 0.45, pace = 0.4, walks = false, ride = 0.8 }
 local SOFT, JUMP = 12, 40       -- how quickly they follow their place (it is looked up ten times a second); picture units further than that at once is another place
 local STAND, WALK, RUN, DEAD, FLOAT, SWIM = 0, 4, 5, 6, 41, 42          -- the game's animations
 local PACE, GALLOP = 7, 11      -- yards a second a run is, and a mount's
@@ -124,7 +125,7 @@ function Hero:Step(elapsed, px, py, facing)
         local dx, dy, yaw = cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, facing + math.pi / 2
         local under, stands = Mount(), nil
         if under then
-            stands = stage:Stand("player", dx, dy, LOOK.size, yaw, speed > 0 and RUN or STAND, speed > 0 and LOOK.pace * math.max(0.5, speed / GALLOP) or 1, false, under)
+            stands = stage:Stand("player", dx, dy, LOOK.size * LOOK.ride, yaw, speed > 0 and RUN or STAND, speed > 0 and LOOK.pace * math.max(0.5, speed / GALLOP) or 1, false, under)
         end
         -- (on foot until the mount is there)
         if stands then stage:Hide("player") elseif not under then stage:Hide("mount") end
@@ -152,7 +153,7 @@ end
 --@debug@
 -- /sm pace   sliders for how they look, over the map; what is set stays, in SmoothMapDB.tune
 local SLIDERS = {
-    { "pace", "Leg speed", 0.1, 1.5, 0.05 }, { "size", "Size", 16, 70, 1 }, { "shine", "Glow strength", 0, 1, 0.05 }, { "light", "Glow width", 30, 220, 5 },
+    { "pace", "Leg speed", 0.1, 1.5, 0.05 }, { "size", "Size", 16, 70, 1 }, { "ride", "Size when mounted", 0.4, 1.2, 0.05 }, { "shine", "Glow strength", 0, 1, 0.05 }, { "light", "Glow width", 30, 220, 5 },
 }
 local WAS = {}
 for key, value in pairs(LOOK) do WAS[key] = value end

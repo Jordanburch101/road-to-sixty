@@ -3,7 +3,7 @@
 -- show one, the pictures must be asked for.
 --   luajit tests/models_test.lua
 local now, loads, refuses = 100, true, false
-local known, seats, near = true, true, true
+local known, seats, near, made = true, true, true, 0
 UnitGUID = function(unit) return unit .. "-guid" end
 UnitIsVisible = function() return near end
 GetTime = function() return now end
@@ -34,8 +34,9 @@ function Scene:Project3DPointTo2D(...)
 end
 local last
 function Scene:CreateActor()
+    made = made + 1
     last = { SetUseCenterForOrigin = Nothing, SetPitch = Nothing, SetAnimation = function(a, id, _, _, from) a.animation, a.from = id, from end }
-    function last:SetModelByCreatureDisplayID(id) if refuses then error("refused") end self.look = id return true end
+    function last:SetModelByCreatureDisplayID(id) assert(not self.carries and not self.carried, "the client crashes") if refuses then error("refused") end self.look = id return true end
     function last:IsLoaded() return loads end
     function last:Show() self.shown = true end
     function last:Hide() self.shown = false end
@@ -43,11 +44,12 @@ function Scene:CreateActor()
     function last:SetScale(s) self.size = s end
     function last:SetYaw(a) self.yaw = a end
     function last:SetPosition(...) self.place = { ... } end
-    function last:SetModelByUnit(unit) self.look = unit return known end
+    function last:SetModelByUnit(unit) assert(not self.carries and not self.carried, "the client crashes") self.look = unit return known end
+    function last:ClearModel() assert(not self.shown) self.look = nil if self.carries then self.carries.carried = nil end if self.carried then self.carried.carries = nil end self.carries, self.carried = nil, nil end
     function last:CalculateMountScale() return 2 end
-    function last:AttachToMount(rider, animation) self.carries, rider.pose = rider, animation return seats end
+    function last:AttachToMount(rider, animation) assert(self.look and rider.look and not self.carries and not rider.carried, "the client crashes") if seats then self.carries, rider.carried = rider, self end rider.pose = animation return seats end
     function last:SetSheathed(away) self.away = away end
-    function last:DetachFromMount(rider) assert(self.carries == rider) self.carries = nil return true end
+    function last:DetachFromMount() error("the client crashes") end
     return last
 end
 CreateFrame = function() return setmetatable({}, Scene) end
@@ -108,27 +110,37 @@ now = 401
 local mount = Fly("player")
 local rider = mount.rider
 assert(rider and mount.carries == rider and rider.pose == 91 and rider.size == 0.5 and rider.look == "player" and rider.alpha == 0.7 and rider.shown)
--- They land, and fly again in other clothes: asked for anew, and one of them only.
+-- They land, and fly again, in other clothes or on another creature, or are somebody else: two new ones, and never one touched that
+-- carries or is carried, as that crashes the client (which the stand-in's asserts are for).
+local function Settled(unit, coat)
+    for _ = 1, 4 do
+        stage:Place("r", coat or "gryphon", 0, 0, 50, 0, 0, 0.7, 1, 1, 1)
+        stage:Seat("r", unit)
+        now = now + 1
+    end
+    return stage.actors.r
+end
 stage:Hide("r")
-assert(not rider.shown)
-now = 500
-rider.look = nil
-assert(Fly("player").carries == rider and rider.look == "player" and rider.shown and rider.alpha == 0.7)
+assert(not rider.shown and not mount.shown and not stage.actors.r)
+for n = 1, 30 do
+    local coat, unit = n % 3 == 0 and "bat" or "gryphon", n % 5 == 0 and "party2" or "player"
+    local one = Settled(unit, coat)
+    assert(one.look == Models.LOOKS[coat][1] and one.carries == one.rider and one.rider.look == unit and one.rider.alpha == 0.7 and one.rider.shown)
+    if n % 4 == 0 then stage:Hide("r") end
+end
+assert(made < 12, made .. " actors made: those let go aren't used again")
 -- A companion too far off for the client to know: the creature without a rider, until they are near.
-near, now = false, 600
 stage:Hide("r")
-assert(Fly("party1").on and not mount.carries and rider.alpha == 0)
+near = false
+local far = Settled("party1")
+assert(far.on and not far.carries and far.rider.alpha == 0)
 near = true
-Fly("party1")
-assert(not mount.carries, "asked in every frame")
-now = 603
-Fly("party1")
-assert(mount.carries == rider and rider.look == "party1")
+assert(Settled("party1").carries.look == "party1")
 -- No saddle: never seen standing about.
-seats, now = false, 700
 stage:Hide("r")
-for _ = 1, 30 do Fly("player") end
-assert(rider.alpha == 0 and mount.alpha > 0)
+seats = false
+for _ = 1, 8 do far = Settled("player") end
+assert(far.rider.alpha == 0 and far.alpha > 0)
 -- On their own feet: these at the place, looking the way they look; they run once they do, and are looked at anew in other clothes.
 known, now = true, 900
 local own = Models.Stage({}, 5)
@@ -161,17 +173,25 @@ own:Redress("player")
 now = 910
 assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == false and own.footless and not Models.off, "the arrow isn't asked for")
 
--- Mounted: the mount has the place and moves, as large as they need it, with them in its saddle; another mount is another look.
-known, seats, near, now = true, true, true, 1000
+-- Mounted: the mount has the place and moves, as large as they need it, with them in its saddle; another mount is two new ones.
+known, seats, near, now, made = true, true, true, 1000, 0
 local field = Models.Stage({}, 5)
-for _ = 1, 3 do assert(field:Stand("player", 10, 20, 30, 0, 5, 0.4, false, 2404)) now = now + 1 end
-local horse = field.actors.mount
-assert(horse.look == 2404 and horse.animation == 5 and horse.carries == horse.rider and horse.rider.look == "player" and horse.rider.alpha == 1)
-Near(horse.size, 2 * 30 / field.unit, 0.001, "the mount's size")
-field:Stand("player", 10, 20, 30, 0, 0, 1, false, 2405)
-assert(horse.look == 2405)
-field:Hide("mount")
-assert(not horse.shown and not horse.rider.shown)
+local function Ride(look)
+    for _ = 1, 3 do field:Stand("player", 10, 20, 30, 0, 5, 0.4, false, look) now = now + 1 end
+    return field.actors.mount
+end
+for n = 1, 20 do
+    local horse = Ride(2404 + n % 3)
+    assert(horse.look == 2404 + n % 3 and horse.animation == 5 and horse.carries == horse.rider and horse.rider.look == "player" and horse.rider.alpha == 1)
+    Near(horse.size, 2 * 30 / field.unit, 0.001, "the mount's size")
+    if n % 4 == 0 then
+        field:Hide("mount")
+        assert(not horse.shown and not field.actors.mount)
+        field:Stand("player", 10, 20, 30, 0, 5, 0.4)
+        field:Hide("player")
+    end
+end
+assert(made < 8, made .. " actors made for the mounts")
 
 -- The game refuses the rider: the creatures stay.
 stage:Hide("r")
