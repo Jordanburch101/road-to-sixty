@@ -9,6 +9,7 @@ import ClassIcons from "../components/ClassIcons.astro";
 import MapControls from "../components/MapControls.astro";
 import MapLoader from "../components/MapLoader.astro";
 import MapMenu from "../components/MapMenu.astro";
+import SmoothMap from "../components/SmoothMap.astro";
 import Layout from "../layouts/Layout.astro";
 import { ART } from "../map/files";
 
@@ -27,22 +28,25 @@ const FIRST = ["relief.json", "relief-tiles/first.bin"], THEN = ["relief-heights
     <ClassIcons />
 
     <div id="panels" hidden>
-      <section aria-label="The world now" class="panel absolute left-3 top-3 w-[min(272px,calc(100%-84px))] px-4 pb-3 pt-3 md:left-5 md:top-5">
-        <h1 class="text-[15px] font-semibold leading-tight">Everyone's road to 60</h1>
-        <dl class="mt-2 flex gap-5">
-          <div><dt>Characters</dt><dd id="begun"></dd></div>
-          <div><dt>Playing</dt><dd id="playing"></dd></div>
-          <div><dt id="top-name">Highest</dt><dd id="top"></dd></div>
-        </dl>
-        <div class="relative mt-3 hidden sm:block">
-          <div id="ladder" class="flex h-14 items-end" role="img"></div>
-          <div id="ladder-tip" hidden class="panel pointer-events-none absolute left-0 top-full z-10 mt-2 whitespace-nowrap px-3 py-2">
-            <p class="flex items-center gap-2 text-[13px] font-semibold tabular-nums"><i id="ladder-colour"></i><span id="ladder-band"></span></p>
-            <p id="ladder-level" class="text-xs tabular-nums text-muted"></p>
+      <div class="left absolute left-3 top-3 flex w-[min(272px,calc(100%-84px))] flex-col gap-2.5 md:left-5 md:top-5">
+        <section aria-label="The world now" class="panel relative z-[1] px-4 pb-3 pt-3">
+          <h1 class="text-[15px] font-semibold leading-tight">Everyone's road to 60</h1>
+          <dl class="mt-2 flex gap-5">
+            <div><dt>Characters</dt><dd id="begun"></dd></div>
+            <div><dt>Playing</dt><dd id="playing"></dd></div>
+            <div><dt id="top-name">Highest</dt><dd id="top"></dd></div>
+          </dl>
+          <div class="relative mt-3 hidden sm:block">
+            <div id="ladder" class="flex h-14 items-end" role="img"></div>
+            <div id="ladder-tip" hidden class="panel pointer-events-none absolute left-0 top-full z-10 mt-2 whitespace-nowrap px-3 py-2">
+              <p class="flex items-center gap-2 text-[13px] font-semibold tabular-nums"><i id="ladder-colour"></i><span id="ladder-band"></span></p>
+              <p id="ladder-level" class="text-xs tabular-nums text-muted"></p>
+            </div>
           </div>
-        </div>
-        <p class="mt-1 hidden justify-between text-xs tabular-nums text-muted sm:flex"><span>Level 1</span><span>30</span><span>60</span></p>
-      </section>
+          <p class="mt-1 hidden justify-between text-xs tabular-nums text-muted sm:flex"><span>Level 1</span><span>30</span><span>60</span></p>
+        </section>
+        <SmoothMap />
+      </div>
 
       <p id="simulated" class="panel absolute left-1/2 top-3 hidden -translate-x-1/2 px-3 py-1.5 text-xs text-warn md:top-5 lg:block">
         Trial data: <span id="simulated-count"></span> of these characters are simulated
@@ -120,6 +124,9 @@ const FIRST = ["relief.json", "relief-tiles/first.bin"], THEN = ["relief-heights
     :global(.map-shown) #panels > :global(*) { animation: none; opacity: 1; }
   }
   .map-page { --bar: 11rem; }
+  /* The map can be dragged between the two. */
+  .left { pointer-events: none; }
+  .left > :global(*) { pointer-events: auto; }
   #following { translate: 0 -5.25rem; }
   @media (min-width: 768px) { #following { translate: none; } }
   #ladder :global(i) { flex: 1; min-width: 0; margin-right: 1px; border-radius: 1px 1px 0 0; transition: height 0.15s linear, opacity 0.15s; }

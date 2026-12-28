@@ -40,7 +40,8 @@ behind Cloudflare (#173). The design is
   day on, without names, only in a build with `PUBLIC_TIMELINE` set.
   `map.astro` is one character's journey, only under `bun run dev`.
   `home.ts` plays a small copy of the timeline on the home page
-  (`World.astro`).
+  (`World.astro`). `SmoothMap.astro` is the timeline's card about the addon
+  with this map; hiding it is kept in `localStorage`, as Privacy says.
   The dev server doesn't watch `public/map/` (tens of thousands of files):
   restart it after adding files there.
 - `scripts/` makes the map's files into `public/map/`, which git ignores:

@@ -1,0 +1,46 @@
+---
+// On the timeline, under its numbers: where to get this map in the game, the
+// Smooth Map addon. Once hidden it stays hidden, which only the visitor's
+// own browser remembers (the Privacy page says so).
+import { Image } from "astro:assets";
+import icon from "../assets/smooth-map.png";
+import { SMOOTH_MAP } from "../config";
+---
+<aside id="smooth-map" aria-label="Smooth Map" class="panel relative p-2 pr-10 md:p-3">
+  <div class="flex items-center gap-2.5 md:items-start">
+    <Image src={icon} alt="" width={44} densities={[1, 2]} loading="eager" class="size-8 shrink-0 rounded-lg md:size-11" />
+    <div class="leading-tight">
+      <p class="text-[13px] font-semibold md:text-sm">Like this map?</p>
+      <p class="mt-0.5 text-[13px] text-muted md:hidden"><a href={SMOOTH_MAP} target="_blank" rel="noopener" class="whole">Get it in the game</a></p>
+      <p class="mt-0.5 text-[12.5px] leading-snug text-muted max-md:hidden">Smooth Map puts it in the game, in place of your world map.</p>
+    </div>
+  </div>
+  <a href={SMOOTH_MAP} target="_blank" rel="noopener" class="mt-2.5 flex h-9 items-center justify-center rounded-[9px] bg-cream text-[13px] font-medium text-ink hover:bg-white max-md:hidden">Get Smooth Map</a>
+  <button id="smooth-map-hide" type="button" aria-label="Hide" title="Hide" class="absolute right-0.5 top-1/2 -translate-y-1/2 md:top-0.5 md:translate-y-0"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 5.5l9 9M14.5 5.5l-9 9" /></svg></button>
+</aside>
+
+<script>
+  const KEY = "smooth-map-hidden", card = document.getElementById("smooth-map");
+  // A browser that keeps nothing for sites throws at the mention of it.
+  try {
+    if (localStorage.getItem(KEY)) card?.remove();
+  } catch {}
+  document.getElementById("smooth-map-hide")?.addEventListener("click", () => {
+    card?.remove();
+    try {
+      localStorage.setItem(KEY, "1");
+    } catch {}
+  });
+</script>
+
+<style>
+  /* On a phone the whole card is the link, but for the button over it. */
+  .whole::after { content: ""; position: absolute; inset: 0; border-radius: 12px; }
+  .whole:focus-visible { outline: none; }
+  .whole:focus-visible::after { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  #smooth-map-hide { color: var(--color-muted); }
+  #smooth-map-hide:hover { color: var(--color-text); }
+  #smooth-map-hide svg { width: 15px; height: 15px; }
+  /* Too low a window to hold it over the timeline's bar. */
+  @media (max-height: 599px) { #smooth-map { display: none; } }
+</style>

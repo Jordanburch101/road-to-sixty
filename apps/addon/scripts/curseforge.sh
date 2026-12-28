@@ -84,7 +84,7 @@ case "${1:-}" in
             --arg requires "${CF_REQUIRES:-}" \
             '{displayName: $name, releaseType: $type, changelog: $changelog, changelogType: "markdown", gameVersions: $versions}
              + if $requires == "" then {} else {relations: {projects: [$requires | split(",")[] | split(":")
-                 | {slug: .[0], projectID: .[1], type: "requiredDependency"}]}} end')
+                 | {slug: .[0], projectID: (.[1] | tonumber), type: "requiredDependency"}]}} end')
         echo "Uploading $zip to CurseForge project $CF_PROJECT_ID as $type: $metadata"
         # From a file: curl -F reads a ";" in a value as the start of an
         # option such as type=, which cut the JSON short at the first ";"
