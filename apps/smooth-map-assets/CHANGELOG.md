@@ -1,6 +1,6 @@
 # Smooth Map Assets
 
-What changed in the pictures, written for players: the release workflow puts a version's section on CurseForge (AGENTS.md, Release).
+What changed in the pictures, written for players: a version's section goes on CurseForge with its zip (AGENTS.md, Release).
 
 ## 1.1.0
 

@@ -79,16 +79,17 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 
 ## Release
 
-The pictures are only on the PC that built them, so it is made there and
-sent off by way of GitHub, which has CurseForge's token:
+The pictures are only on the PC that built them, so it is made there, and
+Jordan uploads it on CurseForge's website by hand. Its upload API can't take
+it: Cloudflare, in front of it, turns a zip of this size away (767 MB, "413
+Payload Too Large", 2026-12-28), and the API has no way to send a file in
+parts.
 
 1. Add the version's section to `CHANGELOG.md` here, and merge it.
 2. `python scripts/package.py <version>` makes `dist/SmoothMapAssets-<version>.zip`
    (770 MB, two minutes). Make it anew after any of the scripts above has run.
-3. `python scripts/release.py <version> --check` sends it to the downloads
-   bucket in parts and has the workflow "Smooth Map Assets release" join and
-   check them, without the upload; `--upload` instead uploads it to
-   CurseForge. Only on Jordan's word.
+3. Jordan uploads it as a new file of project 1905081: type Release, the
+   newest game version of Forever, the version's section as the changelog.
 
 Upload it before the Smooth Map that needs it, and wait for its approval. Its
 page's text is `branding/curseforge-smooth-map-assets.md`, pasted by hand.
