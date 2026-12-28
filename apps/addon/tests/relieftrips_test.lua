@@ -192,6 +192,7 @@ check(Points(400, 50) == "", "and none beside them")
 
 -- The light: one hour for all of it, whatever the clock says, the open city and the water too.
 check(own.Ground.land.r == own.Sky.At(12), "the map keeps its hour")
+check(#own.Ground.shade == 0 and #own.Ground.shine == 0, "and at midday, none of the slopes' pictures are loaded")
 local shone
 own.Water.Draw = function(_, _, r, _, _, lit) shone = lit and r or shone end
 own.ReliefMap:Light(18.25, 1, 1)

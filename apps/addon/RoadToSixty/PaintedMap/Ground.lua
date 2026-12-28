@@ -110,7 +110,7 @@ function Ground:Create(land)
     local lights = Over(land, 2)
     self.lights = Ground.CreatePool(lights, "ARTWORK", "ADD")
     self.lights.whole = lights
-    self:CreateSlopes(land)
+    self.shine, self.shade, self.slant = {}, {}, { 0, 0, 0 }
     self.sea = ns.Layers.Soft(land:CreateTexture(nil, "BACKGROUND", nil, -8))
     self.sea:SetTexture(ns.Relief:SeaFile())
     self.sea:SetPoint("TOPLEFT", land, "TOPLEFT", -40000, 40000)
@@ -129,13 +129,13 @@ local FACING = 0.4
 local SHADED = 512            -- picture units: the squares by which what the view needs of the dark side is looked up
 local AT_ONCE = 6             -- textures of the bright side placed in a frame
 local SLOPES = LIVING .. "slopes\\"
+-- (made when the light first comes from a side: they take 10 MB, which a map that stays at midday never needs)
 local function OverAll(region, parent)
     region:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
     region:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", ns.Relief.width, -ns.Relief.height)
 end
 
 function Ground:CreateSlopes(land)
-    self.shine, self.shade = {}, {}
     for i, way in ipairs({ "east", "west", "south" }) do
         local mask = ns.Layers.Soft(land:CreateMaskTexture())
         mask:SetTexture(SLOPES .. way, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
@@ -151,7 +151,7 @@ function Ground:CreateSlopes(land)
         frame.way, frame.active, frame.free, frame.wanted = way, {}, {}, {}
         self.shade[i] = frame
     end
-    self.slant = { 0, 0, 0 }
+    wipe(self.leans)            -- (so that the next update lays them out)
 end
 
 -- The dark side's pictures where the land leans at all: the sea is flat, and is most of the world.
@@ -197,6 +197,7 @@ function Ground:Slant(side, east, north)
     local slant = self.slant
     if slant[1] == side and slant[2] == east and slant[3] == north then return self.more end
     slant[1], slant[2], slant[3] = side, east, north
+    if not self.shade[1] then self:CreateSlopes(self.land.parent) end
     local again = self.more
     for i, much in ipairs({ math.max(0, east), math.max(0, -east), math.max(0, -north) }) do
         local pool = self.shine[i]
