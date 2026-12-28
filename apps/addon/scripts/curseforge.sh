@@ -42,7 +42,11 @@ if [ "${1:-}" = "release" ]; then
     split=$(mktemp -d)
     python3 "$(dirname "$0")/split-zip.py" "$zip" "$split"
     for part in $parts; do
-        [ -d "$split/$part" ] || continue
+        if [ ! -d "$split/$part" ]; then
+            [ "$parts_asked" = "both" ] && continue
+            echo "The zip is for no $part client, so there is no such file to upload" >&2
+            exit 1
+        fi
         name="Road to Sixty $version"; requires="${CF_REQUIRES:-}"
         if [ "$part" = "classic" ]; then name="$name (Classic Era and Anniversary)"; requires=""; fi
         # (each file's versions are those of its own toc)
