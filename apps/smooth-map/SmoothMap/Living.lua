@@ -116,7 +116,8 @@ local function PlaceWater(level, col, row, left, top, right, bottom)
             tex:ClearAllPoints()
             tex:SetPoint("TOPLEFT", sheet, "TOPLEFT", tex.left, -tex.top)
             tex:SetPoint("BOTTOMRIGHT", sheet, "TOPLEFT", tex.right, -tex.bottom)
-            tex:Show()
+            tex:Hide()              -- (until it is in view, and has its picture)
+            tex.on = false
             w[i][n] = tex
         end
     end
@@ -178,6 +179,7 @@ function water:Stretches(level)
 end
 
 function water:Update(x1, y1, x2, y2, perPixel)
+    self.more = nil
     local maps = SmoothMapAssets.living and SmoothMapAssets.living.water
     if not maps or ns.db.water == 0 then
         self.dirty = true
@@ -188,13 +190,19 @@ function water:Update(x1, y1, x2, y2, perPixel)
         level = w[1]
         if perPixel <= w[2] then break end
     end
-    local wanted = wipe(self.wanted)
+    local wanted, room = wipe(self.wanted), 2
     for _, q in ipairs(self:Stretches(level)) do
         if q[1] < x2 and q[3] > x1 and q[2] < y2 and q[4] > y1 then
             wanted[q] = true
             if not self.active[q] then
-                self.active[q] = PlaceWater(level, q[5], q[6], q[1], q[2], q[3], q[4])
-                self.dirty = true
+                -- (two with a shore a frame: each has a mask for every sheet)
+                if q[5] then room = room - 1 end
+                if q[5] and room < 0 then
+                    self.more = true
+                else
+                    self.active[q] = PlaceWater(level, q[5], q[6], q[1], q[2], q[3], q[4])
+                    self.dirty = true
+                end
             end
         end
     end
@@ -212,12 +220,13 @@ end
 
 -- One sheet's pieces in view: which picture, which part of it, and the light. A picture is changed while its sheet is unseen,
 -- so where there are many the rest can wait for the next frame.
-local AT_ONCE = 24
+local AT_ONCE = 16
 function water:Keep(slot, file, size, high, r, g, b)
     local x1, y1, x2, y2 = self[1], self[2], self[3], self[4]
     for _, w in pairs(self.active) do
         for _, tex in ipairs(w[slot]) do
-            if tex.left < x2 and tex.right > x1 and tex.top < y2 and tex.bottom > y1 then
+            local on = tex.left < x2 and tex.right > x1 and tex.top < y2 and tex.bottom > y1
+            if on then
                 if tex.size ~= size then
                     tex.size = size
                     local u, v = tex.left / size, tex.top / high
@@ -237,6 +246,12 @@ function water:Keep(slot, file, size, high, r, g, b)
                     tex.r, tex.g, tex.b = r, g, b
                     tex:SetVertexColor(r, g, b)
                 end
+            end
+            -- (one that comes into view waits for its own picture, not to show another's)
+            on = on and (tex.on or tex.file == file)
+            if tex.on ~= on then
+                tex.on = on
+                tex:SetShown(on)
             end
         end
     end
@@ -518,7 +533,10 @@ local function CreateAir(parent)
         end
         air[n] = Sheet()
         -- (mist lies in few places, and in boxes there it needs no moving with the view: Lies.lua)
-        if kind.kind == "fine" then air[n].banks = { Sheet = Sheet, active = {}, free = {}, asked = {}, wanted = {} } end
+        if kind.kind == "fine" then
+            air[n]:Hide()
+            air[n].banks = { Sheet = Sheet, active = {}, free = {}, asked = {}, wanted = {} }
+        end
     end
     -- A thin blue veil over the night: by the moon there is little colour to see, and darkening alone keeps it all.
     air.veil = parent:CreateTexture(nil, "ARTWORK", nil, 4)
@@ -565,12 +583,12 @@ local function Banks(tex, kind, x1, y1, x2, y2)
         part:ClearAllPoints()
         part:SetPoint("TOPLEFT", air.parent, "TOPLEFT", part.left, -part.top)
         part:SetPoint("BOTTOMRIGHT", air.parent, "TOPLEFT", part.right, -part.bottom)
-        part:SetShown(tex.on)
-        part.on = tex.on
+        part.on = tex.on or false
+        part:SetShown(part.on)
         banks.active[box] = part
     end)
     if not there then
-        tex.banks = nil
+        tex.banks, tex.on = nil, false          -- (hidden so far)
         return false
     end
     for key, part in pairs(banks.active) do
@@ -739,7 +757,7 @@ function Living:Step(elapsed)
     ns.Places:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1), light[4] * deep)
     again = ns.Ground:Slant(light[6], light[7], light[8]) or again
     self.lit = lit
-    return ns.Flames:Again() or again
+    return ns.Flames:Again() or water.more or again
 end
 
 -- Every frame, once the view is laid out: what moves. (Never before that: what lies in the view would show for a frame as it

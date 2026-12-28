@@ -101,7 +101,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   or what is under both is drawn twice.
 - Changing a texture's file is the dearest call there is (2.5 ms in the
   simulator, which then says "script ran too long"): only for what is in
-  view, and some at a time (`AT_ONCE`, `Later`).
+  view, and some at a time (`AT_ONCE`, `Later`, `water.more`).
 - What fades as one lies on a frame of its own, faded in one call: each of
   the four sheets of waves, each side of the slopes. The levels those take
   are kept free in Map.lua's `Create`.

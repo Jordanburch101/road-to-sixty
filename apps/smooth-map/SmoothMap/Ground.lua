@@ -264,7 +264,8 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
     local same, more = Ground.Same(self.wants, best, Side(best), x1, y1, x2, y2), self.short
     self.short = nil
     if not same or more then self:Land(best, x1, y1, x2, y2) end
-    if not self.bare and self.level and not Ground.Same(self.under, BASE_LEVEL, Side(BASE_LEVEL), seen[1], seen[2], seen[3], seen[4]) or self.wet then
+    -- (by the level too: from far off the coarse land isn't there)
+    if not self.bare and self.level and not Ground.Same(self.under, best, Side(BASE_LEVEL), seen[1], seen[2], seen[3], seen[4]) or self.wet then
         self.sea:SetShown(not self:Covers(BASE_LEVEL, seen))
     end
     -- (these only for the view itself, not past it)
