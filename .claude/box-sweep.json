@@ -24,8 +24,8 @@
   "notes": [
     "Merging to main deploys both Dokploy apps (autoDeploy, by watch paths): sync-server (apps/server/**, packages/**, apps/addon/RoadToSixty/*.lua, package.json, bun.lock) and web-production (apps/web/**, packages/**, bun.lock, package.json, tsconfig.base.json). A bun.lock change redeploys both. The website's build args (PUBLIC_SITE_URL, PUBLIC_DOWNLOADS, PUBLIC_ADDON_URL) live in Dokploy, never in the repo.",
     "The server migrates its database and starts the merge worker and pruning on startup (apps/server/src/index.ts), so it is build-only here. GitHub CI's server job runs its tests against Postgres and S3 and the image's smoke script (`bun apps/server/scripts/smoke.ts`, a merge under Lua 5.1 inside the image): wait for it green.",
-    "Tauri: its crates (apps/desktop, Cargo) and its @tauri-apps packages are pinned exactly and must match (tauri with @tauri-apps/api, each plugin with its JS half, @tauri-apps/cli on the same minor), or `tauri build` refuses. Bump both sides in one sweep. Majors by hand.",
-    "Tauri 2.13 (tauri 2.13.0, tauri-build 2.8.0, @tauri-apps/api and cli 2.13.0) was held back on 2026-12-11: its Linux AppImage aborts at start in the linux-smoke test (bare Arch), GTK failing to load its fallback image-missing.png (\"Unrecognized image file format\"), while 2.12.3's AppImage runs in the same Arch. Fix that before taking it, and keep the Tauri pair together.",
+    "Tauri: its crates (apps/desktop, Cargo) and its @tauri-apps packages are pinned exactly and must match (tauri with @tauri-apps/api, each plugin with its JS half, @tauri-apps/cli on the same minor), or `tauri build` can refuse (it takes the present pair, see the next note). Bump both sides in one sweep. Majors by hand.",
+    "Tauri 2.13: the crates (tauri 2.13.0, tauri-build 2.8.0) were held back on 2026-12-11: the Linux AppImage aborted at start in the linux-smoke test (bare Arch), GTK failing to load its fallback image-missing.png (\"Unrecognized image file format\"), while 2.12.3's AppImage ran in the same Arch. Fix that before taking them. #268 then brought in the JS half alone: @tauri-apps/api and cli are on 2.13 and the crates on 2.12.3, which `tauri build` accepts, and that pair passes Desktop CI and shipped as app 0.1.20.",
     "The desktop app can't be built on the box (Tauri needs a desktop toolchain on three systems): Cargo bumps rely on GitHub's Desktop CI (desktop-ci.yml, runs on pull requests touching apps/desktop or bun.lock). Wait for it green.",
     "zip and minisign-verify (apps/desktop/engine) unpack and check the signature of the addon release the app downloads (src/addon.rs): read their release notes, and keep the signature checked before anything is unpacked. zip was pinned exactly at 4.6.1 with open alerts (fixed in 9.0.5) as of 2026-11-28.",
     "better-auth and @better-auth/core are pinned to one exact version together (Battle.net sign-in, apps/server/src/auth.ts). After a bump, sign in with Battle.net on the deployed server and link a PC before calling it done: Deploy Forge's 1.7.28 made every auth request 500.",
@@ -111,6 +111,10 @@
           "status": 200
         },
         {
+          "path": "/timeline",
+          "status": 200
+        },
+        {
           "path": "/terms",
           "status": 200
         },
@@ -125,12 +129,14 @@
   "ab": {
     "liveBase": "https://roadtosixty.online",
     "localBuild": {
-      "why": "B is the website's own nginx image built locally (docker build -f apps/web/Dockerfile . from the repo root) with production's build args: PUBLIC_SITE_URL=https://roadtosixty.online, PUBLIC_DOWNLOADS=https://dl.roadtosixty.online, PUBLIC_ADDON_URL=https://www.curseforge.com/wow/addons/road-to-sixty; run it with -p 127.0.0.1:3100:80. astro preview can't load the config without those set, and nginx gives the real 404. Live pages carry a few extra meta tags Cloudflare injects (agent:*), so ab.py sees bigger A pages with the same text."
+      "why": "B is the website's own nginx image (docker build -f apps/web/Dockerfile . from the repo root) with all five of production's build args, read from Dokploy: PUBLIC_SITE_URL, PUBLIC_DOWNLOADS, PUBLIC_ADDON_URL, PUBLIC_TIMELINE and PUBLIC_MAP_ART. Without the last two the build has no world map, no /timeline and another Privacy page. Build it here or on the box, run it on 127.0.0.1:3100 (or tunnel to it) and browse it with --b-serve-from, as the map's store answers only the site and its previews (*.roadtosixty.online). astro preview can't load the config without those set, and nginx gives the real 404. Live pages carry a few extra meta tags Cloudflare injects (agent:*), so ab.py sees bigger A pages with the same text."
     },
-    "pages": ["/", "/download", "/download/windows", "/download/mac", "/download/linux", "/privacy", "/terms", "/no-such-page"],
+    "pages": ["/", "/download", "/download/windows", "/download/mac", "/download/linux", "/privacy", "/terms", "/timeline", "/no-such-page"],
     "browser": [
       { "label": "home", "path": "/", "waitMs": 3000, "maxPixelDiff": 0.05 },
       { "label": "app demo (React island, loads when scrolled to)", "path": "/", "click": "section[aria-label='The app']", "expectSelector": ".demo", "waitMs": 4000, "maxPixelDiff": 0.15 },
+      { "label": "home's world map (loads when scrolled to, and plays)", "path": "/", "click": "[data-world] dl", "expectSelector": "[data-world][data-ready] canvas", "waitMs": 12000, "maxPixelDiff": 0.3 },
+      { "label": "timeline", "path": "/timeline", "expectSelector": "#panels:not([hidden])", "waitMs": 20000, "maxPixelDiff": 0.3 },
       { "label": "download", "path": "/download", "waitMs": 2000 },
       { "label": "download, Windows", "path": "/download/windows", "waitMs": 2000 },
       { "label": "privacy", "path": "/privacy", "waitMs": 1500 }
