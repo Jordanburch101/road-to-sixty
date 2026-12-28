@@ -272,6 +272,13 @@ local function Show(one, on)
     one.on = on
     one.art:SetShown(on)
     one.shadow:SetShown(on)
+    --@debug@
+    if not on then ns.Models:Hide(one) end
+    if not on and one.under then
+        one.under[1]:Hide()
+        one.under[2]:Hide()
+    end
+    --@end-debug@
 end
 
 -- Which path one is on just now, how far along it, and how much of it is there.
@@ -305,6 +312,28 @@ local function Veil(one, veil, south)
         if behind then tex:AddMaskTexture(one.veil) else tex:RemoveMaskTexture(one.veil) end
     end
 end
+
+--@debug@
+-- The shadow of one of the game's models (Models.lua), up above the ground: ours, black. Its pictures are few and the model moves
+-- without a step, so each passes into the next, as the water's do: one texture has the even ones and the other the odd, and each
+-- gets its next while nothing of it shows.
+local function Under(one, coat, sheet, yaw, step, size, x, y, up, dark)
+    one.under = one.under or { Texture("BACKGROUND"), Texture("BACKGROUND") }
+    local at = step * sheet.flap
+    local n, part = floor(at), at % 1
+    for k = 0, 1 do
+        local tex = one.under[k + 1]
+        local this = n % 2 == k
+        Take(tex, coat, sheet, Heading(sheet, yaw, (this and n or n + 1) % sheet.flap))
+        tex:SetPoint("CENTER", parent, "TOPLEFT", x + 0.442 * up, -(y + up * (SIN + 0.442 * COS)))
+        tex:SetSize(size * 0.92, size * 0.8)
+        tex:SetVertexColor(0, 0, 0)
+        -- (where the two lie on each other they are as dark as one alone, all the way: by their halves it would pulse)
+        tex:SetAlpha(this and 1 - (1 - dark) / (1 - dark * part) or dark * part)
+        tex:Show()
+    end
+end
+--@end-debug@
 
 local function Draw(one, now, time, r, g, b)
     local p, far, there = Where(one, time)
@@ -365,8 +394,34 @@ local function Draw(one, now, time, r, g, b)
         shadow:SetVertexColor(0, 0, 0)
     end
     art:SetAlpha(there)
-    shadow:SetAlpha(there * 0.34 * exp(-high / (150 + sheet.wide * 2.5)))
+    local dim = exp(-high / (150 + sheet.wide * 2.5))
+    shadow:SetAlpha(there * 0.34 * dim)
+    --@debug@
+    local step = sheet.stride and one.steps or (time + own * 0.37) / sheet.seconds[1] % 1
+    if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b, step) then
+        art:SetAlpha(UNSEEN)
+        shadow:SetAlpha(UNSEEN)
+        Under(one, p.coat, sheet, yaw, step, size, x, y, high / YARD + (sheet.stride and wide * 0.07 or 0),
+            min(1, there * (sheet.stride and 0.45 or 0.34) * dim * ns.Models.dark))
+    elseif one.under then
+        one.under[1]:Hide()
+        one.under[2]:Hide()
+    end
+    --@end-debug@
 end
+
+--@debug@
+-- The one that flies a round, and where it is just now (Models.lua).
+function Flyers:Of(p)
+    for _, one in ipairs(all) do if one.p == p then return one end end
+end
+function Flyers:At(one)
+    if not self.ahead then return end
+    local p, far = Where(one, GetTime() + self.ahead)
+    local x, south, up = Spot(p, far)
+    return x / YARD, (south * COS - up * SIN) / YARD
+end
+--@end-debug@
 
 function Flyers:Draw(now, r, g, b)
     if not view or not self.data then return end

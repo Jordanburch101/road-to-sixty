@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: Smooth Map Assets
-## Notes: The painted relief map of Azeroth, for other addons to draw on. It does nothing by itself.
+## Notes: The painted map of Azeroth, used by both Smooth Map and Road to Sixty. It does nothing by itself.
+## Group: SmoothMap
 ## Author: Jordan
 ## IconTexture: 236807
 ## Version: @project-version@
@@ -9,6 +10,7 @@
 
 Data.lua
 Living.lua
+Lies.lua
 Places.lua
 Flyers.lua
 Doors.lua

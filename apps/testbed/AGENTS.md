@@ -46,7 +46,10 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
   compare.
 - The simulator stops a frame's handler after 200 ms, by its own guess at
   the client's limit and in a slower Lua. What `Drive` calls isn't stopped,
-  but is said when it is slow.
+  but is said when it is slow. Setting a texture's file costs 2 ms here and
+  next to nothing in the client, so a scenario for an addon that sets many
+  has `-- unstopped` on a line: nothing of it is stopped, and what took over
+  200 ms is said. Never make an addon show things late to please this limit.
 - Its pictures (0.1.42) blend in linear light, where the client and its own
   window blend the plain values: see-through white over dark comes out far too
   bright. (A picture's format in `headless.rs`; right in our own build.)

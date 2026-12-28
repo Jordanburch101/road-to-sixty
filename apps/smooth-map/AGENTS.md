@@ -14,8 +14,9 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
+| Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
-| Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens |
+| Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
@@ -33,6 +34,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings panel |
 | Bench.lua | developers only, left out of releases: `/sm bench` measures frame times in the game |
+| Models.lua | developers only, a trial: Onyxia, Nefarian and the devilsaws as the game's own models in a `ModelScene` over the map (`/sm models`, what the game says goes to `SmoothMapDB.models`) |
 
 ## Rules that bite
 
@@ -91,10 +93,20 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   the mist's and the slopes' masks did. The simulator doesn't show this;
   `tests/bench.lua` fails on one left out.
 - A masked picture costs the graphics card its whole square, even where the
-  mask lets nothing through. So water, lava and mist are drawn only where
-  they lie (the assets' `cells` and `air` tables), and at rest the coarse
-  land and the sea under loaded sharp land are hidden (`Ground:Rest`, undone
-  by `Uncover` as soon as the view moves).
+  mask lets nothing through. So water, lava, mist, the lamps' light and the
+  slopes' shade are laid in boxes, only where they aren't empty (`Lies.lua`,
+  the assets' `lies.py`; ash and haze by the `air` table), and at rest the
+  coarse land and the sea under loaded sharp land are hidden (`Ground:Rest`,
+  undone by `Uncover` as soon as the view moves). Boxes must never overlap,
+  or what is under both is drawn twice.
+- Changing a texture's file is the dearest call there is (2.5 ms in the
+  simulator): only for what is in view. What is out of it, or on a sheet that
+  doesn't show yet, may come a few a frame (`AT_ONCE`, `Later`, `water.more`),
+  but what is wanted in view never waits: at each step of zoom the lamps and
+  the water would be gone for a moment.
+- What fades as one lies on a frame of its own, faded in one call: each of
+  the four sheets of waves, each side of the slopes. The levels those take
+  are kept free in Map.lua's `Create`.
 - Everything lies on one frame in picture units; a pan or zoom moves and
   scales only that.
 - The water is the website's (`apps/web/scripts/relief/seaflow.js`), worked
@@ -161,7 +173,7 @@ that one in the test bed too. The page's text is
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`; `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

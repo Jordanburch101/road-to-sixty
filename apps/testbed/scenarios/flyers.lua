@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- What flies on Smooth Map (with --addon for it and for Smooth Map Assets): as many as there should be, each on its path; Onyxia
 -- over her lair and the devilsaws in Un'Goro; and a skyship on its mist by night, which the picture shows.
 return function(Drive, World)

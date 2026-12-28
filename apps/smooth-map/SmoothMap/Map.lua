@@ -158,9 +158,11 @@ end
 -- While panning the picture goes by whole pixels of the screen: names, icons and the arrow only ever lie on whole ones, and
 -- they would shiver against land that moved by parts of one. By how much that is off from the view itself, in picture units:
 local offX, offY = 0, 0
+local midX, midY                -- half the window, as last laid out: asked for each name and icon it was most calls of a drag
 
 local function ToCanvas(x, y)
-    return (x - view.x - offX) * view.zoom + canvas:GetWidth() / 2, -((y - view.y - offY) * view.zoom + canvas:GetHeight() / 2)
+    if not midX then midX, midY = canvas:GetWidth() / 2, canvas:GetHeight() / 2 end
+    return (x - view.x - offX) * view.zoom + midX, -((y - view.y - offY) * view.zoom + midY)
 end
 
 -- It lies on the game's canvas, but isn't to be scaled with that.
@@ -190,6 +192,7 @@ local placed = true             -- whether the character's arrow is to be moved:
 local function Apply()
     Unscale()
     local w, h = canvas:GetSize()
+    midX, midY = w / 2, h / 2
     view.zoom = Clamp(view.zoom, MinZoom(), MAX_ZOOM)
     local halfW, halfH = w / 2 / view.zoom, h / 2 / view.zoom
     view.x = Clamp(view.x, halfW, ns.Relief.width - halfW)
@@ -536,10 +539,11 @@ local function Create()
     content = CreateFrame("Frame", nil, canvas)
     content:SetSize(ns.Relief.width, ns.Relief.height)
     content:SetPoint("TOPLEFT")
-    for i, name in ipairs({ "land", "water", "city", "boats", "air", "sky" }) do
+    -- (each with room over it for frames of its own: Ground.lua, Living.lua, Places.lua, Flyers.lua)
+    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15 }) do
         local layer = CreateFrame("Frame", nil, content)
         layer:SetAllPoints()
-        layer:SetFrameLevel(canvas:GetFrameLevel() + i * 2)       -- (the lamps' light has a frame of its own over the land's and the city's)
+        layer:SetFrameLevel(canvas:GetFrameLevel() + level)
         layers[name] = layer
     end
     overlay = CreateFrame("Frame", nil, canvas)
@@ -566,6 +570,7 @@ local function Create()
     ns.Lifts:Create(layers.boats)
     ns.Doors:Create(stops, ToCanvas)
     ns.Flights:Create(stops, ToCanvas)
+    ns.Places:Forget()
     ns.Flyers:Create(layers.boats)
     ns.Riders:Create(top, ToCanvas)
     ns.Names:Create(overlay, ToCanvas)

@@ -56,7 +56,7 @@ return function(Drive, World)
     Drive.Wait(4)            -- (for a moment one is still taken to be in it)
     assert(places:Share(cave.id) == 0, "it stayed open")
     -- In a city, by the game's own map: outdoors too.
-    for id, at in pairs({ ironhill = { 0, -4900, -1000 }, stormwind = { 0, -8830, 620 } }) do
+    for id, at in pairs({ ironhill = { 0, -4900, -1000 }, ["stormwind-trade"] = { 0, -8830, 620 } }) do
         local city = places:Find(id)
         World.Stand(at[1], at[2], at[3], 0.6)
         map:Look(city.x + city.w / 2, city.y + city.h / 2, 0.6)

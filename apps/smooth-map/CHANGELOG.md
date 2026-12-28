@@ -7,6 +7,10 @@ release (AGENTS.md, Release).
 
 ### New
 
+- Stormwind is finished: the keep and the Cathedral with their roofs and towers, closed roofs all over the city, walls that join, and
+  trees and lawns round it. It opens a quarter at a time, the one you point at or stand in, with every shop, inn and hall in view.
+  (With Smooth Map Assets 1.0.1.)
+- Caves and cities open more smoothly: the light runs through them evenly, and its edge is finer. (With Smooth Map Assets 1.0.1.)
 - The lifts of Thunder Bluff, Freewind Post and the Great Lift go up and down. (With Smooth Map Assets 1.0.1.)
 - Nefarian circles Blackrock Mountain, and goes out of sight behind it. (With Smooth Map Assets 1.0.1.)
 - A new bar under the map, part of the window's frame, in place of the buttons that lay over it. It shows where you are, what is under
@@ -16,8 +20,11 @@ release (AGENTS.md, Release).
   names, as before. In languages other than English they are plain text.
 - The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
   has moved on since, it opens on them at that zoom.
+- The map is lighter on your computer. Water, mist, lava and lamplight are drawn only where there are any, it opens faster and takes
+  less memory, and looks the same as before. (With Smooth Map Assets 1.0.1.)
 - Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once
   on each continent and the map knows all you have learned there. They can be switched off in the settings.
+- In the game's addon list, Smooth Map is under the heading Map, with Smooth Map Assets folded in under it.
 
 ### Fixed
 

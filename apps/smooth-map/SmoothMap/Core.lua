@@ -82,6 +82,8 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Map:Where()
     elseif command == "bench" then
         ns.Bench:Start()
+    elseif command == "models" then
+        ns.Models:Command(rest)
     --@end-debug@
     else
         ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5")

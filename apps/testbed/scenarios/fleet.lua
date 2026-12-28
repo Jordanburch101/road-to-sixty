@@ -1,4 +1,5 @@
 -- seconds: 24
+-- unstopped
 -- Smooth Map's boats and zeppelins (--addon for it and its assets): each keeps to its course and its stops, the icons where
 -- they stop say where one can go, and a click goes to the other end. The picture is of Booty Bay's.
 return function(Drive, World)

@@ -11,14 +11,16 @@ local _, ns = ...
 -- passes into the next.
 --
 -- SmoothMapAssets.places:
---   steps, rooms, gutter    on each sheet, 4 by 4 pictures from 0: the steps
---                           of the light, then the rooms alone. The pixels
---                           round each
+--   steps, rooms, gutter    on each sheet, across by down pictures from 0: the
+--                           steps of the light, then the rooms alone. The
+--                           pixels round each. (across, down: 4 if not told)
 --   [n] = { id, x, y, w, h (its box, in picture units), name,
 --           cell     pixels a picture of its sheet has each way
 --           city     true: its art is Relief's, by levels
 --           sheet    { which of the caves' sheets, left, right, top, bottom }
 --           town     the map the game shows in it
+--           line     { x, y, x, y, ... }: the outline it opens in, of a city that
+--                    opens a quarter at a time; its box reaches over others'
 --           grid     rows of "#" where it lies in its box, for a building
 --                    one goes into from the land
 --           air      true: the game doesn't take one for indoors there
@@ -70,7 +72,10 @@ function Places:Use(data, cities)
         if place.sheet or place.art then
             list[#list + 1], named[place.id] = place, place
             Put(tiles, place.x / TILE, place.y / TILE, (place.x + place.w) / TILE, (place.y + place.h) / TILE, place)
-            if place.town then towns[place.town] = place end
+            if place.town then
+                towns[place.town] = towns[place.town] or {}
+                table.insert(towns[place.town], place)
+            end
             local f = place.floors
             if f then Put(grounds, (f[1] - 1) / CELLS, (f[2] - 1) / CELLS, (f[1] + f[3]) / CELLS, (f[2] + f[4]) / CELLS, place) end
         end
@@ -78,12 +83,26 @@ function Places:Use(data, cities)
     self.list = list
 end
 
+-- Whether a point lies in an outline.
+local function InLine(line, x, y)
+    local is, bx, by = false, line[#line - 1], line[#line]
+    for i = 1, #line, 2 do
+        local ax, ay = line[i], line[i + 1]
+        if (ay > y) ~= (by > y) and x < (bx - ax) * (y - ay) / (by - ay) + ax then is = not is end
+        bx, by = ax, ay
+    end
+    return is
+end
+Places.InLine = InLine          -- (for the test)
+
 -- The place at a point of the picture, or nil: of several the one whose
--- middle is nearest for its size, as caves lie side by side.
+-- middle is nearest for its size, as caves lie side by side, but a city's
+-- quarter by its outline.
 function Places:At(x, y)
     local best, nearest
     for _, p in ipairs(tiles[floor(x / TILE) * 1000 + floor(y / TILE)] or {}) do
         local off = max(abs((x - p.x) / p.w - 0.5), abs((y - p.y) / p.h - 0.5))
+        if p.line then off = InLine(p.line, x, y) and 0 or 1 end
         if off <= 0.5 and (not best or off < nearest) then best, nearest = p, off end
     end
     return best
@@ -102,7 +121,7 @@ do
     end
 end
 
--- A place's floors: [cell] = { height, ... }, read the first time it is asked about.
+-- A place's floors: [cell] = height, or { height, ... } of several over one another, read the first time it is asked about.
 function Places:FloorsOf(place)
     if place.known then return place.known end
     local known, low, text = {}, place.floors[5], place.floors[6]
@@ -114,8 +133,11 @@ function Places:FloorsOf(place)
             at = at + 1
         else
             local a, b = text:byte(at + 1, at + 2)
-            known[cell] = known[cell] or {}
-            table.insert(known[cell], low + (DIGIT[a] * 93 + DIGIT[b]) / 2)
+            local height, there = low + (DIGIT[a] * 93 + DIGIT[b]) / 2, known[cell]
+            -- (nearly all have one: a table for each was most of the memory the whole addon took)
+            if not there then known[cell] = height
+            elseif type(there) == "table" then there[#there + 1] = height
+            else known[cell] = { there, height } end
             at = at + 3
         end
     end
@@ -126,13 +148,17 @@ end
 -- The height of a place's floor at a cell or next to it, and how far off
 -- that is: of floors over one another the one nearest to a height.
 local function FloorAt(place, col, row, height)
-    local f, known = place.floors, Places:FloorsOf(place)
+    local f = place.floors
+    -- (not over its box: its floors needn't be read to know that)
+    if col < f[1] - BESIDE or col >= f[1] + f[3] + BESIDE or row < f[2] - BESIDE or row >= f[2] + f[4] + BESIDE then return end
+    local known = Places:FloorsOf(place)
     local best, off, far
     for v = -BESIDE, BESIDE do
         for u = -BESIDE, BESIDE do
             local c, r = col + u - f[1], row + v - f[2]
             local here = c >= 0 and c < f[3] and r >= 0 and known[r * f[3] + c]
-            for _, z in ipairs(here or {}) do
+            for n = 1, here and (type(here) == "table" and #here or 1) or 0 do
+                local z = type(here) == "table" and here[n] or here
                 local aside, apart = abs(u) + abs(v), abs(z - height)
                 if not best or aside < off or aside == off and apart < far then best, off, far = z, aside, apart end
             end
@@ -169,14 +195,24 @@ function Places:Under(continent, x, y, height)
     return best
 end
 
+-- Lets go of all floors read so far: every entrance has asked for its own by the time the map is made.
+function Places:Forget()
+    for _, p in ipairs(self.list) do p.known = nil end
+end
+
 -- The place the character is in, and the height of its floor there where
 -- that lies under the land. uiMap: the map the game has for them; continent
 -- and x, y: where they are in the world. The game doesn't say how high one
 -- is, but whether one is indoors, which over a cave one is not.
 function Places:Within(uiMap, continent, x, y)
     if towns[uiMap] then
-        self.inside, self.height = towns[uiMap], nil
-        return towns[uiMap]
+        -- (in a city of quarters, the one one is in; between two of them, on a bridge, still the last)
+        local here = towns[uiMap]
+        local px, py = ns.Relief:ToPicture(continent, x, y)
+        local best = not here[1].line and here[1] or self.inside and self.inside.town == uiMap and self.inside or nil
+        for _, p in ipairs(here) do if p.line and px and InLine(p.line, px, py) then best = p end end
+        self.inside, self.height = best, nil
+        return best
     end
     local map = ns.Relief.maps[continent]
     if not map then return end
@@ -265,11 +301,12 @@ local function Lay(mask, parent, p, n)
     if mask.place == p and mask.n == n then return end
     mask.place, mask.n = p, n
     local gutter = Places.data.gutter
+    local across, down = Places.data.across or 4, Places.data.down or 4
     local kx, ky = p.w / (p.cell - 2 * gutter), p.h / (p.cell - 2 * gutter)
-    local x, y = p.x - (n % 4 * p.cell + gutter) * kx, p.y - (floor(n / 4) * p.cell + gutter) * ky
+    local x, y = p.x - (n % across * p.cell + gutter) * kx, p.y - (floor(n / across) * p.cell + gutter) * ky
     mask:ClearAllPoints()
     mask:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -y)
-    mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", x + 4 * p.cell * kx, -(y + 4 * p.cell * ky))
+    mask:SetPoint("BOTTOMRIGHT", parent, "TOPLEFT", x + across * p.cell * kx, -(y + down * p.cell * ky))
 end
 
 local CLAMP = "CLAMPTOBLACKADDITIVE"
@@ -341,10 +378,8 @@ function Open:Tiles(both, perPixel, v)
             if lit then
                 R:ForTextures(lit, x1, y1, x2, y2, function(col, row, ...)
                     local key = lit .. ":" .. col .. ":" .. row
-                    shine[key] = true
-                    if lamps.active[key] then return end
                     local _, near, far = R:File(lit, col, row)
-                    lamps:Place(key, ("%snight\\open\\%s\\%d\\%d_%d"):format(LIVING, city.name, lit, col, row), near, far, 0, ...)
+                    lamps:PlaceIn(shine, "night", "open_" .. city.name .. "_" .. lit .. "_" .. col .. "_" .. row, key, ("%snight\\open\\%s\\%d\\%d_%d"):format(LIVING, city.name, lit, col, row), near, far, 0, ...)
                 end, { levels = lights })
             end
         end
@@ -423,8 +458,9 @@ function Open:Step(elapsed, wanted, perPixel, view)
         local glow, strong = self.glow[i], self.come == 1 and 0 or i == 1 and (n == 0 and 0 or 1 - share) or share
         if glow.n ~= picture and strong > 0 then
             glow.n = picture
-            local all, x, y = 4 * p.cell, picture % 4 * p.cell, floor(picture / 4) * p.cell
-            glow:SetTexCoord((x + data.gutter) / all, (x + p.cell - data.gutter) / all, (y + data.gutter) / all, (y + p.cell - data.gutter) / all)
+            local across, down = data.across or 4, data.down or 4
+            local x, y, wide, tall = picture % across * p.cell, floor(picture / across) * p.cell, across * p.cell, down * p.cell
+            glow:SetTexCoord((x + data.gutter) / wide, (x + p.cell - data.gutter) / wide, (y + data.gutter) / tall, (y + p.cell - data.gutter) / tall)
         end
         Show(glow, strong)
     end
