@@ -210,8 +210,8 @@ SmoothMapDB = nil
 local function Load(file, ...) assert(loadfile(file), file)(...) end
 local before = collectgarbage("count")
 Load(ASSETS .. "Data.lua", "SmoothMapAssets", {})
-for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies" }) do
-    if file ~= "Lies" or io.open(ASSETS .. "Lies.lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end     -- (not in 1.0.0)
+for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies", "Birds" }) do
+    if file ~= "Lies" and file ~= "Birds" or io.open(ASSETS .. file .. ".lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end     -- (not in 1.0.0, nor the birds)
 end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
@@ -368,6 +368,7 @@ end
 Scene("rest, noon", 12, elwynn[1], elwynn[2], 0.6)
 Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
+Scene("birds, noon", 12, 38500, 16690, 0.45)                    -- (all of them)
 Scene("close, noon", 12, stormwind[1], stormwind[2], 1.8)
 Scene("close, night", 23, stormwind[1], stormwind[2], 1.8)
 local mine

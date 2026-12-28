@@ -3,7 +3,7 @@ local _, ns = ...
 -- Where there is anything on a see-through picture: the assets' Lies.lua (lies.py has its form), read from the pictures
 -- themselves. A picture costs the graphics card its whole square, also where nothing of it shows, and most of what lies over
 -- the land is mostly empty. So each is laid in boxes, only where it isn't: the map looks the same and costs less.
--- Without that table (Smooth Map Assets before 1.0.1) everything is laid whole, as it was.
+-- Without that table (Smooth Map Assets before 1.1.0) everything is laid whole, as it was.
 
 local Lies = {}
 ns.Lies = Lies

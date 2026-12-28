@@ -20,7 +20,7 @@ local _, ns = ...
 --   doors      the entrances of dungeons and raids
 --   flights    the flight masters, and learned: which of them each character
 --              has (Flights.lua)
---   flyers     what flies the flight paths, Onyxia, and the devilsaws
+--   flyers     what flies the flight paths, Onyxia, the devilsaws, and the birds
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by
 --   window     the window can be moved and resized, with no black round it

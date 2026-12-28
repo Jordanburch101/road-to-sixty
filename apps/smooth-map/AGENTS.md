@@ -29,6 +29,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Crossings.lua, Timetable.lua | where the boats truly are, for who has the addon DockWatch: its times through its public API (`DockWatchAPI`), and between them the game's own speed and leaps over the sea; Crossings.lua is generated, `scripts/crossings.py`, for the assets' courses: make it again whenever those change (on others the boats keep to our timetable) |
 | FerryTip.lua | the tooltip of a boat or a dock whose times are known: a line from pier to pier with the ship on it (Jordan's pick), a frame of our own. Where they aren't, Fleet.lua's plain ones show |
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain), Un'Goro's devilsaws: the website's, at the same places |
+| Birds.lua | gulls over Stormwind's harbour and a flock round the city, nowhere else: the website's (packages/map's `birds.ts`: change both), as pictures from the assets' `birds.py`; none with assets before 1.1.0 |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
