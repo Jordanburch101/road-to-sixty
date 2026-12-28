@@ -13,15 +13,17 @@ broken and now works. Leave out internal changes. Sections are
   now a painting of the whole world, with its mountains, forests, towns and
   ruins, from both continents and Zephras Isle down to single houses. Your
   road climbs its hills and your flights pass over its peaks.
-- The pictures come from an addon of their own, Smooth Map Assets. The
-  CurseForge app installs it with this one; it is a big download, about
-  770 MB. Without it the map is the one you know, and your journey is
+- The pictures come from an addon of their own, Smooth Map Assets. On WoW
+  Forever, the CurseForge app installs it with this one; it is a big
+  download, about 770 MB. Without it, and on Classic Era and the
+  Anniversary realms, the map is the one you know, and your journey is
   recorded either way.
-- The Terrain button on the map now goes between the painted map and the
+- With the painted map, the Terrain button goes between it and the
   parchment one, as you like, even in the middle of a replay.
-- Cities open as you point at them or as your replay passes through:
-  roofs come off, and the Undercity and Ironforge show their streets.
-- The water moves: waves on the sea, surf along the shores and lava in the
+- On the painted map, cities open as you point at them or as your replay
+  passes through: roofs come off, and the Undercity and Ironforge show
+  their streets.
+- Its water moves: waves on the sea, surf along the shores and lava in the
   Burning Steppes. You can keep it still in the options.
 - The dotted lines of boat and zeppelin trips are now off, so the sea stays
   clear. Turn on Show boat and zeppelin routes in the options to see them
