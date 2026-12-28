@@ -12,17 +12,21 @@ ns.Hero = Hero
 
 local GLOW = "Interface\\AddOns\\SmoothMapAssets\\Living\\whirl\\flash"
 local COS = math.cos(math.rad(35))
-local YARD = 30                 -- how large a yard of them is, in the window's units: from so far above, a human is some 40 high
-local LIGHT, FAINT = 96, 0.55   -- how wide the light is, and how strong
+-- size: how large a yard of them is, in the window's units (from so far above, a human is some 40 high at 30); light, shine: how wide
+-- the light is, and how strong; pace: how fast their legs go, as a part of the animation's own; walks: with the walking one.
+-- They are drawn many times larger than the land, so at its own pace they ran as on a treadmill, and at the land's they would hardly move.
+local LOOK = { size = 30, light = 96, shine = 0.55, pace = 0.45, walks = false }
 local SOFT, JUMP = 12, 40       -- how quickly they follow their place (it is looked up ten times a second); picture units further than that at once is another place
 local STAND, WALK, RUN, DEAD, FLOAT, SWIM = 0, 4, 5, 6, 41, 42          -- the game's animations
--- Yards a second the running one is made for. They are drawn many times larger than the land, so at its own pace they ran as on a
--- treadmill, and at the land's they would hardly move: it goes at a part of its own.
-local PACE = 7
-Hero.calm, Hero.goes = 0.45, RUN
+local PACE = 7                  -- yards a second a run is
 
 local stage, glow, parent, ToCanvas
 local x, y
+
+function Hero:Shine()
+    glow:SetAlpha(LOOK.shine)
+    glow:SetSize(LOOK.light, LOOK.light * COS)
+end
 
 function Hero:Create(top, toCanvas)
     parent, ToCanvas = top, toCanvas
@@ -31,9 +35,11 @@ function Hero:Create(top, toCanvas)
     glow:SetTexture(GLOW, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
     glow:SetBlendMode("ADD")
     glow:SetVertexColor(1, 0.78, 0.3)
-    glow:SetAlpha(FAINT)
-    glow:SetSize(LIGHT, LIGHT * COS)
     glow:Hide()
+    --@debug@
+    for key, value in pairs(ns.db.tune or {}) do LOOK[key] = value end
+    --@end-debug@
+    self:Shine()
     -- (other gear, or another shape)
     local changed = CreateFrame("Frame", nil, top)
     changed:RegisterUnitEvent("UNIT_MODEL_CHANGED", "player")
@@ -51,10 +57,10 @@ function Hero:Step(elapsed, px, py, facing)
         local cx, cy = ToCanvas(x, y)
         local speed, swims = GetUnitSpeed("player"), IsSwimming()
         if issecretvalue and issecretvalue(speed) then speed = 0 end
-        local does = UnitIsDead("player") and not UnitIsGhost("player") and DEAD or speed > 0 and (swims and SWIM or self.goes) or swims and FLOAT or STAND
+        local does = UnitIsDead("player") and not UnitIsGhost("player") and DEAD or speed > 0 and (swims and SWIM or LOOK.walks and WALK or RUN) or swims and FLOAT or STAND
         -- (the game's nought is north, ours east)
-        local stands = stage:Stand("player", cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, YARD, facing + math.pi / 2, does,
-            speed > 0 and does ~= DEAD and self.calm * math.max(0.5, speed / PACE) or 1)
+        local stands = stage:Stand("player", cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, LOOK.size, facing + math.pi / 2, does,
+            speed > 0 and does ~= DEAD and LOOK.pace * math.max(0.5, speed / PACE) or 1)
         drawn, coming = stands == true, stands == nil
         if drawn then glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
     end
@@ -70,12 +76,68 @@ function Hero:Step(elapsed, px, py, facing)
 end
 
 --@debug@
--- /sm pace 0.3        how fast their legs go, as a part of the running animation's own pace
--- /sm pace walk 0.6   the same with the walking one; /sm pace run 0.45 is back
-function Hero:Command(rest)
-    local how, pace = rest:match("^(%a*)%s*([%d.]*)$")
-    if how == "walk" or how == "run" then self.goes = how == "walk" and WALK or RUN end
-    self.calm = tonumber(pace) or self.calm
-    ns.Print(("they %s at %.2f"):format(self.goes == WALK and "walk" or "run", self.calm))
+-- /sm pace   sliders for how they look, over the map; what is set stays, in SmoothMapDB.tune
+local SLIDERS = {
+    { "pace", "Leg speed", 0.1, 1.5, 0.05 }, { "size", "Size", 16, 70, 1 }, { "shine", "Glow strength", 0, 1, 0.05 }, { "light", "Glow width", 30, 220, 5 },
+}
+local WAS = {}
+for key, value in pairs(LOOK) do WAS[key] = value end
+local panel
+function Hero:Command()
+    if panel then return panel:SetShown(not panel:IsShown()) end
+    local refresh = {}
+    local function Set(key, value)
+        LOOK[key] = value
+        ns.db.tune = ns.db.tune or {}
+        ns.db.tune[key] = value
+        self:Shine()
+    end
+    panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
+    panel:SetSize(230, 56 + #SLIDERS * 40 + 30)
+    panel:SetPoint("TOPLEFT", 50, -10)
+    panel:SetFrameLevel(parent:GetFrameLevel() + 50)
+    panel:EnableMouse(true)
+    panel:SetMovable(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", panel.StartMoving)
+    panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+    for i, d in ipairs(SLIDERS) do
+        local key, name, low, high, step = unpack(d)
+        local y = -10 - (i - 1) * 40
+        local text = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        text:SetPoint("TOPLEFT", 14, y)
+        local slider = CreateFrame("Slider", nil, panel, "MinimalSliderTemplate")
+        slider:SetPoint("TOPLEFT", 14, y - 14)
+        slider:SetPoint("RIGHT", -14, 0)
+        slider:SetHeight(18)
+        slider:SetMinMaxValues(low, high)
+        slider:SetValueStep(step)
+        slider:SetObeyStepOnDrag(true)
+        slider:SetScript("OnValueChanged", function(_, value, byHand)
+            if byHand then Set(key, value) end
+            text:SetText((("%s: %.2f"):format(name, value):gsub("%.00$", "")))
+        end)
+        refresh[i] = function() slider:SetValue(LOOK[key]) end
+    end
+    local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
+    check:SetSize(26, 26)
+    check:SetPoint("BOTTOMLEFT", 10, 34)
+    local label = check:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    label:SetPoint("LEFT", check, "RIGHT", 4, 0)
+    label:SetText("Walking animation")
+    check:SetScript("OnClick", function(box) Set("walks", box:GetChecked() and true or false) end)
+    refresh[#refresh + 1] = function() check:SetChecked(LOOK.walks) end
+    local back = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    back:SetSize(90, 22)
+    back:SetPoint("BOTTOMLEFT", 12, 10)
+    back:SetText("Defaults")
+    local function Refresh() for _, one in ipairs(refresh) do one() end end
+    back:SetScript("OnClick", function()
+        for key, value in pairs(WAS) do LOOK[key] = value end
+        ns.db.tune = nil
+        self:Shine()
+        Refresh()
+    end)
+    Refresh()
 end
 --@end-debug@
