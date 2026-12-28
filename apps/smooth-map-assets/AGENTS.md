@@ -79,11 +79,19 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 
 ## Release
 
-`python scripts/package.py <version>` makes `dist/SmoothMapAssets-<version>.zip`
-(740 MB, a minute) to upload to CurseForge by hand: the pictures are only on
-the PC that built them, so no workflow can. Its page's text is
-`branding/curseforge-smooth-map-assets.md`. Make the zip anew after any of the
-scripts above has run.
+The pictures are only on the PC that built them, so it is made there and
+sent off by way of GitHub, which has CurseForge's token:
+
+1. Add the version's section to `CHANGELOG.md` here, and merge it.
+2. `python scripts/package.py <version>` makes `dist/SmoothMapAssets-<version>.zip`
+   (770 MB, two minutes). Make it anew after any of the scripts above has run.
+3. `python scripts/release.py <version> --check` sends it to the downloads
+   bucket in parts and has the workflow "Smooth Map Assets release" join and
+   check them, without the upload; `--upload` instead uploads it to
+   CurseForge. Only on Jordan's word.
+
+Upload it before the Smooth Map that needs it, and wait for its approval. Its
+page's text is `branding/curseforge-smooth-map-assets.md`, pasted by hand.
 
 ## Sizes (DXT1 without mipmaps)
 
