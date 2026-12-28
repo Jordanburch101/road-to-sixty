@@ -65,8 +65,7 @@ local SECTIONS = {
         title = "Journey map",
         {
             label = "Show terrain",
-            tip = "Draw the land under your path. Off shows the plain parchment map."
-                .. (ns.ReliefMap.SHIPS and " With Smooth Map Assets installed, a change shows after /reload." or ""),
+            tip = "Draw the land under your path. Off shows the plain parchment map. Same as the map's Terrain button.",
             get = function() return ns.db.terrain end,
             set = function(on) ns.db.terrain = on end,
         },
@@ -127,9 +126,9 @@ local SECTIONS = {
         -- (last, as it is only there where the painted map can be)
         ns.Forever and ns.ReliefMap.SHIPS and {
             label = "Moving water on the painted map",
-            tip = "Waves, surf, lava and the Maelstrom. Off keeps them still, which is lighter on your computer.",
+            tip = "Waves, surf and lava. Off keeps them still, which is lighter on your computer.",
             get = function() return ns.db.water > 0 end,
-            set = function(on) ns.db.water, ns.db.whirl = on and 1 or 0, on and 1 or 0 end,
+            set = function(on) ns.db.water = on and 1 or 0 end,
         } or nil,
     },
     {

@@ -32,6 +32,7 @@ local frames                    -- those made for a map, in order; the painted m
 CreateFrame = function()
     local frame = setmetatable({ GetFrameLevel = function() return 1 end }, getmetatable(still))
     frame.Hide = function() frame.hidden = true end
+    frame.SetShown = function(_, on) frame.hidden = not on end
     frames[#frames + 1] = frame
     return frame
 end
@@ -41,7 +42,7 @@ Enum = { UIMapType = {} }
 
 -- Sets the map up with the assets' table given (nil: not installed).
 local function Map(assets, terrain, forever, broken)
-    local T = { state = { toContent = {} }, ns = { Command = function() end, errors = 0 } }
+    local T = { state = { toContent = {}, artLayers = { setmetatable({ GetFrameLevel = still.GetFrameLevel, SetShown = function(self, on) self.shown = on end }, getmetatable(still)) } }, ns = { Command = function() end, errors = 0 } }
     local ns = T.ns
     ns.view, ns.Forever, ns.db = { journeyId = "Player-1:1" }, forever, { terrain = terrain }
     ns.Cosmic = { Available = function() end }
@@ -56,7 +57,7 @@ local function Map(assets, terrain, forever, broken)
         SmoothMapAssets = assets
         return assets ~= nil, assets == nil and "MISSING" or nil
     end }
-    for _, file in ipairs({ "PaintedMap/Relief", "PaintedMap/Layers", "PaintedMap/Lies", "PaintedMap/Water", "PaintedMap/Whirl", "PaintedMap/Sky", "PaintedMap/Ground", "ReliefTrips", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
+    for _, file in ipairs({ "PaintedMap/Relief", "PaintedMap/Layers", "PaintedMap/Lies", "PaintedMap/Water", "PaintedMap/Sky", "PaintedMap/Ground", "ReliefTrips", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
     if broken then ns.Water.Create = function() error("a fault") end end
     if assets then ns.Relief.ToPicture = function(_, mapID, px, py) return px + mapID, py end end
     T.Setup, T.Cache = assert(loadstring([[
@@ -80,6 +81,24 @@ RoadToSixtyCache = nil
 T.Cache()[1] = "relief"
 check(T.Cache()[1] == "relief", "lines merged on the relief are kept")
 
+-- Terrain off and on again while the map is open.
+check(not T.state.artLayers[1].shown and not T.frames[1].hidden, "the usual art is hidden under the relief")
+local painted, made = T.state.toContent, #T.frames
+T.ns.db.terrain = false
+T.Setup(still)
+check(T.art and not T.ns.ReliefMap.on and T.state.toContent ~= painted and T.state.artLayers[1].shown and T.frames[1].hidden,
+    "with terrain off, the world map's art takes its place")
+check(T.Cache()[1] == nil, "its merged lines are its own")
+T.Cache()[1] = "flat"
+local flat = T.state.toContent
+T.art, T.ns.db.terrain = nil, true
+T.Setup(still)
+check(T.ns.ReliefMap.on and T.state.toContent == painted and #T.frames == made and T.loads == 1, "and back, with nothing set up again")
+check(T.Cache()[1] == "relief", "the relief's merged lines are still there")
+T.ns.db.terrain = false
+T.Setup(still)
+check(T.state.toContent == flat and not T.art and T.Cache()[1] == "flat", "and so the other way")
+
 for name, plain in pairs({
     ["without the assets"] = Map(nil, true, true),
     ["with assets of another form"] = Map({ format = 2, maps = {} }, true, true),
@@ -89,9 +108,15 @@ for name, plain in pairs({
 }) do
     check(plain.art and not plain.ns.ReliefMap.on and next(plain.state.toContent) == nil, name .. ", the map is the usual one")
     check(not plain.frames[1] or plain.frames[1].hidden, name .. ", nothing of the relief shows")
-    check(plain.Cache()[1] == nil, name .. ", its merged lines are not the relief's")
+    check(plain.Cache()[1] ~= "relief", name .. ", its merged lines are not the relief's")
 end
-check(Map(small, false, true).loads == 0, "with terrain off, the assets are not loaded")
+local off = Map(small, false, true)
+check(off.loads == 0, "with terrain off, the assets are not loaded")
+RoadToSixtyCache.merged["Player-1:1|1|1rabc"] = { levels = { "relief" }, at = 1 }
+RoadToSixtyCache.merged["Player-1:1|1|0"] = { levels = { "old" }, at = 1 }
+off.Cache()
+check(RoadToSixtyCache.merged["Player-1:1|1|1rabc"] and not RoadToSixtyCache.merged["Player-1:1|1|0"],
+    "lines merged on the relief outlive a session without it, those of an older version don't")
 
 if failures > 0 then os.exit(1) end
 print("Relief test passed.")

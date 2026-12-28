@@ -27,7 +27,7 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - It never reads or writes the player's real saved data: `--no-saved-vars`
   stays, as those files name other players. A run starts from nothing, so a
   scenario seeds its own journey (`/rts seed confirm`; for the relief map's
-  boats, `/rts tripseed` after it: `trips`). `/rts goto` shows any place.
+  boats, `/rts tripseed` after it: `trips`; `ground` turns terrain off and on). `/rts goto` shows any place.
 - A rule goes into `Rules.lua` only when it was seen in game, and gets a
   row in `Checks.lua` and `client.json`. `checks` must pass before a
   scenario's result means anything.

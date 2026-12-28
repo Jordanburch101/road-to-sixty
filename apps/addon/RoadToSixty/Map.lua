@@ -478,8 +478,15 @@ local function SetupWorld(worldLayer)
     -- The view's limits and how far out it zooms: the world map, unless the
     -- Cosmic map holds it (Cosmic.lua).
     state.area, state.minZoom = { 0, 0, W, H }, 1
-    -- The painted relief map in place of all of it, for who has it (#283).
-    if ns.ReliefMap:Begin(state, worldLayer) then return true end
+    -- The painted relief map in place of all of it, for who has it (#283),
+    -- while terrain is on. Either is set up when it first shows, and kept.
+    if ns.ReliefMap:Begin(state, state.artLayers) then return true end
+    if state.artPlaces then
+        state.toContent = state.artPlaces
+        return true
+    end
+    state.toContent = {}
+    state.artPlaces = state.toContent
     local cosmic = ns.Cosmic:Available(world)
     AddArt(worldLayer, world, 0, 0, W, H, cosmic and ns.Gaps.Mask(worldLayer, ns.Gaps.FEATHER, 0, 0, W, H))
 
@@ -1006,7 +1013,8 @@ end
 
 -- The cache's levels for the journey shown: only over all its time, as a
 -- date range draws other points, and only the three journeys shown last
--- are kept. nil when it can't be kept. Anything in it not shaped as it
+-- are kept, each on both grounds (the painted map's leans, so its merged
+-- lines are others than the world map's). nil when it can't be kept. Anything in it not shaped as it
 -- writes is dropped, so a damaged file can't stop the merge each time, and
 -- so is an older journey of the same character (the same GUID before the
 -- stamp's start), which an erase leaves behind (Core.lua's ResetCharacter).
@@ -1016,24 +1024,27 @@ DETAIL.Cache = function()
     RoadToSixtyCache = type(RoadToSixtyCache) == "table" and RoadToSixtyCache or {}
     local all = type(RoadToSixtyCache.merged) == "table" and RoadToSixtyCache.merged or {}
     RoadToSixtyCache.merged = all
-    -- (lines merged on the relief's leaning ground are others than the world map's)
-    local version = "|" .. DETAIL.MERGE_VERSION .. (ns.ReliefMap.on and "r" .. tostring(ns.Relief.made) or "")
-    local key = ("%s|%s%s"):format(id, DETAIL.MERGE, version)
+    local flat, painted = tostring(DETAIL.MERGE_VERSION), nil
+    if ns.Relief.maps then painted = flat .. "r" .. tostring(ns.Relief.made) end
+    local key = ("%s|%s|%s"):format(id, DETAIL.MERGE, ns.ReliefMap.on and painted or flat)
     local guid = id:match("^(.*):[^:]*$")
     local keys = {}
     for other, e in pairs(all) do
-        local otherId = type(other) == "string" and other:match("^(.*)|[^|]*|[^|]*$")
-        if type(e) ~= "table" or type(e.levels) ~= "table" or type(e.at) ~= "number"
-            or not otherId or other:sub(-#version) ~= version
+        local otherId, version
+        if type(other) == "string" then otherId, version = other:match("^(.*)|[^|]*|([^|]*)$") end
+        -- (without the painted map loaded, whether its lines are still good isn't known)
+        local good = version == flat or version == painted
+            or not painted and version and version:sub(1, #flat + 1) == flat .. "r"
+        if type(e) ~= "table" or type(e.levels) ~= "table" or type(e.at) ~= "number" or not otherId or not good
             or guid and otherId ~= id and otherId:match("^(.*):[^:]*$") == guid then
             all[other] = nil
         elseif other ~= key then
             keys[#keys + 1] = { other, e.at }
         end
     end
-    -- Others, newest first, past the two kept beside this one.
+    -- Others, newest first, past those kept beside this one.
     table.sort(keys, function(a, b) return a[2] > b[2] end)
-    for i = 3, #keys do all[keys[i][1]] = nil end
+    for i = 6, #keys do all[keys[i][1]] = nil end
     local entry = all[key] or { levels = {} }
     all[key] = entry
     entry.at = ns.Now()
@@ -2384,7 +2395,7 @@ end
 -- at once, so they are queued and drawn over a few frames.
 local function UpdateTerrain()
     -- (Outland's terrain comes in at its own zoom: Cosmic.lua)
-    local want = ns.db.terrain and ns.Cosmic:ZoomAt(state.zoom, ViewArea(0)) >= TERRAIN_FADE[1]
+    local want = ns.db.terrain and not ns.ReliefMap.on and ns.Cosmic:ZoomAt(state.zoom, ViewArea(0)) >= TERRAIN_FADE[1]
     local built = state.terrainBuilt
     if want and built and ViewInside(built)
         and not (state.terrainCapped and state.zoom > built.zoom) then
@@ -3708,12 +3719,6 @@ end
 
 local function UpdateTerrainButton()
     terrainButton:SetText(ns.db.terrain and "Terrain: On" or "Terrain: Off")
-    -- The relief is all the ground there is: the button would only change the saved setting.
-    if ns.ReliefMap.on then
-        terrainButton:Hide()
-        gearButton:ClearAllPoints()
-        gearButton:SetPoint("BOTTOMLEFT", overlay, "BOTTOMLEFT", 8, 8)
-    end
 end
 
 local function UpdateGearButton()
@@ -4150,6 +4155,7 @@ local function CreateWindow()
     terrainButton = CreateButton(90, "", function()
         ns.db.terrain = not ns.db.terrain
         UpdateTerrainButton()
+        Map:SwapGround()
         ApplyView()
     end)
     -- Terrain and the gear card only change the map, so they sit on it, in
@@ -4228,6 +4234,66 @@ local function CreateWindow()
     return worldLayer
 end
 
+-- The journey's points and markers, placed on the map, and all that goes by them.
+function Map.BuildJourney()
+    local started = debugprofilestop()
+    local paths = ns.Range:TrimPaths(ns.Roster:ViewPaths())
+    state.perf.decode = debugprofilestop() - started
+
+    started = debugprofilestop()
+    BuildPoints(paths)
+    BuildMarkers()
+    ns.GearCard:Rebuild()
+    ns.Screens:Rebuild()
+    ns.QuestPop:Rebuild()
+    ns.GuildPop:Rebuild()
+    ns.LevelPop:Rebuild()
+    ns.KillPop:Rebuild()
+    ns.BattleScene:Clear()
+    ns.KillMarks:Rebuild()
+    StartWarmUp()
+    state.perf.setup = debugprofilestop() - started
+end
+
+-- After terrain is turned on or off: where the painted map is one of the two
+-- (ReliefMap.lua), the journey is placed again on the other. The replay stays
+-- at its moment, and the view on the same land at the same size: the two have
+-- the continents in other places, so it goes by the path's point nearest the
+-- view's middle.
+function Map:SwapGround()
+    if not frame then return end
+    local was, perYard = ns.ReliefMap.on, Map:ContentPerYard()
+    SetupWorld(state.artLayers[1])
+    if ns.ReliefMap.on == was then return end
+    if not frame:IsShown() then
+        state.journey, state.lastView = nil, nil        -- (built as it opens)
+        return
+    end
+    local x, y = state.ox + state.W / (2 * state.zoom), state.oy + state.H / (2 * state.zoom)
+    local near, least
+    for i = 1, state.n do
+        local dx, dy = state.px[i] - x, state.py[i] - y
+        local d = dx * dx + dy * dy
+        if not least or d < least then near, least = i, d end
+    end
+    local n, cur, at = state.n, state.cur, state.pt[state.cur]
+    local nearAt, fromX, fromY = state.pt[near], x - (state.px[near] or 0), y - (state.py[near] or 0)
+    Map.BuildJourney()
+    if state.n ~= n then        -- (one of the two has land the other hasn't)
+        cur, near = at and SeqAt(at) or 0, nearAt and SeqAt(nearAt)
+    end
+    state.cur = math.min(cur, state.n)
+    state.built, state.jumpKey, state.jump = nil, nil, nil
+    drag = nil
+    local by = Map:ContentPerYard() / perYard
+    SetZoomNow(math.max(state.minZoom, math.min(MAX_ZOOM, state.zoom / by)))
+    if near and state.px[near] then x, y = state.px[near] + fromX * by, state.py[near] + fromY * by end
+    CenterOn(x, y)
+    BuildScrub()
+    Map:RefreshCharacters()
+    ApplyCursor()
+end
+
 -- Opening runs through SafeShow, so an error in it is counted and shown by
 -- /rts check rather than lost when Lua errors are hidden.
 function Map:Open()
@@ -4239,6 +4305,7 @@ function Map:OpenNow(keep)
     if not frame then
         local worldLayer = CreateWindow()
         local started = debugprofilestop()
+        state.artLayers = { worldLayer, continentLayer, zoneView.layer, zoneView.gaps, terrainLayer }
         local ok = SetupWorld(worldLayer)
         state.perf.world = debugprofilestop() - started
         if not ok then
@@ -4246,7 +4313,6 @@ function Map:OpenNow(keep)
             frame = nil
             return
         end
-        UpdateTerrainButton()       -- (again, now the map's ground is settled)
     end
     Layout()
     frame:SetTitle(ns.Roster:ViewEntry().name .. "'s Journey")
@@ -4299,23 +4365,7 @@ function Map:OpenNow(keep)
         ns.KillPop:Clear()
         ns.BattleScene:Clear()
     else
-        local started = debugprofilestop()
-        local paths = ns.Range:TrimPaths(ns.Roster:ViewPaths())
-        state.perf.decode = debugprofilestop() - started
-
-        started = debugprofilestop()
-        BuildPoints(paths)
-        BuildMarkers()
-        ns.GearCard:Rebuild()
-        ns.Screens:Rebuild()
-        ns.QuestPop:Rebuild()
-        ns.GuildPop:Rebuild()
-        ns.LevelPop:Rebuild()
-        ns.KillPop:Rebuild()
-        ns.BattleScene:Clear()
-        ns.KillMarks:Rebuild()
-        StartWarmUp()
-        state.perf.setup = debugprofilestop() - started
+        Map.BuildJourney()
         state.journey = journey
     end
 
@@ -4600,6 +4650,7 @@ end
 function Map:ApplySettings()
     if not frame then return end
     UpdateTerrainButton()
+    Map:SwapGround()
     UpdateGearButton()
     if not ns.db.motes then
         HideMotes()

@@ -61,7 +61,6 @@ PaintedMap/Relief.lua
 PaintedMap/Layers.lua
 PaintedMap/Lies.lua
 PaintedMap/Water.lua
-PaintedMap/Whirl.lua
 PaintedMap/Sky.lua
 PaintedMap/Ground.lua
 ReliefTrips.lua

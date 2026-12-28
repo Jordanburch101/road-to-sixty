@@ -12,7 +12,8 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | File | Role |
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
-| PaintedMap/ | where a world position lands on the picture and which textures a view needs (Relief.lua), small helpers (Layers.lua), where there is anything on a see-through picture (Lies.lua), the waves, surf, lava and fel (Water.lua), the Maelstrom (Whirl.lua), the light by the hour (Sky.lua), the land's textures, the low sun and moon on its slopes and its lights by night (Ground.lua). Copies, as Road to Sixty has: change `packages/painted-map/lua`, then `bun run sync` |
+| PaintedMap/ | where a world position lands on the picture and which textures a view needs (Relief.lua), small helpers (Layers.lua), where there is anything on a see-through picture (Lies.lua), the waves, surf, lava and fel (Water.lua), the light by the hour (Sky.lua), the land's textures, the low sun and moon on its slopes and its lights by night (Ground.lua). Copies, as Road to Sixty has: change `packages/painted-map/lua`, then `bun run sync` |
+| Whirl.lua | the Maelstrom (not on Road to Sixty's map) |
 | Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |

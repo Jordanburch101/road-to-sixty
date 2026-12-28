@@ -9,16 +9,16 @@ local _, ns = ...
 -- The map places everything through one function a continent
 -- (state.toContent), so its path, markers and replay follow the picture's
 -- lean by themselves once those functions do. The world map art, zone art,
--- islands and minimap tiles are left out, as they are drawn flat, and with
--- them the terrain button. No names are written on it, by choice (Jordan):
+-- islands and minimap tiles are left out, as they are drawn flat. No names are written on it, by choice (Jordan):
 -- the road is what one looks at. ReliefTrips.lua has the boats' courses. The
 -- land is Ground.lua's, by the light of one hour (Sky.lua); the waves, the
--- surf and the lava are Water.lua's, the Maelstrom Whirl.lua's. Those and
--- what places all of it (PaintedMap/) are Smooth Map's too:
--- packages/painted-map.
+-- surf and the lava are Water.lua's. Those and what places all of it
+-- (PaintedMap/) are Smooth Map's too: packages/painted-map. Smooth Map's
+-- Maelstrom is left out, by choice (Jordan).
 --
--- on is true once the map stands on the relief: chosen as the map is first
--- set up, and the same until the interface is loaded again.
+-- on is true while the map stands on the relief. Turning terrain off puts it
+-- on the usual map's art, and on again back here (Map.lua's SwapGround): each
+-- is set up the first time it shows, and kept.
 
 -- SHIPS says whether players get it: not before 2.0, so a release build
 -- strips the lines that set it. For 2.0, set it true and drop them.
@@ -131,6 +131,7 @@ end
 -- Journey map -------------------------------------------------------------------
 
 local land                      -- the frame all of it is on, in picture units
+local places                    -- state.toContent as it is here, once all of it is set up; false after a fault
 local seen = {}                 -- the view it was laid out for, in those
 
 local function Lay()
@@ -139,7 +140,6 @@ local function Lay()
     local w, h = (x2 - x1) * ns.Water.PAST, (y2 - y1) * ns.Water.PAST
     ns.Ground:Update(x1, y1, x2, y2, perPixel)
     ns.Water:Update(x1 - w, y1 - h, x2 + w, y2 + h, perPixel)
-    ns.Whirl:Update(x1, y1, x2, y2, perPixel)
 end
 
 -- Every frame the map is shown.
@@ -148,9 +148,7 @@ local function Step(_, elapsed)
     Cities:Update(elapsed)
     -- (some at a time: what was left over comes now)
     if ns.Ground.short or ns.Ground.more or ns.Water:More() then Lay() else ns.Ground:Rest(elapsed) end
-    local now, r, g, b = GetTime(), light.r, light.g, light.b
-    ns.Water:Draw(now, r, g, b, light.lit)
-    ns.Whirl:Draw(now, 0, r, g, b)
+    ns.Water:Draw(GetTime(), light.r, light.g, light.b, light.lit)
     light.lit = false
 end
 
@@ -168,16 +166,22 @@ function ReliefMap:Light(hour, colour, slopes)
     if seen[1] then Lay() end
 end
 
--- Puts the map on the relief if there is one and terrain is on. A fault in
--- it is reported, and leaves the map as it always was.
-function ReliefMap:Begin(state, layer)
-    if not (self.SHIPS and ns.db.terrain and self:Load()) then return false end
-    ns.SafeShow(self.Setup, self, state, layer)     -- (turns it on once all of it is there)
-    if not self.on then
-        wipe(state.toContent)
-        if land then land:Hide() end
+-- Puts the map on the relief if there is one and terrain is on, else takes it
+-- off it, and says which. A fault in setting it up is reported, and leaves
+-- the map as it always was. layers: those of the usual map's art.
+function ReliefMap:Begin(state, layers)
+    local on = self.SHIPS and ns.db.terrain and places ~= false and self:Load() or false
+    if on and not places then
+        places = false
+        ns.SafeShow(self.Setup, self, state, layers[1])     -- (gives places once all of it is there)
+        on = places and true or false
     end
-    return self.on
+    self.on = on
+    if on then state.toContent = places end
+    if land then land:SetShown(on) end
+    for _, layer in ipairs(layers) do layer:SetShown(not on) end
+    if ns.Islands.layer then ns.Islands.layer:SetShown(not on) end
+    return on
 end
 
 -- In place of Map.lua's SetupWorld: every continent placed on the relief,
@@ -187,9 +191,10 @@ function ReliefMap:Setup(state, layer)
     local scale = state.W / R.width
     local top = (state.H - R.height * scale) / 2
     self.scale, self.top, self.perYard = scale, top, 512 / (1600 / 3) * scale
+    local toContent = {}
     for mapID in pairs(R.maps) do
         -- (mode: a path point's, as those of a flight are up in the air)
-        state.toContent[mapID] = function(x, y, mode)
+        toContent[mapID] = function(x, y, mode)
             local px, py = R:ToPicture(mapID, x, y, mode == "t" and R:FlightHeight(mapID, x, y) or nil)
             return px * scale, top + py * scale
         end
@@ -198,23 +203,23 @@ function ReliefMap:Setup(state, layer)
     for _, place in ipairs(SmoothMapAssets.places or {}) do
         if place.line then Cities.lines[place.id] = place.line end
     end
-    -- All in the frame levels the usual map's art leaves empty here: the land
-    -- one under the layer's own, its slopes and lights over it (Ground.lua),
-    -- the water, what else is on that, and the open cities, which have water
+    -- All in the frame levels of the usual map's art, which is hidden: the land
+    -- one under its lowest layer, its slopes and lights over it (Ground.lua),
+    -- the water, the surf over that, and the open cities, which have water
     -- of their own in the picture.
-    land = ns.Layers.Over(layer, -1)
+    land = ns.Layers.Over(layer:GetParent(), 1)
     land:ClearAllPoints()
     land:SetScale(scale)
     land:SetSize(R.width, R.height)
     land:SetPoint("TOPLEFT", 0, -top / scale)
     ns.Ground:Create(land)
-    ns.Whirl:Create(ns.Water:Create(ns.Layers.Over(land, 3), 0))
+    ns.Water:Create(ns.Layers.Over(land, 3), 0)
     Cities.pool = ns.Ground.CreatePool(ns.Layers.Over(land, 5), "BACKGROUND", "BLEND")
     Cities.state, Cities.scale, Cities.top = state, scale, top
     self:Light(HOUR, COLOUR, SLOPES)
     -- (runs only while the map is shown, as the pointer moves without the view moving)
     land:SetScript("OnUpdate", Step)
-    self.on = true
+    places = toContent
 end
 
 -- As the journey map's view moves: x1, y1 to x2, y2 of its content shows.

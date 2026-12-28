@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- The water on the painted map: the website's sea, the surf along the shores,
--- and the lava and fel (the Maelstrom is Whirl.lua). An addon has no shaders,
+-- and the lava and fel (the Maelstrom is Smooth Map's own). An addon has no shaders,
 -- so each is a picture that repeats, slid along under a mask of where it lies
 -- (Smooth Map Assets' living.py):
 --   water   the website's sea as pictures of one square of it, gone round,

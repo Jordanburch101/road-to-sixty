@@ -6,9 +6,6 @@ local _, ns = ...
 -- funnel alone, sharper, laid over the first. Their pictures are few, so each
 -- passes into the next: the one that shows, whole, and over it the next,
 -- coming in.
--- It needs of each addon ns.db.whirl, how strong it is, 0 to 1.
--- (packages/painted-map has the source, for Road to Sixty and Smooth Map
--- alike. Change it there; bun run sync copies it into both addons.)
 
 local Whirl = {}
 ns.Whirl = Whirl

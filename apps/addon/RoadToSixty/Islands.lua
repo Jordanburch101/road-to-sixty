@@ -58,6 +58,7 @@ function Islands:Add(worldLayer, toContent, W, H)
     local layer = CreateFrame("Frame", nil, worldLayer:GetParent())
     layer:SetAllPoints()
     layer:SetFrameLevel(worldLayer:GetFrameLevel() + LAYER_ABOVE_WORLD)
+    self.layer = layer
     for _, island in ipairs(ISLANDS) do
         local uiMap = island[1]
         local c, toMap = ns.MapTransform(uiMap)

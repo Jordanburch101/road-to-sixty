@@ -73,7 +73,7 @@ local defaults = {
     cityArt = true,     -- with terrain off, capitals show their own street plans
     motes = true,
     boatPaths = false,  -- the lines of boat and zeppelin trips on the map
-    water = 1, whirl = 1,   -- the painted map's moving water and its Maelstrom, 0 to 1 (Water.lua, Whirl.lua)
+    water = 1,          -- the painted map's moving water, 0 to 1 (Water.lua)
     showPaths = {},     -- roster key -> true to draw that character's path on the map
     hidden = {},        -- roster key -> true to leave that character out of the lists and map (#147)
     historyFilter = {   -- history category -> false when hidden

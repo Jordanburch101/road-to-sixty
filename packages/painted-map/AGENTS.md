@@ -7,7 +7,7 @@ in Lua. The website's is `packages/map`, in TypeScript.
   how high the ground is, which textures a view needs (its header has the form
   of Smooth Map Assets' table); `Layers.lua` small helpers; `Lies.lua` where
   there is anything on a see-through picture; `Water.lua` the waves, surf, lava
-  and fel; `Whirl.lua` the Maelstrom; `Sky.lua` the light by the hour (the
+  and fel; `Sky.lua` the light by the hour (the
   website's `night.ts`: change both); `Ground.lua` the land's textures, the low
   sun and moon on its slopes and its lights by night.
 - `sync.ts`: copies `lua/` into `PaintedMap/` of both addons.
@@ -21,7 +21,6 @@ in Lua. The website's is `packages/map`, in TypeScript.
 - A new file also needs its line in both tocs (`PaintedMap/Name.lua`), before
   the files that use it.
 - Files share the addon's own table `ns`, so nothing here may know which addon
-  it is in. What it needs from one is said in its header: `ns.db.water` and
-  `ns.db.whirl`, 0 to 1.
+  it is in. What it needs from one is said in its header: `ns.db.water`, 0 to 1.
 - Both addons ship on their own: a change here reaches players with the next
   release of each.

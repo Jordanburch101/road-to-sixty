@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Small things all that draws on the painted map needs: Water.lua, Whirl.lua
+-- Small things all that draws on the painted map needs: Water.lua, Ground.lua
 -- and each addon's own files.
 -- (packages/painted-map has the source, for Road to Sixty and Smooth Map
 -- alike. Change it there; bun run sync copies it into both addons.)
