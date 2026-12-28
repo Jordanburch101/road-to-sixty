@@ -36,6 +36,22 @@ local far, at, to, share, left = T:Where(r, clock)
 assert(at == 2 and to == 1 and share == 1 and far == r.far[r.stops[2]])
 Near(left, 50, "seconds left at the pier")
 
+-- How far along: at the pier, half way there, and as seen from the pier it goes to.
+local leg, part = T:Trip(r, clock)
+assert(leg == 2 and part == 0)
+leg, part, left = T:Trip(r, clock + 50 + r.legs[2].trip / 2)
+assert(leg == 2)
+Near(part, 0.5, "half way")
+Near(left, r.legs[2].trip / 2, "seconds left at sea")
+local _, near = T:Leaves(r, 2, clock)
+assert(near == 1, "it lies at the pier")
+_, near = T:Leaves(r, 2, clock + 51)
+assert(near < 0.01, "it has just left")
+_, near = T:Leaves(r, 1, clock + 50 + r.legs[2].trip - 1)
+assert(near > 0.98 and near < 1, "it is about to get there")
+_, near = T:Leaves(r, 1, clock + 50 + r.legs[2].trip + 1)
+assert(near == 1, "it has got there")
+
 -- Once more, moved by a little: no leap, and right after a while. By much: at once.
 clock = clock + 11
 Says(BA, 44, 1000)
@@ -57,7 +73,7 @@ r = Route()
 Says(AB, 30)
 Says(BA, 200)
 T:Step({ r }, clock)
-assert(r.live.about and T:Say(r, 5) == "~0:05")
+assert(r.live.about and T:Say(r, 5) == "about 0:05")
 
 -- Not known (after a restart): by ours, also one that was known before.
 ways = { [AB] = { state = "learning" }, [BA] = { state = "learning" } }

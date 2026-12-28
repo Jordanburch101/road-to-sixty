@@ -53,13 +53,13 @@ function Timetable:Give(r, path)
     -- (made for one course: on another, of older or newer assets, it would leap in the wrong places)
     if crossings.points ~= #r.x - 1 then return end
     for i, stop in ipairs(crossings.stops) do if stop ~= r.stops[i] then return end end
-    local legs, at = {}, 0
+    local legs, at, last = {}, 0, 0
     for i, c in ipairs(crossings) do
         at = at + c[1]
         -- (a path's two ends can be at one pier: there is no way between them, and it waits there twice)
         if c[2] > 0 then
             local from, to = r.far[r.stops[i]], r.far[r.stops[i % #r.stops + 1]]
-            local leg = { way = ways[i], leaves = at, trip = c[2], stop = i, next = i % #r.stops + 1, from = from, long = (to - from) % r.long }
+            local leg = { way = ways[i], leaves = at, waits = at - last, trip = c[2], stop = i, next = i % #r.stops + 1, from = from, long = (to - from) % r.long }
             if c[3] then
                 leg.out, leg.back = (r.far[c[3]] - from) % r.long, (r.far[c[4]] - from) % r.long
                 leg.long = leg.long - (leg.back - leg.out)
@@ -73,8 +73,11 @@ function Timetable:Give(r, path)
             end
             legs[#legs + 1] = leg
             at = at + c[2]
+            last = at
         end
     end
+    -- (a wait can go on from the end of one round into the next)
+    legs[1].waits = legs[1].waits + at - last
     r.legs, r.lasts = legs, at
 end
 
@@ -149,7 +152,19 @@ function Timetable:Where(r, now)
     return (leg.from + far) % r.long, nil, leg.next, share, (leg.trip - t) * again, gone
 end
 
--- The seconds until one leaves a stop, or nil.
+-- Which leg it is on, or waits to begin; how much of that's time is gone, 0 while it waits; and the seconds until it gets there or
+-- leaves.
+function Timetable:Trip(r, now)
+    local t, again = Phase(r, now), r.live.period / r.lasts
+    for i, leg in ipairs(r.legs) do
+        if t < leg.leaves then return i, 0, (leg.leaves - t) * again end
+        if t < leg.leaves + leg.trip then return i, (t - leg.leaves) / leg.trip, (leg.leaves + leg.trip - t) * again end
+    end
+    return 1, 0, (r.lasts - t + r.legs[1].leaves) * again
+end
+
+-- The seconds until one leaves a stop, and how much is gone of the time from when it last left there until it is back, 1 while it
+-- is; or nil.
 function Timetable:Leaves(r, stop, now)
     if not r.live then return end
     local t = Phase(r, now)
@@ -158,13 +173,16 @@ function Timetable:Leaves(r, stop, now)
         -- (the other end of its path at the same pier is as good)
         if r.names[s] ~= r.names[stop] then return end
         for _, leg in ipairs(r.legs) do
-            if leg.stop == s then return (leg.leaves - t) % r.lasts * r.live.period / r.lasts end
+            if leg.stop == s then
+                local left = (leg.leaves - t) % r.lasts
+                return left * r.live.period / r.lasts, math.min(1, (r.lasts - left) / (r.lasts - leg.waits))
+            end
         end
     end
 end
 
--- Seconds as DockWatch writes them: "1:23", or "~1:23" for an estimate.
+-- Seconds as they are written: "1:23", or "about 1:23" for an estimate.
 function Timetable:Say(r, seconds)
     seconds = math.max(0, math.floor(seconds + 0.5))
-    return ("%s%d:%02d"):format(r.live.about and "~" or "", math.floor(seconds / 60), seconds % 60)
+    return ("%s%d:%02d"):format(r.live.about and "about " or "", math.floor(seconds / 60), seconds % 60)
 end

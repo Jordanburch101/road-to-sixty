@@ -48,7 +48,7 @@ There are waves on the sea, mist in the valleys and lava in the Searing Gorge. T
 
 Boats, zeppelins and the Zephras skyships sail the routes they have in the game. Point at one to see where it is heading, or click a dock to jump to the other end.
 
-If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), they keep to its times. Point at a boat or a dock to see when it leaves. A `~` means DockWatch is only estimating, for instance after a server restart, and may be well off.
+If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), they keep to its times. Point at a boat to see how far along it is, or at a dock to see when each one leaves. "About" means DockWatch is only estimating, for instance after a server restart, and may be well off.
 
 ![A boat at Booty Bay, with the time until it leaves for Ratchet](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/dockwatch-booty-bay.webp)
 
