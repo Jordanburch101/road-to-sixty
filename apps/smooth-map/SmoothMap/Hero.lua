@@ -127,8 +127,7 @@ local SLIDERS = {
 local WAS = {}
 for key, value in pairs(LOOK) do WAS[key] = value end
 local panel
-function Hero:Command()
-    if panel then return panel:SetShown(not panel:IsShown()) end
+local function Build(self)
     local refresh = {}
     local function Set(key, value)
         LOOK[key] = value
@@ -141,10 +140,7 @@ function Hero:Command()
     panel:SetPoint("TOPLEFT", 50, -10)
     panel:SetFrameLevel(parent:GetFrameLevel() + 50)
     panel:EnableMouse(true)
-    panel:SetMovable(true)
-    panel:RegisterForDrag("LeftButton")
-    panel:SetScript("OnDragStart", panel.StartMoving)
-    panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+    panel:Hide()
     for i, d in ipairs(SLIDERS) do
         local key, name, low, high, step = unpack(d)
         local y = -10 - (i - 1) * 40
@@ -187,5 +183,17 @@ function Hero:Command()
         Refresh()
     end)
     Refresh()
+end
+function Hero:Command()
+    if not panel then
+        local ok, why = pcall(Build, self)
+        if not ok then
+            ns.Print("the sliders: " .. tostring(why))
+            if panel then panel:Hide() end
+            panel = nil
+            return
+        end
+    end
+    panel:SetShown(not panel:IsShown())
 end
 --@end-debug@
