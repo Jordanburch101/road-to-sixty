@@ -337,7 +337,11 @@ local function DockWatchPins(hidden)
         -- (its list has a title)
         if not child.title and child:GetAlpha() ~= (hidden and 0 or 1) then
             child:SetAlpha(hidden and 0 or 1)
-            if child.isDockWatch then child:SetMouseMotionEnabled(not hidden) end
+            if child.isDockWatch then
+                child:SetMouseMotionEnabled(not hidden)
+                -- (as it has them: a click on a dock's clock follows that way)
+                child:SetMouseClickEnabled(not hidden and child.kind == "dock")
+            end
         end
         if hidden and child.isDockWatch and not child.title and child:IsMouseClickEnabled() then child:SetMouseClickEnabled(false) end
     end

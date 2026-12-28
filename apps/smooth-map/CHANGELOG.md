@@ -3,6 +3,16 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.0.2
+
+### New
+
+- With the addon DockWatch installed, boats and zeppelins are where they really are. Point at one to see when it leaves or arrives, or
+  at a dock to see when the next one goes. A ~ means the time is an estimate. Near land they go at their real speed, and they
+  fade out and in where the real ones skip the open sea.
+- DockWatch's own icons and lines are hidden on the painted map, as they are placed for the flat one. Its list of times stays.
+  Without DockWatch, nothing changes.
+
 ## 1.0.1
 
 ### New
