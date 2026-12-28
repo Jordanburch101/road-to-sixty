@@ -24,8 +24,8 @@ Update Smooth Map Assets to 1.1.0 too: most of what is new needs its pictures. T
   has moved on since, it opens on them at that zoom.
 - Everything that flies on the map moves smoothly now: the gryphons, wyverns, hippogryphs and bats, the one you or your group ride,
   Onyxia and Nefarian are the game's own models, in place of pictures. The devilsaws of Un'Goro are gone from the map.
-- You are on the map yourself: your own character, in the gear you wear and with a soft light at your feet, in place of the arrow. If you
-  like the arrow better, untick "Your character, not an arrow" in the settings.
+- You are on the map yourself: your own character, in the gear you wear and with a soft light at your feet, in place of the arrow. On a
+  mount you ride it there too. If you like the arrow better, untick "Your character, not an arrow" in the settings.
 - On a flight you see your own character on the creature you ride, in the gear you wear. Those in your group ride theirs too, while
   they are near you.
 - Gulls fly over Stormwind's harbour, and a flock of them goes round the city. You can switch them off, with the gryphons and dragons, by

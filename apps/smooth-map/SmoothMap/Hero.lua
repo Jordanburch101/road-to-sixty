@@ -17,7 +17,7 @@ local COS = math.cos(math.rad(35))
 -- the light is, and how strong; pace: how fast their legs go, as a part of the animation's own; walks: with the walking one;
 -- ride: how large they are on a mount, as a part of that.
 -- They are drawn many times larger than the land, so at its own pace they ran as on a treadmill, and at the land's they would hardly move.
-local LOOK = { size = 25, light = 95, shine = 0.45, pace = 0.4, walks = false, ride = 0.8 }
+local LOOK = { size = 25, light = 95, shine = 0.45, pace = 0.4, walks = false, ride = 0.6 }
 local SOFT, JUMP = 12, 40       -- how quickly they follow their place (it is looked up ten times a second); picture units further than that at once is another place
 local STAND, WALK, RUN, DEAD, FLOAT, SWIM = 0, 4, 5, 6, 41, 42          -- the game's animations
 local PACE, GALLOP = 7, 11      -- yards a second a run is, and a mount's
