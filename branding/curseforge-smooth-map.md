@@ -56,13 +56,16 @@ If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), t
 
 ![A skyship on its way to Zephras Isle](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/skyship-sea.webp)
 
-Gryphons, wyverns, hippogryphs and bats fly the flight paths, and Onyxia circles her lair.
+Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her lair and Nefarian circles Blackrock Mountain. They are the game's own models. Gulls fly over Stormwind's harbour, and the lifts at Thunder Bluff and in Thousand Needles go up and down.
 
 ![Onyxia over her lair in Dustwallow Marsh](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/onyxia.webp)
 
 ## Finding your way
 
-*   You and your group are on the map, as always. When you take a flight, you see yourself on the gryphon, wyvern, hippogryph or bat you are riding.
+*   You are on the map yourself: your own character, in the gear you wear. They run when you run, sit on your mount when you ride, and swing their weapon when you fight. If you like the arrow better, there is a setting for that.
+*   On a flight you ride the gryphon, wyvern, hippogryph or bat across the map. Your group is on it too.
+*   Flight masters are marked, gold where you know the flight path and grey where you don't.
+*   Leave the map alone for half a minute and it goes back to you.
 *   Dungeon and raid entrances are marked, Forever's new dungeons too. Point at one for its name and rough level.
 *   Docks and zeppelin towers are marked for your own faction.
 *   Drag to move the map and scroll to zoom. You can drag the window by its title and make it any size you like.
@@ -77,10 +80,10 @@ If something doesn't look right with an addon you use, tell me which one and I'l
 
 ## Before you install
 
-*   **It is a big download.** The pictures are in a second addon, Smooth Map Assets, which CurseForge installs for you. That one is about 740 MB, and 1.7 GB on your disk.
+*   **It is a big download.** The pictures are in a second addon, Smooth Map Assets, which CurseForge installs for you. That one is about 770 MB, and 1.9 GB on your disk.
 *   **You can't turn or tilt the map.** It is always seen from the same side.
 *   **Boats aren't live without DockWatch.** They follow their real routes, but the game doesn't tell addons where each boat is right now. DockWatch works it out from what players see. Flights are never live.
-*   **You can turn things off.** Water, mist, clouds, lights, boats and the rest each have a setting. Open the map and click Settings in the corner. If your game slows down with the map open, start with mist and water.
+*   **You can turn things off.** Water, mist, clouds, lights, boats and the rest each have a setting. Open the map and click the cog in the bar under it. If your game slows down with the map open, start with mist and water.
 *   **WoW Forever only.** It doesn't run on Classic Era, the Anniversary realms or retail.
 
 Most of the moving pictures on this page were filmed on the map's web version. The art is the same; a few effects look slightly different in game.

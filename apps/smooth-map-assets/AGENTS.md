@@ -83,7 +83,7 @@ luajit tests/relief_test.lua                             # from apps/addon, wher
 ## Release
 
 `python scripts/package.py <version>` makes `dist/SmoothMapAssets-<version>.zip`
-(740 MB, a minute) to upload to CurseForge by hand: the pictures are only on
+(770 MB, two minutes) to upload to CurseForge by hand: the pictures are only on
 the PC that built them, so no workflow can. Its page's text is
 `branding/curseforge-smooth-map-assets.md`. Make the zip anew after any of the
 scripts above has run.

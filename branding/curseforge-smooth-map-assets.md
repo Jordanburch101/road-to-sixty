@@ -34,7 +34,7 @@ CurseForge adds this one for you when you install either of them. If you have bo
 
 ## Good to know
 
-*   **It is big:** about 740 MB to download and 1.7 GB on your disk. That is what it takes to stay sharp when you zoom in.
+*   **It is big:** about 770 MB to download and 1.9 GB on your disk. That is what it takes to stay sharp when you zoom in.
 *   **It won't slow down logging in.** The game loads it the first time you open the map, and only reads the pictures you are looking at.
 *   **There is nothing to set up.** Settings and commands are in Smooth Map and Road to Sixty.
 *   **WoW Forever only.** Not for Classic Era, the Anniversary realms or retail.
