@@ -56,7 +56,7 @@ If you also have [DockWatch](https://www.curseforge.com/wow/addons/dockwatch), t
 
 ![A skyship on its way to Zephras Isle](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/skyship-sea.webp)
 
-Gryphons, wyverns, hippogryphs and bats fly the flight paths, devilsaws walk around Un'Goro, and Onyxia circles her lair.
+Gryphons, wyverns, hippogryphs and bats fly the flight paths, and Onyxia circles her lair.
 
 ![Onyxia over her lair in Dustwallow Marsh](https://raw.githubusercontent.com/Jordanburch101/road-to-sixty/refs/heads/page-assets/smooth-map/onyxia.webp)
 

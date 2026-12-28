@@ -31,7 +31,7 @@ function Scene:Project3DPointTo2D(...)
 end
 local last
 function Scene:CreateActor()
-    last = { SetUseCenterForOrigin = Nothing, SetPitch = Nothing, SetAnimation = function(a, id, _, pace) a.animation, a.pace = id, pace end }
+    last = { SetUseCenterForOrigin = Nothing, SetPitch = Nothing, SetAnimation = function(a, id, _, _, from) a.animation, a.from = id, from end }
     function last:SetModelByCreatureDisplayID(id) if refuses then error("refused") end self.look = id end
     function last:IsLoaded() return loads end
     function last:Show() self.shown = true end
@@ -59,9 +59,9 @@ local function Near(a, b, by, what) assert(math.abs(a - b) < by, ("%s: %.2f, not
 
 for coat, look in pairs(Models.LOOKS) do
     for _, spot in ipairs({ { 0, 0, 0 }, { 430, -210, 1.1 }, { -700, 380, -2.4 } }) do
-        assert(stage:Place(coat, coat, spot[1], spot[2], 90, spot[3], 0, 1, 1, 1, 1, 0.5, 1))
+        assert(stage:Place(coat, coat, spot[1], spot[2], 90, spot[3], 0, 1, 1, 1, 1, 0.5))
         local actor, mid = stage.actors[coat], look[4]
-        assert(actor.look == look[1] and actor.animation == look[2] and actor.pace == 0.5 and actor.shown, coat .. " isn't shown as it should be")
+        assert(actor.look == look[1] and actor.animation == look[2] and actor.from == 0.5 and actor.shown, coat .. " isn't shown as it should be")
         local x, y = Seen(actor, unpack(mid))
         Near(x, spot[1], 1.5, coat .. " to the right")
         Near(y, spot[2], 1.5, coat .. " up")

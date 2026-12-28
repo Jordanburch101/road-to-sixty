@@ -1,10 +1,10 @@
 local _, ns = ...
 
 -- The gryphons, wyverns, hippogryphs and bats on the game's own flight
--- paths, Onyxia round and round over her lair, Nefarian about Blackrock
--- Mountain, which hides him on its far side, and Un'Goro's devilsaws on
--- foot: the website's (packages/map's flyers.ts), at the same places at the
--- same time. When each really flies nobody can know: they keep a timetable
+-- paths, Onyxia round and round over her lair, and Nefarian about Blackrock
+-- Mountain, which hides him on its far side: the website's (packages/map's
+-- flyers.ts), at the same places at the same time, but for its devilsaws,
+-- which aren't on this map (Jordan's choice). When each really flies nobody can know: they keep a timetable
 -- of ours by the server's clock, as the boats do. A place is worked out as
 -- there; the creatures are the game's own models (Models.lua), or, where
 -- those can't be shown, pictures (Smooth Map Assets' flyers.py).
@@ -14,11 +14,10 @@ local _, ns = ...
 --     each (pictures to a sheet), turns (headings, from east round to the
 --     north), flap, glide (pictures in each heading, one kind after the
 --     other), seconds = { of the one, of the other }, wide (yards from wing
---     to wing), span (yards a picture is wide), stride (yards one on foot
---     goes in a round of its steps) }
+--     to wing), span (yards a picture is wide) }
 --   rotas[n] = all the flights of a continent in the order they are flown,
 --     each { id, kind, seconds, text }; rounds = those that end where they
---     began { ..., coat, large, walks, veil = { name, at, left, top, wide,
+--     began { ..., coat, large, veil = { name, at, left, top, wide,
 --     high } }: what stands before it where it is further north than at
 --     (yards on the ground plan), a mask on that box of the picture. The
 --     text has a path's points evenly apart: x and y on the ground plan, the
@@ -37,7 +36,6 @@ local RESTS, HASTE, COMES = 8, 3, 0.7   -- seconds out of sight between two flig
 local MOUTH, FITS = 200, 2.1    -- yards from a gate over which one comes down to so many times its true size
 local SHOW, NONE = 4.5, 7       -- picture units a screen pixel covers: all there from the first, none from the second
 local HIDES = 14                -- yards in which one goes behind a roof or into a hill
-local ROAMS = 3.2               -- how many times its own size what walks is, one size on the land however close the map
 local PITS = { "ironhill", "underpit" }         -- the cities whose mountain is taken off as they open: one flying in them shows then
 local UNSEEN = 0.004
 local PASSES = 0.5              -- seconds a model takes to go behind a mountain: it can't be cut off along its edge, as a picture is
@@ -178,7 +176,6 @@ end
 -- The screen pixels its wings are wide: more than their true size, which close by would be a few dozen and from any further
 -- off a speck. Through a gate it goes near that, though, or it would cover the wall round it.
 local function Wide(per, wide, p, far)
-    if p.walks then return wide * ROAMS / YARD / per end
     local own = wide / YARD / per
     local large = max(own, (wide > 20 and 105 or 58) * per ^ -0.4)
     local near = MOUTH
@@ -257,8 +254,11 @@ function Flyers:Create(under, over)
         for nth = 0, ALOFT - 1 do all[#all + 1] = { flights = flights, nth = nth } end
     end
     for _, p in ipairs(data.rounds) do
-        p.round = true
-        all[#all + 1] = { p = p, nth = 0 }
+        -- (assets before 1.1.0 have the devilsaws)
+        if not p.walks then
+            p.round = true
+            all[#all + 1] = { p = p, nth = 0 }
+        end
     end
     for _, one in ipairs(all) do one.shadow, one.art = Texture("BACKGROUND"), Texture("ARTWORK") end
     self.all = all              -- (for the test)
@@ -321,9 +321,9 @@ local function Veil(one, veil, behind)
     end
 end
 
--- One of the game's models there; false when there is none to be had. pace, from: how fast it goes through its steps, and from
--- where. (Behind a mountain it goes whole, little by little.)
-local function Model(one, p, x, y, south, wide, yaw, climb, there, r, g, b, pace, from, now)
+-- One of the game's models there; false when there is none to be had. from: which second of its
+-- animation it begins with. (Behind a mountain it goes whole, little by little.)
+local function Model(one, p, x, y, south, wide, yaw, climb, there, r, g, b, from, now)
     if p.veil then
         local to = Behind(p.veil, south) and 1 or 0
         local gone, step = one.hidden or to, (now - (one.passed or now)) / PASSES
@@ -331,7 +331,7 @@ local function Model(one, p, x, y, south, wide, yaw, climb, there, r, g, b, pace
         one.hidden, one.passed, there = gone, now, there * (1 - gone)
     end
     local cx, cy, zoom = ns.Map:Look()
-    return stage:Place(one, p.coat, (x - cx) * zoom, (cy - y) * zoom, wide * zoom, yaw, climb, there, r, g, b, pace, from)
+    return stage:Place(one, p.coat, (x - cx) * zoom, (cy - y) * zoom, wide * zoom, yaw, climb, there, r, g, b, from)
 end
 
 local function Draw(one, now, time, r, g, b)
@@ -362,21 +362,12 @@ local function Draw(one, now, time, r, g, b)
     local own = p.id + one.nth * 7.3
     local yaw, climb = Poise(p, far)
     local wide = Wide(per, sheet.wide, p, far) * (p.large or 1) * per               -- picture units from wing to wing
-    -- (one on foot goes by the ground it covers, or its feet would slide)
-    local pace = sheet.stride and p.long / p.seconds * sheet.wide / (sheet.stride * wide * YARD) * sheet.seconds[1] or 1
-    if Model(one, p, x, y, south, wide, yaw, climb, there, r, g, b, pace, own * 0.37 % sheet.seconds[1], now) then return Pictures(one, false) end
+    if Model(one, p, x, y, south, wide, yaw, climb, there, r, g, b, own * 0.37 % sheet.seconds[1], now) then return Pictures(one, false) end
     Pictures(one, true)
     if p.veil then Veil(one, p.veil, Behind(p.veil, south)) end
     -- (one that is hidden just now stays loaded)
     if there < 0.01 then there = UNSEEN end
-    local frame
-    if sheet.stride then
-        one.steps = ((one.steps or 0) + min(max(now - (one.when or now), 0), 1) * pace / sheet.seconds[1]) % 1
-        one.when = now
-        frame = floor(one.steps * sheet.flap)
-    else
-        frame = Beat(one, sheet, time, own, climb, p.round and 1 or min(1, far / 120))
-    end
+    local frame = Beat(one, sheet, time, own, climb, p.round and 1 or min(1, far / 120))
     local n, by = Heading(sheet, yaw, frame)
     local size = sheet.span * wide / sheet.wide
     local art, shadow, high = one.art, one.shadow, max(0, up - ground)

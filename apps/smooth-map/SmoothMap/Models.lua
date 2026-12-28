@@ -1,8 +1,8 @@
 local _, ns = ...
 
--- What flies the flight paths, the dragons and the devilsaws as the game's
--- own models, moving in every frame as they do in the game; Flyers.lua and
--- Riders.lua say where each is. A stage is a scene laid over the map whose
+-- What flies the flight paths, and the dragons, as the game's own models,
+-- moving in every frame as they do in the game; Flyers.lua and Riders.lua
+-- say where each is. A stage is a scene laid over the map whose
 -- camera leans as the picture does, so far off that nothing in it looks
 -- nearer than the rest; each creature is an actor on it. The game casts no
 -- shadow in a scene, and they have none (Jordan's choice: our pictures' own,
@@ -17,17 +17,15 @@ ns.Models = Models
 
 local LEAN = math.rad(35)
 local FAR, SEES = 3000, 0.1                     -- how far off the camera is, and how wide it sees (radians)
-local FLY, SOAR, WALK = 135, 234, 4             -- the game's animations
+local FLY, SOAR = 135, 234                      -- the game's animations
 local PATIENCE = 4                              -- seconds one may take to load before the pictures stand in
 local COMES = 0.3                               -- seconds one takes to come in, once it is there
--- The creature's look in the game, its animation, how wide its model is from wing to wing (a devilsaw: with its tail's swing), and
--- which place of the model's is the middle of where it is put: its own middle, for a devilsaw between its feet.
-local SAUR = { -2.419, -0.017, -0.058 }
+-- The creature's look in the game, its animation, how wide its model is from wing to wing, and
+-- which place of the model's is its middle.
 local LOOKS = {
     gryphon = { 1149, FLY, 10.02, { -0.093, -0.07, 0.595 } }, wyvern = { 295, FLY, 12.16, { -0.39, -0.026, 0.468 } },
     hippogryph = { 479, FLY, 8.85, { -0.029, 0.003, 2.531 } }, bat = { 1566, FLY, 10.46, { 1.03, -0.026, 0.611 } },
     onyxia = { 8570, SOAR, 67.37, { -5.793, -0.175, 1.113 } }, nefarian = { 11380, FLY, 63.35, { -6.431, -0.124, 14.768 } },
-    devilsaw = { 5238, WALK, 13.81, SAUR }, devilsaw_iron = { 5239, WALK, 13.81, SAUR }, devilsaw_mosh = { 5305, WALK, 13.81, SAUR },
 }
 Models.LOOKS = LOOKS            -- (for the test)
 
@@ -81,7 +79,7 @@ function Stage:Measure()
     return unit
 end
 
-local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, pace, from)
+local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, from)
     local look, now = LOOKS[coat], GetTime()
     if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
     local actor = self.actors[key]
@@ -106,7 +104,7 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     end
     if not actor.came then
         actor.came = now
-        actor:SetAnimation(look[2], nil, pace or 1, from or 0)
+        actor:SetAnimation(look[2], nil, 1, from or 0)
     end
     local scale = wide / unit / look[3]
     if actor.scale ~= scale then
@@ -130,8 +128,8 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
 end
 
 -- Puts one there: key names it, dx and dy are off the parent's middle, to the right and up, wide is from wing to wing, all in the
--- parent's units; yaw from east round to the north, climb how steeply; r, g, b the light there is. pace: how fast it goes through its
--- animation, and from which second of it, as it first comes. False when the pictures are to be drawn instead.
+-- parent's units; yaw from east round to the north, climb how steeply; r, g, b the light there is. from: which second of
+-- its animation it begins with, as it first comes. False when the pictures are to be drawn instead.
 function Stage:Place(key, coat, ...)
     if Models.off or not LOOKS[coat] then return false end
     local ok, took = pcall(Place, self, key, coat, ...)
