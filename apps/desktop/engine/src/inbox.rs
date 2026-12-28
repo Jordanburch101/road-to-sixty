@@ -64,8 +64,8 @@ pub fn data_lua(pc: &str, deliveries: &[Delivery]) -> String {
 }
 
 /// Makes or updates the sync folder in a game folder. The toc copies the
-/// addon's Interface number, so the game never marks it out of date,
-/// and its Group shows it under the addon in the game's addon list.
+/// addon's Interface number, so the game never marks it out of date. In the
+/// game's addon list it has the addon's icon, and its Group shows it under it.
 /// data.lua is written to a temporary file beside it and renamed over the
 /// old one, so the game never reads half a file. Returns whether anything
 /// changed.
@@ -79,7 +79,7 @@ pub fn write(game: &Path, pc: &str, deliveries: &[Delivery]) -> io::Result<bool>
         .map(str::trim)
         .unwrap_or("0");
     let toc = format!(
-        "## Interface: {interface}\n## Title: Road to Sixty Sync\n## Notes: Journeys from your other PCs, written by the Road to Sixty app\n## Group: RoadToSixty\ndata.lua\n"
+        "## Interface: {interface}\n## Title: Road to Sixty Sync\n## Notes: Journeys from your other PCs, written by the Road to Sixty app\n## Group: RoadToSixty\n## IconTexture: Interface\\Icons\\Ability_Hunter_Pathfinding\ndata.lua\n"
     );
     let mut changed = replace_if_different(&folder.join("RoadToSixty_Sync.toc"), &toc)?;
     changed |= replace_if_different(&folder.join("data.lua"), &data_lua(pc, deliveries))?;
@@ -126,6 +126,12 @@ mod tests {
         let toc = fs::read_to_string(sync_folder(game.path()).join("RoadToSixty_Sync.toc")).unwrap();
         assert!(toc.starts_with("## Interface: 16001\n"));
         assert!(toc.ends_with("data.lua\n"));
+        // Its icon is the addon's own, and it is shown under it.
+        assert!(toc.contains("\n## Group: RoadToSixty\n"));
+        let icon = toc.lines().find(|l| l.starts_with("## IconTexture:")).unwrap();
+        assert!(include_str!("../../../addon/RoadToSixty/RoadToSixty.toc")
+            .lines()
+            .any(|l| l == icon));
         assert!(!write(game.path(), "pc-1", &d).unwrap());
         assert!(!sync_folder(game.path()).join("data.tmp").exists());
     }
