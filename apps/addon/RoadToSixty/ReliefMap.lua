@@ -10,8 +10,8 @@ local _, ns = ...
 -- (state.toContent), so its path, markers and replay follow the picture's
 -- lean by themselves once those functions do. The world map art, zone art,
 -- islands and minimap tiles are left out, as they are drawn flat, and with
--- them the terrain button; ReliefNames.lua has the names instead, and
--- ReliefTrips.lua the boats' courses. Its water moves: the waves, the surf
+-- them the terrain button. No names are written on it, by choice (Jordan):
+-- the road is what one looks at. ReliefTrips.lua has the boats' courses. Its water moves: the waves, the surf
 -- and the lava are Water.lua's, the Maelstrom Whirl.lua's, both Smooth Map's
 -- own files.
 --
@@ -252,7 +252,6 @@ end
 -- Journey map -------------------------------------------------------------------
 
 local mapGround                 -- its ground
-local overlay                    -- the frame the names lie on
 local waterFrame, seen = nil, {} -- the water's, and the view it was laid out for
 
 -- The water for a view, in the map's units.
@@ -284,7 +283,6 @@ function ReliefMap:Begin(state, layer)
     if not self.on then
         wipe(state.toContent)
         if mapGround then mapGround:Clear() mapGround.sea:Hide() end
-        if overlay then overlay:Hide() end
         if waterFrame then waterFrame:Hide() end
     end
     return self.on
@@ -306,13 +304,6 @@ function ReliefMap:Setup(state, layer)
         end
     end
     ns.ReliefTrips:Use(SmoothMapAssets.living and SmoothMapAssets.living.fleet, scale, top)
-    local content = layer:GetParent()
-    overlay = CreateFrame("Frame", nil, content:GetParent())
-    overlay:SetAllPoints()
-    -- Over the path, under the markers (Map.lua's overlay is at 12).
-    overlay:SetFrameLevel(content:GetFrameLevel() + 11)
-    ns.ReliefNames:Create(overlay, function(px, py) return px * scale, top + py * scale end,
-        function(x, y) return ns.Map:ContentToCanvas(x, y) end)
     Cities.state = state
     for _, place in ipairs(SmoothMapAssets.places or {}) do
         if place.line then Cities.lines[place.id] = place.line end
@@ -329,9 +320,8 @@ function ReliefMap:Setup(state, layer)
     Cities.ground = ReliefMap.CreateGround(ns.Ground.Over(layer, 3), scale, 0, top)
     Cities.ground.sea:Hide()
     -- (runs only while the map is shown, as the pointer moves without the view moving)
-    overlay:SetScript("OnUpdate", function(_, elapsed)
+    waterFrame:SetScript("OnUpdate", function(_, elapsed)
         Cities:Update(elapsed)
-        ns.ReliefNames:Step()
         MoveWater()
     end)
     self.on = true
@@ -342,6 +332,4 @@ function ReliefMap:Update(x1, y1, x2, y2)
     mapGround:Update(x1, y1, x2, y2, 1 / ReliefMap.PixelsPerUnit(mapGround.parent))
     LayWater(x1, y1, x2, y2)
     Cities:Update(0, x1, y1, x2, y2)
-    local zoom = mapGround.parent:GetParent():GetScale()
-    ns.ReliefNames:Update(zoom, self.perYard * zoom, self.PixelsPerUnit(overlay))
 end

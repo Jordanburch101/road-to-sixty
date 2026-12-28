@@ -192,9 +192,8 @@ local function Map(assets, terrain, forever, broken)
         SmoothMapAssets = assets
         return assets ~= nil, assets == nil and "MISSING" or nil
     end }
-    C_Map.GetMapInfo = function() if broken then error("a fault") end end
-    C_Map.GetMapChildrenInfo = function() return broken and { { mapID = 1 } } or {} end
-    for _, file in ipairs({ "Relief", "ReliefTrips", "ReliefNames", "Lies", "Water", "Whirl", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
+    for _, file in ipairs({ "Relief", "ReliefTrips", "Lies", "Water", "Whirl", "ReliefMap" }) do assert(loadfile("RoadToSixty/" .. file .. ".lua"))("RoadToSixty", ns) end
+    if broken then ns.Water.Create = function() error("a fault") end end
     if assets then ns.Relief.ToPicture = function(_, mapID, px, py) return px + mapID, py end end
     T.Setup, T.Cache = assert(loadstring([[
 local T = ...

@@ -59,7 +59,6 @@ PathLines.lua
 Style.lua
 Relief.lua
 ReliefTrips.lua
-ReliefNames.lua
 Lies.lua
 Water.lua
 Whirl.lua

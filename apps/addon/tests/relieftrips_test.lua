@@ -1,6 +1,6 @@
 -- Offline test of what the relief map draws of its own over the picture:
--- the boats' and zeppelins' courses (ReliefTrips.lua), the names
--- (ReliefNames.lua) and which quarter of a city is pointed at (ReliefMap.lua).
+-- the boats' and zeppelins' courses (ReliefTrips.lua), and which quarter of a
+-- city is pointed at and when the water is laid out (ReliefMap.lua).
 -- Run with LuaJIT from the addon's folder: luajit tests/relieftrips_test.lua
 -- With the generated assets there, every route of Routes.lua's docks is
 -- tried on its true course as well.
@@ -132,86 +132,6 @@ else
     print("Relief trips: no Data.lua and Living.lua here, so the true courses were not tried.")
 end
 
--- Names ---------------------------------------------------------------------------
-local now, language = 0, "enUS"
-GetTime = function() return now end
-GetLocale = function() return language end
-CreateVector2D = function(u, v) return { x = u, y = v } end
-Enum = { UIMapType = {} }
--- Three zones in a row, the middle one's name in the way of both; and Zephras Isle.
-local ZONES = { [1] = { "Wide", 0, 0, 4000 }, [2] = { "Beside", 0, -500, 3000 }, [3] = { "Far", 0, -9000, 3000 }, [2521] = { "Isle", 5000, 5000, 3000 } }
-C_Map = {
-    GetMapInfo = function(id) return ZONES[id] and { name = ZONES[id][1] } end,
-    GetWorldPosFromMapPos = function(id, at)
-        local z = ZONES[id]
-        if z then return 0, { x = z[2], y = z[3] + (0.5 - at.x) * z[4] } end
-    end,
-    GetMapChildrenInfo = function(id) return id == 1414 and { { mapID = 1 }, { mapID = 2 }, { mapID = 3 } } or {} end,
-}
-local function Names(names)
-    local made = {}
-    local function Region(kind)
-        local r = { kind = kind, shown = true }
-        made[#made + 1] = r
-        return setmetatable(r, { __index = function(_, key)
-            if key == "Show" then return function(s) s.shown = true end end
-            if key == "Hide" then return function(s) s.shown = false end end
-            if key == "SetAlpha" then return function(s, v) s.alpha = v end end
-            if key == "SetText" then return function(s, v) s.text = v end end
-            if key == "SetTexture" then return function(s, v) s.file = v end end
-            if key == "SetSize" then return function(s, w, h) s.w, s.h = w, h end end
-            if key == "SetPoint" then return function(s, _, _, _, x, y) s.x, s.y = x, y end end
-            if key == "GetStringWidth" then return function(s) return #s.text * 7 end end
-            return key ~= "text" and key ~= "x" and function() end or nil
-        end })
-    end
-    local parent = {
-        CreateTexture = function() return Region("texture") end, CreateFontString = function() return Region("text") end,
-        GetWidth = function() return 1000 end, GetHeight = function() return 700 end,
-    }
-    SmoothMapAssets = { names = names }
-    local own = { Relief = { ToPicture = function(_, _, x, y) return -y, -x end } }
-    assert(loadfile("RoadToSixty/ReliefNames.lua"))("RoadToSixty", own)
-    local zoom = 1
-    own.ReliefNames:Create(parent, function(x, y) return x, y end, function(x, y) return 500 + x * zoom / 10, -(350 + y * zoom / 10) end)
-    return {
-        made = made,
-        At = function(z)
-            zoom = z
-            for _ = 1, 30 do        -- (long enough for one to come in and slide)
-                now = now + 0.05
-                own.ReliefNames:Update(z, z / 10, 1)
-            end
-            local shown = {}
-            for _, r in ipairs(made) do if r.shown and (r.alpha or 0) > 0.01 then shown[#shown + 1] = r end end
-            return shown
-        end,
-    }
-end
-local function pic(n) return { n / 10, n / 10 + 0.05, 0, 0.02, 6, 1.5, 5 } end
-local lettered = Names({
-    lands = { { 0, 0, 30, 1.1, pic(1), pic(2) } }, seas = { { 3000, 0, 20, 1.1, pic(3) } },
-    zones = { [1] = pic(4), [2] = pic(5), [2521] = pic(7) },
-})
-local texts = 0
-for _, r in ipairs(lettered.made) do if r.kind == "text" and r.text == "Far" then texts = texts + 1 end end
-check(texts == 1, "a zone without a picture has its name as text")
-check(#lettered.At(1) == 3, "from far off, the land's two lines and the sea's: " .. #lettered.At(1))
-local zoomed = lettered.At(3)
-check(#zoomed == 2, "nearer, the zones in view: " .. #zoomed)
-if #zoomed == 2 then
-    local p, q = zoomed[1], zoomed[2]
-    check(math.abs(p.x - q.x) > (p.w + q.w) / 2 * 0.8 or math.abs(p.y - q.y) > 13, "and one moved aside for the other")
-    check(p.kind == "texture" and p.file:find("Living\\names", 1, true), "as pictures")
-end
-check(#lettered.At(1) == 3, "and back")
-language = "deDE"
-local plain = Names({ lands = { { 0, 0, 30, 1.1, pic(1) } }, seas = {}, zones = { [1] = pic(4) } })
-local text = plain.At(1)
-check(#text >= 1 and text[1].kind == "text", "in another language, the client's own names from the start, as text")
-language = "enUS"
-check(Names(nil).At(3)[1].kind == "text", "and with assets that have no names")
-
 -- Quarters -------------------------------------------------------------------------
 -- Two whose boxes cover the same ground, and a city without an outline.
 local cursor, sized = { 400, 50 }, {}
@@ -219,6 +139,7 @@ local cursor, sized = { 400, 50 }, {}
 local laid
 local more, drawn = false, 0
 GetCursorPosition = function() return cursor[1], -cursor[2] end
+GetTime = function() return 0 end
 GetPhysicalScreenSize = function() return 1366, 768 end
 local function Frame()
     return setmetatable({ GetEffectiveScale = function() return 1 end, GetLeft = function() return 0 end, GetTop = function() return 0 end,
@@ -240,7 +161,7 @@ own.Relief = { maps = {}, width = 1000, height = 700, size = 512, gutter = 2, ci
 own.Water = { PAST = 0.1, Create = function(_, frame) return frame end, Update = function(_, ...) laid = { ... } end, More = function() return more end,
     Draw = function() drawn = drawn + 1 end }
 own.Whirl = { Create = function() end, Update = function() end, Draw = function() end }
-own.ReliefTrips, own.ReliefNames = { Use = function() end }, { Create = function() end, Update = function() end, Step = function() end }
+own.ReliefTrips = { Use = function() end }
 assert(loadfile("RoadToSixty/ReliefMap.lua"))("RoadToSixty", own)
 own.ReliefMap.SHIPS = true
 check(own.ReliefMap:Begin({ W = 1000, H = 700, toContent = {} }, Frame()), "the map begins")
