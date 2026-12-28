@@ -130,6 +130,10 @@ function Settings:Toggle()
     self:Refresh()
 end
 
+function Settings:Open()
+    return panel ~= nil and panel:IsShown()
+end
+
 function Settings:Close()
     panel:Hide()
 end

@@ -18,6 +18,8 @@ Update Smooth Map Assets to 1.1.0 too: most of what is new needs its pictures. T
   your pointer and the hour, with buttons for Find me and the settings. Click the hour to drag the day to any time.
 - The names are lettered like those on the painted maps: lands and seas from far off, then zones, then towns, and small places from
   close up. They keep clear of icons and of each other. In languages other than English they are plain text.
+- Leave the open map alone for half a minute and it glides back to you, at the zoom you had, and goes along with you until you use it
+  again.
 - The map opens where you left it, at the same zoom, also after logging out. If your character was in view when you closed it and
   has moved on since, it opens on them at that zoom.
 - Everything that flies on the map moves smoothly now: the gryphons, wyverns, hippogryphs and bats, the one you or your group ride,
