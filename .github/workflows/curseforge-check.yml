@@ -33,6 +33,7 @@ jobs:
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_PROJECT_ID: ${{ vars.CF_PROJECT_ID }}
+          CF_REQUIRES: smooth-map-assets:1905081
           CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
