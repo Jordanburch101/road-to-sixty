@@ -11,19 +11,37 @@ import { pack } from "../src/storage";
 import { clearLimits } from "../src/limits";
 import { work } from "../src/worker";
 
+const s3 = new Bun.S3Client(config.s3);
+
+// Waits until the store can keep a file. It answers seconds before that in
+// CI, and its first write is slow, so it is waited for as this file loads:
+// the first test to store anything would spend its own five seconds on it.
+async function storeReady() {
+  const { endpoint, bucket } = config.s3;
+  for (let tries = 0; ; tries++) {
+    try {
+      // SeaweedFS makes a bucket on an unsigned PUT (409 once it exists).
+      // R2's bucket is made once by hand.
+      const made = await fetch(`${endpoint}/${bucket}`, { method: "PUT" });
+      if (!made.ok && made.status !== 409) throw new Error(`making the bucket answered ${made.status}`);
+      const start = performance.now();
+      await s3.write("ready", "ready");
+      const took = Math.round(performance.now() - start);
+      if (took > 1000) console.log(`The S3 store took ${took} ms over its first file.`);
+      await s3.delete("ready");
+      return;
+    } catch (cause) {
+      if (tries === 40) throw new Error(`no S3 store at ${endpoint}: run docker compose up -d in apps/server`, { cause });
+      await Bun.sleep(500);
+    }
+  }
+}
+await storeReady();
+
 export async function reset() {
   clearLimits();
   await migrateDb();
   await client`TRUNCATE jobs, version_parents, versions, characters, devices, "user", session, account, verification, device_code RESTART IDENTITY CASCADE`;
-  // SeaweedFS makes a bucket on an unsigned PUT (409 once it exists); it
-  // takes a few seconds to start in CI. R2's bucket is made once by hand.
-  for (let tries = 0; ; tries++) {
-    const put = fetch(`${config.s3.endpoint}/${config.s3.bucket}`, { method: "PUT" });
-    const ok = await put.then((r) => r.ok || r.status === 409, () => false);
-    if (ok) return;
-    if (tries === 40) throw new Error(`no S3 store at ${config.s3.endpoint}: run docker compose up -d in apps/server`);
-    await Bun.sleep(500);
-  }
 }
 
 // A player, as signing in would make one.
@@ -96,6 +114,5 @@ export async function workAll() {
   while (await work()) {}
 }
 
-const s3 = new Bun.S3Client(config.s3);
 // Whether a journey file is in the bucket.
 export const stored = (userId: string, fp: string) => s3.exists(`${userId}/${fp}.zst`);
