@@ -1,24 +1,21 @@
-"""The gulls and crows over the site's map (packages/map/src/birds.ts): the game's own two models, each on the round its own animation flies, where the
-game has them; and gulls of ours over Stormwind's harbour.
+"""The gulls over Stormwind on the site's map (packages/map/src/birds.ts): the game's own model, on the round its own animation flies.
 
-    python birds.py VIEWER OUT                (RELIEF_EXPORT as for the renders)
+    python birds.py OUT                (RELIEF_EXPORT as for the renders)
 
-VIEWER is the viewer's folder (for the map's grid), OUT the site's relief-live/birds. birds.json has
-  kinds    the gull and the crow: seconds a round, frames in it, points, tri (three points each), col (a colour a triangle), mid (where its middle is
-           in each frame, 50 to the yard), at (each point off that middle: base64 of int16, 4000 to the yard), wide (yards from wing to wing)
-  birds    [kind, x, y, turned (radians), and for ours how wide its round is, how high it is and how fast], in the map's picture pixels at 512 a tile
-The game has 2,130: only MANY of them are kept, or it is a crowd (Jordan's choice). They lie in the order they are to be kept in where too many
-would show at once."""
-import base64, csv, glob, json, math, os, struct, sys
+OUT is the site's relief-live/birds. gulls.json has
+  gull     seconds a round, frames in it, points, tri (three points each), col (a colour a triangle), mid (where its middle is in each
+           frame, 50 to the yard), at (each point off that middle: base64 of int16, 4000 to the yard), wide (yards from wing to wing)
+  birds    those over the harbour: [x, y, turned (radians), how wide its round is, how high it is and how fast], in the map's picture
+           pixels at 512 a tile. The flock over the city is birds.ts's own.
+A browser keeps the file for a month: give a changed one another name."""
+import base64, json, math, os, struct, sys
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from flyers import at_time, spun, tracks
 
 EXPORT = Path(os.environ.get("RELIEF_EXPORT", "."))
-TILE, MAP_PX, LEAN = 1600 / 3, 512, math.radians(35)
-KINDS = {"bird01": "seagull01", "bird02": "crow03"}         # and their skins
-FPS, MANY = 15, .6
+FPS = 15
 HARBOUR = [(38070, 16585), (38036, 16799), (38111, 16675), (38049, 16476), (38084, 16839), (38205, 16460), (38066, 16696), (38147, 16614), (38077, 16539),
            (38016, 16758), (38084, 16751), (38197, 16620), (38011, 16579), (38156, 16790), (38140, 16529), (38027, 16641)]
 
@@ -56,7 +53,7 @@ def model(file, casc):
     return tri, uv, long, posed
 
 
-def kind(name, skin, casc):
+def model_of(name, skin, casc):
     folder = EXPORT / "world/critter/birds"; tri, uv, long, posed = model(json.loads((folder / f"{name}.json").read_text())["fileDataID"], casc)
     n = round(long / 1000 * FPS); P = np.array([posed(long * i / n) for i in range(n)]); C = P.mean(1)
     # a colour for each triangle: the mean of its skin where that isn't clear
@@ -68,26 +65,9 @@ def kind(name, skin, casc):
                 at=base64.b64encode(np.round((P - C[:, None]) * 4000).astype("<i2").tobytes()).decode(), wide=round(float(np.linalg.norm(P - C[:, None], axis=2).max() * 2), 2))
 
 
-def placed(grid, continents):
-    """Every one the game has: its kind, its place on the picture, how it is turned."""
-    out = set()
-    for c, folder in ((0, "azeroth"), (1, "kalimdor")):
-        dx, dy = continents[c][2:]
-        for f in glob.glob(f"{EXPORT.as_posix()}/maps/{folder}/adt_*_ModelPlacementInformation.csv"):
-            for r in csv.DictReader(open(f, encoding="utf-8", errors="replace"), delimiter=";"):
-                m = os.path.basename(r["ModelFile"].replace("\\", "/")).lower()[:-4]
-                if m not in KINDS: continue
-                x, up, z = (float(r[q]) for q in ("PositionX", "PositionY", "PositionZ"))
-                out.add((m, round((x / TILE + dx - grid[0]) * MAP_PX, 1), round(((z / TILE + dy - grid[1]) * math.cos(LEAN) - up * math.sin(LEAN) / TILE) * MAP_PX, 1), round(90 + float(r["RotationY"]))))
-    return sorted(out)
-
-
 if __name__ == "__main__":
     import adt
-    viewer, out = map(Path, sys.argv[1:3]); out.mkdir(parents=True, exist_ok=True)
-    grid = json.loads((viewer / "sharp/manifest.js").read_text().split("=", 1)[1].strip().rstrip(";"))["grid"]; names = list(KINDS); rows = []
-    for i, (m, x, y, turn) in enumerate(all_ := placed(grid, adt.tiles.CONTINENTS)):
-        if luck(i + 5000) <= MANY: rows.append((luck(i + 5000), [names.index(m), x, y, round(math.radians(turn), 3)]))
-    for i, (x, y) in enumerate(HARBOUR): rows.append((luck(i + 20) * MANY, [0, x, y, round(luck(i + 90) * 6.28, 3), round(.8 + luck(i + 70) * .9, 2), round(8 + luck(i + 50) * 26, 1), round(.75 + luck(i + 10) * .35, 2)]))
-    (out / "birds.json").write_text(json.dumps(dict(kinds=[kind(*k, adt.tiles.casc) for k in KINDS.items()], birds=[r for _, r in sorted(rows, key=lambda r: r[0])]), separators=(",", ":")))
-    print(len(rows), "of", len(all_), "birds,", (out / "birds.json").stat().st_size // 1024, "kB")
+    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+    birds = [[x, y, round(luck(i + 90) * 6.28, 3), round(.8 + luck(i + 70) * .9, 2), round(8 + luck(i + 50) * 26, 1), round(.75 + luck(i + 10) * .35, 2)] for i, (x, y) in enumerate(HARBOUR)]
+    (out / "gulls.json").write_text(json.dumps(dict(gull=model_of("bird01", "seagull01", adt.tiles.casc), birds=birds), separators=(",", ":")))
+    print(len(birds), "gulls,", (out / "gulls.json").stat().st_size // 1024, "kB")
