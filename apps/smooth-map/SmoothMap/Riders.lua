@@ -5,7 +5,8 @@ local _, ns = ...
 -- the arrow or the dot. It lies over the pins at one size on the screen, as
 -- the arrow does, with light under it (gold, or a companion's class colour)
 -- to tell it from the ones that only fly by. It is the game's own model
--- (Models.lua), or one of Flyers.lua's pictures where that can't be shown.
+-- (Models.lua) with them on it, or one of Flyers.lua's pictures where that
+-- can't be shown.
 --
 -- One rides the creature of the flight master one left, all the way, also
 -- past others. Which that is, the assets' flight paths tell: each has a
@@ -240,7 +241,7 @@ local function Draw(r, elapsed, now)
         r.art:SetShown(pictured)
         r.shadow:SetShown(pictured)
     end
-    if not pictured then return end
+    if not pictured then return stage:Seat(r, r.unit) end
 
     local Flyers = ns.Flyers
     local sheets = Flyers.data.sheets

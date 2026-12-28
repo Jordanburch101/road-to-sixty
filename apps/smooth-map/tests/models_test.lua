@@ -3,6 +3,9 @@
 -- show one, the pictures must be asked for.
 --   luajit tests/models_test.lua
 local now, loads, refuses = 100, true, false
+local known, seats, near = true, true, true
+UnitGUID = function(unit) return unit .. "-guid" end
+UnitIsVisible = function() return near end
 GetTime = function() return now end
 Enum = {}
 local SCALE = 0.64              -- the interface's: the game tells projected places in the screen's units
@@ -40,6 +43,10 @@ function Scene:CreateActor()
     function last:SetScale(s) self.size = s end
     function last:SetYaw(a) self.yaw = a end
     function last:SetPosition(...) self.place = { ... } end
+    function last:SetModelByUnit(unit) self.look = unit return known end
+    function last:CalculateMountScale() return 2 end
+    function last:AttachToMount(rider, animation) self.carries, rider.pose = rider, animation return seats end
+    function last:DetachFromMount(rider) assert(self.carries == rider) self.carries = nil return true end
     return last
 end
 CreateFrame = function() return setmetatable({}, Scene) end
@@ -92,6 +99,41 @@ assert(stage:Place("a", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) == false and last.alp
 loads = true
 assert(stage:Place("a", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1), "it isn't taken once it has come")
 assert(stage:Place("b", "murloc", 0, 0, 50, 0, 0, 1, 1, 1, 1) == false, "one we have no look for")
+-- The character in the saddle: once the creature is there, as large as it needs to be on one of our size, as faint as the creature.
+now = 400
+local function Fly(unit) stage:Place("r", "gryphon", 0, 0, 50, 0, 0, 0.7, 1, 1, 1) stage:Seat("r", unit) return stage.actors.r end
+Fly("player")
+now = 401
+local mount = Fly("player")
+local rider = mount.rider
+assert(rider and mount.carries == rider and rider.pose == 91 and rider.size == 0.5 and rider.look == "player" and rider.alpha == 0.7 and rider.shown)
+-- They land, and fly again in other clothes: asked for anew, and one of them only.
+stage:Hide("r")
+assert(not rider.shown)
+now = 500
+rider.look = nil
+assert(Fly("player").carries == rider and rider.look == "player" and rider.shown and rider.alpha == 0.7)
+-- A companion too far off for the client to know: the creature without a rider, until they are near.
+near, now = false, 600
+stage:Hide("r")
+assert(Fly("party1").on and not mount.carries and rider.alpha == 0)
+near = true
+Fly("party1")
+assert(not mount.carries, "asked in every frame")
+now = 603
+Fly("party1")
+assert(mount.carries == rider and rider.look == "party1")
+-- No saddle: never seen standing about.
+seats, now = false, 700
+stage:Hide("r")
+for _ = 1, 30 do Fly("player") end
+assert(rider.alpha == 0 and mount.alpha > 0)
+-- The game refuses the rider: the creatures stay.
+stage:Hide("r")
+now, rider.SetModelByUnit = 800, function() error("refused") end
+Fly("player")
+assert(stage.seatless and not Models.off and mount.on and not rider.shown)
+
 -- The game refuses: pictures from then on.
 refuses = true
 assert(stage:Place("c", "gryphon", 0, 0, 50, 0, 0, 1, 1, 1, 1) == false and Models.off)

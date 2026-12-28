@@ -11,15 +11,20 @@ local _, ns = ...
 --
 -- Where the game won't show them (an error, or a model that doesn't come),
 -- Place says so, and the caller draws the assets' pictures as before.
+--
+-- Seat puts the character, or a companion, on the one they ride, as the
+-- game's own mount window does. Where that can't be, the creature flies
+-- without a rider.
 
 local Models = {}
 ns.Models = Models
 
 local LEAN = math.rad(35)
 local FAR, SEES = 3000, 0.1                     -- how far off the camera is, and how wide it sees (radians)
-local FLY, SOAR = 135, 234                      -- the game's animations
+local FLY, SOAR, MOUNTED = 135, 234, 91         -- the game's animations
 local PATIENCE = 4                              -- seconds one may take to load before the pictures stand in
 local COMES = 0.3                               -- seconds one takes to come in, once it is there
+local ASKS, TRIES = 2, 20                       -- seconds between two looks for a rider the client doesn't know yet, and how often one is tried in the saddle
 -- The creature's look in the game, its animation, how wide its model is from wing to wing, and
 -- which place of the model's is its middle.
 local LOOKS = {
@@ -118,7 +123,8 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
         (right[2] * dx + up[2] * dy) / scale - mid[1] * s - mid[2] * c, (right[3] * dx + up[3] * dy) / scale - mid[3])
     actor:SetYaw(yaw)
     actor:SetPitch(-atan(climb) * 0.6)
-    actor:SetAlpha(there * min(1, (now - actor.came) / COMES))
+    actor.alpha = there * min(1, (now - actor.came) / COMES)
+    actor:SetAlpha(actor.alpha)
     if self.r ~= r or self.g ~= g or self.b ~= b then
         self.r, self.g, self.b = r, g, b
         self.scene:SetLightAmbientColor(0.66 * r, 0.69 * g, 0.76 * b)
@@ -150,12 +156,86 @@ function Stage:Hide(key)
     if not actor or not actor.on then return end
     actor.on = false
     actor:Hide()
+    local rider = actor.rider
+    if rider then
+        -- (by the next flight they may wear something else)
+        rider.who, rider.again = nil, nil
+        rider:Hide()
+    end
+end
+
+local function Seat(self, actor, unit)
+    local rider, now, who = actor.rider, GetTime(), UnitGUID(unit)
+    if not rider then
+        rider = self.scene:CreateActor()
+        rider:SetAlpha(0)
+        actor.rider = rider
+    end
+    if rider.who ~= who or rider.coat ~= actor.coat then
+        if now < (rider.again or 0) then return end
+        rider.again = now + ASKS
+        if rider.seated then actor:DetachFromMount(rider) end
+        rider.seated = false
+        rider:SetAlpha(0)
+        rider:Show()
+        -- (the client knows the looks only of those near by; their weapons are left out, as in the mount window)
+        if not UnitIsVisible(unit) or not rider:SetModelByUnit(unit, true, true, true) then return end
+        rider.who, rider.coat, rider.tries = who, actor.coat, 0
+    end
+    if not rider.seated then
+        if rider.tries >= TRIES or not rider:IsLoaded() then return end
+        rider.tries = rider.tries + 1
+        -- (a mount is as large as its rider needs it: the other way round here, as the creature's size is ours)
+        local size = actor:CalculateMountScale(rider)
+        rider:SetScale(size and size > 0 and 1 / size or 1)
+        rider.seated = actor:AttachToMount(rider, MOUNTED)
+        if not rider.seated then return end
+    end
+    rider:SetAlpha(actor.alpha)
+end
+
+-- Puts a unit on the creature it rides, once that is there: after each Place.
+function Stage:Seat(key, unit)
+    local actor = self.actors[key]
+    if self.seatless or not actor or not actor.on or not actor.came then return end
+    local ok, why = pcall(Seat, self, actor, unit)
+    if ok then return end
+    self.seatless = true
+    if actor.rider then pcall(actor.rider.Hide, actor.rider) end
+    --@debug@
+    ns.Print("No riders on the models: " .. tostring(why))
+    --@end-debug@
 end
 
 --@debug@
 -- /sm models       the models or our pictures, in turn, to compare them
 -- /sm models go    looks at the next of those that go round one place, from close by
+-- /sm models ride  the character on each of the four, large and turning, over the map; again to put them away
 local seen = 0
+local show
+local function Ride()
+    if show then return show:SetShown(not show:IsShown()) end
+    local canvas, kinds = SmoothMapCanvas, { "gryphon", "wyvern", "hippogryph", "bat" }
+    show = CreateFrame("Frame", nil, canvas)
+    show:SetAllPoints()
+    show:SetFrameLevel(8100)
+    local stage, told = Models.Stage(show, 8101), GetTime() + 4
+    show:SetScript("OnUpdate", function()
+        local w = canvas:GetWidth()
+        for i, kind in ipairs(kinds) do
+            stage:Place(kind, kind, (i - 2.5) * w / 4, 0, w * 0.24, GetTime() * 0.5 + i, 0, 1, 1, 1, 1, i * 0.3)
+            stage:Seat(kind, "player")
+        end
+        if told and GetTime() > told then
+            told = nil
+            for _, kind in ipairs(kinds) do
+                local actor = stage.actors[kind]
+                local rider = actor and actor.rider
+                ns.Print(("%s: %s"):format(kind, rider and (rider.seated and "in the saddle" or rider.who and "there, but not in the saddle" or "no look to be had") or "no rider"))
+            end
+        end
+    end)
+end
 function Models:Command(rest)
     if rest == "go" then
         local rounds = ns.Flyers.data and ns.Flyers.data.rounds or {}
@@ -164,6 +244,7 @@ function Models:Command(rest)
         if x then ns.Map:Look(x, y, 2) end
         return
     end
+    if rest == "ride" then return SmoothMapCanvas and Ride() end
     self.off = not self.off
     for _, stage in ipairs(stages) do
         for key in pairs(stage.actors) do stage:Hide(key) end
