@@ -60,6 +60,9 @@ Style.lua
 Relief.lua
 ReliefTrips.lua
 ReliefNames.lua
+Lies.lua
+Water.lua
+Whirl.lua
 ReliefMap.lua
 Map.lua
 LiveMap.lua

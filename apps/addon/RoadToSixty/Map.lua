@@ -2249,11 +2249,13 @@ local function BuildPath()
         local mode, band = spec[5], pb[spec[6]]
         -- Lines the filter hides get no tooltip, motes or arc either, nor do
         -- repeats of a boat trip, which the route's first trip stands for,
-        -- nor jumps drawn as nothing (a stretch not recorded, Style.lua).
+        -- nor jumps drawn as nothing (a stretch not recorded, Style.lua),
+        -- nor boat trips unless the options have them.
         local boat = mode == "j" and state.seaTrips[spec[6]]
         spec.hidden = mode == "t" and not ns.FilterShown("flights")
             or mode == "j" and not ns.FilterShown(Style.JUMP_CATEGORY[state.pj[spec[6]]])
             or mode == "j" and Style.Jump(state.pj[spec[6]]).style == "none"
+            or mode == "j" and state.pj[spec[6]] == "b" and not ns.db.boatPaths
             or boat and boat.dupe or false
         -- A jump's own line is never shown (void), as BuildJumps draws its
         -- arc, nor is one the filter hides: hidden rather than drawn

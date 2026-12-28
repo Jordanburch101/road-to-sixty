@@ -1,5 +1,5 @@
--- Offline test of Smooth Map's light by the hour (Sky.lua), and that its Relief.lua is Road to Sixty's, letter for letter:
--- the two addons read the same assets. Run with LuaJIT from apps/smooth-map: luajit tests/sky_test.lua
+-- Offline test of Smooth Map's light by the hour (Sky.lua), and that the files it shares with Road to Sixty (where places
+-- lie, the water) are the same in both, letter for letter: the two addons read the same assets. Run with LuaJIT from apps/smooth-map: luajit tests/sky_test.lua
 local failures = 0
 local function check(ok, message)
     if not ok then
@@ -8,8 +8,8 @@ local function check(ok, message)
     end
 end
 local ns = {}
-assert(loadfile("SmoothMap/Sky.lua"))("SmoothMap", ns)
-local Sky = ns.Sky
+for _, file in ipairs({ "Sky", "Water" }) do assert(loadfile("SmoothMap/" .. file .. ".lua"))("SmoothMap", ns) end
+local Sky, Octaves = ns.Sky, ns.Water.Octaves
 
 local r, g, b, dark = Sky.At(12)
 check(r == 1 and g == 1 and b == 1 and dark == 0, "noon is the picture's own light")
@@ -42,7 +42,7 @@ end
 -- The patterns' two sizes: always near the one asked for, one passing into the next.
 for i = 0, 60 do
     local perPixel = 0.3 * 1.09 ^ i
-    local small, large, share = Sky.Octaves(perPixel, 400)
+    local small, large, share = Octaves(perPixel, 400)
     check(large == small * 2 and share >= 0 and share <= 1, "one twice the other")
     check(small / perPixel <= 400.001 and large / perPixel >= 399.999, "about as wide on the screen")
 end
@@ -53,7 +53,9 @@ local function Read(path)
     f:close()
     return text
 end
-check(Read("SmoothMap/Relief.lua") == Read("../addon/RoadToSixty/Relief.lua"), "Relief.lua differs from Road to Sixty's: change both alike")
+for _, file in ipairs({ "Relief", "Lies", "Water", "Whirl" }) do
+    check(Read("SmoothMap/" .. file .. ".lua") == Read("../addon/RoadToSixty/" .. file .. ".lua"), file .. ".lua differs from Road to Sixty's: change both alike")
+end
 
 if failures > 0 then os.exit(1) end
 print("Sky test passed.")

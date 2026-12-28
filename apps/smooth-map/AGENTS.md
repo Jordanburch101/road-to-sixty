@@ -12,11 +12,12 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | File | Role |
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
-| Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
+| Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter, as are Lies.lua, Water.lua and Whirl.lua: change both, the test holds them alike |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
 | Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
 | Places.lua | what opens: the cities and every mine and cave, under the pointer or because the character is in it; which place and floor that is, and the light that runs through one as it opens. Stormwind is a place a quarter ("stormwind-keep"), each with the outline it opens in (`line`) |
+| Water.lua | the waves, the surf, the lava and fel |
 | Whirl.lua | the Maelstrom: a film of the website's, in two sizes |
 | Flames.lua | close by: flickering flames, chimney smoke |
 | Wisps.lua | the mist the skyships float on |
@@ -28,7 +29,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain), Un'Goro's devilsaws: the website's, at the same places |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
-| Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
+| Living.lua | the clock, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |

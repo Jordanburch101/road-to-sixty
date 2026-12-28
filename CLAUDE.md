@@ -64,6 +64,7 @@ for data, its exact format; read that before changing a module.
 | ReliefMap.lua | the journey map drawn on the relief when Smooth Map Assets is installed and terrain is on; without it Map.lua draws what it always did. Not in releases before 2.0: its `SHIPS` is only true in a dev install |
 | ReliefTrips.lua | boat and zeppelin trips on the relief: each along its own course from the assets, joined to where tracking stopped and started again (no game calls) |
 | ReliefNames.lua | the names on the relief: lands and seas from far off, then the zones, lettered as Smooth Map's are, or in plain text in other languages and with older assets |
+| Lies.lua, Water.lua, Whirl.lua | the painted map's moving water: the waves, surf, lava and fel, and the Maelstrom, laid only where the pictures have any. Smooth Map's own files, letter for letter (as Relief.lua is): change both, the tests hold them alike |
 | LiveMap.lua | the map kept up to date while open on this character's journey: the arrow at the player, points added as they are stored (#136); Map.lua hands it what it needs in `Map.inner` |
 | ZoneArt.lua | zone map art: overlays, outline and edge masks, `ZoneView` |
 | Gaps.lua | land and sea no zone map covers, painted as zone maps paint theirs (`Gaps/`, Era's set in `Gaps/Era/`, the Anniversary realms' in `Gaps/Anniversary/`), and the soft feather and rim masks (#73) |

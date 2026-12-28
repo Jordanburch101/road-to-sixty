@@ -215,6 +215,9 @@ check(Names(nil).At(3)[1].kind == "text", "and with assets that have no names")
 -- Quarters -------------------------------------------------------------------------
 -- Two whose boxes cover the same ground, and a city without an outline.
 local cursor, sized = { 400, 50 }, {}
+---@type any
+local laid
+local more, drawn = false, 0
 GetCursorPosition = function() return cursor[1], -cursor[2] end
 GetPhysicalScreenSize = function() return 1366, 768 end
 local function Frame()
@@ -234,6 +237,9 @@ own.Relief = { maps = {}, width = 1000, height = 700, size = 512, gutter = 2, ci
     SeaFile = function() return "sea" end, LevelsFor = function() return 4 end, Scale = function() return 1 end,
     CityLevel = function() return 7 end, File = function(_, _, _, _, city) return city.name, 0, 1 end,
     ForTextures = function(_, _, _, _, _, _, fn, city) if city then fn(0, 0, 0, 0, 1, 1) end end }
+own.Water = { PAST = 0.1, Create = function(_, frame) return frame end, Update = function(_, ...) laid = { ... } end, More = function() return more end,
+    Draw = function() drawn = drawn + 1 end }
+own.Whirl = { Create = function() end, Update = function() end, Draw = function() end }
 own.ReliefTrips, own.ReliefNames = { Use = function() end }, { Create = function() end, Update = function() end, Step = function() end }
 assert(loadfile("RoadToSixty/ReliefMap.lua"))("RoadToSixty", own)
 own.ReliefMap.SHIPS = true
@@ -245,6 +251,17 @@ local function Points(x, y)
     for _ = 1, 10 do Tick(nil, 0.1) end
     return table.concat(sized, " ")
 end
+-- The water: for the view with a little round it, in picture units; each frame it moves, and is laid out again only when some
+-- of it is still to come.
+local s = 1000 / own.Relief.width
+check(near(laid[1], -50 / s, 1e-6) and near(laid[3], 550 / s, 1e-6) and near(laid[5], 1 / s, 0.8), "the water is laid out for the view: " .. table.concat(laid, " "))
+laid, drawn = nil, 0
+Tick(nil, 0.1)
+check(drawn == 1 and laid == nil, "it moves each frame")
+more = true
+Tick(nil, 0.1)
+check(laid ~= nil, "and what was put off is laid out in the next")
+more = false
 check(Points(25, 50) == "left", "a quarter opens inside its outline")
 check(Points(75, 50) == "right", "and the next in its own, though their boxes are one")
 check(Points(250, 50) == "town", "a city without an outline by its box")

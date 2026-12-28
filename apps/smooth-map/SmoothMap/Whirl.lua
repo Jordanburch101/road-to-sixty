@@ -6,6 +6,10 @@ local _, ns = ...
 -- funnel alone, sharper, laid over the first. Their pictures are few, so each
 -- passes into the next: the one that shows, whole, and over it the next,
 -- coming in.
+--
+-- Smooth Map's and Road to Sixty's are this same file, letter for letter:
+-- change both, their tests hold them alike. It needs of each addon
+-- ns.db.whirl (how strong it is, 0 to 1) and ns.Soft.
 
 local Whirl = {}
 ns.Whirl = Whirl
@@ -17,8 +21,11 @@ local SECONDS = 8               -- the film's length
 local SHOTS = { "far", "near" }
 local NEAR, FAR = 4, 7          -- picture units a screen pixel covers: up to NEAR the funnel's own film shows whole, from FAR not at all
 
-local films, flash = {}, nil
+local films = {}
+---@type any
+local flash
 
+---@return any
 local function Texture(parent, sublevel)
     local tex = parent:CreateTexture(nil, "OVERLAY", nil, sublevel)
     tex:SetSnapToPixelGrid(false)
@@ -36,9 +43,11 @@ function Whirl:Create(parent)
     local size = SmoothMapAssets.living and SmoothMapAssets.living.whirl
     if not size then return end
     for i, shot in ipairs(SHOTS) do
+        ---@type any
         local mask = ns.Soft(parent:CreateMaskTexture())
         mask:SetTexture(MEDIA .. "round", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         Lay(mask, parent, size[shot])
+        ---@type any
         local film = { shot = shot, Texture(parent, i * 2 - 2), Texture(parent, i * 2 - 1) }
         for _, tex in ipairs(film) do
             Lay(tex, parent, size[shot])

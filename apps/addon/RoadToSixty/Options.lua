@@ -86,6 +86,15 @@ local SECTIONS = {
             set = function(on) ns.db.motes = on end,
         },
         {
+            label = "Show boat and zeppelin routes",
+            tip = "A dotted line on the map for each trip by boat or zeppelin. History lists the trips either way.",
+            get = function() return ns.db.boatPaths end,
+            set = function(on)
+                ns.db.boatPaths = on
+                ns.Map:RefreshFilters()
+            end,
+        },
+        {
             label = "Show quest turn-ins during the replay",
             tip = "A golden quest mark pops up where you handed in each quest, with its name and experience, as the replay passes it.",
             get = function() return ns.db.questPops end,
@@ -115,6 +124,13 @@ local SECTIONS = {
             get = function() return ns.db.showGear end,
             set = function(on) ns.db.showGear = on end,
         },
+        -- (last, as it is only there where the painted map can be)
+        ns.Forever and ns.ReliefMap.SHIPS and {
+            label = "Moving water on the painted map",
+            tip = "Waves, surf, lava and the Maelstrom. Off keeps them still, which is lighter on your computer.",
+            get = function() return ns.db.water > 0 end,
+            set = function(on) ns.db.water, ns.db.whirl = on and 1 or 0, on and 1 or 0 end,
+        } or nil,
     },
     {
         title = "Sessions",
