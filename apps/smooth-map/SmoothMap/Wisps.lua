@@ -93,8 +93,9 @@ local function Behind(tex, i, seed, ship, route, far, yard, come, going, r, g, b
         (28 + 38 * u) * yard, angle + (Chance(n, seed + 5) - 0.5) * 1.2, 0.48 * going * math.min(1, u * 9) * (1 - u) ^ 1.4, r, g, b)
 end
 
--- far: how far along its course the ship is; at: the stop it lies at, if any.
-function Wisps:Draw(ship, route, seed, now, far, at, r, g, b)
+-- far: how far along its course the ship is; at: the stop it lies at, if any. Where it is the real one's place, share is how
+-- much of it shows, and gone the yards since it left.
+function Wisps:Draw(ship, route, seed, now, far, at, r, g, b, share, gone)
     local w = ship.wisps
     local all = ROUND + TRAIL
     local elapsed = math.min(0.1, now - (w.now or now - 1))
@@ -107,7 +108,7 @@ function Wisps:Draw(ship, route, seed, now, far, at, r, g, b)
     if not w.since then w.at, w.since = at, -1000 end
     if w.at ~= at then w.at, w.since = at, now end
     local since = now - w.since
-    local come, going = at and math.huge or since * SPEED / (yard * YARD), at and math.exp(-since / 4) or 1
+    local come, going = at and math.huge or (gone or since * SPEED) / (yard * YARD), (at and math.exp(-since / 4) or 1) * share
     for _ = 1, math.floor(w.due) do
         local i = w.next
         if i <= ROUND then

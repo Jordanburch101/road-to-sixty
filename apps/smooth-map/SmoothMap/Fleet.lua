@@ -9,7 +9,9 @@ local _, ns = ...
 -- from one continent to the other, one was found for them (Smooth Map
 -- Assets' fleet.py). They go at the game's speed and wait as long, but where
 -- each is just now the game doesn't tell: they keep a timetable of ours, by
--- the server's clock, so that all players see the same.
+-- the server's clock, so that all players see the same. With the addon
+-- DockWatch they are where they really are (Timetable.lua), and what their
+-- and their stops' tooltips say has the times.
 
 local Fleet = {}
 ns.Fleet = Fleet
@@ -131,8 +133,10 @@ local function Read(path, kind)
     return r
 end
 
--- Where on its course something is: how far along it, and the stop it is at or else the one it goes to.
+-- Where on its course something is: how far along it, the stop it is at or else the one it goes to, and where the real one is
+-- known, what else Timetable:Where says.
 local function Whereabouts(r, now)
+    if r.live then return ns.Timetable:Where(r, now) end
     local t, from = (now + r.first) % r.round, r.far[r.stops[1]]
     for i = 1, #r.stops do
         if t < STOP then return r.far[r.stops[i]], i, i % #r.stops + 1 end
@@ -186,26 +190,55 @@ local function Onward(r, stop)
     return table.concat(out, ", then ")
 end
 
+-- Whose times they are.
+local function Source(about)
+    GameTooltip:AddLine(about and "~ An estimate by DockWatch, until someone sees it leave" or "Times from DockWatch", 0.6, 0.6, 0.6)
+end
+
+-- What the pointer is on, for its tooltip to be kept up to date: its frame, and what writes that.
+local tipped, writes, wrote
+
 local function StopTip(self)
+    tipped, writes, wrote = self, self.tip, GetTime()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(self.place.name)
-    local lead = {}
+    local lead, live, about = {}, false, false
     for _, s in ipairs(self.place.stops) do
         local line = ("%s to %s"):format(SAYS[s.route.kind], Onward(s.route, s.stop))
         if not lead[line] then
             lead[line] = true
-            GameTooltip:AddLine(line, 1, 1, 1)
+            local leaves = ns.Timetable:Leaves(s.route, s.stop, Fleet.now)
+            if leaves then
+                live, about = true, about or s.route.live.about
+                GameTooltip:AddDoubleLine(line, "leaves in " .. ns.Timetable:Say(s.route, leaves), 1, 1, 1, 1, 0.82, 0)
+            else
+                GameTooltip:AddLine(line, 1, 1, 1)
+            end
         end
     end
+    if live then Source(about) end
     GameTooltip:AddLine("Click to go to the other end", 0.6, 0.6, 0.6)
     GameTooltip:Show()
 end
 
 local function ShipTip(self)
+    tipped, writes, wrote = self, self.tip, GetTime()
     local r = self.route
-    local _, at, to = Whereabouts(r, Fleet.now)
+    local _, at, to, _, left = Whereabouts(r, Fleet.now)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(SAYS[r.kind])
+    if r.live then
+        local when = ns.Timetable:Say(r, left)
+        if at then
+            GameTooltip:AddLine("At " .. r.names[at], 1, 1, 1)
+            GameTooltip:AddDoubleLine("Leaves for " .. r.names[to], when, 1, 1, 1, 1, 0.82, 0)
+        else
+            GameTooltip:AddLine("On its way to " .. r.names[to], 1, 1, 1)
+            GameTooltip:AddDoubleLine("Arrives in", when, 1, 1, 1, 1, 0.82, 0)
+        end
+        Source(r.live.about)
+        return GameTooltip:Show()
+    end
     if at then
         GameTooltip:AddLine(("At %s, next to %s"):format(r.names[at], r.names[to]), 1, 1, 1)
     else
@@ -216,6 +249,7 @@ local function ShipTip(self)
 end
 
 local function NoTip()
+    tipped = nil
     GameTooltip:Hide()
 end
 
@@ -263,6 +297,7 @@ local function CreateShip(r)
     if r.kind:find("^sky") then ns.Wisps:Give(ship) end
     ship:SetMouseMotionEnabled(true)
     ship:SetMouseClickEnabled(false)
+    ship.tip = ShipTip
     ship:SetScript("OnEnter", ShipTip)
     ship:SetScript("OnLeave", NoTip)
     ship:Hide()
@@ -444,6 +479,7 @@ local function CreateStop(p)
     over:SetAtlas("TaxiNode_Continent_" .. p.side)
     over:SetBlendMode("ADD")
     over:SetAlpha(0.35)
+    button.tip = StopTip
     button:SetScript("OnEnter", StopTip)
     button:SetScript("OnLeave", NoTip)
     button:SetScript("OnClick", function()
@@ -478,6 +514,7 @@ end
 local function Make()
     local path = table.remove(waiting)
     local r = Read(path, ROUTES[path])
+    ns.Timetable:Give(r, path)
     CreateShip(r)
     for stop = 1, #r.stops do Place(r, stop) end
     for _, p in ipairs(places) do
@@ -494,6 +531,17 @@ function Fleet:Where(r, t)
     local far, at = Whereabouts(r, t - r.first)
     local x, y, turn = Along(r, far)
     return x, y, at, turn
+end
+
+-- For the test too: where the real one is then, the stop it is at, how much of it shows and the seconds it says; and when it leaves.
+function Fleet:Real(r, now)
+    local far, at, _, share, left = Whereabouts(r, now)
+    local x, y, turn = Along(r, far)
+    return x, y, at, turn, share, left
+end
+
+function Fleet:Leaves(r, stop)
+    return ns.Timetable:Leaves(r, stop, self.now)
 end
 
 -- The stops on the map now, for the names to keep out of their way: tell(x, y, size) of each.
@@ -555,6 +603,11 @@ function Fleet:Draw(now, elapsed, r, g, b, dark)
     self.now = now + self.ahead
     if waiting[1] then Make() end
     if not (self.shown and view) then return end
+    ns.Timetable:Step(routes, self.now)
+    -- (its seconds count down while one looks at it)
+    if tipped and now - wrote >= 0.5 then
+        if tipped:IsVisible() and GameTooltip:IsOwned(tipped) then writes(tipped) else tipped = nil end
+    end
     for i, route in ipairs(routes) do
         if route.near and now >= route.sleeps then self:Sail(i, route, now, elapsed, r, g, b) end
     end
@@ -562,7 +615,7 @@ end
 
 -- One of them, whose course comes through the view.
 function Fleet:Sail(i, route, now, elapsed, r, g, b)
-    local far, at = Whereabouts(route, self.now)
+    local far, at, _, share, _, gone = Whereabouts(route, self.now)
     local x, y, turn = Along(route, far)
     local ship, room = route.ship, route.size
     local right, down = Middle(route.kind, turn, room)
@@ -579,6 +632,12 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
     elapsed = now - (route.sailed or now)
     route.sailed = now
     if seen then
+        -- (a real one is gone from one side of the sea, and there on the other)
+        share = share or 1
+        if ship.share ~= share then
+            ship.share = share
+            ship:SetAlpha(share)
+        end
         -- (a zeppelin hangs in the wind, a boat rides the swell a little)
         y = y + room * (ship.shadow and 0.02 or 0.004) * math.sin(now * 1.1 + i)
         ship:SetPoint("CENTER", ship:GetParent(), "TOPLEFT", x, -y)
@@ -594,7 +653,7 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
         end
         Show(ship, route, far, turn, now)
         Lights(ship, route, turn)
-        if ship.wisps and room / view.perPixel > 36 then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b) end
+        if ship.wisps and room / view.perPixel > 36 then ns.Wisps:Draw(ship, route, i, self.now, far, at, r, g, b, share, gone) end
         if ship.r ~= r or ship.g ~= g or ship.b ~= b then
             ship.r, ship.g, ship.b = r, g, b
             ship.art:SetVertexColor(r, g, b)

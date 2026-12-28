@@ -319,6 +319,30 @@ local function Scan(all)
     end
 end
 
+-- DockWatch lays its own boats, their ways and its clocks over the map, by the flat map's places. Here the boats are the map's
+-- own, at DockWatch's times (Timetable.lua), so those are out of sight while the painted map shows. Its list of times stays.
+local watch, watched
+local function DockWatchPins(hidden)
+    if not (watch or DockWatchAPI) then return end
+    if not watch then
+        for _, layer in ipairs({ canvas:GetParent():GetChildren() }) do
+            for _, child in ipairs({ layer:GetChildren() }) do
+                if child.isDockWatch then watch = layer end
+            end
+        end
+        if not watch then return end
+    end
+    watched = watch:GetNumChildren()
+    for _, child in ipairs({ watch:GetChildren() }) do
+        -- (its list has a title)
+        if not child.title and child:GetAlpha() ~= (hidden and 0 or 1) then
+            child:SetAlpha(hidden and 0 or 1)
+            if child.isDockWatch then child:SetMouseMotionEnabled(not hidden) end
+        end
+        if hidden and child.isDockWatch and not child.title and child:IsMouseClickEnabled() then child:SetMouseClickEnabled(false) end
+    end
+end
+
 -- Back to the flat map: what still hangs on an anchor of ours gets the point it had.
 local function Restore()
     for frame, own in pairs(placed) do
@@ -369,9 +393,11 @@ function Markers:Set(state)
         on, shown = true, nil
         Look()
         Scan(true)
+        DockWatchPins(ns.db.fleet)
     else
         on = false
         Restore()
+        DockWatchPins(false)
     end
 end
 
@@ -399,6 +425,8 @@ local since = 0
 function Markers:Step(elapsed)
     if not on then return end
     since = since + elapsed
+    -- (one it has just made would show until the next look)
+    if watch and watch:GetNumChildren() ~= watched then DockWatchPins(ns.db.fleet) end
     if again then
         again = again - elapsed
         if again < 0 then
@@ -409,6 +437,7 @@ function Markers:Step(elapsed)
     if since > 0.1 then
         since = 0
         Scan()
+        DockWatchPins(ns.db.fleet)
     end
 end
 
