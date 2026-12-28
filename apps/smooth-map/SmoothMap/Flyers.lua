@@ -274,6 +274,7 @@ local function Show(one, on)
     one.shadow:SetShown(on)
     --@debug@
     if not on then ns.Models:Hide(one) end
+    if not on and one.next then one.next:Hide() end
     --@end-debug@
 end
 
@@ -375,10 +376,23 @@ local function Draw(one, now, time, r, g, b)
     if ns.Models:Place(one, p.coat, x, y, wide, yaw, climb, there, r, g, b, step) then
         art:SetAlpha(UNSEEN)
         -- (the model never glides, so its shadow doesn't; and what walks has its body over the ground, though it is on it)
-        Take(shadow, p.coat, sheet, Heading(sheet, yaw, floor(step * sheet.flap)))
+        -- (its pictures are few, so each passes into the next)
+        local at = step * sheet.flap
+        local next = one.next or Texture("BACKGROUND")
+        one.next = next
+        Take(shadow, p.coat, sheet, Heading(sheet, yaw, floor(at) % sheet.flap))
+        Take(next, p.coat, sheet, Heading(sheet, yaw, (floor(at) + 1) % sheet.flap))
         local body = sheet.stride and wide * 0.07 or 0
         shadow:SetPoint("CENTER", parent, "TOPLEFT", x + 0.442 * (high / YARD + body), -(y + (high / YARD + body) * (SIN + 0.442 * COS)))
-        shadow:SetAlpha(min(1, there * (sheet.stride and 0.45 or 0.34) * dim * ns.Models.dark))
+        next:SetPoint("CENTER", shadow)
+        next:SetSize(size * 0.92, size * 0.8)
+        next:SetVertexColor(0, 0, 0)
+        next:SetShown(true)
+        local much = min(1, there * (sheet.stride and 0.45 or 0.34) * dim * ns.Models.dark)
+        shadow:SetAlpha(much * (1 - at % 1))
+        next:SetAlpha(much * (at % 1))
+    elseif one.next then
+        one.next:Hide()
     end
     --@end-debug@
 end

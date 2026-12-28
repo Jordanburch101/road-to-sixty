@@ -10,6 +10,7 @@ local _, ns = ...
 -- /sm models 1.2      so many times as large; /sm models anim 135 tries another animation
 -- /sm models go       looks at the next of them from close by
 -- /sm models dark 1.5 their shadows so many times as dark; 0 for none
+-- /sm models black    ways to turn one all black, for a shadow of its own, side by side: to see which of them the game does
 -- What the game says of each goes to SmoothMapDB.models; in each one's "seen", when it came and went, and why.
 
 local Models = {}
@@ -176,6 +177,68 @@ function Models:Place(one, coat, ...)
     for _, actor in pairs(actors) do pcall(actor.Hide, actor) end
 end
 
+-- Each way, on a frame of its own: whole above, and below as faint as a shadow is.
+local WAYS = {
+    { "nothing set", function() end },
+    { "nothing, lamp", function(f) f:SetLightVisible(true) f:SetLightType(1) end },
+    { "fog 1 to 2", function(f) f:SetFogColor(0, 0, 0) f:SetFogNear(1) f:SetFogFar(2) end },
+    { "fog 10 to 1500", function(f) f:SetFogColor(0, 0, 0) f:SetFogNear(10) f:SetFogFar(FAR / 2) end },
+    { "no lamp", function(f) f:ClearFog() f:SetLightAmbientColor(0, 0, 0) f:SetLightDiffuseColor(0, 0, 0) f:SetLightVisible(false) end },
+    { "black lamp", function(f)
+        f:ClearFog()
+        f:SetLightVisible(true)
+        f:SetLightType(0)
+        f:SetLightAmbientColor(0, 0, 0)
+        f:SetLightDiffuseColor(0, 0, 0)
+    end },
+    { "as it is", function(f)
+        f:ClearFog()
+        f:SetLightVisible(true)
+        f:SetLightType(0)
+        f:SetLightDirection(0.375, -0.375, -0.848)
+        f:SetLightAmbientColor(0.66, 0.69, 0.76)
+        f:SetLightDiffuseColor(0.8, 0.73, 0.6)
+    end },
+}
+local panel
+function Models:Black()
+    if panel then return panel:SetShown(not panel:IsShown()) end
+    local WIDE, HIGH = 170, 150
+    panel = CreateFrame("Frame", nil, UIParent)
+    panel:SetSize(WIDE * #WAYS, HIGH * 2 + 24)
+    panel:SetPoint("CENTER")
+    panel:SetFrameStrata("FULLSCREEN_DIALOG")
+    local land = panel:CreateTexture(nil, "BACKGROUND")
+    land:SetAllPoints()
+    land:SetColorTexture(0.62, 0.68, 0.42)
+    for n, way in ipairs(WAYS) do
+        local name = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        name:SetPoint("TOP", panel, "TOPLEFT", (n - 0.5) * WIDE, -5)
+        name:SetText(n .. "  " .. way[1])
+        for row = 1, 2 do
+            local frame = CreateFrame("ModelScene", nil, panel)
+            frame:SetSize(WIDE, HIGH)
+            frame:SetPoint("TOPLEFT", (n - 1) * WIDE, -24 - (row - 1) * HIGH)
+            frame:SetCameraNearClip(10)
+            frame:SetCameraFarClip(FAR * 2)
+            frame:SetCameraFieldOfView(SEES)
+            frame:SetCameraOrientationByYawPitchRoll(math.pi / 2, math.pi / 2 - LEAN, 0)
+            local fx, fy, fz = frame:GetCameraForward()
+            frame:SetCameraPosition(-fx * FAR, -fy * FAR, -fz * FAR)
+            local ok, why = pcall(way[2], frame)
+            if not ok then Note("black", way[1], tostring(why)) end
+            local actor = frame:CreateActor()
+            actor:SetModelByCreatureDisplayID(LOOKS.devilsaw_mosh[1])
+            actor:SetUseCenterForOrigin(true, true, true)
+            actor:SetAnimation(WALK)
+            actor:SetScale(10)
+            actor:SetYaw(0.4)
+            actor:SetAlpha(row == 1 and 1 or 0.4)
+            actor:Show()
+        end
+    end
+end
+
 local seen = 0
 function Models:Command(rest)
     local word, value = rest:match("^(%S*)%s*(.*)$")
@@ -183,6 +246,8 @@ function Models:Command(rest)
         factor = tonumber(word)
     elseif word == "anim" and tonumber(value) then
         for _, actor in pairs(actors) do actor:SetAnimation(tonumber(value)) end
+    elseif word == "black" then
+        return self:Black()
     elseif word == "dark" and tonumber(value) then
         self.dark = tonumber(value)
     elseif word == "turn" and tonumber(value) then
