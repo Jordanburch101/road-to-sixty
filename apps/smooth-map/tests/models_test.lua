@@ -35,7 +35,7 @@ end
 local last
 function Scene:CreateActor()
     last = { SetUseCenterForOrigin = Nothing, SetPitch = Nothing, SetAnimation = function(a, id, _, _, from) a.animation, a.from = id, from end }
-    function last:SetModelByCreatureDisplayID(id) if refuses then error("refused") end self.look = id end
+    function last:SetModelByCreatureDisplayID(id) if refuses then error("refused") end self.look = id return true end
     function last:IsLoaded() return loads end
     function last:Show() self.shown = true end
     function last:Hide() self.shown = false end
@@ -160,6 +160,18 @@ own.actors.player.SetModelByUnit = function() error("refused") end
 own:Redress("player")
 now = 910
 assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == false and own.footless and not Models.off, "the arrow isn't asked for")
+
+-- Mounted: the mount has the place and moves, as large as they need it, with them in its saddle; another mount is another look.
+known, seats, near, now = true, true, true, 1000
+local field = Models.Stage({}, 5)
+for _ = 1, 3 do assert(field:Stand("player", 10, 20, 30, 0, 5, 0.4, false, 2404)) now = now + 1 end
+local horse = field.actors.mount
+assert(horse.look == 2404 and horse.animation == 5 and horse.carries == horse.rider and horse.rider.look == "player" and horse.rider.alpha == 1)
+Near(horse.size, 2 * 30 / field.unit, 0.001, "the mount's size")
+field:Stand("player", 10, 20, 30, 0, 0, 1, false, 2405)
+assert(horse.look == 2405)
+field:Hide("mount")
+assert(not horse.shown and not horse.rider.shown)
 
 -- The game refuses the rider: the creatures stay.
 stage:Hide("r")

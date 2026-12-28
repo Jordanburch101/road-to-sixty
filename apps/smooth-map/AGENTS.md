@@ -32,7 +32,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain): the website's, at the same places, but for its devilsaws (Jordan's choice) |
 | Birds.lua | gulls over Stormwind's harbour and a flock round the city, nowhere else: the website's (packages/map's `birds.ts`: change both), as pictures from the assets' `birds.py`; none with assets before 1.1.0 |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
-| Hero.lua | the character on foot as their own model with gold light at their feet, in place of the arrow (setting `hero`); the arrow is there while the model loads, or where the game shows none |
+| Hero.lua | the character on foot as their own model with gold light at their feet, in place of the arrow (setting `hero`); the arrow is there while the model loads, or where the game shows none. Mounted they sit on their mount (`Stage:Stand` with its look), in a fight they swing by what is in the main hand and the light beats red. `/sm pace` (developers) has sliders for all of it |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |

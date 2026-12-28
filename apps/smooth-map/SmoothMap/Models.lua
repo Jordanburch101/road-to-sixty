@@ -24,6 +24,7 @@ local FAR, SEES = 3000, 0.1                     -- how far off the camera is, an
 local FLY, SOAR, MOUNTED = 135, 234, 91         -- the game's animations
 local PATIENCE = 4                              -- seconds one may take to load before the pictures stand in
 local COMES = 0.3                               -- seconds one takes to come in, once it is there
+local MOUNT = "mount"                           -- the key of the one the character rides on the ground
 local ASKS, TRIES = 2, 20                       -- seconds between two looks for a rider the client doesn't know yet, and how often one is tried in the saddle
 -- The creature's look in the game, its animation, how wide its model is from wing to wing, and
 -- which place of the model's is its middle.
@@ -195,7 +196,8 @@ local function Seat(self, actor, unit)
         rider.tries = rider.tries + 1
         -- (a mount is as large as its rider needs it: the other way round here, as the creature's size is ours)
         local size = actor:CalculateMountScale(rider)
-        rider:SetScale(size and size > 0 and 1 / size or 1)
+        actor.needs = size and size > 0 and size or 1
+        rider:SetScale(1 / actor.needs)
         rider.seated = actor:AttachToMount(rider, MOUNTED)
         if not rider.seated then return end
     end
@@ -216,20 +218,27 @@ function Stage:Seat(key, unit)
 end
 
 -- A unit on its own feet, which are at that place; yard: how many of the parent's units one of its yards is; does: its animation, and at
--- what pace; armed: their weapon is in their hand, not put away. True once it is there, nil while it is on its way, false when it can't be shown.
-local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed)
-    local now = GetTime()
+-- what pace; armed: their weapon is in their hand, not put away;
+-- mount: they sit on that creature (its look), which is what moves then, and whose place it is. True once it is there, nil while it is on its way, false when it can't be shown.
+local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed, mount)
+    local now, key = GetTime(), mount and MOUNT or unit
     if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
-    local actor = self.actors[unit]
+    local actor = self.actors[key]
     if not actor then
         actor = self.scene:CreateActor()
         actor:SetUseCenterForOrigin(false, false, false)
         actor:SetAlpha(0)
-        self.actors[unit] = actor
+        self.actors[key] = actor
     end
+    -- (another mount: at once)
+    if actor.coat ~= mount then actor.coat, actor.dressed, actor.again, actor.stood = mount, nil, nil, nil end
     if not actor.dressed and now >= (actor.again or 0) then
         actor.again = now + ASKS
-        actor.dressed = actor:SetModelByUnit(unit, true, true, false)
+        if mount then
+            actor.dressed = actor:SetModelByCreatureDisplayID(mount)
+        else
+            actor.dressed = actor:SetModelByUnit(unit, true, true, false)
+        end
         actor.came, actor.does, actor.armed, actor.asked = nil, nil, false, now
     end
     if not actor.came and not actor.dressed then return false end
@@ -245,7 +254,7 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed)
     end
     actor.came, actor.stood = actor.came or now, true
     armed = armed or false
-    if actor.armed ~= armed then
+    if actor.armed ~= armed and not mount then
         actor.armed = armed
         actor:SetSheathed(not armed)
     end
@@ -253,7 +262,9 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed)
         actor.does, actor.pace = does, pace
         actor:SetAnimation(does, nil, pace)
     end
-    Put(self, actor, dx, dy, yard / size, ORIGIN, yaw)
+    -- (a mount is as large as its rider needs it, once they sit on it)
+    Put(self, actor, dx, dy, yard / size * (mount and actor.needs or 1), ORIGIN, yaw)
+    actor.alpha = 1
     actor:SetAlpha(1)
     Lit(self, 1, 1, 1)
     return true
@@ -261,7 +272,11 @@ end
 function Stage:Stand(...)
     if self.footless or Models.off then return false end
     local ok, stands = pcall(Stand, self, ...)
-    if ok then return stands end
+    if ok then
+        local unit, mount = ..., select(9, ...)
+        if stands and mount then self:Seat(MOUNT, unit) end
+        return stands
+    end
     self.footless = true
     --@debug@
     ns.Print("The character's model can't be shown: " .. tostring(stands))
@@ -271,6 +286,8 @@ end
 -- What it wears is another: looked at anew, but not more than now and then.
 function Stage:Redress(unit)
     if self.actors[unit] then self.actors[unit].dressed = nil end
+    local mount = self.actors[MOUNT]
+    if mount and mount.rider then mount.rider.who = nil end
 end
 
 --@debug@
