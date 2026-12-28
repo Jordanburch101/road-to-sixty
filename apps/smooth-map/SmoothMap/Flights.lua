@@ -19,7 +19,7 @@ local Flights = {}
 ns.Flights = Flights
 
 local FROM_FAR = 16             -- picture units a screen pixel covers, from which on none show: over the whole world there are too many
-local LARGE = 32
+local LARGE = 26
 local ART = "Taxi_Frame_Yellow" -- the game's flight map has it for one that can be flown to; its outline keeps it clear over any land
 local GREY, FAINT = 0.88, 0.9   -- how light one not learned is, and how solid
 local NEAR = 150                -- yards within which the one just found is
