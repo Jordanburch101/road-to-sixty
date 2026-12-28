@@ -15,8 +15,11 @@ local COS = math.cos(math.rad(35))
 local YARD = 30                 -- how large a yard of them is, in the window's units: from so far above, a human is some 40 high
 local LIGHT, FAINT = 96, 0.55   -- how wide the light is, and how strong
 local SOFT, JUMP = 12, 40       -- how quickly they follow their place (it is looked up ten times a second); picture units further than that at once is another place
-local STAND, RUN, DEAD, FLOAT, SWIM = 0, 5, 6, 41, 42          -- the game's animations
-local PACE = 7                  -- yards a second the running one is made for
+local STAND, WALK, RUN, DEAD, FLOAT, SWIM = 0, 4, 5, 6, 41, 42          -- the game's animations
+-- Yards a second the running one is made for. They are drawn many times larger than the land, so at its own pace they ran as on a
+-- treadmill, and at the land's they would hardly move: it goes at a part of its own.
+local PACE = 7
+Hero.calm, Hero.goes = 0.45, RUN
 
 local stage, glow, parent, ToCanvas
 local x, y
@@ -48,10 +51,10 @@ function Hero:Step(elapsed, px, py, facing)
         local cx, cy = ToCanvas(x, y)
         local speed, swims = GetUnitSpeed("player"), IsSwimming()
         if issecretvalue and issecretvalue(speed) then speed = 0 end
-        local does = UnitIsDead("player") and not UnitIsGhost("player") and DEAD or speed > 0 and (swims and SWIM or RUN) or swims and FLOAT or STAND
+        local does = UnitIsDead("player") and not UnitIsGhost("player") and DEAD or speed > 0 and (swims and SWIM or self.goes) or swims and FLOAT or STAND
         -- (the game's nought is north, ours east)
         local stands = stage:Stand("player", cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, YARD, facing + math.pi / 2, does,
-            does == RUN and math.max(0.5, speed / PACE) or 1)
+            speed > 0 and does ~= DEAD and self.calm * math.max(0.5, speed / PACE) or 1)
         drawn, coming = stands == true, stands == nil
         if drawn then glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
     end
@@ -65,3 +68,14 @@ function Hero:Step(elapsed, px, py, facing)
     end
     return drawn
 end
+
+--@debug@
+-- /sm pace 0.3        how fast their legs go, as a part of the running animation's own pace
+-- /sm pace walk 0.6   the same with the walking one; /sm pace run 0.45 is back
+function Hero:Command(rest)
+    local how, pace = rest:match("^(%a*)%s*([%d.]*)$")
+    if how == "walk" or how == "run" then self.goes = how == "walk" and WALK or RUN end
+    self.calm = tonumber(pace) or self.calm
+    ns.Print(("they %s at %.2f"):format(self.goes == WALK and "walk" or "run", self.calm))
+end
+--@end-debug@

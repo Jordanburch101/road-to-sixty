@@ -83,6 +83,8 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Map:Where()
     elseif command == "bench" then
         ns.Bench:Start()
+    elseif command == "pace" then
+        ns.Hero:Command(rest)
     elseif command == "models" then
         ns.Models:Command(rest)
     --@end-debug@

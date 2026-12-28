@@ -244,7 +244,7 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace)
         return nil
     end
     actor.came, actor.stood = actor.came or now, true
-    if actor.does ~= does or math.abs(actor.pace - pace) > 0.1 then
+    if actor.does ~= does or math.abs(actor.pace - pace) > 0.04 then
         actor.does, actor.pace = does, pace
         actor:SetAnimation(does, nil, pace)
     end
