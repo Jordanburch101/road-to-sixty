@@ -21,9 +21,15 @@ if [ -z "${DISCORD_WEBHOOK:-}" ]; then
     exit 0
 fi
 
-# Embeds show Markdown headings as plain "###" text, so make them bold.
+# Embeds show Markdown headings as plain "###" text, so make them bold, and
+# break a line wherever the file does, so join a point's wrapped lines (those
+# that begin with spaces and are no point of their own).
 # An embed's text stops at 4096 characters.
-notes=$(sed -E 's/^#{1,6}[[:space:]]+(.*)$/**\1**/' "$notes_file")
+notes=$(sed -E 's/\r$//; s/^#{1,6}[[:space:]]+(.*)$/**\1**/' "$notes_file" | awk '
+    NR > 1 && last != "" && /^[ \t]+[^ \t*+-]/ { sub(/^[ \t]+/, ""); last = last " " $0; next }
+    NR > 1 { print last }
+    { last = $0 }
+    END { print last }')
 if [ "${#notes}" -gt 3900 ]; then
     notes="${notes:0:3900}"$'\n…'
 fi

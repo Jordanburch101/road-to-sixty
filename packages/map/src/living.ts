@@ -9,6 +9,7 @@ import { createNight, dawnAt, lightFrom, nightCanvases, NOON, skyOver, type Sky 
 import { easing } from "./easing";
 import { createFleet, type Stirs } from "./fleet";
 import { createLifts } from "./lifts";
+import { createBirds } from "./birds";
 import { createFlyers } from "./flyers";
 import { warmed } from "./warm";
 import { createPace } from "./pace";
@@ -84,9 +85,11 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   const flyers = createFlyers(folder, () => paint(true));
   flyers.canvas.style.cssText = `${whole};display:none`;
   boats.after(flyers.canvas);
+  const birds = createBirds(folder, () => paint(true));         // (over the lifts and the boats, under what is larger)
+  birds.canvas.style.cssText = `${whole};display:none`;
   const lifts = createLifts(folder, () => paint(true));
   lifts.canvas.style.cssText = `${whole};display:none`;
-  boats.after(lifts.canvas);
+  boats.after(lifts.canvas, birds.canvas);
   const wells = createWells(folder, () => paint(true));          // (over the night: it is their own light)
   wells.canvas.style.cssText = `${whole};display:none;mix-blend-mode:screen`;
   boats.after(wells.canvas);
@@ -241,7 +244,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     for (const part of [water?.canvas, mist?.canvas, night?.shade, night?.air, night?.glow]) if (part?.style.display === "block") appear(part);
   }
 
-  // The creatures on the flight paths and the lifts, for the view the rest was last drawn for.
+  // The creatures on the flight paths, the lifts and the birds, for the view the rest was last drawn for.
   let flew = false;
   function fly() {
     if (!drawn) return;
@@ -250,9 +253,11 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     flyers.canvas.style.display = flew ? "block" : "none";
     const lifted = switches.fleet && lifts.draw(w, h, x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, dpr);
     lifts.canvas.style.display = lifted ? "block" : "none";
+    const winged = switches.fleet && birds.draw(w, h, x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, dpr);
+    birds.canvas.style.display = winged ? "block" : "none";
     const glow = wells.draw(w, h, x * UNIT - w / 2 / scale, y * UNIT - h / 2 / scale, scale, dpr);
     wells.canvas.style.display = glow ? "block" : "none";
-    flew ||= lifted || glow;
+    flew ||= lifted || winged || glow;
   }
 
   // The Maelstrom opens the first time it can be seen: not behind the loading screen, nor off the page's edge. A frame
