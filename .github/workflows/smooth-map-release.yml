@@ -10,7 +10,7 @@
 # Run by hand with a tag, it uploads that GitHub release's zip again: for
 # when only the upload failed. (Discord has been told by then.)
 #
-# Smooth Map Assets is uploaded by hand: its pictures are only on Jordan's PC.
+# Smooth Map Assets is uploaded by hand: its pictures are only on Jordan's PC, and its zip is too large for CurseForge's API.
 name: Smooth Map release
 
 on:

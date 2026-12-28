@@ -1,0 +1,3 @@
+[test]
+# The stand-in for Battle.net, which has to be up before a test reads the config.
+preload = ["./test/battlenet-server.ts"]

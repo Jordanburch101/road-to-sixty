@@ -43,11 +43,14 @@ So a merge to `main` that touches them is a deploy. The design is
   `bun run db:generate`, never by hand.
 - `src/storage.ts` reads and writes journeys in the bucket and refuses
   anything that unpacks past 32 MB.
-- `test/` holds the tests; `test/battlenet.ts` stands in for Battle.net's
-  sign-in. `test/helpers.ts` waits, as it loads, until the S3 store can keep
-  a file, since a fresh store's first write takes seconds: a test that
-  stores anything imports it, and any test that imports it needs the store
-  running. `scripts/` holds tools to try a running server by hand.
+- `test/` holds the tests; `test/battlenet-server.ts` stands in for
+  Battle.net's sign-in. `bunfig.toml` loads it before any test, as it takes
+  a free port and sets `BATTLENET_URL`, which `src/config.ts` reads once: it
+  must import nothing from `src`. `test/helpers.ts` waits, as it loads,
+  until the S3 store can keep a file, since a fresh store's first write
+  takes seconds: a test that stores anything imports it, and any test that
+  imports it needs the store running. `scripts/` holds tools to try a
+  running server by hand.
 - `src/timeline.ts` makes the website's world timeline each night at 16:00
   UTC, in a process of its own (`timeline-run.ts`): every player's Forever
   characters as nameless trails, read by `runner.lua`'s `trail` mode and
