@@ -128,6 +128,34 @@ seats, now = false, 700
 stage:Hide("r")
 for _ = 1, 30 do Fly("player") end
 assert(rider.alpha == 0 and mount.alpha > 0)
+-- On their own feet: these at the place, looking the way they look; they run once they do, and are looked at anew in other clothes.
+known, now = true, 900
+local own = Models.Stage({}, 5)
+loads = false
+assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == nil, "the arrow gives way too soon")
+loads = true
+assert(own:Stand("player", 300, -150, 30, math.pi / 2, 0, 1))
+local me, sets = own.actors.player, 0
+do
+    local px, py = own.scene:Project3DPointTo2D(me.place[1] * me.size, me.place[2] * me.size, me.place[3] * me.size)
+    Near(px / SCALE - 800, 300, 1.5, "feet to the right")
+    Near(py / SCALE - 500, -150, 1.5, "feet up")
+end
+assert(me.look == "player" and me.animation == 0 and me.alpha == 1 and me.shown and me.yaw == math.pi / 2)
+own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+assert(me.animation == 5)
+me.SetModelByUnit = function() sets = sets + 1 return true end
+own:Redress("player")
+own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+now = 903
+own:Redress("player")
+for _ = 1, 5 do own:Stand("player", 300, -150, 30, 0, 5, 1.4) end
+assert(sets == 1, "dressed " .. sets .. " times")
+own.actors.player.SetModelByUnit = function() error("refused") end
+own:Redress("player")
+now = 910
+assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == false and own.footless and not Models.off, "the arrow isn't asked for")
+
 -- The game refuses the rider: the creatures stay.
 stage:Hide("r")
 now, rider.SetModelByUnit = 800, function() error("refused") end

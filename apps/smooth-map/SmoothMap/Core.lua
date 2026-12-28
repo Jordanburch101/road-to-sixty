@@ -20,6 +20,7 @@ local _, ns = ...
 --   doors      the entrances of dungeons and raids
 --   flights    the flight masters, and learned: which of them each character
 --              has (Flights.lua)
+--   hero       the character's own model where they are, not the game's arrow
 --   flyers     what flies the flight paths, Onyxia, Nefarian, and the birds
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by
@@ -33,7 +34,7 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, hero = true, inside = true, window = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

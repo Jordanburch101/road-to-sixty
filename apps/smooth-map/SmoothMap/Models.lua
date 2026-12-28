@@ -84,6 +84,28 @@ function Stage:Measure()
     return unit
 end
 
+-- Puts one so far off the parent's middle, one of the model's yards as large as scale. (A place is told in the actor's own size, and is
+-- where the model's own middle goes: ours, mid, is off that, the way it faces.)
+local ORIGIN = { 0, 0, 0 }
+local function Put(self, actor, dx, dy, scale, mid, yaw)
+    if actor.scale ~= scale then
+        actor.scale = scale
+        actor:SetScale(scale)
+    end
+    local right, up, unit, c, s = self.right, self.up, self.unit, cos(yaw), sin(yaw)
+    dx, dy = dx / unit, dy / unit
+    actor:SetPosition((right[1] * dx + up[1] * dy) / scale - mid[1] * c + mid[2] * s,
+        (right[2] * dx + up[2] * dy) / scale - mid[1] * s - mid[2] * c, (right[3] * dx + up[3] * dy) / scale - mid[3])
+    actor:SetYaw(yaw)
+end
+
+local function Lit(self, r, g, b)
+    if self.r == r and self.g == g and self.b == b then return end
+    self.r, self.g, self.b = r, g, b
+    self.scene:SetLightAmbientColor(0.66 * r, 0.69 * g, 0.76 * b)
+    self.scene:SetLightDiffuseColor(0.8 * r, 0.73 * g, 0.6 * b)
+end
+
 local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, from)
     local look, now = LOOKS[coat], GetTime()
     if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
@@ -111,25 +133,11 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
         actor.came = now
         actor:SetAnimation(look[2], nil, 1, from or 0)
     end
-    local scale = wide / unit / look[3]
-    if actor.scale ~= scale then
-        actor.scale = scale
-        actor:SetScale(scale)
-    end
-    -- (a place is told in the actor's own size, and is where the model's own middle goes: ours is off that, the way it faces)
-    local right, up, mid, c, s = self.right, self.up, look[4], cos(yaw), sin(yaw)
-    dx, dy = dx / unit, dy / unit
-    actor:SetPosition((right[1] * dx + up[1] * dy) / scale - mid[1] * c + mid[2] * s,
-        (right[2] * dx + up[2] * dy) / scale - mid[1] * s - mid[2] * c, (right[3] * dx + up[3] * dy) / scale - mid[3])
-    actor:SetYaw(yaw)
+    Put(self, actor, dx, dy, wide / unit / look[3], look[4], yaw)
     actor:SetPitch(-atan(climb) * 0.6)
     actor.alpha = there * min(1, (now - actor.came) / COMES)
     actor:SetAlpha(actor.alpha)
-    if self.r ~= r or self.g ~= g or self.b ~= b then
-        self.r, self.g, self.b = r, g, b
-        self.scene:SetLightAmbientColor(0.66 * r, 0.69 * g, 0.76 * b)
-        self.scene:SetLightDiffuseColor(0.8 * r, 0.73 * g, 0.6 * b)
-    end
+    Lit(self, r, g, b)
     return true
 end
 
@@ -205,6 +213,59 @@ function Stage:Seat(key, unit)
     --@debug@
     ns.Print("No riders on the models: " .. tostring(why))
     --@end-debug@
+end
+
+-- A unit on its own feet, which are at that place; yard: how many of the parent's units one of its yards is; does: its animation, and at
+-- what pace. True once it is there, nil while it is on its way, false when it can't be shown.
+local function Stand(self, unit, dx, dy, yard, yaw, does, pace)
+    local now = GetTime()
+    if not self.scene then self.scene, self.right, self.up = Scene(self.parent, self.level) end
+    local actor = self.actors[unit]
+    if not actor then
+        actor = self.scene:CreateActor()
+        actor:SetUseCenterForOrigin(false, false, false)
+        actor:SetAlpha(0)
+        self.actors[unit] = actor
+    end
+    if not actor.dressed and now >= (actor.again or 0) then
+        actor.again = now + ASKS
+        actor.dressed = actor:SetModelByUnit(unit, true, true, false)
+        actor.came, actor.does, actor.asked = nil, nil, now
+    end
+    if not actor.came and not actor.dressed then return false end
+    if not actor.on then
+        actor.on, actor.asked = true, now
+        actor:Show()
+    end
+    local size = self:Measure()
+    if not size or not actor:IsLoaded() then
+        -- (in other clothes it is gone for a moment: that isn't worth the arrow)
+        if actor.stood and now - actor.asked < PATIENCE then return true end
+        return nil
+    end
+    actor.came, actor.stood = actor.came or now, true
+    if actor.does ~= does or math.abs(actor.pace - pace) > 0.1 then
+        actor.does, actor.pace = does, pace
+        actor:SetAnimation(does, nil, pace)
+    end
+    Put(self, actor, dx, dy, yard / size, ORIGIN, yaw)
+    actor:SetAlpha(1)
+    Lit(self, 1, 1, 1)
+    return true
+end
+function Stage:Stand(...)
+    if self.footless or Models.off then return false end
+    local ok, stands = pcall(Stand, self, ...)
+    if ok then return stands end
+    self.footless = true
+    --@debug@
+    ns.Print("The character's model can't be shown: " .. tostring(stands))
+    --@end-debug@
+    return false
+end
+-- What it wears is another: looked at anew, but not more than now and then.
+function Stage:Redress(unit)
+    if self.actors[unit] then self.actors[unit].dressed = nil end
 end
 
 --@debug@

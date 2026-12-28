@@ -344,12 +344,14 @@ local function Step(_, elapsed)
         if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
     end
     local px, py = me.x, me.y
+    local facing = px and GetPlayerFacing() or 0
+    local stands = ns.Hero:Step(elapsed, not me.flies and px or nil, py, facing)
+    if stands ~= me.stands then me.stands, placed = stands, true end
     if placed then
         placed = nil
-        arrow:SetShown(px ~= nil and not me.flies)
+        arrow:SetShown(px ~= nil and not me.flies and not stands)
         if px then arrow:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(px, py)) end
     end
-    local facing = px and GetPlayerFacing() or 0
     if facing ~= me.facing then
         me.facing = facing
         arrow:SetRotation(facing)
@@ -575,6 +577,7 @@ local function Create()
     ns.Birds:Create(layers.boats)
     ns.Flyers:Create(layers.boats, canvas)
     ns.Riders:Create(top, ToCanvas)
+    ns.Hero:Create(top, ToCanvas)
     ns.Names:Create(overlay, ToCanvas)
     ns.Markers:Create(world, canvas, content)
 

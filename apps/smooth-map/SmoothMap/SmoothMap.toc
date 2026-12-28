@@ -42,6 +42,7 @@ Models.lua
 Flyers.lua
 Birds.lua
 Riders.lua
+Hero.lua
 Names.lua
 Markers.lua
 Window.lua
