@@ -1,6 +1,18 @@
 ## Interface: 16001
 ## Title: Smooth Map
 ## Notes: The painted map of Azeroth, with moving water, mist, and the server's day and night
+## Group: SmoothMap
+## Category: Map
+## Category-deDE: Karte
+## Category-esES: Mapa
+## Category-esMX: Mapa
+## Category-frFR: Carte
+## Category-itIT: Mappa
+## Category-koKR: 지도
+## Category-ptBR: Mapa
+## Category-ruRU: Карта
+## Category-zhCN: 地图
+## Category-zhTW: 地圖
 ## Author: Jordan
 ## IconTexture: 236759
 ## Version: @project-version@

@@ -24,6 +24,7 @@ release (AGENTS.md, Release).
   less memory, and looks the same as before. (With Smooth Map Assets 1.0.1.)
 - Flight masters are on the map: gold where you have learned the flight path, grey where you haven't. Speak to a flight master once
   on each continent and the map knows all you have learned there. They can be switched off in the settings.
+- In the game's addon list, Smooth Map is under the heading Map, with Smooth Map Assets folded in under it.
 
 ### Fixed
 
