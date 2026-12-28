@@ -17,6 +17,7 @@ local Living = {}
 ns.Living = Living
 
 local MEDIA = "Interface\\AddOns\\SmoothMapAssets\\Living\\"
+local PAST = 0.12               -- how far past the view it is laid out, in views, so that no edge of it is seen to come late
 local CYCLE = 90                -- seconds a day takes on "cycle"
 local EASE = 1.4                -- how fast the light goes after what it should be: most of the way in a second or two
 local WAVE_SECONDS = 8          -- the waves' way round their pictures, where the pattern is WAVE_YARDS wide
@@ -85,31 +86,31 @@ function water:Create(parent)
 end
 
 local function PlaceWater(level, col, row, left, top, right, bottom)
-    local w = table.remove(water.free) or { masks = {} }
+    local w = table.remove(water.free) or {}
     local boxes = ns.Lies.In("water", col and level .. "_" .. col .. "_" .. row)
     -- (its own picture without the gutter: the mask is as large as the texture's whole file)
     local pad = ns.Relief.gutter * ns.Relief:Scale(level)
+    -- (one for all four sheets: a mask may be another frame's, as the player frame's health bar has its container's)
+    local mask = col and (w.mask or ns.Soft(water.parent:CreateMaskTexture()))
+    if col then
+        w.mask = mask
+        mask:ClearAllPoints()
+        mask:SetPoint("TOPLEFT", water.parent, "TOPLEFT", left - pad, pad - top)
+        mask:SetPoint("BOTTOMRIGHT", water.parent, "TOPLEFT", right + pad, -(bottom + pad))
+        mask:SetTexture(("%swater\\%d\\%d_%d"):format(MEDIA, level, col, row), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    end
     for i, sheet in ipairs(water.sheets) do
-        local mask = w.masks[i]
-        if col then
-            if not mask then
-                mask = ns.Soft(sheet:CreateMaskTexture())
-                w.masks[i] = mask
-            end
-            mask:ClearAllPoints()
-            mask:SetPoint("TOPLEFT", sheet, "TOPLEFT", left - pad, pad - top)
-            mask:SetPoint("BOTTOMRIGHT", sheet, "TOPLEFT", right + pad, -(bottom + pad))
-            mask:SetTexture(("%swater\\%d\\%d_%d"):format(MEDIA, level, col, row), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        end
         w[i] = {}
         for n, box in ipairs(boxes) do
             local tex = table.remove(water.pieces[i])
             if not tex then
                 tex = ns.Soft(sheet:CreateTexture(nil, "ARTWORK"))
             end
-            if tex.mask then tex:RemoveMaskTexture(tex.mask) end
-            tex.mask = col and mask or nil
-            if col then tex:AddMaskTexture(mask) end
+            if tex.mask ~= (mask or nil) then
+                if tex.mask then tex:RemoveMaskTexture(tex.mask) end
+                if mask then tex:AddMaskTexture(mask) end
+                tex.mask = mask or nil
+            end
             local x, y = right - left, bottom - top
             tex.left, tex.top, tex.right, tex.bottom = left + box[1] * x, top + box[2] * y, left + box[3] * x, top + box[4] * y
             tex.size = nil          -- (its part of the waves is still to be set)
@@ -191,13 +192,16 @@ function water:Update(x1, y1, x2, y2, perPixel)
         if perPixel <= w[2] then break end
     end
     local wanted, room = wipe(self.wanted), 2
+    local w, h = (x2 - x1) * PAST / (1 + 2 * PAST), (y2 - y1) * PAST / (1 + 2 * PAST)
+    local in1, in2, in3, in4 = x1 + w, y1 + h, x2 - w, y2 - h          -- (the view itself)
     for _, q in ipairs(self:Stretches(level)) do
         if q[1] < x2 and q[3] > x1 and q[2] < y2 and q[4] > y1 then
             wanted[q] = true
             if not self.active[q] then
-                -- (two with a shore a frame: each has a mask for every sheet)
-                if q[5] then room = room - 1 end
-                if q[5] and room < 0 then
+                -- (past the view two with a shore a frame; what is in it never waits)
+                local far = q[5] and not (q[1] < in3 and q[3] > in1 and q[2] < in4 and q[4] > in2)
+                if far then room = room - 1 end
+                if far and room < 0 then
                     self.more = true
                 else
                     self.active[q] = PlaceWater(level, q[5], q[6], q[1], q[2], q[3], q[4])
@@ -218,10 +222,10 @@ function water:Update(x1, y1, x2, y2, perPixel)
     self.perPixel, self.much = perPixel, ns.db.water
 end
 
--- One sheet's pieces in view: which picture, which part of it, and the light. A picture is changed while its sheet is unseen,
--- so where there are many the rest can wait for the next frame.
-local AT_ONCE = 16
-function water:Keep(slot, file, size, high, r, g, b)
+-- One sheet's pieces in view: which picture, which part of it, and the light. As the waves go on a sheet gets its next picture
+-- while nothing of it shows (much), so where there are many pieces the rest can wait for the next frame; but never where it shows.
+local AT_ONCE, UNSEEN = 16, 0.06
+function water:Keep(slot, file, size, high, r, g, b, much)
     local x1, y1, x2, y2 = self[1], self[2], self[3], self[4]
     for _, w in pairs(self.active) do
         for _, tex in ipairs(w[slot]) do
@@ -234,7 +238,7 @@ function water:Keep(slot, file, size, high, r, g, b)
                     tex:SetTexCoord(u - fu, tex.right / size - fu, v - fv, tex.bottom / high - fv)
                 end
                 if tex.file ~= file then
-                    if self.room > 0 then
+                    if self.room > 0 or much > UNSEEN then
                         self.room = self.room - 1
                         tex.file = file
                         tex:SetTexture(file, "REPEAT", "REPEAT", "TRILINEAR")
@@ -289,10 +293,11 @@ function water:Draw(now, r, g, b, lit)
             end
             if shows then
                 local file = WAVES[(this and n or n + 1) % frames]
-                sheet:SetAlpha(on * (this and 1 - part or part))
+                local much = on * (this and 1 - part or part)
+                sheet:SetAlpha(much)
                 if moved or lit or sheet.file ~= file then
                     sheet.file = file
-                    self:Keep(slot, file, size, high, r, g, b)
+                    self:Keep(slot, file, size, high, r, g, b, much)
                 end
             end
         end
@@ -702,7 +707,6 @@ end
 
 -- As the view moves. All of it is laid out a little past the view, which costs nothing, so that no edge of it is seen to
 -- come late; and the mist, which goes by the view itself, in every frame of a pan (late: new land took long, the rest waits).
-local PAST = 0.12               -- in views
 function Living:Update(x1, y1, x2, y2, perPixel, late)
     local w, h = (x2 - x1) * PAST, (y2 - y1) * PAST
     air:Update(x1 - w, y1 - h, x2 + w, y2 + h, perPixel)

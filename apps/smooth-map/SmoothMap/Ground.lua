@@ -287,20 +287,16 @@ function Ground:Update(x1, y1, x2, y2, perPixel)
         if self.lamps.level then wipe(self.there) end
         self.lamps.level = nil
     elseif not Ground.Same(self.lamps, level, Side(level), x1, y1, x2, y2) or self.dim then
-        -- (a few squares a frame: each is several pieces)
-        local lit, lamps = {}, 8
+        local lit = {}
         self.dim = nil
         R:ForTextures(level, x1, y1, x2, y2, function(col, row, ...)
             local key = level .. ":" .. col .. ":" .. row
             lit[key] = true
             -- (there: a square has all of its parts or none)
-            if self.there[key] or lamps > 0 and not self:Later(...) then
-                if not self.there[key] then lamps = lamps - 1 end
+            if self.there[key] or not self:Later(...) then
                 local _, near, far = R:File(level, col, row)
                 self.there[key] = true
                 self.lights:PlaceIn(lit, "night", level .. "_" .. col .. "_" .. row, key, NIGHT .. level .. "\\" .. col .. "_" .. row, near, far, 0, ...)
-            elseif lamps <= 0 then
-                self.dim, self.short = true, true
             end
         end, { levels = living.night })
         self.lights:Keep(lit)

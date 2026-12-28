@@ -63,8 +63,10 @@ end
 
 -- By hand only (testbed.ts open): the simulator stops a frame's handler after 200 ms, by its guess at the client's limit
 -- and in a slower Lua, which left the map half drawn and stuck. What a timer calls isn't stopped, so the tested
--- addon's heavy handlers go through one, a frame late. A scenario's run keeps the limit.
-if Testbed.byHand then
+-- addon's heavy handlers go through one, a frame late. A scenario's run keeps the limit, unless a line of it says "-- unstopped":
+-- for an addon that sets many pictures at once, as one costs 2 ms here and next to nothing in the client. What took longer than
+-- the limit is said then.
+if Testbed.byHand or Testbed.unstopped then
     local LATER = { OnUpdate = true, OnClick = true, OnMouseDown = true, OnMouseUp = true, OnMouseWheel = true, OnDragStart = true, OnDragStop = true }
     local own = "AddOns/" .. Testbed.addon .. "/"
     local function Later(Set)
@@ -73,7 +75,11 @@ if Testbed.byHand then
             return Set(self, script, function(frame, ...)
                 local n, args = select("#", ...), { ... }
                 C_Timer.After(0, function()
-                    if frame:IsVisible() then fn(frame, unpack(args, 1, n)) end
+                    if not frame:IsVisible() then return end
+                    local began = debugprofilestop()
+                    fn(frame, unpack(args, 1, n))
+                    local took = debugprofilestop() - began
+                    if took > 200 and Testbed.unstopped then Say("slow", script, ("%.0f ms"):format(took)) end
                 end)
             end)
         end

@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- Smooth Map (with --addon for it and for Smooth Map Assets): the hour set by hand, the lights by night only, the water, an
 -- open city, the settings, and a day passing. The picture is of the Burning Steppes by night.
 return function(Drive, World)

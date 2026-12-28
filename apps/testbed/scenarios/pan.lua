@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- Dragging Smooth Map along a coast and over lava (with --addon for it and for Smooth Map Assets): in no frame is what moves on it
 -- left as it was for the view before, as waves drawn out over another shape or a whole sheet of surf at once.
 return function(Drive, World)

@@ -80,7 +80,7 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
   await cp(join(HERE, "scenarios", `${scenario}.lua`), join(own, "Scenario.lua"));
   const text = await Bun.file(join(own, "Scenario.lua")).text();
   await writeFile(join(own, "Scenario.lua"), text.replace(/^return function/m, "Testbed.Scenario = function"));
-  await writeFile(join(own, "Mode.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.byHand = ${command === "open"}\n`);
+  await writeFile(join(own, "Mode.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.byHand = ${command === "open"}\nTestbed.unstopped = ${/^-- unstopped/m.test(text)}\n`);
   await writeFile(join(own, "Run.lua"), `Testbed.World.Stand(0, -8914, -133, 0)\nTestbed.Drive.Start(${JSON.stringify(scenario)}, Testbed.Scenario)\n`);
   await writeFile(join(own, "Enums.lua"), await enums());
   await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Mode", "Enums", "Maps", "World", "Rules", "Drive", "Land", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);
