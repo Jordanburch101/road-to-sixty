@@ -3,6 +3,13 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.0.2
+
+### New
+
+- Birds: gulls and crows circle where the game has them, gulls fly over Stormwind's harbour, and a flock goes round the city. You can
+  switch them off, with the gryphons, dragons and devilsaws, by "Creatures and birds" in the settings. (With Smooth Map Assets 1.0.2.)
+
 ## 1.0.1
 
 ### New
