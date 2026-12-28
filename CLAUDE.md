@@ -330,6 +330,10 @@ Verified in game; trust these over web guides, and re-check after patches.
   `time()`, outside developer tools. The one exception is `ns.PCTime()`, the
   PC's clock, only to compare with times the client gives by it (the death
   recap's timestamps), never saved.
+- The addon list takes its headings from the toc's `## Category` (ours is
+  "Map", in every language as other map addons spell it) and shows an addon
+  under another by `## Group`, the parent's folder name; without one the game
+  guesses by names and dependencies (Blizzard's AddonList.lua, `forever`).
 - SavedVariables are written only on logout, quit, disconnect or `/reload`.
   `ReloadUI()` needs a hardware event (a click or key), never a timer.
 - Some UI values are retail-style "secret values"; reading their rects or

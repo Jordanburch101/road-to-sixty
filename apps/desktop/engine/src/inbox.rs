@@ -64,7 +64,8 @@ pub fn data_lua(pc: &str, deliveries: &[Delivery]) -> String {
 }
 
 /// Makes or updates the sync folder in a game folder. The toc copies the
-/// addon's Interface number, so the game never marks it out of date.
+/// addon's Interface number, so the game never marks it out of date,
+/// and its Group shows it under the addon in the game's addon list.
 /// data.lua is written to a temporary file beside it and renamed over the
 /// old one, so the game never reads half a file. Returns whether anything
 /// changed.
@@ -78,7 +79,7 @@ pub fn write(game: &Path, pc: &str, deliveries: &[Delivery]) -> io::Result<bool>
         .map(str::trim)
         .unwrap_or("0");
     let toc = format!(
-        "## Interface: {interface}\n## Title: Road to Sixty Sync\n## Notes: Journeys from your other PCs, written by the Road to Sixty app\ndata.lua\n"
+        "## Interface: {interface}\n## Title: Road to Sixty Sync\n## Notes: Journeys from your other PCs, written by the Road to Sixty app\n## Group: RoadToSixty\ndata.lua\n"
     );
     let mut changed = replace_if_different(&folder.join("RoadToSixty_Sync.toc"), &toc)?;
     changed |= replace_if_different(&folder.join("data.lua"), &data_lua(pc, deliveries))?;

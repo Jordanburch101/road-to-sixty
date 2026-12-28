@@ -32,7 +32,7 @@ local journey = assert(ns.Parse.File(Read(saved)).RoadToSixtyCharDB, "no RoadToS
 local interface = assert(Read("RoadToSixty/RoadToSixty.toc"):match("## Interface: (%d+)"), "no Interface in the toc")
 local version = os.time()
 
-Save(folder .. "/RoadToSixty_Sync.toc", ("## Interface: %s\n## Title: Road to Sixty Sync\n## Notes: Journeys from your other PCs, written by the Road to Sixty app\ndata.lua\n"):format(interface))
+Save(folder .. "/RoadToSixty_Sync.toc", ("## Interface: %s\n## Title: Road to Sixty Sync\n## Notes: Journeys from your other PCs, written by the Road to Sixty app\n## Group: RoadToSixty\ndata.lua\n"):format(interface))
 Save(folder .. "/data.lua", ("RoadToSixtySync = { chars = { [%q] = { version = %d, replace = %s, journey = %q } } }\n"):format(
     key, version, tostring(replace), ns.Parse.Write(journey)))
 print(("Wrote version %d for %s%s."):format(version, key, replace and ", as a restore" or ""))
