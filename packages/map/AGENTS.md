@@ -62,6 +62,10 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   the map's picture (the towers are); a mask over each one's whole way hides it behind the pole, a mesa or a roof.
   Files in `relief-live/lifts/`, from Smooth Map Assets' `lifts.py`; Smooth Map's `Lifts.lua` does the same: change
   both. The Ships and flights switch is theirs too.
+- `birds.ts` has the gulls over Stormwind's harbour, each on the round the game's own gull flies, and a loose flock of them round the city,
+  on a canvas under the mist and the night. Only there, by Jordan's choice: the game's other birds were on the map for an evening and
+  taken off. The file (`relief-live/birds/gulls.json`, `scripts/relief/birds.py`) is only asked for once Stormwind is close enough. The
+  Ships and flights switch is theirs too.
 - `wells.ts` is the moonwells' glow, breathing slowly, on a canvas over the night. Its files
   (`relief-live/wells/`, `scripts/relief/wells.py`) hold only the water that is seen: make them again when what
   stands over a well changes.

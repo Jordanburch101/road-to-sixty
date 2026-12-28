@@ -164,7 +164,9 @@ in their tocs). Version 1.0.0 was uploaded by hand, so never tag that one.
 For a later one: add its section to `CHANGELOG.md` here, merge, then push the
 tag `smooth-map-v<version>`. The Smooth Map release workflow tests, builds,
 makes the GitHub release and uploads to CurseForge, naming Smooth Map Assets
-as required. If only the upload failed, run that workflow by hand with the
+as required, and tells the Discord server (a full release in #releases,
+pinging the Smooth Map role; an alpha or beta in #beta-testing). Smooth Map
+Assets has no post of its own. If only the upload failed, run that workflow by hand with the
 tag. New pictures need Smooth Map Assets uploaded first, by hand: they are
 only on Jordan's PC.
 
