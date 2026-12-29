@@ -29,7 +29,7 @@ local canvas, content
 local shown, across             -- the map the game shows, and how many of the picture's units one of the canvas's is there
 local trays = {}                -- [frame] = { things, children, regions, stamp, x, y, scale, own, given }
 local tops = {}                 -- those on the canvas itself, in order
-local free = {}                 -- anchors not in use
+local free, made = {}, 0        -- anchors not in use, and how many there are in all
 Trays.trays, Trays.tops = trays, tops       -- (for the test)
 
 -- Whether a frame is such a layer, on the canvas or in another one.
@@ -80,6 +80,7 @@ local function Anchor(tray, x, y)
         if not anchor then
             anchor = CreateFrame("Frame", nil, content)
             anchor:SetSize(1, 1)
+            made = made + 1
         end
         anchor.uses, anchor.tray, anchor.key = 0, tray, key
         tray.anchors[key] = anchor
@@ -163,6 +164,12 @@ local function Known(frame)
     return tray
 end
 
+-- The scale its owner gave a layer.
+local function Own(frame)
+    local tray, now = trays[frame], frame:GetScale()
+    return tray and now == tray.given and tray.own or now
+end
+
 -- x, y: where its corner lies on the canvas, y up; scale: how many of the canvas's units one of its own is.
 local epoch = 0
 local function Walk(frame, x, y, scale)
@@ -193,8 +200,7 @@ local function Walk(frame, x, y, scale)
         -- (one that is let go by one layer may be taken by the next)
         if child:IsShown() and child:GetNumPoints() > 0 then
             if Trays:Is(child, frame) then
-                local inner = trays[child]
-                local own = inner and inner.given and child:GetScale() == inner.given and inner.own or child:GetScale()
+                local own = Own(child)
                 local _, _, _, dx, dy = child:GetPoint(1)
                 Walk(child, x + dx * own * scale, y + dy * own * scale, own * scale)
             else
@@ -221,7 +227,7 @@ function Trays:Step(mapID, wide, anew)
     shown, across = mapID, wide
     local from = debugprofilestop()
     for _, frame in ipairs(tops) do
-        Walk(frame, 0, 0, frame:GetScale())
+        Walk(frame, 0, 0, Own(frame))
     end
     local took = debugprofilestop() - from
     self.took, self.most = took, math.max(self.most or 0, took)
@@ -235,7 +241,7 @@ function Trays:Report()
             if thing.a or thing.on then things = things + 1 end
         end
     end
-    return ("%d things of other addons in %d layers, %.2f ms to look through, %.2f at most"):format(things, layers, self.took or 0, self.most or 0)
+    return ("%d things of other addons in %d layers, on %d anchors; %.2f ms to look through, %.2f at most"):format(things, layers, made - #free, self.took or 0, self.most or 0)
 end
 
 -- Every frame: the shapes keep up with a zoom.

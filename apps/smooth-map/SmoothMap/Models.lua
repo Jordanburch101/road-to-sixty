@@ -245,8 +245,11 @@ end
 -- Whether there is anything to be seen of one: the game may say that a model is loaded and show nothing, and has no box for it then.
 local function Visible(actor)
     if not actor:IsLoaded() then return false end
-    local ok, low, _, _, high = pcall(actor.GetActiveBoundingBox, actor)
-    return not ok or low ~= nil and high ~= nil and low ~= high
+    local ok, there = pcall(function()
+        local low, _, _, high = actor:GetActiveBoundingBox()
+        return low ~= nil and high ~= nil and low ~= high
+    end)
+    return not ok or there
 end
 
 -- A unit on its own feet, which are at that place; yard: how many of the parent's units one of its yards is; does: its animation, and at
