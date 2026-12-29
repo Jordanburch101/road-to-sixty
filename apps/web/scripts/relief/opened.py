@@ -76,10 +76,24 @@ ROCK = [dict(groups=r"(^|_)(bigass01|crypt|firstroomcrypt|goinginstair|turndowst
              whole=r"statue01|chain01", pours=r"lavaflow", lids=[(-24.9, 89.0, -12.2, 102.6, 59.5)],
              lid=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/floor/bm_brspire_stnfloor01.png").as_posix(),
              lit=r"(searinggate|crypt)", power=260)]
-# The same rooms in their own light (blackhall): which of the model's groups they are
-BLACKHALL = r"^(bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow0[12])"
-# Blackrock Mountain cut level round those rooms, whose own picture (blackhall) is set into it
-BLACKPIT = [dict(ROCK[0], groups=r"(^|_)(bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow0[12])", plane=58.0, slice=16, bare=True, lit=None, shelves=[], lids=[], cap=(0.2, 0.17, 0.15))]
+# The same rooms in their own light, a picture to each of the mountain's levels (which of the model's groups they are): the ring
+# road with its crypt and its two gates; the quarries, the workshop and the prison deep under its north side; Blackrock Spire's
+# halls east of it, and the ones that lie under those. Every group of the model is in one of them, or is the land outside
+BLACKHALL = r"^(bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|burningsteppesgate|elbow0[12])"
+BLACKDEEP = r"^(quarry|workshop|prisonhub|storeroom)"
+BLACKLOW = r"^(elbow3|split|bottomroom|stairsup|oh_lawdy)"
+BLACKSPIRE = r"^(orc|khazadum|upwego|minimi|youtalkingtome|littledarlings|ninipoopoo|hoochiemama|samoans|viewroom|whoopthereitis|lookoutgeorge|highwalk|bitohallway|outpost|pacman|dogwinkle|eekymonkey)"
+MOLTEN = (Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/lava/mm_molten_01.png").as_posix()
+BLACKROCK = (Path(os.environ["RELIEF_EXPORT"]) / "tileset/burningstepps/burningsteppsrock01.png").as_posix()
+# Blackrock Mountain cut level round each of those levels, whose own pictures are set into it, the lowest first (blackpit). The
+# rock under the higher rooms stays ("holds": whose, how far round them, up to where)
+def pit_(groups, plane, **more):
+    return dict(groups=rf"(^|_)({groups})", plane=plane, ground=True, bare=True, stays=r"outside", rock=BLACKROCK, rock_all=True, rock_size=80.0, rock_dim=0.62, cap=(0.2, 0.17, 0.15), wide=2.0, **more)
+RING = r"bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow02|storeroom"
+BLACKPIT = [pit_(RING, 58.0, slice=16), pit_(BLACKSPIRE[2:-1], 76.0, slice=12),
+            pit_(r"elbow01|burningsteppesgate", 4.0, slice=8, rise=3.0),
+            pit_(BLACKLOW[2:-1], 28.0, slice=5, rise=4.0, holds=[(rf"(^|_)({BLACKSPIRE[2:-1]})", 3, 76.0)]),
+            pit_(r"quarry|workshop|prisonhub", -44.0, slice=8, rise=5.0, holds=[(r"(^|_)bigass01", 6, 58.0, (-22.0, 101.0, 134.0)), (r"(^|_)(elbow02|searinggate)", 6, 58.0)])]
 # Ironforge's mountain cut level round the city, whose own cut-away picture is set into it (set_in). The cut keeps the
 # mountain's snow, up to the city's walls (Jordan's choice over bare rock)
 HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2, 0.18, 0.16))]
@@ -125,8 +139,14 @@ CITIES = [
     dict(name="elwynntree", continent=0, model="21076_set0.obj", north=0.45, high=450, open=BOUGHS, shade_too=True, wet=False, look=dict(roof_shade=0)),
     dict(name="oracletree", continent=1, model="nightelfabbey_set1.obj", north=0.45, high=450, open=ORACLE, wet=False, look=dict(roof_shade=0)),
     # (torchlit as Ironforge is; blackpit sets it into its mountain)
-    dict(name="blackhall", continent=0, model="21070_set0.obj", cut=True, part=True,
-         look=dict(only=BLACKHALL, cap=(0.17, 0.135, 0.11), round=(-22.0, 101.0, 112.0, -35.0), molten=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/lava/mm_molten_01.png").as_posix(), over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
-    dict(name="blackpit", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=BLACKPIT, set_in="blackhall", wet=False, look=dict(roof_shade=0)),
+    dict(name="blackhall", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
+         look=dict(only=BLACKHALL, off=[(-165.0, -72.0, -85.0, 30.0, 25.0, (-22.0, 101.0, 114.0))], cap=(0.17, 0.135, 0.11), round=(-22.0, 101.0, 112.0, -35.0), molten=MOLTEN, over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="blackdeep", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
+         look=dict(only=BLACKDEEP, molten=MOLTEN, cap=(0.17, 0.135, 0.11), over=-200.0, level=174.0, clip=16.0, squeeze=1.0, shallow=60.0, lamp=3600, ambient=0.16, key=1.0, bake=1.3)),
+    dict(name="blacklow", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
+         look=dict(only=BLACKLOW, cap=(0.17, 0.135, 0.11), over=-10.0, level=248.0, clip=20.0, squeeze=1.0, shallow=60.0, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="blackspire", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
+         look=dict(only=BLACKSPIRE, cap=(0.17, 0.135, 0.11), over=30.0, level=298.0, clip=14.0, squeeze=1.0, shallow=60.0, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="blackpit", continent=0, model="21070_set0.obj", rect=(33.4422, 45.0522, 1.3574, 1.36), height=235.9, north=0.0, high=600, px=4096, render=dict(holes=0), open=BLACKPIT, set_in=("blackdeep", "blackhall", "blacklow", "blackspire"), under=dict(blackdeep=192.0, blacklow=264.0), clip="line", wet=False, look=dict(roof_shade=0)),
     dict(name="blackrock", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=ROCK, wet=False, look=dict(roof_shade=0)),
 ]

@@ -756,6 +756,9 @@ if S.get("wowexport"):
                     for o in off_: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
                     for o in [o for o in made_ if o.type == "MESH"]:
                         bm = bmesh.new(); bm.from_mesh(o.data); low_ = [f for f in bm.faces if max((o.matrix_world @ v.co).z for v in f.verts) < CITY["over"]]
+                        for x0_, y0_, x1_, y1_, z0_, (cx_, cy_, r_) in CITY.get("off", []):
+                            # (a front with no room behind it, over other rooms: a box, how high from, and outside a circle)
+                            low_ += [f for f in bm.faces if f not in low_ and (lambda q: x0_ < q.x < x1_ and y0_ < q.y < y1_ and q.z > z0_ and math.hypot(q.x - cx_, q.y - cy_) > r_)(o.matrix_world @ f.calc_center_median())]
                         if low_: bmesh.ops.delete(bm, geom=low_, context="FACES"); bm.to_mesh(o.data)
                         bm.free()
                     for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
@@ -1468,6 +1471,22 @@ if CITY.get("open") and CITY_AT:
                     rise_ = np.full(len(gv), 1e6)
                     rise_[ok_] = (up_[j_, i_] * (1 - u_) + up_[j_, i_ + 1] * u_) * (1 - w_) + (up_[j_ + 1, i_] * (1 - u_) + up_[j_ + 1, i_ + 1] * u_) * w_
                 gv[:, 2] = np.minimum(gv[:, 2], plane_ - 0.6 + rise_)
+                for held_, by_, top_h, *only_h in z_.get("holds", []):
+                    # what lies under other rooms, cut before these and higher: the rock those stand on stays, "by" yards round
+                    # them and up to their own cut (Blackrock's quarries run in under its ring road)
+                    H_t = []
+                    for o in [o_ for o_ in pieces_o if re.search(held_, re.sub(r"\.\d+$", "", o_.data.name.lower()))]:
+                        me_ = o.data; me_.calc_loop_triangles(); vi = np.empty(len(me_.loop_triangles) * 3, np.int64); me_.loop_triangles.foreach_get("vertices", vi)
+                        co = np.empty(len(me_.vertices) * 3); me_.vertices.foreach_get("co", co); Mw = np.array(o.matrix_world); H_t.append((co.reshape(-1, 3) @ Mw[:3, :3].T + Mw[:3, 3])[vi.reshape(-1, 3)])
+                    if not H_t: print("open: nothing held by", held_); continue
+                    H_p = across(np.concatenate(H_t))
+                    for cx_, cy_, r_ in only_h:             # (of a cavern, only what lies in a circle: its ring road)
+                        q_ = H_p @ Mi[:3, :3].T + Mi[:3, 3]; H_p = H_p[np.hypot(q_[:, 0] - cx_, q_[:, 1] - cy_) < r_]
+                    i_, j_ = np.floor((H_p[:, 0] - ox) / cs_).astype(int) + 200, np.floor((H_p[:, 1] - oy) / cs_).astype(int) + 200
+                    own_h = np.zeros(far_.shape, bool); in_h = (i_ >= 0) & (j_ >= 0) & (i_ < far_.shape[1]) & (j_ < far_.shape[0]); own_h[j_[in_h], i_[in_h]] = True
+                    for _ in range(int(round(by_ / cs_))): p_ = np.pad(own_h, 1); own_h = own_h | p_[1:-1, :-2] | p_[1:-1, 2:] | p_[:-2, 1:-1] | p_[2:, 1:-1]
+                    stay_ = np.zeros(len(gv), bool); stay_[ok_] = own_h[jj_[ok_], ii_[ok_]]
+                    gv[:, 2] = np.where(stay_, np.maximum(gv[:, 2], np.minimum(gv0_[:, 2], float((Mc @ np.array([0, 0, top_h, 1]))[2]) - 0.6)), gv[:, 2])
                 # and what stood on the mountain goes with it (a gate tower and a hall hung in the air)
                 fell_ = gv0_[:, 2] - gv[:, 2] > 8; high_ = set(zip(ii_[fell_].tolist(), jj_[fell_].tolist())); own_ = {o_.name for o_ in pieces_o}
                 if z_.get("below") is not None:
@@ -1509,7 +1528,7 @@ if CITY.get("open") and CITY_AT:
                 steep_ = low_v[f4].all(1) & (np.abs(nn4[:, 2]) < 0.35 * np.maximum(np.linalg.norm(nn4, axis=1), 1e-9))
                 if z_.get("rock_all"): steep_ |= low_v[f4].any(1)      # (a pit is rock all through)
                 steep_ |= shelf_v[f4].all(1)                    # (and what was put back is rock, not the paint of the slope that was over it)
-                gm_.materials.append(finished_material(dict(wall=z_["rock"], top=z_["rock"], wall_size=float(z_.get("rock_size", 22.0)), top_size=float(z_.get("rock_size", 22.0)), broken=bool(z_.get("rock_all")))))
+                gm_.materials.append(finished_material(dict(wall=z_["rock"], top=z_["rock"], wall_size=float(z_.get("rock_size", 22.0)), top_size=float(z_.get("rock_size", 22.0)), broken=bool(z_.get("rock_all")), **({"dim": z_["rock_dim"]} if z_.get("rock_dim") else {}))))
                 mi_ = np.empty(len(gm_.polygons), np.int32); gm_.polygons.foreach_get("material_index", mi_); mi_[steep_] = len(gm_.materials) - 1
                 gm_.polygons.foreach_set("material_index", mi_); gm_.update(); print("open: rock on", int(steep_.sum()), "faces")
         if z_.get("bare"):
@@ -1517,9 +1536,12 @@ if CITY.get("open") and CITY_AT:
                 if z_.get("below") is not None and o.name != "walls" and not o.name.startswith("walls."):
                     zb_ = max((o.matrix_world @ Vector(b)).z for b in o.bound_box)
                     if not o.get("opened") and zb_ > plane_ + 60: continue           # (the ruins left standing)
+                if z_.get("stays") and o.get("city") == 2 and re.search(z_["stays"], o.data.name.lower()): continue      # (a gate outside the mountain)
                 o.hide_render = True
         props_o = [o for o in scene.objects if o.type == "MESH" and o.get("city") == 1]
         print("open:", z_["groups"][:50], taken, "pieces cut at", round(plane_, 1), ";", gone_, "props off")
+    if any(z_.get("bare") for z_ in zones_):           # how the land lies now, for what is set into it (city.py: "under")
+        gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); np.save(f"{folder}/city_ground.npy", gv.reshape(-1, 3).astype(np.float32))
 
 # A mine or a cave (S["city"]["cave"], how high over its floor it is cut, in yards): its hill is dug open down to it, as
 # Ironforge's mountain is, but by the cave's own floor, which climbs and winds. Over the cave and "slice" yards round it the
@@ -2061,7 +2083,7 @@ if CITY.get("cut"):
             ge = lt.nodes.new("ShaderNodeNewGeometry"); mp_ = lt.nodes.new("ShaderNodeMapping")
             mp_.inputs["Scale"].default_value = (1 / 22.0,) * 3; lt.links.new(ge.outputs["Position"], mp_.inputs["Vector"])
             ti = lt.nodes.new("ShaderNodeTexImage"); ti.image = molten; lt.links.new(mp_.outputs["Vector"], ti.inputs["Vector"])
-            if round_:                          # (a lake of it: the same stone larger and turned, one or the other by slow patches, or its squares show)
+            if round_ or CITY.get("molten"):    # (a lake of it: the same stone larger and turned, one or the other by slow patches, or its squares show)
                 mp_.inputs["Scale"].default_value = (1 / 34.0,) * 3
                 m2_ = lt.nodes.new("ShaderNodeMapping"); m2_.inputs["Scale"].default_value = (1 / 53.0,) * 3; m2_.inputs["Rotation"].default_value = (0, 0, 0.9); lt.links.new(ge.outputs["Position"], m2_.inputs["Vector"])
                 t2_ = lt.nodes.new("ShaderNodeTexImage"); t2_.image = molten; lt.links.new(m2_.outputs["Vector"], t2_.inputs["Vector"])

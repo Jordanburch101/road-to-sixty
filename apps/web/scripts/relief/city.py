@@ -175,6 +175,23 @@ def as_mapped(size, x, y, px):
     return on.resize(size, Image.LANCZOS) if on.size != size else on
 
 
+def behind(at, size, v, px, high, yard):
+    """Where the cut land stands in front of what lies at a height (yards), 0 to 1, over a picture: the last ground to the south
+    that shows at each spot is nearer than that is. Two pictures laid one on another say nothing of the rock between them."""
+    P = np.load(at); n = int(round(len(P) ** .5)); X, Y, Z = (P[:, k].reshape(n, n) for k in range(3))        # (rows go south)
+    k_ = 4; W_, H_ = size[0] // k_, size[1] // k_; q = px / k_
+    col = np.clip(((np.arange(W_) + .5) / q + v[0]) * T / (X[0, 1] - X[0, 0]), 0, n - 1.001); i = col.astype(int); f = (col - i)[None]
+    at_y = -Y[:, :1]; z = Z[:, i] * (1 - f) + Z[:, i + 1] * f; s = ((at_y - z * tan_t) / T - v[1]) * q * cos_t         # (the row each spot of ground shows in)
+    far = np.full((H_, W_), -1e9, np.float32); cols = np.arange(W_)
+    for j in range(n - 1):                                   # from the north on: what is nearer goes over it
+        a, b = np.minimum(s[j], s[j + 1]), np.maximum(s[j], s[j + 1]); lo, hi = np.ceil(a).astype(int), np.floor(b).astype(int)
+        for r in range(int((hi - lo).max(initial=-1)) + 1):
+            row = lo + r; ok = (row <= hi) & (row >= 0) & (row < H_); far[row[ok], cols[ok]] = at_y[j + 1, 0]
+    here = ((np.arange(H_) + .5) / q / cos_t + v[1])[:, None] * T + high * tan_t       # (where a spot at that height stands)
+    out = Image.fromarray(((far > here + yard) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).resize(size, Image.BICUBIC)
+    return out
+
+
 def render(c):
     if quarter: c = dict(c, **c["apart"][quarter])
     if closed: c = {q: w for q, w in c.items() if q not in ("open", "shade_too", "variants")}
@@ -340,6 +357,9 @@ def render(c):
                         left_ &= ~here
                         if here.sum() > .05 * all_a: best_ |= here
                     best_ = Image.fromarray((best_ * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).resize(ci.size, Image.BILINEAR); ci.putalpha(ImageChops.darker(ci.getchannel("A"), best_.point(lambda q: 255 if q > 40 else q * 6)))
+                if name_ in c.get("under", {}):          # (and the rock that stands before it hides it: at what height it is cut)
+                    hid = ImageChops.invert(behind(d / "city_ground.npy", rgb.size, v, px, c["under"][name_], 8.0)); seen_ = Image.new("L", ci.size, 0); seen_.paste(hid, (-at[0], -at[1])); was_ = np.asarray(ci.getchannel("A")) > 128
+                    ci.putalpha(ImageChops.darker(ci.getchannel("A"), seen_)); log(name_, "seen past the rock:", round(100 * float((np.asarray(ci.getchannel("A")) > 128).sum() / max(1, was_.sum()))), "%")
                 one = Image.new("L", rgb.size, 0); one.paste(ci.getchannel("A"), at); ca = ImageChops.lighter(ca, one); layers.append((ci, on, at, one))
             # (what stays as the map has it: a box the pit does not go into, and one that nothing set in goes into either)
             stands = []
