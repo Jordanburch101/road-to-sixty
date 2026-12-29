@@ -635,7 +635,7 @@ local function Create()
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
-    canvas.glow, canvas.relief = ns.Glow, ns.Relief
+    canvas.glow, canvas.relief, canvas.wakes = ns.Glow, ns.Relief, ns.Wakes
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)

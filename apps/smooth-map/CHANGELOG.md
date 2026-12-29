@@ -16,6 +16,11 @@ release (AGENTS.md, Release).
   start with Smooth Map; after that, whichever you had last is kept, and the
   window keeps the size and place OpenMap gives it. You can't change over in the middle of a fight.
 
+### Fixed
+
+- The wake behind a boat bends with the way it came, and the foam stays where it was made as the boat sails on. Before, it was one
+  stiff picture that swung round with the boat.
+
 ## 1.1.3
 
 ### Fixed

@@ -37,8 +37,6 @@ local LEAST = 0.4               -- screen pixels a yard of them is at least: fro
 local STEP, SWING = 15, 3       -- yards between the places its heading is worked out at, and over how many of them to each side it is evened out, twice
 local ROUNDS = 24               -- yards to each side by which a corner of its course is rounded off
 local UNSEEN, LOAD, FADES = 0.004, 0.2, 0.25    -- so faint a picture is loaded but not seen; the seconds it gets for that, and those it then takes to pass into the next
-local WAKE = 400                -- yards the wakes' pictures are wide, the boat's own middle at theirs (fleet_wake.mjs)
-local STIRS = 2.6               -- seconds one of a wake's two pictures takes to pass into the other and back
 local FROM_FAR = 45             -- picture units a screen pixel covers, from which on none show
 local SAME, TOWN = 110, 400     -- picture units within which stops are one pier (or zeppelin tower), and within which piers are one town's
 
@@ -246,7 +244,7 @@ local function CreateShip(r)
         ship.shadow:SetVertexColor(0, 0, 0)
         ship.shadow:SetAlpha(0.25)
     else
-        ship.wakes = { Picture(ship, "BACKGROUND"), Picture(ship, "BACKGROUND") }
+        ship:SetFrameLevel(boats:GetFrameLevel() + 1)       -- (over all wakes: Wakes.lua)
         ship.foam = 0
     end
     ship.art = Picture(ship, "ARTWORK")
@@ -304,25 +302,6 @@ local function Turn(tex, way)
     tex:SetTexCoord(
         u + (-c + a) / across, v + (-b - c) / down, u + (-c - a) / across, v + (-b + c) / down,
         u + (c + a) / across, v + (b - c) / down, u + (c - a) / across, v + (b + c) / down)
-end
-
--- The waves a boat makes, as the website's sea works them out: they keep their shape as it goes on. Two pictures of them
--- with other foam pass into each other, and each takes the heading and the size there are now while it is unseen.
-local function Wake(ship, now, turn, yard, right, down, r, g, b)
-    local wide = WAKE * yard
-    local cell = wide / view.perPixel
-    cell = cell > 280 and 512 or cell > 90 and 256 or 64
-    for n, tex in ipairs(ship.wakes) do
-        local share = 0.5 + 0.5 * math.cos((now / STIRS + n / 2) * 2 * math.pi)
-        if share < 0.02 or not tex.file then Take(tex, "wake" .. n, cell, math.floor(turn + 0.5) % TURNS) end
-        Turn(tex, turn)
-        if tex.wide ~= wide or tex.right ~= right or tex.down ~= down then
-            tex.wide, tex.right, tex.down = wide, right, down
-            tex:SetSize(wide, wide)
-            tex:SetPoint("CENTER", -right, down)
-        end
-        tex:SetVertexColor(r, g, b, ship.foam * math.max(share, 0.004))
-    end
 end
 
 -- The ship itself: turned through all the ways between two headings, and from one's picture into the next's. That is taken a
@@ -474,6 +453,7 @@ end
 -- toCanvas gives where on that a place of the picture is.
 function Fleet:Create(boatFrame, skyFrame, stopFrame, toCanvas)
     boats, sky, docks, ToCanvas = boatFrame, skyFrame, stopFrame, toCanvas
+    ns.Wakes:Create(boats, Along)
     if not (SmoothMapAssets.living and SmoothMapAssets.living.fleet) then return end
     for path in pairs(ROUTES) do
         if SmoothMapAssets.living.fleet[path] then waiting[#waiting + 1] = path end
@@ -537,12 +517,16 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         end
         -- (one whose whole course is out of sight needs no looking for)
         local room = r.size
+        if not FLIES[r.kind] then room = room + ns.Wakes.REACH * r.size / WIDE[r.kind] end
         r.near = show and r.right > x1 - room and r.left < x2 + room and r.bottom > y1 - room and r.top < y2 + room
         r.sleeps = 0
         if not r.near and r.ship.seen then
             r.ship.seen = false
             r.ship:Hide()
             if r.ship.wisps then ns.Wisps:Show(r.ship, false) end
+        end
+        if not r.near and r.ship.foam then
+            ns.Wakes:Show(r.ship, r, 0, 0, 1, 0)
         end
         -- (from so far off its mist can't be made out)
         if r.ship.wisps and r.size / perPixel <= 36 then ns.Wisps:Clear(r.ship) end
@@ -584,7 +568,7 @@ end
 
 -- One of them, whose course comes through the view.
 function Fleet:Sail(i, route, now, elapsed, r, g, b)
-    local far, at, _, share, _, gone = Whereabouts(route, self.now)
+    local far, at, to, share, _, gone = Whereabouts(route, self.now)
     local x, y, turn = Along(route, far)
     local ship, room = route.ship, route.size
     local right, down = Middle(route.kind, turn, room)
@@ -597,9 +581,20 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
     end
     -- (one out of sight is looked for again before it can have come into it; from far off one in sight needs a while to get
     -- a quarter of a pixel further. Not while one picture passes into the next.)
-    route.sleeps = now + (not seen and 0.5 or ship.ready and 0 or math.min(0.1, view.perPixel * 0.25 * YARD / SPEED))
+    -- (nor while its wake is still in sight)
+    local trail = ship.foam and ns.Wakes.REACH * room / WIDE[route.kind] + room
+    local stirs = trail and x > view[1] - trail and x < view[3] + trail and y > view[2] - trail and y < view[4] + trail
+    route.sleeps = now + (not (seen or stirs) and 0.5 or ship.ready and 0 or math.min(0.1, view.perPixel * 0.25 * YARD / SPEED))
+    if ship.foam and not route.sailed then ship.foam = at and 0 or 1 end       -- (under way already as the map opens)
     elapsed = now - (route.sailed or now)
     route.sailed = now
+    if ship.foam then
+        -- (it comes as the boat gets under way, and dies down at the pier)
+        ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-(at and 0.25 or 0.33) * math.min(elapsed, 1)))
+        local last = route.far[route.stops[((at or to) - 2) % #route.stops + 1]]
+        local come = (far - last) % route.long
+        ns.Wakes:Show(ship, route, far, come == 0 and at and route.long or come, room / WIDE[route.kind] * YARD, stirs and ship.foam * (share or 1) or 0, r, g, b)
+    end
     if seen then
         -- (a real one is gone from one side of the sea, and there on the other)
         share = share or 1
@@ -627,11 +622,6 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
             ship.r, ship.g, ship.b = r, g, b
             ship.art:SetVertexColor(r, g, b)
             ship.next:SetVertexColor(r, g, b)
-        end
-        if ship.wakes then
-            -- (it comes as the boat gets under way, and dies down at the pier)
-            ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-0.7 * math.min(elapsed, 1)))
-            Wake(ship, now + i, turn, room / WIDE[route.kind], right, down, r, g, b)
         end
     end
 end

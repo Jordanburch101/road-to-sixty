@@ -38,6 +38,7 @@ Flights.lua
 Crossings.lua
 Timetable.lua
 FerryTip.lua
+Wakes.lua
 Fleet.lua
 Lifts.lua
 Models.lua
