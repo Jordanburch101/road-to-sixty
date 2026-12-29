@@ -62,7 +62,7 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her
 
 ## Finding your way
 
-*   You are on the map yourself: your own character, in the gear you wear. They run when you run, sit on your mount when you ride, and swing their weapon when you fight. If you like the arrow better, there is a setting for that.
+*   You can be on the map yourself: tick "My character, not an arrow" in the settings, and your own character stands there in the gear you wear. They run when you run, sit on your mount when you ride, and swing their weapon when you fight.
 *   On a flight you ride the gryphon, wyvern, hippogryph or bat across the map. Your group is on it too.
 *   Flight masters are marked, gold where you know the flight path and grey where you don't.
 *   Leave the map alone for half a minute and it goes back to you.

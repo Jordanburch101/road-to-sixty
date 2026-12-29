@@ -21,11 +21,15 @@ local _, ns = ...
 --   flights    the flight masters, and learned: which of them each character
 --              has (Flights.lua)
 --   hero       the character's own model where they are, not the game's arrow
+--              (off until it is asked for: too much for a first look. It was
+--              on before 1.2.0, and stays so for who had the addon then)
 --   glow       the zone under the pointer lights up, and its levels show
 --   flyers     what flies the flight paths, Onyxia, Nefarian, and the birds
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by
 --   window     the window can be moved and resized, with no black round it
+--   opens      where the map opens: one of Opening.WAYS
+--   back       an open map nobody touches goes back to the character
 --   rects      where it was put, and how large (Window.lua)
 --   view       where the map was looked at when it was closed, until the
 --              next login or reload (Map.lua)
@@ -36,7 +40,7 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = true, inside = true, window = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "auto", back = true,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
@@ -60,6 +64,7 @@ loader:SetScript("OnEvent", function(self, _, name)
     for key, value in pairs(DEFAULTS) do
         if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
     end
+    if not ns.Opening:Is(ns.db.opens) then ns.db.opens = DEFAULTS.opens end
     if type(ns.db.rects) ~= "table" then ns.db.rects = {} end
     ns.Map:Start()
 end)

@@ -215,7 +215,7 @@ WorldMapFrame.BorderFrame, WorldMapFrame.QuestLog, WorldMapFrame.SidePanelToggle
 rawset(WorldMapFrame, "GetCanvas", function() return canvas end)
 rawset(WorldMapFrame, "GetMapID", function() return shownMap end)
 rawset(WorldMapFrame, "GetPinFrameLevelsManager", function() return { GetValidFrameLevel = function() return 2000 end } end)
-SmoothMapDB = nil
+SmoothMapDB = { hero = true }          -- (off to begin with, and the dearest)
 
 -- The addon ------------------------------------------------------------------------------------------------------------
 local function Load(file, ...) assert(loadfile(file), file)(...) end
