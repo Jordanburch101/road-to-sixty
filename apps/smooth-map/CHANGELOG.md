@@ -10,6 +10,7 @@ release (AGENTS.md, Release).
 - Left alone for half a minute the map goes back to you from any zoom. Zoomed far out it stayed where it was; now it comes in to your
   zone. A small stir of the mouse no longer counts as using the map.
 - Closed for half a minute or longer, the map opens on you, at the zoom you had. Closed for less, it opens where you left it.
+- After logging in or a `/reload` the map opens on your character, not where you left it the last time.
 - Sent to a place near its edge, such as by Find me, the map no longer goes on working in the background after it has arrived.
 
 ## 1.1.0

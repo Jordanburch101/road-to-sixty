@@ -73,11 +73,13 @@ return function(Drive, World)
     world:Show()
     Drive.Wait(0.5)
     At(hx, hy, 0.4, "closed for half a minute")
-    -- Another character's is not taken.
+    -- With none kept, as after a login, it is over them, from as close by as their zone is looked at.
     map:Look(20000, 12000, 0.4)
     world:Hide()
-    SmoothMapDB.view.who = "another"
+    SmoothMapDB.view = nil
+    Drive.Wait(0.2)
     world:Show()
     Drive.Wait(2.5)
-    assert(map:Look() > 36000, "another character's view")
+    local x1, y1, z1 = map:Look()
+    assert(math.abs(x1 - hx) < 3 and math.abs(y1 - hy) < 3 and z1 > 0.1 and z1 < 0.4, ("after a login: at %.0f %.0f, %.3f"):format(x1, y1, z1))
 end
