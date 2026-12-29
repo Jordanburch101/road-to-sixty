@@ -16,8 +16,11 @@ release (AGENTS.md, Release).
   move with the map as you zoom and drag.
 - The numbered stops of Adventure Guide Forever lie on their places. They stayed where the game's flat map has them.
 - The map markers of EllesmereUI (dungeons, raids, boats, flight points) do too, and icons of other addons that work the same way.
+- Shortest Path Forever's route, its stops, docks and flight masters lie on their places and stay there as you walk, and a goal set
+  with Shift and a click is where you clicked. (It draws its route only as far as the zone's map reaches; go out to the continent
+  to see all of it.)
 - Marks, routes and lines that other addons draw in ways which weren't followed before should lie right too, among them those of
-  Shortest Path Forever and of addons with routes for gathering. Marks that lay hidden under the painted land are lifted over it.
+  addons with routes for gathering. Marks that lay hidden under the painted land are lifted over it.
 - A note or pin made with a key held near a zone's border is no longer lost.
 - `/sm report` also names what other addons have on the map that isn't followed yet.
 - What an addon shows only as you point at the bare map still goes by the game's flat map, unless its author asks Smooth Map, which now

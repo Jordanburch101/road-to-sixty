@@ -2,8 +2,8 @@
 -- unstopped
 -- Adventure Guide Forever's own numbered stops (--addon for Smooth Map, its assets, QuestieDB and Adventure Guide Forever's
 -- release), at the places a player had them in the Blasted Lands on 2026-12-29: each lies on the land where its step is, on the zone's
--- map and the next one's, near and far and after a drag, also when they are put anew. Its map layer is the one all addons of its
--- family have (Shortest Path Forever too): pins in a layer in a layer, tied to the map itself.
+-- map and the next one's, near and far and after a drag, also when they are put anew. Its map layer is one that its
+-- family shares (Shortest Path Forever has its own, `shortest`): pins in a layer in a layer, tied to the map itself.
 return function(Drive, World)
     World.Stand(0, -10950, -3300, 0.6)
     local canvas = ForeverCore.Register("AdventureGuideForever").MapCanvas

@@ -184,8 +184,8 @@ local function Often(tray, region, thing)
     restless[thing] = GetTime() + 2
     if not thing.hooked then
         thing.hooked = true
-        hooksecurefunc(region, thing.line and "SetEndPoint" or "SetPoint", function()
-            if thing.tray.hung and restless[thing] then (thing.line and HangLine or Hang)(thing.tray, region, thing) end
+        hooksecurefunc(region, "SetPoint", function()
+            if thing.tray.hung and restless[thing] then Hang(thing.tray, region, thing) end
         end)
     end
 end
@@ -201,7 +201,14 @@ function HangLine(tray, line, thing)
         end
     end
     if not (moved or anew) then return end
-    if moved and thing.a then Often(tray, line, thing) end
+    -- A way is drawn anew all at once, with the lines there are (Shortest Path Forever's, as one walks): each is hung again as it is
+    -- placed, or the whole way would flash where the flat map has it.
+    if not thing.hooked then
+        thing.hooked, thing.tray = true, tray
+        hooksecurefunc(line, "SetEndPoint", function()
+            if thing.tray.hung and not thing.tray.lost and trays[line:GetParent()] == thing.tray then pcall(HangLine, thing.tray, line, thing) end
+        end)
+    end
     Forget(thing)
     thing.stamp = tray.stamp
     for key, name in pairs(ENDS) do
@@ -538,7 +545,12 @@ function Trays:Frame()
         for _, tray in ipairs(all) do Fit(tray) end
         for thing in pairs(grown) do Grow(thing) end
     end
-    return now < busy
+    if now < busy then return true end
+    -- (one that has got something new)
+    for frame, tray in pairs(trays) do
+        if tray.hung and not tray.lost and (frame:GetNumRegions() ~= #tray.regions or frame:GetNumChildren() ~= #tray.children) then return true end
+    end
+    return false
 end
 
 -- Back to the flat map.
