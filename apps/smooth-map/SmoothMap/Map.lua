@@ -672,18 +672,19 @@ local function Create()
     hooksecurefunc(world, "OnMapChanged", Changed)
 end
 
--- The view as the map is closed, to open on again. near: the character was in sight; place: the cave they were in.
+-- The view as the map is closed, to open on again. near: the character was in sight; place: the cave they were in; at: when.
 function Map:Keep()
     local x, y, zoom = view.x, view.y, zoomTo or view.zoom
     if fly then x, y, zoom = unpack(fly) end
     local px, py, place = Character()
     ns.db.view = {
-        who = UnitGUID("player"), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
+        who = UnitGUID("player"), at = GetServerTime(), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
         near = px and math.abs(px - x) < canvas:GetWidth() / 2 / zoom and math.abs(py - y) < canvas:GetHeight() / 2 / zoom or false,
     }
 end
 
--- That view again. Where the character was in sight in it and has gone out of it since, it is over them now, from as close by.
+-- That view again. Where the map has been closed for as long as an open one is left alone (Return), or the character was in sight in
+-- it and has gone out of it since, it is over them now, from as close by.
 -- Not in a cave they have only just gone into: the map opens on that.
 local function Kept()
     local v = ns.db.view
@@ -692,7 +693,8 @@ local function Kept()
     if ns.db.inside and place and not place.town and place.id ~= v.place then return false end
     -- (as much of the map in a window of another size)
     local x, y, zoom = v.x, v.y, v.zoom * canvas:GetWidth() / v.wide
-    if v.near and px and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom) then
+    local gone = px and v.near and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom)
+    if px and (gone or v.at and GetServerTime() - v.at >= LEFT) then
         x, y = px, py
     end
     Map:Look(x, y, zoom)

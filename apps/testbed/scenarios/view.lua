@@ -1,7 +1,7 @@
--- seconds: 30
+-- seconds: 40
 -- unstopped
 -- Smooth Map opens where it was left (--addon for it and its assets): the same place from as close by, also in a window of another
--- size; over the character where they have gone out of that view since; and on the zone it is opened to see.
+-- size; over the character where they have gone out of that view since or it was closed for half a minute; and on the zone it is opened to see.
 -- (The simulator's own errors as a window closes, "rawget" and "SecureHelper", are those window.lua tells of.)
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
@@ -61,6 +61,18 @@ return function(Drive, World)
         local at = map:Look()
         assert(at > 36000, "it did not go to " .. id .. " but is at " .. at)
     end
+    -- Closed for half a minute it is over the character, from as close by.
+    local hx, hy
+    map:FindMe()
+    Drive.Wait(2.5)
+    hx, hy = map:Look()
+    map:Look(20000, 12000, 0.4)
+    world:Hide()
+    SmoothMapDB.view.at = SmoothMapDB.view.at - 31
+    Drive.Wait(0.2)
+    world:Show()
+    Drive.Wait(0.5)
+    At(hx, hy, 0.4, "closed for half a minute")
     -- Another character's is not taken.
     map:Look(20000, 12000, 0.4)
     world:Hide()
