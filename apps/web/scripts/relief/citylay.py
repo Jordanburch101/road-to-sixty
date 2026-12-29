@@ -76,7 +76,7 @@ def close_ups(viewer, site, city):
     new = []
     for c in webpack.listed(viewer / "cities.js"):
         if not mine(c): continue
-        folder = f"cities/{c['name'].replace(' ', '-')}"; size, there, px = webpack.city((viewer / c.pop("file"), live / folder, QUALITY[1])); c.update(folder=folder, piece=webpack.PIECE, pixels=px, pieces=there); new.append(c); print(c["name"], round(size / 1e6, 2), "MB", px)
+        folder = f"cities/{c['name'].replace(' ', '-')}"; size, there, px = webpack.city((viewer / c.pop("file"), live / folder, QUALITY[1])); webpack.rooms(viewer, c["name"], live / folder); c.update(folder=folder, piece=webpack.PIECE, pixels=px, pieces=there); new.append(c); print(c["name"], round(size / 1e6, 2), "MB", px)
     (live / "cities.json").write_text(json.dumps([c for c in rows[:at] if not mine(c)] + new + [c for c in rows[at:] if not mine(c)]))
 
 

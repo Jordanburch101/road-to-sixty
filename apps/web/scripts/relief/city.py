@@ -15,7 +15,7 @@ Usage: python city.py work_folder out_folder [name ...] [--px N] [--again]
   --finish grades and lays the last render again; --again prepares
   the ground again."""
 import contextlib
-import csv, glob, json, math, os, shutil, subprocess, sys, time
+import csv, glob, json, math, os, re, shutil, subprocess, sys, time
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -177,7 +177,7 @@ def as_mapped(size, x, y, px):
 
 def ground_seen(at, size, v, px):
     """Which of the cut land shows at each spot of a picture, a quarter of its size: how far south it lies (yards), and its column."""
-    P = np.load(at); n = int(round(len(P) ** .5)); X, Y, Z = (P[:, k].reshape(n, n) for k in range(3))        # (rows go south)
+    P = at if isinstance(at, np.ndarray) else np.load(at); n = int(round(len(P) ** .5)); X, Y, Z = (P[:, k].reshape(n, n) for k in range(3))        # (rows go south)
     k_ = 4; W_, H_ = size[0] // k_, size[1] // k_; q = px / k_
     col = np.clip(((np.arange(W_) + .5) / q + v[0]) * T / (X[0, 1] - X[0, 0]), 0, n - 1.001); i = col.astype(int); f = (col - i)[None]
     at_y = -Y[:, :1]; z = Z[:, i] * (1 - f) + Z[:, i + 1] * f; s = ((at_y - z * tan_t) / T - v[1]) * q * cos_t         # (the row each spot of ground shows in)
@@ -195,6 +195,23 @@ def behind(at, size, v, px, high, yard):
     far, _ = ground_seen(at, size, v, px)
     here = ((np.arange(len(far)) + .5) * 4 / px / cos_t + v[1])[:, None] * T + high * tan_t       # (where a spot at that height stands)
     out = Image.fromarray(((far > here + yard) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).resize(size, Image.BICUBIC)
+    return out
+
+
+def standing(c, size, corner, px):
+    """Where some of a city's own model stands in a picture ("before": their groups, and over what height in its yards), 0 to 255: what is set in goes in under a gatehouse's roof, not over
+    it. By its triangles, placed as locate() places its box; corner is the view's, in game tiles."""
+    folder, name = adt.tiles.CONTINENTS[c["continent"]][0], c["model"].lower(); out = Image.new("L", size, 0); draw = ImageDraw.Draw(out)
+    for f in glob.glob(str(export / "maps" / folder / "adt_*_ModelPlacementInformation.csv")):
+        r = next((r for r in csv.DictReader(open(f, encoding="utf-8"), delimiter=";") if os.path.basename(r["ModelFile"]).lower() == name), None)
+        if r: break
+    a = math.radians(90 + float(r["RotationY"])); ca, sa = math.cos(a), math.sin(a); V, over = [], None
+    for l in open(os.path.normpath(os.path.join(os.path.dirname(f), r["ModelFile"])), encoding="utf-8"):
+        if l.startswith("v "):
+            x, z, y = (float(q) for q in l.split()[1:4]); y = -y; up = (float(r["PositionY"]) + z) * R["exag"]
+            V.append((((float(r["PositionX"]) - (x * ca - y * sa)) / T - corner[0]) * px, ((float(r["PositionZ"]) + (x * sa + y * ca) - up * tan_t) / T - corner[1]) * px * cos_t, z))
+        elif l.startswith("g "): over = next((h for g, h in c["before"] if re.search(g, l.split()[1].lower())), None)
+        elif over is not None and l.startswith("f ") and min((t := [V[int(q.split("/")[0]) - 1] for q in l.split()[1:4]]), key=lambda q: q[2])[2] > over: draw.polygon([q[:2] for q in t], fill=255)
     return out
 
 
@@ -341,7 +358,7 @@ def render(c):
         if c.get("set_in"):
             # a city cut away by itself, seen by the same camera, laid in its place in the mountain, with a little shade round it
             # (several, one over another: Gnomeregan's way down over its halls)
-            layers, ca = [], Image.new("L", rgb.size, 0)
+            layers, ca = [], Image.new("L", rgb.size, 0); clear_ = ImageChops.invert(standing(c, rgb.size, (vx_, vy_), px)).filter(ImageFilter.GaussianBlur(px / 4096)) if c.get("before") else None
             for name_ in [c["set_in"]] if isinstance(c["set_in"], str) else c["set_in"]:
                 e = work / name_; there, had_e = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
                 ci = Image.open(e / "city.png").convert("RGBA"); ci = ci.resize((round(there[2] * px), round(ci.height * there[2] * px / ci.width)), Image.LANCZOS)
@@ -366,12 +383,18 @@ def render(c):
                 if name_ in c.get("under", {}):          # (and the rock that stands before it hides it: at what height it is cut)
                     hid = ImageChops.invert(behind(d / "city_ground.npy", rgb.size, v, px, c["under"][name_], 8.0)); seen_ = Image.new("L", ci.size, 0); seen_.paste(hid, (-at[0], -at[1])); was_ = np.asarray(ci.getchannel("A")) > 128
                     ci.putalpha(ImageChops.darker(ci.getchannel("A"), seen_)); log(name_, "seen past the rock:", round(100 * float((np.asarray(ci.getchannel("A")) > 128).sum() / max(1, was_.sum()))), "%")
+                if clear_: ci.putalpha(ImageChops.darker(ci.getchannel("A"), clear_.crop((*at, at[0] + ci.width, at[1] + ci.height))))
                 one = Image.new("L", rgb.size, 0); one.paste(ci.getchannel("A"), at); ca = ImageChops.lighter(ca, one); layers.append((ci, on, at, one))
             # (what stays as the map has it: a box the pit does not go into, and one that nothing set in goes into either)
             stands = []
             for x0, y0, x1, y1 in c.get("stands", []):
                 one = Image.new("L", rgb.size, 0); stands.append(one)
                 ImageDraw.Draw(one).rectangle([(x0 + gx0 - v[0] - fx - DX) * px, (y0 + (gy0 - v[1] - fy - DY) * cos_t) * px, (x1 + gx0 - v[0] - fx - DX) * px, (y1 + (gy0 - v[1] - fy - DY) * cos_t) * px], fill=255)
+            if c.get("rooms"):              # (the ground that shows there was cut down; what only stood behind the mountain was not)
+                far, col = ground_seen(d / "city_ground.npy", rgb.size, v, px); was_h, now_h = np.load(d / "heights_fine.npy") * R["exag"], np.load(d / "city_ground.npy")[:, 2]; n_ = was_h.shape[0]; now_h = now_h.reshape(n_, n_)
+                rows = np.clip(far / (T * (had["n"] + 2) / (n_ - 1)), 0, n_ - 1).astype(int); low_ = (was_h - now_h)[rows, np.broadcast_to(col.astype(int), rows.shape)] > 3
+                dug_ = Image.fromarray((low_ * 255).astype(np.uint8)).resize(rgb.size, Image.BILINEAR)
+                old = np.load(d / "city_ground.npy"); old[:, 2] = was_h.reshape(-1); past_ = ~low_ & (far < ground_seen(old, rgb.size, v, px)[0] - 40)        # (and where a peak stood before land forty yards on or more)
             if c.get("clip"):               # ("edge": only its edge; "line": the same, with nothing standing north of it)
                 # what runs on past the pit's walls is under the ground there (the Undercity's sewer lay over the hill)
                 if c["clip"] not in ("edge", "line"):
@@ -393,6 +416,12 @@ def render(c):
                 even = (np.asarray(Image.fromarray((even * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5 * px / 1024)))).astype(np.uint8)
                 # (north of the city stand the ruins, taken off tower by tower: there by their own outlines, or their tops were left behind)
                 north = ca.getbbox()[1]; own = np.where(np.asarray(Image.fromarray((here * 255).astype(np.uint8)).resize((W_, H_), Image.NEAREST).filter(ImageFilter.MaxFilter(2 * k_ + 1))) > 0, alpha, 0)
+                if c.get("rooms"):
+                    # a mountain's peaks stood before land that is as it was: there it goes by its own outline and a little more, or their tips stayed on the map
+                    # in a row of black teeth (the line is drawn inside them)
+                    r_ = 2 * int(14 * px / 4096) + 1; tips = Image.fromarray(own).filter(ImageFilter.MaxFilter(r_)).filter(ImageFilter.GaussianBlur(3 * px / 4096))
+                    seen_ = Image.fromarray((past_ * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.MaxFilter(2 * int(5 * px / 4096) + 1)).resize((W_, H_), Image.BILINEAR).filter(ImageFilter.GaussianBlur(3 * px / 4096))
+                    even = np.maximum(even, np.asarray(ImageChops.darker(tips, seen_))).astype(np.uint8)
                 alpha = even if c["clip"] == "line" else np.where(np.arange(H_)[:, None] < north, np.maximum(own, even), even).astype(np.uint8)
             if c.get("hug"):
                 # a deep cave's hole kept close round it: from the leaning view the whole height of the wall behind it showed, more bare
@@ -438,12 +467,11 @@ def render(c):
                 rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
                 rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
             if c.get("rooms"):
-                # which of it is the rooms and which is dug out, small: a picture of a whole mountain is solid over rock and road too (lights.py)
-                rooms_ = Image.new("L", rgb.size, 0)
-                for *_, one in layers: rooms_ = ImageChops.lighter(rooms_, one)
-                far, col = ground_seen(d / "city_ground.npy", rgb.size, v, px); was_h, now_h = np.load(d / "heights_fine.npy") * R["exag"], np.load(d / "city_ground.npy")[:, 2]; n_ = was_h.shape[0]; now_h = now_h.reshape(n_, n_)
-                rows = np.clip(far / (T * (had["n"] + 2) / (n_ - 1)), 0, n_ - 1).astype(int); low_ = (was_h - now_h)[rows, np.broadcast_to(col.astype(int), rows.shape)] > 3       # (the ground that shows there was cut down; what only stood behind the mountain was not)
-                dug_ = ImageChops.lighter(Image.fromarray((low_ * 255).astype(np.uint8)).resize(rgb.size, Image.BILINEAR), rooms_); spots = Image.merge("RGB", (rooms_, dug_, Image.new("L", rgb.size, 0)))
+                # which of it is the rooms and which is dug out, small: a picture of a whole mountain is solid over rock and road too. And which of what is
+                # set in lies uppermost there, by its number: a lamp in a room under another is not to shine through that (lights.py)
+                rooms_, upper = Image.new("L", rgb.size, 0), Image.new("L", rgb.size, 0)
+                for k_, (*_, one) in enumerate(layers, 1): rooms_ = ImageChops.lighter(rooms_, one); upper.paste(k_, (0, 0), one.point(lambda q: 255 if q > 128 else 0))
+                dug_ = ImageChops.lighter(dug_, rooms_)
             if c.get("cave"):
                 # (a mouth that faces the view stands before most of a den behind it: there the room is cut into it, and only its arch is left)
                 a_ = np.asarray(ca) > 128; over_ = float((np.asarray(mouth) > 128)[a_].mean()) if a_.any() else 0
@@ -460,7 +488,7 @@ def render(c):
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
         pic = pic.crop(box)
         if c.get("rooms"):
-            spots = spots.crop(box); spots = spots.resize((spots.width // 8, spots.height // 8), Image.BOX); spots.save(d / "spots.png")
+            small = (max(1, pic.width // 8), max(1, pic.height // 8)); spots = Image.merge("RGB", [q.crop(box).resize(small, how) for q, how in ((rooms_, Image.BOX), (dug_, Image.BOX), (upper, Image.NEAREST))]); spots.save(d / "spots.png")
             if "--try" not in sys.argv: spots.save(out / "cities" / f"{c['name']}.rooms.png")
         if c.get("cave"):                       # (which of it is the rooms: they are lit from within, night or day. cavepack.py)
             Image.fromarray(np.minimum(np.asarray(ca), alpha)).crop(box).save(d / "rooms.png")
