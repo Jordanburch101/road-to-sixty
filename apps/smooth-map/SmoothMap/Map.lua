@@ -775,6 +775,7 @@ local function Open()
         ready = ns.Relief:Use(SmoothMapAssets)
         if not ready then
             ready = false
+            ns.OpenMap:GiveUp()
             return ns.Print("Smooth Map Assets is missing or of another version: update both.")
         end
         ns.Places:Use(SmoothMapAssets.places, SmoothMapAssets.cities)

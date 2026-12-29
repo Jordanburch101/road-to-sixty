@@ -8,7 +8,8 @@ release (AGENTS.md, Release).
 ### New
 
 - Smooth Map and OpenMap work together. A button on the bar under the map brings up OpenMap, and one in the upper right corner of
-  OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. Which one you had last is kept, and the
+  OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. With both on you
+  start with Smooth Map; after that, whichever you had last is kept, and the
   window keeps the size and place OpenMap gives it. You can't change over in the middle of a fight.
 
 ## 1.1.3

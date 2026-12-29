@@ -8,6 +8,7 @@ return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
     local wm = OpenMap:GetModule("worldmap")
     wm.db.presetAsked, wm.db.shareAsked = true, true
+    if OPENMAP_ROW then wm.db.tabRail = false end           -- (its buttons in a row at the lower left)
     Drive.Wait(4)
     local buttons, coords = wm.db.mapButtons, wm.db.coords
     Testbed.Land.Go(Drive, 1429)

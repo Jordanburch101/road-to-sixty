@@ -60,8 +60,13 @@ end
 
 -- Its column of buttons and its coordinates, which stay when its map goes. The buttons have no names: they are what goes when it is
 -- asked to draw its panel without them, which it reads from its settings, given back at once.
+-- Nothing of the game's own is ever touched: a frame says which addon made it.
+local function Its(frame)
+    local ok, from = pcall(frame.GetSourceLocation, frame)
+    return ok and type(from) == "string" and from:find("OpenMap", 1, true) ~= nil and not from:find("SmoothMap", 1, true)
+end
 local function Leave(frame)
-    if put[frame] or not frame:GetParent() then return end
+    if put[frame] or not frame:GetParent() or not Its(frame) then return end
     put[frame] = { frame:GetParent(), frame:GetFrameStrata(), frame:GetFrameLevel() }
     frame:SetParent(away)
 end
@@ -88,6 +93,16 @@ local function PutBack()
         put[frame] = nil
     end
     pcall(module.RefreshPanel, module)
+end
+
+-- There is no painted map to show (its pictures are missing, or of another version): the map is OpenMap's, as without us.
+function Open:GiveUp()
+    if not module then return end
+    module.enabled = true
+    PutBack()
+    back:Hide()
+    module = nil
+    if world:IsShown() and not InCombatLockdown() then Anew() end
 end
 
 -- How many yards all of OpenMap's world is wide at a zone, or nil.
@@ -205,11 +220,11 @@ local function Start()
     Open.back = back                    -- (for the test)
     if type(OpenMapAPI.RegisterMenuToggle) == "function" then
         pcall(OpenMapAPI.RegisterMenuToggle, "SmoothMap", { id = "painted", label = "Smooth Map", icon = OURS, tab = "look", section = "Smooth Map",
-            get = function() return ns.db.on end, set = function(on) Open:Choose(on and true or false) end })
+            get = function() return module ~= nil and ns.db.on end, set = function(on) if module then Open:Choose(on and true or false) end end })
     end
     -- (what it set up as its map was made, and whatever turned it on again meanwhile)
     world:HookScript("OnShow", function()
-        if ns.db.on and not InCombatLockdown() then
+        if module and ns.db.on and not InCombatLockdown() then
             if module.enabled then
                 module.enabled = false
                 Anew()
