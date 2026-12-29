@@ -126,7 +126,7 @@ CITIES = [
     dict(name="oracletree", continent=1, model="nightelfabbey_set1.obj", north=0.45, high=450, open=ORACLE, wet=False, look=dict(roof_shade=0)),
     # (torchlit as Ironforge is; blackpit sets it into its mountain)
     dict(name="blackhall", continent=0, model="21070_set0.obj", cut=True, part=True,
-         look=dict(only=BLACKHALL, round=(-22.0, 101.0, 112.0, -35.0), molten=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/lava/mm_molten_01.png").as_posix(), over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+         look=dict(only=BLACKHALL, cap=(0.17, 0.135, 0.11), round=(-22.0, 101.0, 112.0, -35.0), molten=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/lava/mm_molten_01.png").as_posix(), over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
     dict(name="blackpit", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=BLACKPIT, set_in="blackhall", wet=False, look=dict(roof_shade=0)),
     dict(name="blackrock", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=ROCK, wet=False, look=dict(roof_shade=0)),
 ]

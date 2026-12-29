@@ -1697,6 +1697,8 @@ if CITY.get("cut"):
         for o in shells:
             M_ = mw_(o); bm = bmesh.new(); bm.from_mesh(o.data)
             off_ = [f for f in bm.faces if (lambda q: q[2] < deep_ and math.hypot(q[0] - round_[0], q[1] - round_[1]) > far_)(M_[:3, :3] @ np.array(f.calc_center_median()) + M_[:3, 3])]
+            bed_ = {k for k, m in enumerate(o.data.materials) if m and "lavarock" in m.name.lower()}                  # (and none of the lake's own bed past its shore)
+            off_ = list({*off_, *(f for f in bm.faces if f.material_index in bed_ and (lambda q: math.hypot(q[0] - round_[0], q[1] - round_[1]) > far_ * .9)(M_[:3, :3] @ np.array(f.calc_center_median()) + M_[:3, 3]))})
             if off_: bmesh.ops.delete(bm, geom=off_, context="FACES"); bm.to_mesh(o.data)
             bm.free()
         shells = [o for o in shells if len(o.data.polygons)]
@@ -1924,7 +1926,7 @@ if CITY.get("cut"):
     # yards wide, away from its room. The far walls are cut at the plane; the near ones, turned away and gone, come back
     # as a low kerb with its outer face, so a room is closed all round and still open to the eye.
     wide, kerb = float(CITY.get("wall", 1.6)), level + float(CITY.get("kerb", 3.0))
-    if not CITY.get("cave"): wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide)
+    if not CITY.get("cave"): wall_strips({k: (v[1], v[2]) for k, v in pieces.items() if not (back_ and k in climbs_)}, roofless, plane, kerb, to_cam, wide, CITY.get("cap", (0.42, 0.36, 0.30)), 0.12 if CITY.get("cap") else 0.22)
     pit_ob = None
     if CITY.get("pit") and lowered:
         # the rock it lies in, with a kerb round its rooms (cavepit.py)
@@ -1971,6 +1973,24 @@ if CITY.get("cut"):
         base = o.matrix_world.translation.z
         to = float(drawn(base))
         o.matrix_world = Matrix.Translation((0, float(slid(to)), to - base + (float(lifted(mid[None])[0]) if back_ and fall_ else 0))) @ o.matrix_world
+    if round_:
+        # rock under the road that runs round it, which has gaps (where a statue's foot stood on it, that the cut took): the lake showed through them
+        ro_ = np.concatenate([t_[nn[:, 2] > .8 * np.linalg.norm(nn, axis=1)].reshape(-1, 3) for P_, t_, nn in pieces.values()]); rr_ = np.hypot(ro_[:, 0] - round_[0], ro_[:, 1] - round_[1]); in_r = round_[2] * .86
+        ro_ = ro_[(rr_ > in_r) & (rr_ < round_[2] * 1.12) & (ro_[:, 2] > deep_ + 8) & (ro_[:, 2] < plane - 6)]; kd1_ = KDTree(len(ro_))
+        for i_, q in enumerate(ro_): kd1_.insert((q[0], q[1], 0), i_)
+        kd1_.balance(); vs_, fs_, na_, rs_ = [], [], 180, np.linspace(in_r * 1.02, round_[2] * 1.03, 5)
+        for a_ in range(na_):
+            for r_ in rs_:
+                x_, y_ = round_[0] + r_ * math.cos(a_ / na_ * 2 * math.pi), round_[1] + r_ * math.sin(a_ / na_ * 2 * math.pi); near_ = kd1_.find_n((x_, y_, 0), 24)
+                z_r = float(np.min([ro_[i_][2] for _, i_, _ in near_])) - 7.0; z_d = float(drawn(z_r)); vs_.append((x_, y_ + float(slid(z_d)), z_d))
+        m_n = len(rs_)
+        flat_ = np.array([v[2] for v in vs_]).reshape(na_, m_n).min(1); flat_ = np.min([np.roll(flat_, k_) for k_ in range(-9, 10)], 0)      # (under the lowest of the road near by, or it stood through it in spikes)
+        vs_ = [(v[0], v[1], float(flat_[i_ // m_n])) for i_, v in enumerate(vs_)]
+        for a_ in range(na_):
+            for k_ in range(m_n - 1): p_, q_ = a_ * m_n + k_, ((a_ + 1) % na_) * m_n + k_; fs_.append((p_, p_ + 1, q_ + 1, q_))
+        um_ = bpy.data.materials.new("underroad"); um_.use_nodes = True; ub_ = um_.node_tree.nodes["Principled BSDF"]; ub_.inputs["Base Color"].default_value = (0.055, 0.042, 0.033, 1); ub_.inputs["Roughness"].default_value = 1.0
+        ub_.inputs["Emission Color"].default_value = (0.05, 0.032, 0.02, 1); ub_.inputs["Emission Strength"].default_value = 0.5
+        me_ = bpy.data.meshes.new("underroad"); me_.from_pydata(vs_, [], fs_); me_.materials.append(um_); scene.collection.objects.link(bpy.data.objects.new("underroad", me_)); print("rock under the road:", len(fs_))
     print("props over the cut:", props_gone)
 
     # its liquids (wmowater.py's, in the block's water): in the city's footprint, over their own beds; deep lava is in

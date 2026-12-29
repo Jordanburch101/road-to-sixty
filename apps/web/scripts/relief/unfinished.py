@@ -189,6 +189,7 @@ def main():
     # (the gentle ground inside the outlines is grass too: it was the same bare earth)
     sy, sx = np.gradient(new, cell); changed = np.maximum(changed, smooth((ring - .5) * 4) * smooth((.75 - np.hypot(sx, sy)) / .3)); changed = np.maximum(changed, low_hills * smooth((1.5 - np.hypot(sx, sy)) / .5))
     print("unfinished: the pits filled,", int((changed > .5).sum() * cell * cell), "square yards of new ground")
+    if not (changed > 0).any(): return             # (a block that only touches the city's: Blackrock Mountain's)
     js, is_ = np.nonzero(changed > 0); col = Image.open(folder / "colour_hi.png").convert("RGB"); size = col.size[0]; k = size / (N - 1)
     box = (max(0, int(is_.min() * k) - 8), max(0, int(js.min() * k) - 8), min(size, int(is_.max() * k) + 8), min(size, int(js.max() * k) + 8))
     layer = grass(col, size // tiles, (box[2] - box[0], box[3] - box[1]))
