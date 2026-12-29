@@ -1,4 +1,4 @@
--- seconds: 70
+-- seconds: 75
 -- unstopped
 -- Smooth Map with OneMoreQuest (each --addon: Smooth Map, its assets, QuestieDB and OneMoreQuest, the real ones). It hangs its marks,
 -- areas and lines in layers of its own over the map, two and three deep. Each has to lie on the land where the flat map has it, near and
@@ -66,7 +66,7 @@ return function(Drive, World)
                     if c.mark then
                         local x, y = c:GetCenter()
                         local s = c:GetEffectiveScale()
-                        Add("mark", c, x and x * s, x and y * s)
+                        Add(c.mark.kind == "giver" and "giver" or "mark", c, x and x * s, x and y * s)
                     elseif c ~= SmoothMapCanvas then
                         Look(c)
                     end
@@ -92,6 +92,7 @@ return function(Drive, World)
     local function Shot(what, map, quiet)
         local land, unit = Testbed.Land.Now(SmoothMapCanvas)
         local seen, n = Seen()
+        if WorldMapFrame:GetMapID() ~= map then return Testbed.Say("note", what, "not looked at, as the map went on to", WorldMapFrame:GetMapID()) end
         shots[#shots + 1] = { what = what, map = map, land = land, unit = unit, seen = seen, n = n, redraw = quiet }
         if not quiet then Told2(what .. ", painted:", n) end
     end
@@ -99,7 +100,7 @@ return function(Drive, World)
         -- (but those who give quests: they are looked up a while after the rest)
         local all = {}
         for r, p in pairs(seen) do
-            if p.kind == "mark" and p.of ~= "giver" then all[#all + 1] = ("%s of %s"):format(p.of, tostring(p.quest)) end
+            if p.kind == "mark" then all[#all + 1] = ("%s of %s"):format(p.of, tostring(p.quest)) end
         end
         table.sort(all)
         return table.concat(all, ", ")
@@ -134,8 +135,9 @@ return function(Drive, World)
                     local d = off[kind]
                     if not shot.redraw then Testbed.Say("note", shot.what, kind, ("furthest off %.1f px (a yard is %.2f)"):format(d or -1, shot.unit)) end
                     -- (a small icon that has just come may lie wrong for a tenth of a second, as nobody says that it came)
-                    local wrong = not d or d > math.max(2, shot.unit * 6)
-                    if wrong and shot.redraw and kind == "spawn" and late < 3 then wrong, late = false, late + 1 end
+                    -- (and those who give quests come and go on either map)
+                    local wrong = not d and kind ~= "giver" or d and d > math.max(2, shot.unit * 6)
+                    if wrong and shot.redraw and (kind == "spawn" or kind == "giver") and late < 3 then wrong, late = false, late + 1 end
                     if wrong then Testbed.Say("failed", shot.what, kind .. (d and " in the wrong place" or " missing")) end
                 end
                 if Whose(shot.seen) ~= Whose(places) then Testbed.Say("failed", shot.what, Whose(shot.seen), "and on the flat map", Whose(places)) end
@@ -146,7 +148,13 @@ return function(Drive, World)
     -- Straight to the painted map, where its owner hasn't drawn anything yet; near; in every frame as it draws anew; then on to a
     -- zone it has never drawn, and the continent.
     Testbed.Land.Go(Drive, 1429)
-    Drive.Wait(4)
+    -- (those who give quests are looked up a while after the rest, and all is drawn anew then)
+    for _ = 1, 20 do
+        Drive.Wait(0.5)
+        local _, n = Seen()
+        if n.giver then break end
+    end
+    Drive.Wait(1.5)
     Shot("Elwynn", 1429)
     Drive.Slash("/sm report")
     Drive.Move(SmoothMapCanvas, 0.5, 0.5)

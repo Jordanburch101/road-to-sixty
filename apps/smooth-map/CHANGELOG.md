@@ -3,6 +3,28 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.1.3
+
+### Fixed
+
+- Map pins land where you click, with Ctrl held or after the pin button. Before, they went to the wrong place and the button did
+  nothing. You can also place one straight onto a zone from a continent's map.
+- On docks and high bridges you now stand on them. Before, the map had you at the foot of Zephras Isle's cliffs, or on the floor of
+  Thousand Needles' canyon. Your group, map pins and other marks there are right too.
+- Shortest Path Forever: its route, stops, docks and flight masters are in the right place and stay there as you walk, and
+  Shift-click sets your goal where you clicked. It draws its route only as far as the zone's map reaches, so go out to the
+  continent to see all of it.
+- Polestar: the way to your target, its marks, quest areas, rares and dungeons are in the right place and move with the map.
+- Adventure Guide Forever: its numbered stops are in the right place.
+- EllesmereUI: its map markers (dungeons, raids, boats, flight points) are in the right place.
+- Marks, routes and lines from many other addons should be right too, gathering routes among them. Marks that were hidden under the
+  land now show on top of it.
+- The tooltips of the game's own quest areas come up over those areas.
+- A note or pin made with a key held near a zone's border is no longer lost.
+- `/sm report` also names what other addons have on the map that isn't followed yet.
+- What an addon shows only as you point at the bare map can still be off, unless its author uses the new way to ask Smooth Map
+  (API.md in the source).
+
 ## 1.1.2
 
 ### Fixed

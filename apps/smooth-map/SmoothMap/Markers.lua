@@ -51,6 +51,20 @@ Markers.placed, Markers.routes = placed, routes         -- (for the test)
 
 local AZEROTH, CONTINENTS = 947, { 1414, 1415 }
 
+-- Each map's land: its continent and where its two corners are in the world, between which all is even. (To ask the game for each of
+-- a thousand marks takes long enough to be felt.)
+local lands = {}
+local function Land(mapID)
+    local land = lands[mapID]
+    if not land then
+        local c, a = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(0, 0))
+        local _, b = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(1, 1))
+        land = c and a and b and { c, a.x, a.y, b.x - a.x, b.y - a.y } or nil
+        lands[mapID] = land
+    end
+    return land
+end
+
 -- Where a place on a flat map lies on the picture, or nil.
 function Markers:Spot(mapID, x, y)
     if mapID == AZEROTH then
@@ -63,8 +77,11 @@ function Markers:Spot(mapID, x, y)
         end
         return
     end
-    local c, at = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
-    if c and at then return ns.Relief:ToPicture(c, at.x, at.y, ns.Places:Floor(c, at.x, at.y)) end
+    local land = Land(mapID)
+    if not land then return end
+    -- (north is up on a map, west to the left: the world's x goes with a map's y)
+    local wx, wy = land[2] + land[4] * y, land[3] + land[5] * x
+    return ns.Relief:ToPicture(land[1], wx, wy, ns.Places:Floor(land[1], wx, wy) or ns.Decks:At(land[1], wx, wy))
 end
 
 -- A map's box on the picture: left, top, right, bottom, or nil. Its ground
@@ -146,6 +163,7 @@ local function TakePin(pin, x, y)
         Keep(pin, { "CENTER", canvas, "TOPLEFT", canvas:GetWidth() / 2, -canvas:GetHeight() / 2 })
         pin:ClearAllPoints()
         pin:SetAllPoints(area)
+        ns.Pointing:Found(pin)
     elseif x and y and not Large(pin) then
         -- Pins on top of each other are nudged apart; that stays, as it is on the screen.
         local point = FlatPoint(pin)
@@ -208,8 +226,18 @@ local function Take(frame)
     local w, h, scale = frame:GetWidth(), frame:GetHeight(), frame:GetScale()
     if at:find("LEFT") then x = x + w / 2 elseif at:find("RIGHT") then x = x - w / 2 end
     if at:find("TOP") then y = y - h / 2 elseif at:find("BOTTOM") then y = y + h / 2 end
-    if point[3] ~= "TOPLEFT" or Large(frame) then return end
-    Place(frame, point, x * scale / canvas:GetWidth(), -y * scale / canvas:GetHeight())
+    if Large(frame) then return end
+    -- (from whichever point of the map, or of the layer it is in, its owner measured)
+    local to, from = point[2], ns.Trays.FROM[point[3]]
+    local bx, by = from[1] * to:GetWidth(), from[2] * to:GetHeight()
+    if to ~= canvas then bx, by = bx * to:GetScale(), by * to:GetScale() end
+    Place(frame, point, (bx + x * scale) / canvas:GetWidth(), -(by + y * scale) / canvas:GetHeight())
+    -- A small one whose level is under the painted map would never be seen.
+    local own, level = placed[frame], frame:GetFrameLevel()
+    if own and level < lines:GetFrameLevel() and w * scale <= ns.Trays.SMALL then
+        own.level = level
+        frame:SetFrameLevel(lines:GetFrameLevel())
+    end
 end
 
 -- A route: polylines in the canvas's units, y down. Each stretch is a dark
@@ -287,7 +315,13 @@ end
 
 -- Looks for frames not met yet, or takes all there are again.
 local counts = {}
+local empty = {}                -- [frame] = true: with no place and nothing in it yet; it may turn out to be a layer (Trays.lua)
 local function Scan(all)
+    for frame in pairs(empty) do
+        if frame:GetNumChildren() > 0 or frame:GetNumPoints() > 0 or frame:GetNumRegions() > 0 then
+            empty[frame], counts[canvas] = nil, nil
+        end
+    end
     for layer, level in pairs(layers) do
         -- (over the picture, as its icons are to be)
         if layer ~= canvas and layer:GetFrameLevel() < lines:GetFrameLevel() then
@@ -302,6 +336,7 @@ local function Scan(all)
                     if FLAT[child.pinTemplate] or AREAS[child.pinTemplate] then
                         if all or not placed[child] then TakePin(child) end
                     elseif Large(child) then
+                        if layer == canvas and child:GetNumRegions() > 0 then ns.Trays:Add(child, true) end
                         if not layers[child] and child:GetNumChildren() > 0 then
                             layers[child] = true
                             Scan(all)
@@ -316,6 +351,8 @@ local function Scan(all)
                     ns.Trays:Add(child)
                 elseif (all or not known[child]) and not child.layerIndex and not routes[child] and FlatPoint(child) then     -- (layerIndex: the map's own art)
                     Watch(child)
+                elseif layer == canvas and not known[child] and child:GetNumPoints() == 0 and child:GetNumChildren() == 0 and child:GetNumRegions() == 0 then
+                    if child ~= ns.Trays.bare then empty[child] = true end
                 end
             end
         end
@@ -349,6 +386,38 @@ local function DockWatchPins(hidden)
     end
 end
 
+-- What lies on the flat map under ours and is seen though nothing here has a place for it, by whose pictures it has: for /sm report.
+local function Whose(frame, depth)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region:IsVisible() and region:IsObjectType("Texture") then
+            local addon = tostring(region:GetTexture()):match("[Aa]dd[Oo]ns[\\/]([^\\/]+)")
+            return addon or tostring(region:GetTexture() or region:GetAtlas() or "a colour")
+        elseif region:IsVisible() and region:IsObjectType("FontString") and region:GetText() then
+            return "text"
+        end
+    end
+    for _, child in ipairs(depth > 0 and { frame:GetChildren() } or {}) do
+        local whose = child:IsVisible() and Whose(child, depth - 1)
+        if whose then return whose end
+    end
+end
+function Markers:Report()
+    if not on then return "nothing: the painted map is not up" end
+    local all, list = {}, {}
+    for _, child in ipairs({ canvas:GetChildren() }) do
+        if child:GetFrameLevel() >= lines:GetFrameLevel() and child:IsVisible() and not (placed[child] or routes[child] or layers[child] or child.layerIndex or ns.Trays.trays[child]) and FlatPoint(child) then
+            local whose = Whose(child, 2)
+            if whose then
+                whose = (child.pinTemplate or child:GetName() or "?") .. " (" .. whose .. ")"
+                all[whose] = (all[whose] or 0) + 1
+            end
+        end
+    end
+    for whose, n in pairs(all) do list[#list + 1] = n .. " " .. whose end
+    table.sort(list)
+    return #list == 0 and "none" or table.concat(list, ", "):sub(1, 600)
+end
+
 -- Back to the flat map: what still hangs on an anchor of ours gets the point it had.
 local function Restore()
     for frame, own in pairs(placed) do
@@ -356,6 +425,8 @@ local function Restore()
         if to and (to == own.anchor or to == area or own.away) then
             frame:ClearAllPoints()
             frame:SetPoint(unpack(own.point))
+            if own.level and frame:GetFrameLevel() == lines:GetFrameLevel() then frame:SetFrameLevel(own.level) end
+            own.level = nil
             for _, kept in ipairs(own.lines or {}) do
                 local e = kept.ends
                 kept.line:SetStartPoint("TOPLEFT", frame, e[1], e[2])
@@ -436,10 +507,10 @@ function Markers:Moved()
     again = 0                   -- (and those are drawn anew with the next frame)
 end
 
-local since = 0
+local since, walked = 0, 0
 function Markers:Step(elapsed)
     if not on then return end
-    since = since + elapsed
+    since, walked = since + elapsed, walked + elapsed
     if again then
         again = again - elapsed
         if again < 0 then
@@ -447,12 +518,17 @@ function Markers:Step(elapsed)
             Scan(true)
         end
     end
+    ns.Pointing:Step(elapsed)
     local busy = ns.Trays:Frame()
-    if busy and since <= 0.1 then Layers() end
+    -- (the more there is to look through in others' layers, the more seldom: a hundredth of the time at rest, and a fifth while
+    -- new things come)
+    if walked > (busy and ns.Trays.took * 0.005 or math.max(0.1, math.min(0.6, ns.Trays.took * 0.1))) then
+        walked = 0
+        Layers()
+    end
     if since > 0.1 then
         since = 0
         Scan()
-        Layers()
         DockWatchPins(true)
     end
 end
@@ -461,11 +537,11 @@ end
 function Markers:Create(worldMap, viewport, picture)
     map, content, canvas = worldMap, picture, worldMap:GetCanvas()
     layers[canvas] = true
-    ns.Trays:Create(canvas, content)
     area = CreateFrame("Frame", nil, content)
     lines = CreateFrame("Frame", nil, viewport)
     lines:SetAllPoints()
     lines:SetFrameLevel(viewport:GetFrameLevel() + 22)
+    ns.Trays:Create(canvas, content, lines, map)
     hooksecurefunc(map, "ApplyPinPosition", function(_, pin, x, y, inset)
         if not on or inset then return end
         Look()

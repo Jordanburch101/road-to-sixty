@@ -83,6 +83,7 @@ SlashCmdList.SMOOTHMAP = function(text)
         -- (for somebody whose character or whose other addons' marks don't show, to pass on)
         ns.Print(("version %s; %s"):format(C_AddOns.GetAddOnMetadata("SmoothMap", "Version") or "?", ns.Hero:Report()))
         ns.Print(ns.Trays:Report())
+        ns.Print("Left where the flat map has them: " .. ns.Markers:Report())
     --@debug@
     elseif command == "where" then
         ns.Map:Where()
