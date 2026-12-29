@@ -234,17 +234,41 @@ function Bar:Show(on)
     if own then own:SetAlpha(on and 0 or 1) end
 end
 
--- What stands in its right corner: the game's button for the quest log, and beside that sometimes one of RestedXP's.
+-- The button for the quest log in the window's corner: the game's, or, where the window is maximised, one of OpenMap's own, made
+-- from the same template (it stands there on the painted map too; by the game's alone the cog lay under it).
+local logs, children = {}, 0
+local function LogButton()
+    if world:GetNumChildren() ~= children then
+        children = world:GetNumChildren()
+        wipe(logs)
+        for _, frame in ipairs({ world:GetChildren() }) do
+            if frame ~= world.SidePanelToggle and frame.OpenButton and frame.CloseButton and frame.Refresh then logs[#logs + 1] = frame end
+        end
+    end
+    local toggle = world.SidePanelToggle
+    if toggle and toggle:IsShown() then return toggle end
+    for _, frame in ipairs(logs) do
+        if frame:IsVisible() then return frame end
+    end
+end
+
+-- What stands in its right corner: that button, and beside it sometimes one of RestedXP's.
 local beside
 local function Corner()
-    local toggle = world.SidePanelToggle
-    if not (toggle and toggle:IsShown()) then return LEFT end
+    local toggle = LogButton()
+    if not toggle then return LEFT end
     if not beside and QuestMapFrame and C_AddOns.IsAddOnLoaded("RXPGuides") then
         for _, frame in ipairs({ QuestMapFrame:GetChildren() }) do
             if frame:IsObjectType("Button") and select(2, frame:GetPoint(1)) == toggle then beside = frame end
         end
     end
-    return 40 + (beside and beside:IsVisible() and beside:GetWidth() + 4 or 0)
+    -- (how far it reaches in goes by its own scale and place, not by ours)
+    local reaches = 40
+    local edge, left, scale = bar:GetRight(), toggle:GetLeft(), bar:GetEffectiveScale()
+    if edge and left and not (issecretvalue and (issecretvalue(edge) or issecretvalue(left))) then
+        reaches = math.min(80, math.max(reaches, edge - left * toggle:GetEffectiveScale() / scale + 6))
+    end
+    return reaches + (beside and beside:IsVisible() and beside:GetWidth() + 4 or 0)
 end
 
 -- A place's name and coordinates, or only those.

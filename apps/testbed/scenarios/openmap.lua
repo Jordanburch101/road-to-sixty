@@ -80,6 +80,25 @@ return function(Drive, World)
     ShowUIPanel(WorldMapFrame)
     Drive.Wait(1.5)
     Is("chosen while closed", true)
+    -- (the bar's cog keeps clear of the button for the quest log, which in a maximised window is OpenMap's own)
+    local function Clear(what)
+        local cog, seen = ours.bar.cog, 0
+        for _, f in ipairs({ WorldMapFrame:GetChildren() }) do
+            if f.OpenButton and f.CloseButton and f:IsVisible() then
+                seen = seen + 1
+                local over = cog:GetRight() * cog:GetEffectiveScale() - f:GetLeft() * f:GetEffectiveScale()
+                if over > 0 then Testbed.Say("failed", what, ("the cog lies %.0f under the quest log's button"):format(over)) end
+            end
+        end
+        Testbed.Say("note", what, "buttons for the quest log", seen)
+    end
+    Clear("in a window")
+    WorldMapFrame:HandleUserActionMaximizeSelf()
+    Drive.Wait(1.5)
+    Clear("maximised")
+    WorldMapFrame:HandleUserActionMinimizeSelf()
+    Drive.Wait(1.5)
+    left = nil
     -- (not in a fight)
     local fights = InCombatLockdown
     InCombatLockdown = function() return true end
