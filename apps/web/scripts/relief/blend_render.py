@@ -1729,6 +1729,8 @@ if CITY.get("cut"):
         spots_ = np.concatenate([read(o) for o in shells]); kd0_ = KDTree(len(spots_))
         for i_, q in enumerate(spots_): kd0_.insert((q[0], q[1], 0), i_)
         kd0_.balance(); far_props = [o for o in keep if o.get("city") == 1 and (lambda q: kd0_.find((q[0], q[1], 0))[2] > float(CITY.get("reach", 7.0)))(o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8))]
+        for x0_, y0_, x1_, y1_ in CITY.get("clear", []):        # (or right beside a room that is drawn: a box in the model's yards)
+            in_m = np.linalg.inv(np.array(CITY_AT[0])); far_props += [o for o in keep if o.get("city") == 1 and o not in far_props and (lambda q: x0_ < q[0] < x1_ and y0_ < q[1] < y1_)(in_m @ np.array([*(o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8)), 1.0]))]
         for o in far_props: keep.remove(o); bpy.data.objects.remove(o, do_unlink=True)
         print("props of other rooms:", len(far_props))
     if CITY.get("lid"):                         # (a black sheet the game lays over a tunnel, so that nobody sees past it: by its picture)
