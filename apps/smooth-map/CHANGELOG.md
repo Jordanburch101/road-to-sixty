@@ -11,7 +11,7 @@ release (AGENTS.md, Release).
 - The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Moonglade has
   none, nor has Shen'dralas yet: nobody agrees on them.)
 - Choose where the map opens: on you (and how close), on you at the zoom you last had, on your whole zone, or where you left it.
-- The map can follow you all the time while it is open, only when you leave it alone, or never. You choose how soon it comes back to
+- The map can follow you while it is open: all the time, or only once you leave it alone. You choose how soon it comes back to
   you, how far you can walk before it moves, how quickly it moves, whether it shows more of what lies ahead, and whether it zooms
   out as you mount up or fly.
 - The mouse wheel can zoom on what you point at, on you, or on the middle of the map. How far each turn goes, how long the map
@@ -26,6 +26,8 @@ release (AGENTS.md, Release).
 
 - The map opens on you now, close enough to see your zone. Before, it opened where you left it if you had only just closed it. To
   have that back, choose "Where I left it, then on me" under "Opening the map" in the settings.
+- An open map stays where you put it. Before, it went back to you after half a minute untouched. To have that back, choose "When I
+  leave it alone" under "Following me" in the settings.
 - New players start with the game's arrow on the map. To see your own character there, running, riding and fighting as you do, tick
   "My character, not an arrow" in the settings. If you had the addon before, it stays as you have it.
 

@@ -4,6 +4,7 @@
 -- had, and after them as they walk on; not while it is used.
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
+    SmoothMapDB.follow = "idle"
     Drive.Slash("/sm")
     Drive.Wait(1)
     local map = assert(SmoothMapCanvas, "the map did not open").map

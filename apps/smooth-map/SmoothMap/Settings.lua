@@ -38,7 +38,7 @@ local PAGES = {
         { slider = "ahead", "Look ahead of me", "How much more of the map it shows the way you are going, as a part of the window.", 0, 40, 5, Hundredths, off = Stays },
         { check = "gears", "Further out the faster I go", "It goes further out as you mount up, further still on a flight, and close again as you get off.", off = Stays },
     },
-    { "Moving the map", icon = 132938,
+    { "Moving the map", icon = 134234,
         { head = "The mouse wheel goes in on" },
         { pick = "wheel", ns.Camera.WHEELS },
         { slider = "step", "How far each turn goes", "How much closer or further off one turn of the wheel is.", 1, 10, 1 },
@@ -256,22 +256,32 @@ local function Defaults()
     Settings:Refresh()
 end
 
+-- An icon in the bags' own item button, as Road to Sixty has its icons. The button's border keeps its size whatever the button's, so
+-- it is made as large as the bags' and scaled.
+local BUTTON = 37
+local function Icon(parent, size, picture)
+    local ok, button = pcall(CreateFrame, "ItemButton", nil, parent)
+    if not ok then button = CreateFrame("Button", nil, parent, "ItemButtonTemplate") end
+    button:SetSize(BUTTON, BUTTON)
+    button:SetScale(size / BUTTON)
+    button:EnableMouse(false)
+    SetItemButtonTexture(button, picture)
+    return button
+end
+
 -- One of the list at the left, as the game's own options have it.
 local function Entry(parent, from, onClick)
     local entry = CreateFrame("Button", nil, parent)
-    entry:SetSize(LIST - 8, 30)
+    entry:SetSize(LIST - 8, 32)
     entry.on = Art(entry, "BACKGROUND", "Options_List_Active", 0.8, 0.6, 0.25, 0.3)
     entry.on:SetPoint("TOPLEFT", 0, -2)
     entry.on:SetPoint("BOTTOMRIGHT", 0, 2)
     local over = Art(entry, "HIGHLIGHT", "Options_List_Hover", 0.8, 0.6, 0.25, 0.15)
     over:SetAllPoints(entry.on)
-    local icon = entry:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(20, 20)
-    icon:SetPoint("LEFT", 6, 0)
-    icon:SetTexture(from.icon)
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local icon = Icon(entry, 24, from.icon)
+    icon:SetPoint("LEFT", entry, "LEFT", 5 / icon:GetScale(), 0)
     entry.text = Text(entry, "GameFontNormal", from[1], GOLD)
-    entry.text:SetPoint("LEFT", 32, 0)
+    entry.text:SetPoint("LEFT", 36, 0)
     entry:SetScript("OnClick", function()
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
         onClick()
@@ -317,7 +327,7 @@ function Settings:Create(parent)
         pages[i] = Page(inset, from)
         pages[i]:SetPoint("TOPLEFT", 14, -14)
         entries[i] = Entry(list, from, function() Turn(i) end)
-        entries[i]:SetPoint("TOPLEFT", 4, -5 - (i - 1) * 31)
+        entries[i]:SetPoint("TOPLEFT", 4, -5 - (i - 1) * 33)
     end
     local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
     reset:SetSize(LIST, 22)

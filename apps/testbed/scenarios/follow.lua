@@ -7,7 +7,7 @@ return function(Drive, World)
     local db = SmoothMapDB
     World.Stand(0, -9750, 700, 1.6)
     db.fleet, db.flyers, db.birds, db.glow, db.hero = false, false, false, false, false
-    assert(db.opens == "me" and db.follow == "idle", "not the defaults: " .. tostring(db.opens) .. ", " .. tostring(db.follow))
+    assert(db.opens == "me" and db.follow == "off", "not the defaults: " .. tostring(db.opens) .. ", " .. tostring(db.follow))
     db.follow = "always"
     Drive.Slash("/sm")
     Drive.Wait(1)
