@@ -218,7 +218,7 @@ end
 -- The level of an open city to draw, as LevelsFor picks one.
 function Relief:CityLevel(city, perPixel)
     local best
-    for level = 0, 10 do
+    for level = 0, 11 do
         if city.levels[level] then
             best = level
             if self:Scale(level) <= perPixel * SOFT then break end

@@ -135,6 +135,7 @@ local function Counted(name, fn)
 end
 
 C_Texture = { GetAtlasInfo = function() return {} end }
+function SetItemButtonTexture() end
 local walked = 0                -- how far the character has gone west, in yards
 local screen = New("Frame")
 screen.scale, screen.w, screen.h = SCALE, 2000, 1200
