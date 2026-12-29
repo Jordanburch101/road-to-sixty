@@ -63,9 +63,11 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her
 ## Finding your way
 
 *   You can be on the map yourself: tick "My character, not an arrow" in the settings, and your own character stands there in the gear you wear. They run when you run, sit on your mount when you ride, and swing their weapon when you fight.
+*   Point at a zone and it lights up as if by torchlight, with the levels it is for under its name.
 *   On a flight you ride the gryphon, wyvern, hippogryph or bat across the map. Your group is on it too.
 *   Flight masters are marked, gold where you know the flight path and grey where you don't.
-*   Leave the map alone for half a minute and it goes back to you.
+*   Choose where the map opens: on you, on your whole zone, or where you left it.
+*   Leave the map alone for half a minute and it goes back to you. You can switch that off.
 *   Dungeon and raid entrances are marked, Forever's new dungeons too. Point at one for its name and rough level.
 *   Docks and zeppelin towers are marked for your own faction.
 *   Drag to move the map and scroll to zoom. You can drag the window by its title and make it any size you like.
@@ -73,6 +75,7 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her
 ## With other addons
 
 *   **Questie and HandyNotes:** their pins sit where they should.
+*   **OpenMap:** you can have both. A button on each map takes you to the other, at the same place.
 *   **DockWatch:** its times show when you point at a boat or a dock. Its own icons are hidden on this map.
 *   **Leatrix Maps:** works alongside it. Leatrix keeps charge of the window, and if you have its dungeon icons on, Smooth Map hides its own.
 
