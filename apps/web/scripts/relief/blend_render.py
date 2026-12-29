@@ -1834,12 +1834,15 @@ if CITY.get("cut"):
     for key_, (u_, d_, all_, who) in fam.items():
         if d_ > 5 * u_ and d_ > 0.35 * all_:
             for w_ in who: id_roof[w_] = 1
-    slimy = {}
+    slimy, stays = {}, set()
     roofless = {}                                             # each piece's triangles that are no roof
     for o in shells:
         mi = np.empty(len(o.data.loop_triangles), np.int32); o.data.loop_triangles.foreach_get("material_index", mi)
+        # what stands in the rooms and is taller than the cut (CITY["whole"], by its material: Blackrock's statues and their chains) stays whole
+        tall_m = [k for k, m in enumerate(o.data.materials) if m and CITY.get("whole") and re.search(CITY["whole"], m.name.lower())]
         slimy[o.name] = np.isin(mi, [k for k, m in enumerate(o.data.materials) if m and "slime" in m.name.lower() and "floor" not in m.name.lower()])
-        roofless[o.name] = ~np.isin(mi, [k for (n, k) in id_roof if n == o.name])
+        roofless[o.name] = ~np.isin(mi, [k for (n, k) in id_roof if n == o.name] + tall_m)
+        for k in tall_m: id_roof.pop((o.name, k), None); stays.add((o.name, k))
     print("roof materials:", sum(1 for f in fam.values() if f[1] > 5 * f[0] and f[1] > 0.35 * f[2]), "of", len(fam))
     hits = tot = gone_n = 0
     ext = []
@@ -1890,7 +1893,10 @@ if CITY.get("cut"):
         if in_room and bm.verts:
             for v, z in zip(bm.verts, floor_under([v.co for v in bm.verts], room_of[o.name])): v.co.z -= z
             t2 = t_.copy().reshape(-1, 3); t2[:, 2] -= floor_under(t2, room_of[o.name]); t2 = t2.reshape(-1, 3, 3); lowered.setdefault(room_of[o.name], {})[o.name] = (t2, np.cross(t2[:, 1] - t2[:, 0], t2[:, 2] - t2[:, 0]))
-        bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, tall_c if in_room else plane), plane_no=(0, 0, 1), clear_outer=True)
+        whole_ = [f for f in bm.faces if (o.name, f.material_index) in stays]
+        if whole_: bmesh.ops.split(bm, geom=whole_); whole_ = [f for f in bm.faces if (o.name, f.material_index) in stays]
+        spare_ = {e for f in whole_ for e in (f, *f.edges, *f.verts)}
+        bmesh.ops.bisect_plane(bm, geom=[e for e in (*bm.verts, *bm.edges, *bm.faces) if e not in spare_], plane_co=(0, 0, tall_c if in_room else plane), plane_no=(0, 0, 1), clear_outer=True)
         if in_room and bm.verts:
             for v, z in zip(bm.verts, floor_under([v.co for v in bm.verts], room_of[o.name])): v.co.z += z
         bm.to_mesh(me_); bm.free()
@@ -1932,6 +1938,13 @@ if CITY.get("cut"):
         fall_ = beside(mid)
         if fall_: o.matrix_world = Matrix.Translation((0, 0, -fall_)) @ o.matrix_world; bpy.context.view_layer.update(); mid[2] -= fall_
         zs = [(o.matrix_world @ Vector(b)).z for b in o.bound_box]
+        if CITY.get("pours") and re.search(CITY["pours"], (o.name + " " + o.data.name + " " + " ".join(m_.name for m_ in o.data.materials if m_)).lower()):
+            # what pours from the walls (falls of lava): from the cut down, drawn up with the room it falls in; from high on a wall that is gone, not at all
+            if max(zs) > plane + 20: bpy.data.objects.remove(o, do_unlink=True); props_gone += 1; continue
+            me_ = o.data.copy(); me_.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4); bm = bmesh.new(); bm.from_mesh(me_)
+            bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, plane), plane_no=(0, 0, 1), clear_outer=True)
+            for v in bm.verts: v.co.z = float(drawn(v.co.z)); v.co.y += float(slid(v.co.z))
+            bm.to_mesh(me_); bm.free(); o.data = me_; continue
         # what stands over the cut, roofs made as props (the crystals over Ironforge's throne room), and what hangs from
         # far above (the Undercity's falls of slime)
         if mid[2] > plane or o.get("roof") or max(zs) - min(zs) > 3 * clip:

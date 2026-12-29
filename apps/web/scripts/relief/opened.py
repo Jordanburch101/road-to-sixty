@@ -76,6 +76,8 @@ ROCK = [dict(groups=r"(^|_)(bigass01|crypt|firstroomcrypt|goinginstair|turndowst
              whole=r"statue01|chain01", pours=r"lavaflow", lids=[(-24.9, 89.0, -12.2, 102.6, 59.5)],
              lid=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/floor/bm_brspire_stnfloor01.png").as_posix(),
              lit=r"(searinggate|crypt)", power=260)]
+# The same rooms in their own light (blackhall): which of the model's groups they are
+BLACKHALL = r"^(bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow0[12])"
 # Ironforge's mountain cut level round the city, whose own cut-away picture is set into it (set_in). The cut keeps the
 # mountain's snow, up to the city's walls (Jordan's choice over bare rock)
 HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2, 0.18, 0.16))]
@@ -120,5 +122,8 @@ CITIES = [
     dict(name="greattree", continent=1, model="20543_set0.obj", north=1.7, high=1400, open=CROWN, wet=False, look=dict(roof_shade=0)),
     dict(name="elwynntree", continent=0, model="21076_set0.obj", north=0.45, high=450, open=BOUGHS, shade_too=True, wet=False, look=dict(roof_shade=0)),
     dict(name="oracletree", continent=1, model="nightelfabbey_set1.obj", north=0.45, high=450, open=ORACLE, wet=False, look=dict(roof_shade=0)),
+    # (torchlit as Ironforge is; blackpit sets it into its mountain)
+    dict(name="blackhall", continent=0, model="21070_set0.obj", cut=True, part=True,
+         look=dict(only=BLACKHALL, over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
     dict(name="blackrock", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=ROCK, wet=False, look=dict(roof_shade=0)),
 ]
