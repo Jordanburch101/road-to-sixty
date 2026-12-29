@@ -4,7 +4,7 @@
 
 WORK is city.py's folder, with a folder for every cave (over_plain.png and rooms.png, from --try). OUT is the art's live
 folder: caves/<uid>.webp, the rooms alone as caves/<uid>-lit.webp, which the map lays over the night, and caves.json:
-[[uid, name, x, y, width, height], ...], in the picture's pixels at 512 a grid tile, as cities.json. Left out are those under the
+[[uid, name, x, y, width, height], ...], in the picture's pixels at 512 a grid tile, as cities-2.json. Left out are those under the
 sea ("closed" in caves.json: Jordan's wish, the sea stays as it is). A picture's file is named after what is in it as well (a mark after
 the uid), as browsers keep them for a month."""
 import hashlib, json, sys

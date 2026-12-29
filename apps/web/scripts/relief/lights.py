@@ -1,8 +1,8 @@
 """Everything that gives light at night in the game's world, for the map's own night: each campfire, torch, lantern and
 glowing plant the game places, in the open and in its buildings, with where it stands in the leaning picture; and what moves
-in the air by day too (chimney smoke). Written small: lamps-2.json, a list a kind.
+in the air by day too (chimney smoke). Written small: lamps-3.json, a list a kind.
 
-    python lights.py HEIGHTS_PNG RELIEF_JSON OUT/lamps-2.json     (RELIEF_EXPORT as for the renders; run by webworld.py)
+    python lights.py HEIGHTS_PNG RELIEF_JSON OUT/lamps-3.json     (RELIEF_EXPORT as for the renders; run by webworld.py)
 
 Beside it goes slopes.webp, how the ground slopes, for the moon and the lamps to fall on.
 
@@ -302,7 +302,7 @@ def gathered(export, table, lean, continents, cities, folder):
             seen = [0] if kind == "haze" else [own + 1] if own >= 0 else []; kind = "glow" if kind == "haze" else kind
             if buried:
                 v = (y - z * lean["rise"]) * lean["cos"]; under += 1
-                for c_ in cities:                        # (in 512 px a tile, as cities.json has them)
+                for c_ in cities:                        # (in 512 px a tile, as cities-2.json has them)
                     if c_.get("outline"): continue
                     if not within(c_, x, y, z): continue
                     name = c_["name"]
@@ -372,7 +372,7 @@ def heights(path, lean):
 
 
 if __name__ == "__main__":
-    w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities.json"
+    w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities-2.json"
     slopes(up, w["lean"], to.parent / "slopes.webp")
     cities_ = json.loads(there.read_text()) if there.exists() else ()
     all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); brighter(all_, cities_); all_["ring"] = ringed(); all_["gone"] = covered(all_, to.parent, cities_)

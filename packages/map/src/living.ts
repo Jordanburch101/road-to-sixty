@@ -32,7 +32,7 @@ type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
 type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; cave?: boolean; come: number; from: [number, number]; asked?: number; outline?: Outline };       // come: how far it has opened, evenly; open: the same, eased; outline: where it opens, if not in all its box
-// A city as it stands, closed, sharper than the map's own tiles have it ("closer" in cities.json).
+// A city as it stands, closed, sharper than the map's own tiles have it ("closer" in cities-2.json).
 type Closer = Pick<City, "x" | "y" | "w" | "h" | "folder" | "piece" | "pixels" | "pieces">;
 type Cave = [file: string, name: string, x: number, y: number, w: number, h: number];
 const CAVE = 1 << 20;           // a piece larger than any cave: each is one picture
@@ -122,7 +122,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
   async function fill() {
     const ready = warmed();
     await breath();       // (the land first)
-    const found = fetch(`${folder}/cities.json`).then((r) => r.json()).then((list: (City & { closer?: boolean })[]) => {
+    const found = fetch(`${folder}/cities-2.json`).then((r) => r.json()).then((list: (City & { closer?: boolean })[]) => {
       closer = list.filter((c) => c.closer);
       cities = list.filter((c) => !c.closer).map((c) => ({ ...c, open: 0, come: 0, from: [0.5, 0.5] }));
     });
@@ -131,7 +131,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     found.then(() => fetch(`${folder}/caves.json`)).then((r) => (r.ok ? r.json() : [])).then((list: Cave[]) => {
       cities = [...cities, ...list.map(([file, name, x, y, w, h]) => ({ name: `cave ${name}`, x, y, w, h, folder: `caves/${file}`, cut: false, piece: CAVE, pixels: [w, h] as [number, number], pieces: [[0, 0]] as [number, number][], open: 0, come: 0, from: [0.5, 0.5] as [number, number], cave: true }))];
     }).catch((e) => console.warn("The caves did not load:", e));
-    fetch(`${folder}/ways.json`).then((r) => (r.ok ? r.json() : {})).then((w: typeof lets) => (lets = w)).catch((e) => console.warn("The ways into the caves did not load:", e));
+    fetch(`${folder}/ways-2.json`).then((r) => (r.ok ? r.json() : {})).then((w: typeof lets) => (lets = w)).catch((e) => console.warn("The ways into the caves did not load:", e));
     // (what follows a ? is a new one each time a script changes in the art's folder, or browsers would keep the last for a month)
     await Promise.all(["water/water.js", "whirl/whirl.js", "water/seaflow.js?wake", "fog/isle.js", "fog/islefog.js"].map(script));
     await ready;

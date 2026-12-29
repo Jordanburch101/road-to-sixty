@@ -495,7 +495,7 @@ def lights_of(folder):
     """[x, y (picture units), reach (yards), strength, red, green, blue, flame (yards), its red, green, blue] of every light that stands, and
     those a city has once it is open. What stands over an open city goes out as it opens (gone). One whose flame is out of
     sight, under a roof, has a last 0 in the list, and no flame here: only the light it lets out."""
-    data = json.loads((Path(folder) / "lamps-2.json").read_text())
+    data = json.loads((Path(folder) / "lamps-3.json").read_text())
 
     def rows(of):
         out = []
@@ -622,7 +622,7 @@ def night(folder):
 def by_place(folder):
     """The flames and the chimneys, by squares of a game tile: "x,y,colour,flame,strength;..." in picture units from the
     square's corner, the flame in picture units too; for a chimney "x,y;..."."""
-    data = json.loads((Path(folder) / "lamps-2.json").read_text())
+    data = json.loads((Path(folder) / "lamps-3.json").read_text())
     flames, smoke, tints = {}, {}, {}
     stands = [(k, *one) for k in KINDS for one in data.get(k, [])] + [tuple(one) for of in data["gone"].values() for one in of if one[0] in KINDS]
     for one in stands:

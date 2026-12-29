@@ -83,7 +83,7 @@ SHARP = {
 }
 
 FORMAT = 1                          # the table's form: raised with FORMAT in Road to Sixty's Relief.lua
-OPEN_LEVELS = (7, 8, 9, 10)         # an open city's levels; 10 (2048 px a game tile) for those rendered that sharp
+OPEN_LEVELS = (7, 8, 9, 10, 11)     # an open city's levels; 10 and 11 (2048 and 4096 px a game tile) for those rendered that sharp
 YARDS = 1600 / 3                    # a game tile
 SAMPLES = 32                        # heights a game tile each way (16.7 yards apart; 16 was up to twice as far off)
 STEP = 0.3                          # yards a height is stored to
@@ -310,9 +310,10 @@ def open_city(job):
                 if part[..., 3].max() < 1:
                     continue
                 if level > 9:       # (the map's own pictures end at 9)
-                    half = piece(folder, 9, x0 // 2 - 1, y0 // 2 - 1, SIZE // 2 + 3, SIZE // 2 + 3)
-                    big = Image.fromarray(half).resize((SIZE + 6, SIZE + 6), Image.BICUBIC)
-                    dx, dy = x0 - (x0 // 2 - 1) * 2, y0 - (y0 // 2 - 1) * 2
+                    n = 2 ** (level - 9)
+                    small = piece(folder, 9, x0 // n - 1, y0 // n - 1, SIZE // n + 3, SIZE // n + 3)
+                    big = Image.fromarray(small).resize((SIZE + 3 * n, SIZE + 3 * n), Image.BICUBIC)
+                    dx, dy = x0 - (x0 // n - 1) * n, y0 - (y0 // n - 1) * n
                     base = np.asarray(big)[dy:dy + SIZE, dx:dx + SIZE].astype(np.float32)
                 else:
                     base = texture(folder, level, col, row).astype(np.float32)
