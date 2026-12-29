@@ -55,6 +55,7 @@ jobs:
           luajit tests/places_test.lua
           luajit tests/timetable_test.lua
           luajit tests/models_test.lua
+          luajit tests/decks_test.lua
           python3 scripts/package.py "$VERSION"
 
       # (never the repo's "latest": that is Road to Sixty's)

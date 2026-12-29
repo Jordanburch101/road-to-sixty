@@ -24,6 +24,7 @@ local SKY = {
     { 17, 0.50, 0.68, 0.86 }, { 19.2, 0.86, 0.42, 0.26 }, { 21, 0.16, 0.14, 0.32 }, { 24, 0.07, 0.09, 0.22 },
 }
 
+local more = 0                  -- how wide the button to OpenMap is, where there is one
 local world, bar, day, you, youIcon, pointer, pointerIcon, clock
 local ground                    -- what is under it, with Leatrix Maps' bar lower still
 local own                       -- the game's line of coordinates; false: not found
@@ -201,9 +202,12 @@ function Bar:Create(worldMap, map, over)
         day:SetShown(not day:IsShown())
     end)
     find:SetPoint("RIGHT", cog, "LEFT")
+    local other = ns.OpenMap:Button(bar)
+    if other then other:SetPoint("RIGHT", find, "LEFT", -4, 0) end
+    more = other and 26 or 0
     local line = Fill(bar, "ARTWORK", 0.72, 0.58, 0.3, 0.45)
     line:SetSize(1, 14)
-    line:SetPoint("RIGHT", find, "LEFT", -4, 0)
+    line:SetPoint("RIGHT", other or find, "LEFT", -4, 0)
     time:SetPoint("RIGHT", line, "LEFT", -2, 0)
     time:SetWidth(64)
     time.icon:ClearAllPoints()
@@ -211,7 +215,7 @@ function Bar:Create(worldMap, map, over)
     clock = Text(time, "GameFontHighlightSmall", PALE)
     clock:SetPoint("LEFT", time.icon, "RIGHT", 5, 0)
     CreateDay(over)
-    self.frame, self.cog, self.find, self.time, self.you, self.pointer, self.clock = bar, cog, find, time, you, pointer, clock
+    self.frame, self.cog, self.find, self.time, self.you, self.pointer, self.clock, self.other = bar, cog, find, time, you, pointer, clock, other
 
     canvas:HookScript("OnShow", function() self:Show(true) end)
     canvas:HookScript("OnHide", function() self:Show(false) end)
@@ -278,7 +282,7 @@ function Bar:Step(elapsed, name, x, y, hour)
         if name then
             -- (its middle is the bar's, or it stands beside the character's where that is long)
             local from = math.max(wide / 2 - 100, LEFT + 40 + you:GetStringWidth())
-            local room = wide - corner - 142 - from - 17
+            local room = wide - corner - 142 - more - from - 17
             pointerIcon:SetPoint("LEFT", from, 0)
             pointer:SetText(Say(name, x, y))
             if pointer:GetStringWidth() > room then pointer:SetText(Say(name, x, y, true)) end

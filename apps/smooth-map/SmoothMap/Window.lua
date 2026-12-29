@@ -250,6 +250,8 @@ function Window:Start(frame)
     for addon, name in pairs(OTHERS) do
         if C_AddOns.IsAddOnLoaded(addon) then self.other = name end
     end
+    -- (that keeps its window in both maps, so that it stays where it is as one gives way to the other)
+    if ns.OpenMap:Has() then self.other = "OpenMap" end
     if self.other then return end
     world = frame
     CreateHandles()

@@ -18,7 +18,7 @@
 ## Version: @project-version@
 ## SavedVariables: SmoothMapDB
 ## X-Curse-Project-ID: 1905371
-## OptionalDeps: SmoothMapAssets, Leatrix_Maps
+## OptionalDeps: SmoothMapAssets, Leatrix_Maps, OpenMap
 
 Core.lua
 Relief.lua
@@ -50,6 +50,7 @@ Trays.lua
 Markers.lua
 Pointing.lua
 Window.lua
+OpenMap.lua
 Map.lua
 Settings.lua
 Bar.lua

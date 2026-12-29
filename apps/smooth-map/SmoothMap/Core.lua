@@ -70,6 +70,7 @@ SlashCmdList.SMOOTHMAP = function(text)
     if command == "" then
         ns.Map:Toggle()
     elseif command == "on" or command == "off" then
+        if ns.OpenMap:Has() then return ns.OpenMap:Choose(command == "on") end
         ns.db.on = command == "on"
         ns.Map:Switch()
         ns.Window:Refresh()
