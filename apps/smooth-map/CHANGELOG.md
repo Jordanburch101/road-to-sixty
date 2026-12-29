@@ -16,6 +16,11 @@ release (AGENTS.md, Release).
   start with Smooth Map; after that, whichever you had last is kept, and the
   window keeps the size and place OpenMap gives it. You can't change over in the middle of a fight.
 
+### Changed
+
+- New players start with the game's arrow on the map. To see your own character there, running, riding and fighting as you do, tick
+  "My character, not an arrow" in the settings. If you had the addon before, it stays as you have it.
+
 ## 1.1.3
 
 ### Fixed
