@@ -209,8 +209,18 @@ local function Take(frame)
     local w, h, scale = frame:GetWidth(), frame:GetHeight(), frame:GetScale()
     if at:find("LEFT") then x = x + w / 2 elseif at:find("RIGHT") then x = x - w / 2 end
     if at:find("TOP") then y = y - h / 2 elseif at:find("BOTTOM") then y = y + h / 2 end
-    if point[3] ~= "TOPLEFT" or Large(frame) then return end
-    Place(frame, point, x * scale / canvas:GetWidth(), -y * scale / canvas:GetHeight())
+    if Large(frame) then return end
+    -- (from whichever point of the map, or of the layer it is in, its owner measured)
+    local to, from = point[2], ns.Trays.FROM[point[3]]
+    local bx, by = from[1] * to:GetWidth(), from[2] * to:GetHeight()
+    if to ~= canvas then bx, by = bx * to:GetScale(), by * to:GetScale() end
+    Place(frame, point, (bx + x * scale) / canvas:GetWidth(), -(by + y * scale) / canvas:GetHeight())
+    -- A small one whose level is under the painted map would never be seen.
+    local own, level = placed[frame], frame:GetFrameLevel()
+    if own and level < lines:GetFrameLevel() and w * scale <= ns.Trays.SMALL then
+        own.level = level
+        frame:SetFrameLevel(lines:GetFrameLevel())
+    end
 end
 
 -- A route: polylines in the canvas's units, y down. Each stretch is a dark
@@ -309,6 +319,7 @@ local function Scan(all)
                     if FLAT[child.pinTemplate] or AREAS[child.pinTemplate] then
                         if all or not placed[child] then TakePin(child) end
                     elseif Large(child) then
+                        if layer == canvas and child:GetNumRegions() > 0 then ns.Trays:Add(child, true) end
                         if not layers[child] and child:GetNumChildren() > 0 then
                             layers[child] = true
                             Scan(all)
@@ -324,7 +335,7 @@ local function Scan(all)
                 elseif (all or not known[child]) and not child.layerIndex and not routes[child] and FlatPoint(child) then     -- (layerIndex: the map's own art)
                     Watch(child)
                 elseif layer == canvas and not known[child] and child:GetNumPoints() == 0 and child:GetNumChildren() == 0 and child:GetNumRegions() == 0 then
-                    empty[child] = true
+                    if child ~= ns.Trays.bare then empty[child] = true end
                 end
             end
         end
@@ -397,6 +408,8 @@ local function Restore()
         if to and (to == own.anchor or to == area or own.away) then
             frame:ClearAllPoints()
             frame:SetPoint(unpack(own.point))
+            if own.level and frame:GetFrameLevel() == lines:GetFrameLevel() then frame:SetFrameLevel(own.level) end
+            own.level = nil
             for _, kept in ipairs(own.lines or {}) do
                 local e = kept.ends
                 kept.line:SetStartPoint("TOPLEFT", frame, e[1], e[2])

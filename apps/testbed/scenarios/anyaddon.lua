@@ -13,7 +13,7 @@ return function(Drive, World)
         QuestBlobPinTemplate = true, ScenarioBlobPinTemplate = true, WorldMapInvasionOverlayPinTemplate = true, WorldMapThreatOverlayPinTemplate = true }
     local function Seen()
         local seen = {}
-        local function Add(kind, x, y) if x then seen[#seen + 1] = { kind = kind, x = x, y = y } end end
+        local function Add(kind, x, y, f) if x then seen[#seen + 1] = { kind = kind, x = x, y = y, under = SmoothMapCanvas and f:GetFrameLevel() <= SmoothMapCanvas:GetFrameLevel() + 15 } end end
         local function Look(f, depth)
             for _, r in ipairs({ f:GetRegions() }) do
                 if r:IsVisible() and r:GetAlpha() > 0 then
@@ -23,14 +23,14 @@ return function(Drive, World)
                             local point, to, x, y = r[get](r)
                             local left, top = to:GetLeft(), to:GetTop()
                             if point == "CENTER" then left, top = to:GetCenter() end
-                            if left then Add("line", left * to:GetEffectiveScale() + x * s, top * to:GetEffectiveScale() + y * s) end
+                            if left then Add("line", left * to:GetEffectiveScale() + x * s, top * to:GetEffectiveScale() + y * s, f) end
                         end
                     elseif r:IsObjectType("Texture") or r:IsObjectType("FontString") then
                         local x, y = r:GetCenter()
                         local w = r:GetWidth() * s
                         -- (what is as large as the map is art, not a mark)
                         if x and w < flat:GetWidth() * flat:GetEffectiveScale() * 0.5 then
-                            Add(tostring(r:IsObjectType("Texture") and (r:GetAtlas() or r:GetTexture()) or "words"), x * s, y * s)
+                            Add(tostring(r:IsObjectType("Texture") and (r:GetAtlas() or r:GetTexture()) or "words"), x * s, y * s, f)
                         end
                     end
                 end
@@ -40,8 +40,16 @@ return function(Drive, World)
             end
         end
         for _, c in ipairs({ flat:GetChildren() }) do
-            if c ~= SmoothMapCanvas and c:IsVisible() and not c.layerIndex and not SKIP[c.pinTemplate] and (not SmoothMapCanvas or c:GetFrameLevel() > SmoothMapCanvas:GetFrameLevel() + 5) then
+            if c ~= SmoothMapCanvas and c:IsVisible() and not c.layerIndex and not SKIP[c.pinTemplate] then
                 Look(c, 4)
+            end
+        end
+        -- (what is drawn on the map itself; Smooth Map lifts that onto a frame of its own)
+        for _, r in ipairs({ flat:GetRegions() }) do
+            if r:IsVisible() and r:IsObjectType("Texture") and r:GetNumPoints() == 1 and r:GetWidth() < 100 then
+                local x, y = r:GetCenter()
+                local s = r:GetEffectiveScale()
+                Add(tostring(r:GetAtlas() or r:GetTexture()), x * s, y * s, flat)
             end
         end
         return seen
@@ -63,8 +71,10 @@ return function(Drive, World)
     Drive.Slash("/sm on")
     local function Compare(map, what)
         local land, unit = Testbed.Land.Now(SmoothMapCanvas)
-        local kinds, n, bad = {}, 0, 0
+        local kinds, n, bad, under, had = {}, 0, 0, 0, {}
         for _, p in ipairs(Seen()) do
+            had[p.kind] = (had[p.kind] or 0) + 1
+            if p.under then under = under + 1 end
             local least, any = math.huge, false
             for _, q in ipairs(where[map]) do
                 if q.kind == p.kind then
@@ -82,7 +92,13 @@ return function(Drive, World)
                 end
             end
         end
-        Testbed.Say("note", map, what, n, "of", #where[map], "seen,", bad, "out of place")
+        Testbed.Say("note", map, what, n, "of", #where[map], "seen,", bad, "out of place,", under, "under the land")
+        if under > 0 then Testbed.Say("failed", map, what, under, "lie under the land") end
+        local was = {}
+        for _, q in ipairs(where[map]) do was[q.kind] = (was[q.kind] or 0) + 1 end
+        for kind, many in pairs(was) do
+            if (had[kind] or 0) < many then Testbed.Say("failed", map, what, kind, (had[kind] or 0) .. " of " .. many .. " are left") end
+        end
         for kind, d in pairs(kinds) do Testbed.Say("failed", map, what, kind, ("%.0f px off"):format(d)) end
     end
     for _, map in ipairs(MAPS) do
