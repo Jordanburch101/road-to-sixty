@@ -42,7 +42,7 @@ return function(Drive, World)
     Try("visible", "me", "me", true)
     -- Left alone.
     for _, back in ipairs({ false, true }) do
-        SmoothMapDB.back = back
+        SmoothMapDB.follow = back and "idle" or "off"
         map:Look(28000, 9000, 0.5)
         map:LeftFor(40)
         Drive.Wait(2)

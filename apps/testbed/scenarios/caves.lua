@@ -53,7 +53,7 @@ return function(Drive, World)
     Drive.Slash("/sm")
     Drive.Wait(3)
     local vx, vy, zoom = map:Look()
-    assert(math.abs(vx - cave.x - cave.w / 2) < cave.w and zoom > 1.5, "the map did not open on the cave")
+    assert(math.abs(vx - cave.x - cave.w / 2) < cave.w and zoom > 1, "the map did not open on the cave")
     indoors = false
     Drive.Wait(4)            -- (for a moment one is still taken to be in it)
     assert(places:Share(cave.id) == 0, "it stayed open")

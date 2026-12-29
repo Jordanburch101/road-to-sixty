@@ -1,29 +1,54 @@
 local _, ns = ...
 
--- The settings: the cog on the bar under the map opens them over its right
--- side, in pages, so that they are readable in the small window too. What a
--- row does is said as the pointer is on it. Every change shows at once.
+-- The settings: the cog on the bar under the map opens them, a window of the
+-- game's own kind in the middle of the map, its pages by a list at the left.
+-- What a row does is said as the pointer is on it. Every change shows at once.
 --
 -- PAGES is all there is on them, in order. A row is one of
 --   { head = text }
 --   { check = key of ns.db, text, says }
---   { slider = key of ns.db, text, says }          0 to 1
---   { ways = true }                                where the map opens (Opening.lua)
+--   { slider = key of ns.db, text, says, low, high, step, describe }
+--                                                  (0 to 1 where left out)
+--   { pick = key of ns.db, list of { text, value, says } }
 --   { time = true }                                the hour
+-- and off, a function: true while it changes nothing, by what else is chosen
 
 local Settings = {}
 ns.Settings = Settings
 
+local function Closer(v) return v == 0 and "my zone" or ("%.1fx"):format(ns.Camera.Closer(v)) end
+local function Hundredths(v) return v == 0 and "off" or ("%d%%"):format(v) end
+local function Stays() return ns.db.follow == "off" end
+
 local PAGES = {
-    { "Map",
-        { head = "When the map opens" },
-        { ways = true },
+    { "Opening the map", icon = 134269,
+        { head = "Where it opens" },
+        { pick = "opens", ns.Opening.WAYS },
+        { slider = "close", "How close to me", "How much closer than your whole zone it opens, where it opens on you.", 0, 8, 1, Closer, off = function() return ns.db.opens ~= "me" end },
+        { head = "Under the ground" },
         { check = "inside", "In a cave, close up on it", "Opened while you are in a cave, the map shows that cave from close by, whatever is chosen above." },
-        { head = "While it is open" },
-        { check = "back", "Go back to me when left alone", "After half a minute without a touch the map goes back to you, and follows you." },
-        { check = "window", "Move and resize the window", "Drag the map by its title, and make it larger or smaller by its corner." },
     },
-    { "Shown",
+    { "Following me", icon = 132328,
+        { head = "While the map is open" },
+        { pick = "follow", ns.Camera.FOLLOWS },
+        { head = "How it follows" },
+        { slider = "wait", "Comes back after", "How long after you last used the map it goes back to you.", 5, 120, 5, function(v) return ("%d s"):format(v) end, off = Stays },
+        { slider = "leash", "Room to walk first", "How far you may go from the middle of the map before it comes along, as a part of the window. At 0 you are always in the middle.", 0, 45, 5, function(v) return v == 0 and "none" or ("%d%%"):format(v) end, off = Stays },
+        { slider = "pace", "How quickly it moves", "Low is slow and soft, high is quick.", 1, 10, 1, nil, off = Stays },
+        { slider = "ahead", "Look ahead of me", "How much more of the map it shows the way you are going, as a part of the window.", 0, 40, 5, Hundredths, off = Stays },
+        { check = "gears", "Further out the faster I go", "It goes further out as you mount up, further still on a flight, and close again as you get off.", off = Stays },
+    },
+    { "Moving the map", icon = 132938,
+        { head = "The mouse wheel goes in on" },
+        { pick = "wheel", ns.Camera.WHEELS },
+        { slider = "step", "How far each turn goes", "How much closer or further off one turn of the wheel is.", 1, 10, 1 },
+        { head = "By hand" },
+        { slider = "glide", "Glide when let go", "How long the map glides on after you drag it.", 0, 10, 1, function(v) return v == 0 and "off" or ("%d"):format(v) end },
+        { slider = "find", "How close Find me goes", "How much closer than a whole zone Find me takes you. It never goes further out than you are.", 0, 10, 1, Closer },
+        { head = "The window" },
+        { check = "window", "Move and resize it", "Drag the map by its title, and make it larger or smaller by its corner." },
+    },
+    { "What it shows", icon = 134441,
         { head = "Names" },
         { check = "names", "Lands and zones", "The names of continents, seas and zones." },
         { check = "towns", "Towns and places", "The names of towns, villages and small places." },
@@ -36,7 +61,7 @@ local PAGES = {
         { check = "flyers", "Creatures and birds", "What flies over the land: gryphons, wind riders, birds, and the dragons." },
         { check = "hero", "My character, not an arrow", "Your character as they look, with their mount, where you are on the map." },
     },
-    { "Look",
+    { "Light and weather", icon = 134376,
         { head = "Time of day" },
         { time = true },
         { head = "How strong" },
@@ -51,10 +76,12 @@ local PAGES = {
 }
 local TIMES = { { "Server time", "server", "The time of day where you play." }, { "Always at", "hour", "One hour, all the time." }, { "A day goes by", "cycle", "Morning to night, again and again." } }
 
-local GOLD, PALE = { 1, 0.82, 0 }, { 0.92, 0.88, 0.8 }
-local WIDE = 262                -- a page's rows
+local GOLD, PALE = { 1, 0.82, 0 }, { 0.94, 0.9, 0.82 }
+local WIDE, NAME, MUCH = 338, 146, 46           -- a page's rows, and of those what a slider is called and what it is at
+local LIST, TALL = 158, 398                     -- the list, and the window
 local panel
 local parts = {}                -- each control's Refresh
+local quiet                     -- they are being set, not used
 
 local function Text(parent, font, text, colour)
     local s = parent:CreateFontString(nil, "ARTWORK", font)
@@ -82,13 +109,25 @@ local function Says(frame, title, says)
     frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- Art of the game's own by its name, or a plain colour where a patch has taken it away.
+local function Art(parent, layer, atlas, r, g, b, a)
+    local tex = parent:CreateTexture(nil, layer)
+    if C_Texture.GetAtlasInfo(atlas) then tex:SetAtlas(atlas) else tex:SetColorTexture(r, g, b, a) end
+    return tex
+end
+
+-- A row that changes nothing for now is dim.
+local function Dims(row, dim)
+    if row.off then parts[#parts + 1] = function() dim(row.off() and 0.4 or 1) end end
+end
+
 -- A tick or a dot with its words, which count as it. wide: how far they go.
 local function Tick(page, y, template, size, text, says, get, set, wide)
     local tick = CreateFrame("CheckButton", nil, page, template)
     tick:SetSize(size, size)
     tick:SetPoint("LEFT", page, "TOPLEFT", 11 - size / 2, y - 11)
-    local words = Text(tick, "GameFontHighlightSmall", text, PALE)
-    words:SetPoint("LEFT", page, "TOPLEFT", 26, y - 11)
+    local words = Text(tick, "GameFontHighlight", text, PALE)
+    words:SetPoint("LEFT", page, "TOPLEFT", 27, y - 11)
     tick:SetHitRectInsets(0, -((wide or WIDE) - 11 - size / 2), 0, 0)
     tick:SetScript("OnClick", function(self)
         set(self:GetChecked() and true or false)
@@ -100,55 +139,69 @@ local function Tick(page, y, template, size, text, says, get, set, wide)
     return tick, words
 end
 
-local function Slider(page, y, high, step, text, says, get, set, describe)
-    local slider = CreateFrame("Slider", nil, page, "MinimalSliderTemplate")
-    slider:SetPoint("LEFT", page, "TOPLEFT", 134, y - 11)
-    slider:SetSize(WIDE - 134 - 40, 18)
-    slider:SetMinMaxValues(0, high)
-    slider:SetValueStep(step)
-    slider:SetObeyStepOnDrag(true)
-    local words, much = Text(page, "GameFontHighlightSmall", text, PALE), Text(page, "GameFontHighlightSmall", "", GOLD)
+-- Dots, one of which is on.
+local function Dots(page, y, list, get, set, wide)
+    for i, one in ipairs(list) do
+        Tick(page, y - (i - 1) * 20, "UIRadioButtonTemplate", 16, one[1], one[3], function() return get() == one[2] end, function() set(one[2]) end, wide)
+    end
+    return #list * 20
+end
+
+local function Slider(page, y, low, high, step, text, says, get, set, describe)
+    local slider = CreateFrame("Frame", nil, page, "MinimalSliderWithSteppersTemplate")
+    slider:SetPoint("LEFT", page, "TOPLEFT", NAME, y - 11)
+    slider:SetSize(WIDE - NAME - MUCH, 19)
+    slider:Init(get(), low, high, (high - low) / step)
+    local words, much = Text(page, "GameFontHighlight", text, PALE), Text(page, "GameFontNormal", "", GOLD)
     words:SetPoint("LEFT", page, "TOPLEFT", 2, y - 11)
     much:SetPoint("RIGHT", page, "TOPLEFT", WIDE, y - 11)
-    slider:SetScript("OnValueChanged", function(_, value, byHand)
-        if byHand then
-            set(value)
-            Settings:Refresh()
-        end
-        much:SetText(describe(value))
-    end)
-    Says(slider, text ~= "" and text or "Hour", says)
+    slider:RegisterCallback("OnValueChanged", function(_, value)
+        if quiet then return end
+        set(math.floor(value / step + 0.5) * step)
+        Settings:Refresh()
+    end, slider)
+    Says(slider.Slider, text ~= "" and text or "Hour", says)
     -- (its name says it too, but isn't part of it: a click there would set it to nothing)
+    local name
     if text ~= "" then
-        local name = CreateFrame("Frame", nil, page)
+        name = CreateFrame("Frame", nil, page)
         name:SetPoint("TOPLEFT", 0, y)
-        name:SetSize(130, 22)
+        name:SetSize(NAME, 22)
         name:EnableMouse(true)
         Says(name, text, says)
     end
     parts[#parts + 1] = function()
-        slider:SetValue(get())
+        slider.Slider:SetValue(get())
         much:SetText(describe(get()))
+    end
+    return function(alpha)
+        slider:SetAlpha(alpha)
+        words:SetAlpha(alpha)
+        much:SetAlpha(alpha)
     end
 end
 
 local function Percent(v) return v == 0 and "off" or ("%d%%"):format(v * 100 + 0.5) end
+local function Plain(v) return ("%d"):format(v) end
 local function Clock(v) return ("%02d:%02d"):format(math.floor(v), math.floor(v % 1 * 60 + 0.5)) end
+
+-- What else is to be done as one is chosen.
+local THEN = { follow = function() ns.Map:Follow() end }
 
 -- One row, or a few: gives how high they are.
 local function Row(page, y, row)
     if row.head then
+        local under = y < 0 and 10 or 0
         local head = Text(page, "GameFontNormal", row.head, GOLD)
-        head:SetPoint("TOPLEFT", 2, y - (y < 0 and 9 or 0))
-        local line = page:CreateTexture(nil, "ARTWORK")
-        line:SetColorTexture(0.72, 0.58, 0.3, 0.35)
-        line:SetHeight(1)
-        line:SetPoint("LEFT", head, "RIGHT", 8, 0)
-        line:SetPoint("RIGHT", page, "TOPLEFT", WIDE, 0)
-        return y < 0 and 28 or 19
+        head:SetPoint("TOPLEFT", 2, y - under)
+        local line = Art(page, "ARTWORK", "Options_HorizontalDivider", 0.72, 0.58, 0.3, 0.35)
+        line:SetSize(WIDE, 1)
+        line:SetPoint("TOPLEFT", 0, y - under - 16)
+        return under + 20
     elseif row.check then
         local key = row.check
-        local tick, words = Tick(page, y, "MinimalCheckboxTemplate", 20, row[1], row[2], function() return ns.db[key] end, function(on) ns.db[key] = on end)
+        local tick, words = Tick(page, y, "MinimalCheckboxTemplate", 21, row[1], row[2], function() return ns.db[key] end, function(on) ns.db[key] = on end)
+        Dims(row, function(alpha) tick:SetAlpha(alpha) end)
         if key == "window" then
             parts[#parts + 1] = function()
                 local other = ns.Window.other
@@ -159,26 +212,25 @@ local function Row(page, y, row)
                 end
             end
         end
-        return 22
-    elseif row.slider then
-        local key = row.slider
-        Slider(page, y, 1, 0.05, row[1], row[2], function() return ns.db[key] end, function(v) ns.db[key] = v end, Percent)
         return 23
-    elseif row.ways then
-        for i, way in ipairs(ns.Opening.WAYS) do
-            Tick(page, y - (i - 1) * 20, "UIRadioButtonTemplate", 15, way[1], way[3], function() return ns.db.opens == way[2] end, function() ns.db.opens = way[2] end)
-        end
-        return #ns.Opening.WAYS * 20
+    elseif row.slider then
+        local key, parted = row.slider, row[4] == nil
+        Dims(row, Slider(page, y, row[3] or 0, row[4] or 1, row[5] or 0.05, row[1], row[2], function() return ns.db[key] end, function(v) ns.db[key] = v end, row[6] or parted and Percent or Plain))
+        return 23
+    elseif row.pick then
+        local key = row.pick
+        return Dots(page, y, row[1], function() return ns.db[key] end, function(value)
+            ns.db[key] = value
+            if THEN[key] then THEN[key]() end
+        end) + 2
     elseif row.time then
-        for i, t in ipairs(TIMES) do
-            Tick(page, y - (i - 1) * 20, "UIRadioButtonTemplate", 15, t[1], t[3], function() return ns.db.time == t[2] end, function()
-                if t[2] == "cycle" then ns.Living:Cycle() end
-                if t[2] == "hour" and ns.db.time ~= "hour" then ns.db.hour = math.floor(ns.Living.hour * 4 + 0.5) / 4 end
-                ns.db.time = t[2]
-            end, 126)
-        end
-        Slider(page, y - 20, 24, 0.25, "", "Drag to choose the hour.", function() return ns.db.hour end, function(v) ns.db.time, ns.db.hour = "hour", v end, Clock)
-        return #TIMES * 20
+        local high = Dots(page, y, TIMES, function() return ns.db.time end, function(value)
+            if value == "cycle" then ns.Living:Cycle() end
+            if value == "hour" and ns.db.time ~= "hour" then ns.db.hour = math.floor(ns.Living.hour * 4 + 0.5) / 4 end
+            ns.db.time = value
+        end, NAME - 8)
+        Slider(page, y - 20, 0, 24, 0.25, "", "Drag to choose the hour.", function() return ns.db.hour end, function(v) ns.db.time, ns.db.hour = "hour", v end, Clock)
+        return high
     end
 end
 
@@ -186,185 +238,102 @@ local function Page(parent, from)
     local page, y = CreateFrame("Frame", nil, parent), 0
     for i = 2, #from do y = y - Row(page, y, from[i]) end
     page:SetSize(WIDE, -y)
-    page.name = from[1]
     return page
 end
 
 function Settings:Refresh()
     if not panel then return end
+    quiet = true
     for _, refresh in ipairs(parts) do refresh() end
+    quiet = nil
     ns.Map:Refresh()
 end
 
 local function Defaults()
     for key, value in pairs(ns.defaults) do ns.db[key] = value end
     ns.Window:Reset()
+    ns.Map:Follow()
     Settings:Refresh()
 end
 
--- (as the bar: near black, with a thin edge of bronze)
-local function Board(parent)
-    local board = CreateFrame("Frame", nil, parent, "BackdropTemplate")
-    board:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-    board:SetBackdropColor(0.045, 0.036, 0.028, 0.96)
-    board:SetBackdropBorderColor(0.66, 0.49, 0.28, 0.9)
-    return board
+-- One of the list at the left, as the game's own options have it.
+local function Entry(parent, from, onClick)
+    local entry = CreateFrame("Button", nil, parent)
+    entry:SetSize(LIST - 8, 30)
+    entry.on = Art(entry, "BACKGROUND", "Options_List_Active", 0.8, 0.6, 0.25, 0.3)
+    entry.on:SetPoint("TOPLEFT", 0, -2)
+    entry.on:SetPoint("BOTTOMRIGHT", 0, 2)
+    local over = Art(entry, "HIGHLIGHT", "Options_List_Hover", 0.8, 0.6, 0.25, 0.15)
+    over:SetAllPoints(entry.on)
+    local icon = entry:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(20, 20)
+    icon:SetPoint("LEFT", 6, 0)
+    icon:SetTexture(from.icon)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    entry.text = Text(entry, "GameFontNormal", from[1], GOLD)
+    entry.text:SetPoint("LEFT", 32, 0)
+    entry:SetScript("OnClick", function()
+        PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        onClick()
+    end)
+    return entry
 end
 
-local LAYOUT = {}
--- A: beside the map's right edge, its pages by tabs.
-function LAYOUT.A(parent)
-    panel = Board(parent)
-    panel:SetSize(WIDE + 30, 352)
-    panel:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 8)
-    local pages, tabs = {}, {}
-    local function Turn(n)
-        for i, page in ipairs(pages) do
-            page:SetShown(i == n)
-            tabs[i].text:SetTextColor(unpack(i == n and { 1, 1, 1 } or GOLD))
-            tabs[i].line:SetShown(i == n)
-        end
-    end
-    for i, from in ipairs(PAGES) do
-        pages[i] = Page(panel, from)
-        pages[i]:SetPoint("TOPLEFT", 15, -44)
-        local tab = CreateFrame("Button", nil, panel)
-        tab:SetSize(68, 26)
-        tab:SetPoint("TOPLEFT", 10 + (i - 1) * 70, -8)
-        tab.text = Text(tab, "GameFontNormal", from[1], GOLD)
-        tab.text:SetPoint("CENTER")
-        tab.line = tab:CreateTexture(nil, "ARTWORK")
-        tab.line:SetColorTexture(1, 0.82, 0.3, 0.9)
-        tab.line:SetPoint("BOTTOMLEFT", 8, 1)
-        tab.line:SetPoint("BOTTOMRIGHT", -8, 1)
-        tab.line:SetHeight(2)
-        local hl = tab:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 0.8, 0.4, 0.08)
-        tab:SetScript("OnClick", function() Turn(i) end)
-        tabs[i] = tab
-    end
-    local under = panel:CreateTexture(nil, "ARTWORK")
-    under:SetColorTexture(0.72, 0.58, 0.3, 0.4)
-    under:SetPoint("TOPLEFT", 10, -34)
-    under:SetPoint("TOPRIGHT", -10, -34)
-    under:SetHeight(1)
-    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-    panel.close = close
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", -6, -8)
-    close:SetScript("OnClick", function() panel:Hide() end)
-    local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    reset:SetSize(80, 20)
-    reset:SetText("Defaults")
-    reset:SetPoint("BOTTOMRIGHT", -12, 10)
-    reset:SetScript("OnClick", Defaults)
-    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
-    panel.Turn = Turn
-    Turn(1)
-end
--- B: a window in the middle, its pages by a list at the left.
-function LAYOUT.B(parent)
-    panel = Board(parent)
-    panel:SetSize(WIDE + 170, 316)
-    panel:SetPoint("CENTER", parent)
-    local title = Text(panel, "GameFontNormalLarge", "Smooth Map", GOLD)
-    title:SetPoint("TOPLEFT", 16, -14)
-    local pages, tabs = {}, {}
-    local function Turn(n)
-        for i, page in ipairs(pages) do
-            page:SetShown(i == n)
-            tabs[i].on:SetShown(i == n)
-            tabs[i].text:SetTextColor(unpack(i == n and { 1, 1, 1 } or GOLD))
-        end
-    end
-    for i, from in ipairs(PAGES) do
-        pages[i] = Page(panel, from)
-        pages[i]:SetPoint("TOPLEFT", 146, -20)
-        local tab = CreateFrame("Button", nil, panel)
-        tab:SetSize(114, 28)
-        tab:SetPoint("TOPLEFT", 10, -46 - (i - 1) * 30)
-        tab.on = tab:CreateTexture(nil, "BACKGROUND")
-        tab.on:SetAllPoints()
-        tab.on:SetColorTexture(0.8, 0.6, 0.25, 0.25)
-        tab.text = Text(tab, "GameFontNormal", from[1], GOLD)
-        tab.text:SetPoint("LEFT", 10, 0)
-        tab:SetScript("OnClick", function() Turn(i) end)
-        tabs[i] = tab
-    end
-    local line = panel:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(0.72, 0.58, 0.3, 0.4)
-    line:SetPoint("TOPLEFT", 132, -12)
-    line:SetPoint("BOTTOMLEFT", 132, 12)
-    line:SetWidth(1)
-    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-    panel.close = close
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", -5, -5)
-    close:SetScript("OnClick", function() panel:Hide() end)
-    local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    reset:SetSize(100, 20)
-    reset:SetText("Defaults")
-    reset:SetPoint("BOTTOMLEFT", 16, 14)
-    reset:SetScript("OnClick", Defaults)
-    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
-    panel.Turn = Turn
-    Turn(1)
-end
--- C: a drawer as high as the map, all in one, scrolled.
-function LAYOUT.C(parent)
-    panel = CreateFrame("Frame", nil, parent)
-    panel:SetPoint("TOPRIGHT")
-    panel:SetPoint("BOTTOMRIGHT")
-    panel:SetWidth(WIDE + 44)
-    local ground = panel:CreateTexture(nil, "BACKGROUND")
-    ground:SetAllPoints()
-    ground:SetColorTexture(0.045, 0.036, 0.028, 0.96)
-    local line = panel:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(0.72, 0.58, 0.3, 0.6)
-    line:SetPoint("TOPLEFT")
-    line:SetPoint("BOTTOMLEFT")
-    line:SetWidth(1)
-    local title = Text(panel, "GameFontNormalLarge", "Settings", GOLD)
-    title:SetPoint("TOPLEFT", 14, -10)
-    local close = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
-    panel.close = close
-    close:SetSize(20, 20)
-    close:SetPoint("TOPRIGHT", -4, -6)
-    close:SetScript("OnClick", function() panel:Hide() end)
-    local scroll = CreateFrame("ScrollFrame", nil, panel, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 14, -36)
-    scroll:SetPoint("BOTTOMRIGHT", -28, 8)
-    local body, y = CreateFrame("Frame", nil, scroll), 0
-    for _, from in ipairs(PAGES) do
-        local page = Page(body, from)
-        page:SetPoint("TOPLEFT", 0, y)
-        y = y - page:GetHeight() - 12
-    end
-    local reset = CreateFrame("Button", nil, body, "UIPanelButtonTemplate")
-    reset:SetSize(100, 20)
-    reset:SetText("Defaults")
-    reset:SetPoint("TOPLEFT", 0, y)
-    reset:SetScript("OnClick", Defaults)
-    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
-    body:SetSize(WIDE, 24 - y)
-    scroll:SetScrollChild(body)
-    panel.scroll = scroll
-    panel.Turn = function(n) scroll:SetVerticalScroll(math.min((n - 1) * 220, scroll:GetVerticalScrollRange())) end
-end
+-- The frame's own parts have levels meant for a window that stands by itself, which lie under the map's: in their order, over it.
+local PARTS = { "PortraitContainer", "NineSlice", "TitleContainer", "CloseButton" }
 
 function Settings:Create(parent)
-    LAYOUT[SMOOTHMAP_LAYOUT or "A"](parent)
-    panel:SetFrameLevel(parent:GetFrameLevel() + 30)
+    panel = CreateFrame("Frame", nil, parent, "PortraitFrameTemplate")
+    panel:SetSize(LIST + WIDE + 48, TALL)
+    panel:SetPoint("CENTER", parent)
+    local level = parent:GetFrameLevel() + 30
+    panel:SetFrameLevel(level)
+    for i, name in ipairs(PARTS) do if panel[name] then panel[name]:SetFrameLevel(level + 20 + i * 2) end end
+    panel:SetTitle("Smooth Map")
+    panel:SetPortraitToAsset(236759)
+    panel.close = panel.CloseButton
+    panel.close:SetScript("OnClick", function() panel:Hide() end)
     panel:EnableMouse(true)
-    -- (the template has a level of its own, which is under the panel)
-    panel.close:SetFrameLevel(panel:GetFrameLevel() + 5)
+
+    local list = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
+    list:SetPoint("TOPLEFT", 8, -62)
+    list:SetPoint("BOTTOMRIGHT", panel, "BOTTOMLEFT", 8 + LIST, 34)
+    local inset = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
+    inset:SetPoint("TOPLEFT", list, "TOPRIGHT", 4, 34)
+    inset:SetPoint("BOTTOMRIGHT", -8, 8)
+    local ground = Art(inset, "BORDER", "QuestLog-main-background", 0.06, 0.05, 0.04, 1)
+    ground:SetPoint("TOPLEFT", 3, -3)
+    ground:SetPoint("BOTTOMRIGHT", -3, 3)
+
+    local pages, entries = {}, {}
+    local function Turn(n)
+        for i, page in ipairs(pages) do
+            page:SetShown(i == n)
+            entries[i].on:SetShown(i == n)
+            entries[i].text:SetTextColor(unpack(i == n and { 1, 1, 1 } or GOLD))
+        end
+    end
+    for i, from in ipairs(PAGES) do
+        pages[i] = Page(inset, from)
+        pages[i]:SetPoint("TOPLEFT", 14, -14)
+        entries[i] = Entry(list, from, function() Turn(i) end)
+        entries[i]:SetPoint("TOPLEFT", 4, -5 - (i - 1) * 31)
+    end
+    local reset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    reset:SetSize(LIST, 22)
+    reset:SetText("Defaults")
+    reset:SetPoint("BOTTOMLEFT", 8, 9)
+    reset:SetScript("OnClick", Defaults)
+    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
+    panel.Turn = Turn
+    Turn(1)
+
     -- (the wheel over it is not for the map)
     panel:EnableMouseWheel(true)
     panel:SetScript("OnMouseWheel", function() end)
-    -- (no taller than the map: the window may be made lower than it)
-    local function Fit() if panel:GetHeight() > 0 and panel:GetNumPoints() == 1 then panel:SetScale(math.min(1, math.max(0.5, (parent:GetHeight() - 16) / panel:GetHeight()))) end end
-    panel:SetScript("OnShow", Fit)
+    -- (no larger than the map: the window may be made smaller than it)
+    local function Fit() panel:SetScale(math.max(0.5, math.min(1, (parent:GetHeight() - 12) / panel:GetHeight(), (parent:GetWidth() - 12) / panel:GetWidth()))) end
+    panel:HookScript("OnShow", Fit)
     parent:HookScript("OnSizeChanged", Fit)
     panel:Hide()
     self.panel = panel

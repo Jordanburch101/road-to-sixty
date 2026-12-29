@@ -30,7 +30,14 @@ local _, ns = ...
 --              character is in from close by
 --   window     the window can be moved and resized, with no black round it
 --   opens      where the map opens: one of Opening.WAYS
---   back       an open map nobody touches goes back to the character
+--   close      how much closer than their zone is seen whole it opens on
+--              them, 0 to 10 (Camera.Closer)
+--   follow, wait, leash, pace, ahead, gears    how it keeps after them while
+--              it is open (Camera.lua)
+--   wheel      what the wheel goes in on: one of Camera.WHEELS
+--   step       how far a turn of it goes, 1 to 10
+--   glide      how long the map glides on once let go of, 0 (not) to 10
+--   find       how close Find me goes, as close
 --   rects      where it was put, and how large (Window.lua)
 --   view       where the map was looked at when it was closed, until the
 --              next login or reload (Map.lua)
@@ -41,7 +48,8 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "auto", back = true,
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "me",
+    close = 0, follow = "idle", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4,
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
@@ -83,6 +91,8 @@ loader:SetScript("OnEvent", function(self, _, name)
         if type(ns.db[key]) ~= type(value) then ns.db[key] = value end
     end
     if not ns.Opening:Is(ns.db.opens) then ns.db.opens = DEFAULTS.opens end
+    if not ns.Camera.Is(ns.Camera.FOLLOWS, ns.db.follow) then ns.db.follow = DEFAULTS.follow end
+    if not ns.Camera.Is(ns.Camera.WHEELS, ns.db.wheel) then ns.db.wheel = DEFAULTS.wheel end
     if type(ns.db.rects) ~= "table" then ns.db.rects = {} end
     ns.Map:Start()
 end)

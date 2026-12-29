@@ -55,6 +55,7 @@ Pointing.lua
 Window.lua
 OpenMap.lua
 Opening.lua
+Camera.lua
 Map.lua
 Settings.lua
 Bar.lua

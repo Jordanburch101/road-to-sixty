@@ -10,10 +10,13 @@ release (AGENTS.md, Release).
 - Point at a zone and it lights up like golden torchlight, spreading over the land from your pointer. It fades as you move on.
 - The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Moonglade has
   none, nor has Shen'dralas yet: nobody agrees on them.)
-- Choose where the map opens: on you, on you at the zoom you last had, on your whole zone, or where you left it. It is in the
-  settings, with the way it worked before as the first choice.
-- The settings are sorted into pages now, and pointing at one says what it does. You can also stop the map from going back to you
-  when you leave it alone, and turn off the glow.
+- Choose where the map opens: on you (and how close), on you at the zoom you last had, on your whole zone, or where you left it.
+- The map can follow you all the time while it is open, only when you leave it alone, or never. You choose how soon it comes back to
+  you, how far you can walk before it moves, how quickly it moves, whether it shows more of what lies ahead, and whether it zooms
+  out as you mount up or fly.
+- The mouse wheel can zoom on what you point at, on you, or on the middle of the map. How far each turn goes, how long the map
+  glides after a drag, and how close Find me takes you are yours to set too.
+- The settings are a window of their own now, sorted into pages, and pointing at one says what it does.
 - Smooth Map and OpenMap work together. A button on the bar under the map brings up OpenMap, and one in the upper right corner of
   OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. With both on you
   start with Smooth Map; after that, whichever you had last is kept, and the
@@ -21,6 +24,8 @@ release (AGENTS.md, Release).
 
 ### Changed
 
+- The map opens on you now, close enough to see your zone. Before, it opened where you left it if you had only just closed it. To
+  have that back, choose "Where I left it, then on me" under "Opening the map" in the settings.
 - New players start with the game's arrow on the map. To see your own character there, running, riding and fighting as you do, tick
   "My character, not an arrow" in the settings. If you had the addon before, it stays as you have it.
 

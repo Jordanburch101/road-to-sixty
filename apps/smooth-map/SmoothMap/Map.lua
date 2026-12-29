@@ -23,8 +23,7 @@ ns.Map = Map
 
 local MAX_ZOOM = 6              -- frame units a picture unit
 local CLOSE, FILLS = 4, 0.45    -- how close it goes to a cave by itself, and how much of the view that then takes
-local ZOOM_STEP, ZOOM_SPEED = 1.35, 11
-local GLIDE = 5                 -- how fast a map let go of comes to rest
+local ZOOM_SPEED = 11
 local FLY = 5                   -- how fast it goes to a map asked for
 local ENTER, LEAVE = 0.33, 0.25 -- a zone's map is asked for from this part of the zoom that fits it, and left below that
 local REST, HOVER = 0.45, 0.5   -- seconds the view, and the pointer over another zone, have been still by then
@@ -346,10 +345,12 @@ end
 
 local askedX, askedY           -- the place last looked up under the pointer
 local resized
-local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
-local left = { since = 0 }     -- the map left alone: for how long, and once it has gone back to the character, where they were then
-local LEFT, OFF = ns.Opening.LEFT, 0.15     -- seconds, and how much of the window they go from there before it follows
+local me, located = { vx = 0, vy = 0, kind = "foot" }, 1       -- the character's place on the picture, how they go, and when it was last looked up
+local cam = {}                 -- the camera's own (Camera.lua), and x, y: where it has the view, to a part of a pixel; vx, vy, vzoom: the view then
+local now = {}                 -- what it is told
+local OFF = 0.15               -- how much of the window they may be from the middle for the view to be over them
 local STIR = 3                 -- by less than this the pointer hasn't been moved: a mouse at rest stirs
+local LEAPS = 150              -- picture units a second: faster than anything goes, so they were taken there
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local lit                       -- the zone to light up there
 local mine = 0                  -- and which the game takes it for, as a part of one: with hovered what the map beneath was asked for
@@ -366,30 +367,43 @@ local function Over(px, py, zoom)
     return x, y, zoom
 end
 
--- Nobody has used the map for a while: it goes back to the character, as close by as it was, and after them as they go on. moved: the
--- view has just moved, by whatever.
-local function Return(elapsed, moved, px, py)
+-- The map after the character, by what is chosen (Camera.lua). Gives true where it has moved the view.
+local function Follow(elapsed, px, py)
+    local db = ns.db
+    if fly ~= cam.fly then cam.fly = nil end
     local cx, cy = GetCursorPosition()
-    local pointer = math.abs(cx - (left.cx or cx)) + math.abs(cy - (left.cy or cy)) > STIR
-    if pointer or not left.cx then left.cx, left.cy = cx, cy end
-    local ours = left.going         -- (its last step too is no use of the map)
-    if not fly then left.going = nil end
-    if pointer and canvas:IsMouseOver() or drag or zoomTo or moved and not ours or ns.Settings:Open() then
-        left.since, left.x = 0, nil
-        return
+    local pointer = math.abs(cx - (cam.cx or cx)) + math.abs(cy - (cam.cy or cy)) > STIR
+    if pointer or not cam.cx then cam.cx, cam.cy = cx, cy end
+    local always = db.follow == "always"
+    -- (with them all the time the wheel only goes closer to them, and the pointer may look about)
+    local used = drag and (drag.far or not always) or glide or fly and not cam.fly or zoomTo and not (always and cam.on)
+        or not always and (pointer and canvas:IsMouseOver() or ns.Settings:Open())
+    if view.x ~= cam.vx or view.y ~= cam.vy or view.zoom ~= cam.vzoom then cam.x, cam.y = view.x, view.y end
+    local w, h = canvas:GetSize()
+    now.elapsed, now.px, now.py, now.vx, now.vy, now.kind = elapsed, px, py, me.vx, me.vy, me.kind
+    now.x, now.y, now.zoom, now.w, now.h, now.used, now.busy = cam.x, cam.y, view.zoom, w, h, used, fly or zoomTo or drag
+    local what, x, y, zoom = ns.Camera.Step(cam, db, now)
+    local moved
+    if what == "go" then
+        x, y, zoom = Over(x, y, zoom)
+        if zoom ~= view.zoom or (math.abs(x - view.x) + math.abs(y - view.y)) * zoom > 4 then
+            fly = { x, y, zoom }
+            cam.fly = fly
+        end
+    elseif what then
+        cam.x, cam.y = Reach(x, y, view.zoom)
+        -- (laying the map out is dear: only once it is a pixel off)
+        if math.abs(cam.x - view.x) >= perPixel or math.abs(cam.y - view.y) >= perPixel then view.x, view.y, moved = cam.x, cam.y, true end
     end
-    left.since = left.since + elapsed
-    if left.since < LEFT or not px or fly or not ns.db.back then return end
-    -- (from where they were then, not from the middle: at the picture's edge the view can't have them there)
-    local w, h = canvas:GetWidth() * OFF, canvas:GetHeight() * OFF
-    if left.x and math.abs(px - left.x) * view.zoom < w and math.abs(py - left.y) * view.zoom < h then return end
-    left.x, left.y = px, py
-    local x, y, zoom = Over(px, py, view.zoom)
-    if zoom > view.zoom or (math.abs(x - view.x) + math.abs(y - view.y)) * zoom > 4 then fly, left.going = { x, y, zoom }, true end
+    cam.vx, cam.vy, cam.vzoom = view.x, view.y, view.zoom
+    return moved
 end
 
+-- With them from now on, where that is chosen.
+function Map:Follow() ns.Camera.Begin(cam, ns.db.follow == "always") end
+
 -- Where the character is, looked up ten times a second: in one a runner gets less than a yard further.
-local function Locate()
+local function Locate(since)
     local x, y, place, c, wx, wy = Character()
     local flies = ns.Riders:Look("player", nil, c, wx, wy)
     if flies ~= me.flies then me.flies, placed = flies, true end
@@ -397,11 +411,18 @@ local function Locate()
         me.place = place
         ns.Markers:Moved()
     end
+    -- (how fast, for the camera)
+    local vx, vy = 0, 0
+    if x and me.x then vx, vy = (x - me.x) / since, (y - me.y) / since end
+    if math.abs(vx) + math.abs(vy) > LEAPS then vx, vy = 0, 0 end
+    me.vx, me.vy, me.kind = vx, vy, UnitOnTaxi("player") and "flight" or IsMounted() and "mount" or "foot"
     if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
 end
 
--- What the pointer is on, and what the game's own map should show for it, once all is at rest.
-local function Point(elapsed, moved)
+-- What the pointer is on, and what the game's own map should show for it, once all is at rest. moved: by hand, or on its way; along:
+-- after the character, which goes on and on.
+local strayed                   -- how long ago it went along, first since the land in the middle was looked up
+local function Point(elapsed, moved, along)
     local ux, uy = Under()
     if ux and (not canvas:IsMouseOver() or ns.Settings:Over()) then ux, uy = nil, nil end
     if ux ~= askedX or uy ~= askedY then
@@ -419,9 +440,13 @@ local function Point(elapsed, moved)
     end
     rested, still = moved and 0 or rested + elapsed, still + elapsed
     if rested > 2 then asked = nil end      -- (it was refused)
+    if along or strayed then strayed = (strayed or 0) + elapsed end
     if moved or drag then
         looked = nil
-    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) + mine and not InCombatLockdown() and not (OpenMapDungeonView and OpenMapDungeonView:IsVisible()) then
+    elseif strayed and strayed > 1 then
+        strayed, looked = nil, nil
+    end
+    if not (moved or drag) and rested >= REST and still >= HOVER and looked ~= (hovered or 0) + mine and not InCombatLockdown() and not (OpenMapDungeonView and OpenMapDungeonView:IsVisible()) then
         looked = (hovered or 0) + mine
         local x, y = ux or view.x, uy or view.y
         local want = Beneath(x, y)
@@ -442,13 +467,15 @@ local function Step(_, elapsed)
             glide = glide or { 0, 0 }
             glide[1] = glide[1] + ((nx - view.x) / math.max(elapsed, 0.001) - glide[1]) * k
             glide[2] = glide[2] + ((ny - view.y) / math.max(elapsed, 0.001) - glide[2]) * k
-            view.x, view.y, moved = nx, ny, true
+            view.x, view.y, moved, drag.far = nx, ny, true, true
         elseif glide then
             glide[1], glide[2] = glide[1] * 0.8, glide[2] * 0.8
         end
+    elseif glide and ns.db.glide <= 0 then
+        glide = nil
     elseif glide then
         view.x, view.y, moved = view.x + glide[1] * elapsed, view.y + glide[2] * elapsed, true
-        local k = math.exp(-GLIDE * elapsed)
+        local k = math.exp(-25 / math.max(ns.db.glide, 1) * elapsed)
         glide[1], glide[2] = glide[1] * k, glide[2] * k
         if math.abs(glide[1]) + math.abs(glide[2]) < 6 / view.zoom then glide = nil end
     end
@@ -465,14 +492,15 @@ local function Step(_, elapsed)
     if fly then
         -- (to where it can be: on its way to a place past that it would never arrive, and be laid out anew for every frame)
         local x, y, zoom = Reach(fly[1], fly[2], fly[3])
-        local k = 1 - math.exp(-FLY * elapsed)
+        local k = 1 - math.exp(-(fly == cam.fly and ns.db.pace or FLY) * elapsed)
         view.x, view.y = view.x + (x - view.x) * k, view.y + (y - view.y) * k
         view.zoom, moved = view.zoom * (zoom / view.zoom) ^ k, true
         if math.abs(view.zoom / zoom - 1) < 0.002 and math.abs(view.x - x) + math.abs(view.y - y) < 1 / view.zoom then
             view.x, view.y, view.zoom, fly = x, y, zoom, nil
         end
     end
-    if Part("the time of day", ns.Living.Step, ns.Living, elapsed) or moved or resized or late > 0 or ns.Ground.short then
+    local along = Part("keeping up with you", Follow, elapsed, me.x, me.y)
+    if Part("the time of day", ns.Living.Step, ns.Living, elapsed) or moved or along or resized or late > 0 or ns.Ground.short then
         resized = nil
         Part("the land", Apply)
     else
@@ -483,11 +511,10 @@ local function Step(_, elapsed)
 
     located = located + elapsed
     if located > 0.1 then
+        Part("where you are", Locate, located)
         located = 0
-        Part("where you are", Locate)
     end
     local px, py = me.x, me.y
-    Part("going back to you", Return, elapsed, moved, px, py)
     local facing = px and GetPlayerFacing() or 0
     local stands = Part("your character", ns.Hero.Step, ns.Hero, elapsed, not me.flies and px or nil, py, facing)
     if stands ~= me.stands then me.stands, placed = stands, true end
@@ -503,12 +530,12 @@ local function Step(_, elapsed)
         arrow:SetRotation(facing)
     end
     dotted = dotted + elapsed
-    if #group > 0 and (moved or dotted > 0.2) then
+    if #group > 0 and (moved or along or dotted > 0.2) then
         dotted = 0
         Part("your group", Dots)
     end
     Part("flights", ns.Riders.Step, ns.Riders, elapsed)
-    local ux, uy = Part("the pointer", Point, elapsed, moved)
+    local ux, uy = Part("the pointer", Point, elapsed, moved, along)
     local on = ux and ns.Places:At(ux, uy)
     -- (only where the pointer stays a moment: on its way over the map it would leave a trail of half lit zones)
     Part("the zone's glow", ns.Glow.Step, ns.Glow, elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
@@ -525,12 +552,16 @@ end
 function Map:Stepped() end
 
 -- (for the test: as if nobody had touched it for so long)
-function Map:LeftFor(seconds) left.since = seconds end
+function Map:LeftFor(seconds) cam.since = seconds end
 
 function Map:FindMe()
     local x, y = Character()
     if not x then return ns.Print("The map has no place for where you are.") end
-    drag, glide, zoomTo, fly = nil, nil, nil, { x, y, math.max(view.zoom, 0.6) }
+    drag, glide, zoomTo, fly = nil, nil, nil, { x, y, math.max(view.zoom, ZONE * ns.Camera.Closer(ns.db.find)) }
+    if ns.db.follow == "always" then
+        cam.fly = fly
+        self:Follow()
+    end
 end
 
 -- To a place on the picture, no further off than a zone is looked at from.
@@ -581,7 +612,7 @@ end
 function Map:Look(x, y, zoom)
     if x then
         drag, glide, zoomTo, fly = nil, nil, nil, nil
-        left.since, left.x = 0, nil
+        ns.Camera.Begin(cam, false)
         view.x, view.y, view.zoom = x, y, zoom or view.zoom
         rested, looked = 0, nil
         Apply()
@@ -747,8 +778,19 @@ local function Create()
     end)
 
     canvas:SetScript("OnMouseWheel", function(_, delta)
-        zoomTo = Clamp((zoomTo or fly and fly[3] or view.zoom) * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP), MinZoom(), MAX_ZOOM)
-        anchor, glide, fly = { Cursor() }, nil, nil
+        local step, to = 1 + 0.0875 * ns.db.step, ns.db.wheel
+        zoomTo = Clamp((zoomTo or fly and fly[3] or view.zoom) * (delta > 0 and step or 1 / step), MinZoom(), MAX_ZOOM)
+        glide, fly = nil, nil
+        -- (going along with them it doesn't leave them)
+        if ns.db.follow == "always" and cam.on then to = "me" end
+        if to == "pointer" then
+            anchor = { Cursor() }
+        else
+            local x, y
+            if to == "me" and me.x then x, y = (me.x - view.x) * view.zoom, (me.y - view.y) * view.zoom end
+            local there = x and math.abs(x) < canvas:GetWidth() / 2 and math.abs(y) < canvas:GetHeight() / 2
+            anchor = there and { x, y } or { 0, 0 }
+        end
     end)
     canvas:SetScript("OnMouseDown", function(_, button)
         local x, y = Cursor()
@@ -824,19 +866,32 @@ local function Kept()
         -- (shown for another map, or in a cave, it opens on that)
         if not px or world:GetMapID() ~= mapID or ns.db.inside and place and not place.town then return false end
         way = way == "zone" and Close(mapID) ~= ZONE and "zone" or "me"
-        if way == "zone" then Map:Look(Fit(mapID)) else Map:Look(Over(px, py, Close(mapID))) end
+        if way == "zone" then
+            Map:Look(Fit(mapID))
+        else
+            Map:Look(Over(px, py, Close(mapID) * ns.Camera.Closer(ns.db.close)))
+            Map:Follow()
+        end
         return true
     end
-    if ns.db.inside and place and not place.town and (place.id ~= v.place or way == "me" or way == "zone") then return false end
+    if ns.db.inside and place and not place.town and (place.id ~= v.place or way == "me" or way == "zone") then
+        -- (there at once, not on its way from where it was)
+        local x, y, zoom = Inside(mapID)
+        if not x then return false end
+        Map:Look(x, y, zoom)
+        return true
+    end
     local what, zoom = ns.Opening:Where(way, v, px, py, canvas:GetWidth(), canvas:GetHeight(), GetServerTime())
     local x, y = v.x, v.y
     if what == "zone" and Close(mapID) ~= ZONE then
         x, y, zoom = Fit(mapID)
     elseif what ~= "kept" then
-        x, y, zoom = Over(px, py, zoom or Close(mapID))
+        x, y, zoom = Over(px, py, zoom or Close(mapID) * ns.Camera.Closer(ns.db.close))
     end
     if not x then return false end
     Map:Look(x, y, zoom)
+    -- (all of their zone, or what they had left, stays to be looked at)
+    if what == "me" then Map:Follow() end
     return true
 end
 
@@ -876,6 +931,9 @@ local function Open()
         end
     end
     opened, caved = GetTime(), nil
+    ns.Camera.Begin(cam, false)
+    me.x, me.y = nil, nil           -- (they have gone on since)
+    located = 1
     ns.Flights:Open()
     local turned = Decide()
     if not up then return end

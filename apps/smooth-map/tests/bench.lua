@@ -134,10 +134,15 @@ local function Counted(name, fn)
     end
 end
 
+C_Texture = { GetAtlasInfo = function() return {} end }
+local walked = 0                -- how far the character has gone west, in yards
 local screen = New("Frame")
 screen.scale, screen.w, screen.h = SCALE, 2000, 1200
-function CreateFrame(_, _, parent)
+-- (what the game's templates bring along, as far as the settings ask for it)
+local PARTS = { PortraitFrameTemplate = { "NineSlice", "PortraitContainer", "TitleContainer", "CloseButton" }, MinimalSliderWithSteppersTemplate = { "Slider" } }
+function CreateFrame(_, _, parent, template)
     local f = New("Frame", parent or screen)
+    for _, part in ipairs(PARTS[template] or {}) do f[part] = New("Frame", f) end
     if parent then parent.children[#parent.children + 1] = f end
     f.w, f.h = WIDE, HIGH
     return f
@@ -156,6 +161,7 @@ GetPlayerFacing = function() return 1 end
 GetRealZoneText = function() return "" end
 UnitFactionGroup = function() return "Alliance" end
 UnitOnTaxi = function() return false end
+IsMounted = function() return false end
 InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
 IsInRaid = function() return false end
@@ -203,7 +209,7 @@ C_Map = {
         return { mapID = id }
     end),
     GetBestMapForUnit = Counted("C_Map", function() return 1415 end),
-    GetPlayerMapPosition = Counted("C_Map", function() return { x = (62 - 18171) / (-22569 - 18171), y = (-9464 - 11176) / (-15973 - 11176) } end),
+    GetPlayerMapPosition = Counted("C_Map", function() return { x = (62 + walked - 18171) / (-22569 - 18171), y = (-9464 - 11176) / (-15973 - 11176) } end),
     GetMapRectOnMap = function() end,
     OpenWorldMap = function(id) shownMap = id end,
 }
@@ -229,7 +235,7 @@ for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, opens = "auto", back = true, rects = {} }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, opens = "me", close = 0, follow = "idle", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, rects = {} }
 ns.defaults, ns.Print = {}, print
 -- (as Core.lua has it, but here an error is one)
 ns.broken = {}
@@ -384,6 +390,18 @@ end
 local function Wheel(i, of)
     if i > 0 and i % 12 == 0 then ours.scripts.OnMouseWheel(ours, i <= of / 2 and -1 or 1) end
 end
+-- The map goes along with the character, who runs, or flies.
+local function Along(speed)
+    return function(i)
+        walked = walked + speed / 60
+        if i == 1 then
+            ns.db.follow, ns.db.leash, walked = "always", 0, 0
+            ns.Map:Follow()
+        elseif i == 0 then
+            ns.db.follow, ns.db.leash, walked = "idle", 15, 0
+        end
+    end
+end
 Scene("rest, noon", 12, elwynn[1], elwynn[2], 0.6)
 Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
@@ -413,6 +431,8 @@ Scene("whole, night", 23, 23296, 11953, 0.03)
 Scene("drag, noon", 12, elwynn[1], elwynn[2], 0.6, Drag)
 Scene("drag, night", 23, elwynn[1], elwynn[2], 0.6, Drag)
 Scene("drag far, noon", 12, 36000, 15000, 0.08, Drag)
+Scene("along on foot, noon", 12, elwynn[1], elwynn[2], 0.4, Along(7))
+Scene("along on a flight, noon", 12, elwynn[1], elwynn[2], 0.4, Along(30))
 Scene("wheel, noon", 12, elwynn[1], elwynn[2], 0.6, Wheel)
 Scene("wheel, night", 23, elwynn[1], elwynn[2], 0.6, Wheel)
 for region, file in pairs(hard) do
