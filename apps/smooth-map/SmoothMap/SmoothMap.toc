@@ -59,6 +59,8 @@ Camera.lua
 Map.lua
 Settings.lua
 Bar.lua
+WhatsNewData.lua
+WhatsNew.lua
 #@debug@
 Bench.lua
 #@end-debug@

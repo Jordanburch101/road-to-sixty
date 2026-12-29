@@ -17,6 +17,7 @@ release (AGENTS.md, Release).
 - The mouse wheel can zoom on what you point at, on you, or on the middle of the map. How far each turn goes, how long the map
   glides after a drag, and how close Find me takes you are yours to set too.
 - The settings are a window of their own now, sorted into pages, and pointing at one says what it does.
+- After a bigger update, a window like this one tells you what is new, once. The settings and `/sm changes` open it again.
 - Blackrock Mountain opens with every room outside its dungeons, twice as sharp as before. It needs Smooth Map Assets 1.2.0.
 - Smooth Map and OpenMap work together. A button on the bar under the map brings up OpenMap, and one in the upper right corner of
   OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. With both on you

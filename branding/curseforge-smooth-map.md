@@ -96,6 +96,7 @@ Most of the moving pictures on this page were filmed on the map's web version. T
 | Command | What it does |
 | --- | --- |
 | `/sm` | Opens the map |
+| `/sm changes` | What is new in the latest versions |
 | `/sm off` and `/sm on` | Goes back to the game's own map, and to this one again |
 | `/sm time 12` | Keeps it at one hour, here noon. Any hour from 0 to 24 works |
 | `/sm time cycle` | A whole day in a minute and a half |

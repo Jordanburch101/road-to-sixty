@@ -43,6 +43,7 @@ local _, ns = ...
 --              next login or reload (Map.lua)
 --   taxi       where a flight was last taken (Riders.lua)
 --   bench      developer only: what /sm bench last measured, as text
+--   whatsNewSeen   the newest version whose notes were shown (WhatsNew.lua)
 --   look       LOOK: which looks those strengths were chosen for
 
 local LOOK = 2
@@ -81,6 +82,7 @@ loader:SetScript("OnEvent", function(self, _, name)
     if name ~= "SmoothMap" then return end
     self:UnregisterAllEvents()
     SmoothMapDB = type(SmoothMapDB) == "table" and SmoothMapDB or {}
+    ns.known = next(SmoothMapDB) ~= nil         -- (the account had the addon before)
     ns.db = SmoothMapDB
     -- (before LOOK 2 full strength wasn't the website's look, so what was chosen then means something else)
     if ns.db.look ~= LOOK then
@@ -114,6 +116,8 @@ SlashCmdList.SMOOTHMAP = function(text)
     elseif command == "time" and hour and hour >= 0 and hour <= 24 then
         ns.db.time, ns.db.hour = "hour", hour
         ns.Settings:Refresh()
+    elseif command == "changes" then
+        ns.WhatsNew:Open()
     elseif command == "report" then
         -- (for somebody whose character or whose other addons' marks don't show, to pass on)
         ns.Print(("version %s; %s"):format(C_AddOns.GetAddOnMetadata("SmoothMap", "Version") or "?", ns.Hero:Report()))
@@ -133,6 +137,6 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Models:Command(rest)
     --@end-debug@
     else
-        ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5. /sm report prints what to send along when something doesn't show")
+        ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5. /sm changes tells what is new. /sm report prints what to send along when something doesn't show")
     end
 end
