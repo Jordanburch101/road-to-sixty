@@ -4,7 +4,7 @@ A map addon of its own: the painted relief map in place of the art of the
 game's world map (M), with moving water, mist, the Maelstrom, and day and
 night by the server's clock. The window, the quest log and all pins stay the
 game's and other addons' own; `/sm off` shows the flat map again.
-Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are Smooth Map Assets'
+Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets'
 (`apps/smooth-map-assets`), loaded when the map is first opened.
 
 ## Layout (SmoothMap/, in toc order)
@@ -13,6 +13,7 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
+| Decks.lua, DeckHeights.lua | how high the bridges, piers and floating islands are, which the assets' heights (land and water) don't have: the character, the group, pins, flight masters and clicks there. Whether the character is on a bridge or under it goes by how high they were a moment ago; on Zephras Isle always on it. DeckHeights.lua is generated, `scripts/decks.py`: again when the game's land or the assets' heights change |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
 | Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
@@ -32,9 +33,11 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
 | Flyers.lua | what flies the flight paths, Onyxia, Nefarian (a still mask, `veil`, hides him behind Blackrock Mountain): the website's, at the same places, but for its devilsaws (Jordan's choice) |
 | Birds.lua | gulls over Stormwind's harbour and a flock round the city, nowhere else: the website's (packages/map's `birds.ts`: change both), as pictures from the assets' `birds.py`; none with assets before 1.1.0 |
 | Riders.lua | the character and their group on a flight, on the creature of the flight master they left, in place of the arrow or the dot |
-| Hero.lua | the character on foot as their own model with gold light at their feet, in place of the arrow (setting `hero`); the arrow is there while the model loads, or where the game shows none. Mounted they sit on their mount (`Stage:Stand` with its look), in a fight they swing by what is in the main hand and the light beats red. `/sm pace` (developers) has sliders for all of it |
+| Hero.lua | the character on foot as their own model with gold light at their feet, in place of the arrow (setting `hero`); the arrow is there while the model loads, or where the game shows none (a player saw the light with nobody in it: one that is loaded but for which the game gives no box counts as none, but only once it has given a box for any model that session, and a loaded one is drawn whatever that says). `/sm report` tells a player what to pass on. Mounted they sit on their mount (`Stage:Stand` with its look), in a fight they swing by what is in the main hand and the light beats red. `/sm pace` (developers) has sliders for all of it |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
+| Trays.lua | what other addons have in layers over the map (OneMoreQuest, Polestar, EllesmereUI and most others): its header has every way that was found, from 53 addons for Forever read on 2026-12-29. Each thing is hung on the picture by its own place, looked through as often as the time that takes allows, as its owner may place it past any hook; points are set past the owner's own `SetPoint` too, or OneMoreQuest would put all of them back with each drawing. Marks keep their size; what hangs by a corner, or is an area (a frame with a picture, no mouse and the map's own scale), grows with its ground, as wide as that and so a fifth too tall, as a frame has one scale. A layer with nothing in it yet is left until it has. Marks and lines under the painted map's level are lifted over it, a layer with large pictures is another flat map and isn't, and one at the level of the flat map's explored land is put out of sight |
+| Pointing.lua | what goes by where the pointer is, which the game and other addons ask the flat map: map pins (Ctrl and a click, or the pin button; a hook on `C_Map.SetUserWaypoint` puts right those set by a click on another pin), the tooltip of quest areas, and clicks handed on to other addons, for which the flat map is slid to where its answer is right (seen only with the test bed made to behave as the game; where it doesn't move nothing changes). `SmoothMapAPI`, for other addons, is here too: API.md, for their authors |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings panel |
@@ -56,6 +59,14 @@ Forever only; on CurseForge since 2026-12-26, private for now. Its pictures are 
   through the world position and the ground's height (`Markers:Spot`).
 - Known not to work: Questie's "Cursor" coordinates in the title are the flat
   map's (ours are at the bottom), and its routes don't light up when hovered.
+- OneMoreQuest tells what the pointer is on by the flat map even under
+  ours, so its tooltips came up in the wrong places. It leaves alone what
+  has a field `mark`, so `SmoothMapCanvas` has one; its areas and spawn
+  icons have no tooltip on the painted map for that, its buttons do.
+- `GetNormalizedCursorPosition` can't be made to answer for our map: to
+  replace it would write to the game's map. So what an addon shows as one
+  points at the bare map (17 of the 53 read ask for that) is in the wrong
+  place unless it uses `SmoothMapAPI`.
 - The game doesn't say how high the character is, only whether they are
   indoors (`IsIndoors`). So one is in a cave when a floor of it lies under
   the land there and the game says indoors; `air` in the table marks those it
@@ -194,8 +205,15 @@ seconds, best with the frame limit and vertical sync off), and keeps its
 result in `SmoothMapDB.bench`.
 
 `run addons` and `run routes` (with the game's own HandyNotes, QuestieDB and
-Questie as further `--addon`s) and `run guide` (RXPGuides) measure each
-marker against its true place on the land.
+Questie as further `--addon`s), `run guide` (RXPGuides) and `run onemorequest`
+(OneMoreQuest and QuestieDB) `run polestar` (Polestar's release, with its
+Nav and Nav_EK), `run pins` (the game's own: every kind of pin, map pins, quest
+areas), `run decks` (on bridges and piers), `run adventure` (Adventure Guide Forever's release: its own pins; an error of its settings page is the simulator's), `run shortest` (Shortest Path Forever's: no flash as its way is drawn anew, and goals by a click; it cuts its way at the edge of the zone's map beneath, unless OpenMap is on), `run shapes` (a stand-in for every way
+addons were found to draw) and `run anyaddon` (any other: all it shows on the
+flat map against the painted one, for a new report) and `run othermarks` (EllesmereUI and its
+ForeverEssentials, copied, with that one's `_Camelot.toc` under the plain name
+too) measure each marker against its true place on the land. Run `addons` by itself: on a busy PC its click comes while the map still
+glides, and it fails.
 
 The simulator before Jordan's own build blended see-through layers in linear
 light in its pictures, which made faint ones far too bright: judge mist and

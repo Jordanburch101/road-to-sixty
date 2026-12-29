@@ -2,7 +2,7 @@
 -- must come out at the place on the window it was put, as wide as it was asked to be, the way it faces; and where the game won't
 -- show one, the pictures must be asked for.
 --   luajit tests/models_test.lua
-local now, loads, refuses = 100, true, false
+local now, loads, refuses, empty, wide, vectors, places = 100, true, false, true, 1600, false, true
 local known, seats, near, made = true, true, true, 0
 UnitGUID = function(unit) return unit .. "-guid" end
 UnitIsVisible = function() return near end
@@ -22,8 +22,10 @@ end
 function Scene:GetCameraForward() return unpack(self.forward) end
 function Scene:GetCameraUp() return unpack(self.up) end
 function Scene:SetCameraPosition(...) self.at = { ... } end
-function Scene:GetSize() return 1600, 1000 end
+function Scene:IsVisible() return true end
+function Scene:GetSize() return wide, 1000 end
 function Scene:Project3DPointTo2D(...)
+    if not places then return end
     local d, p = {}, { ... }
     for i = 1, 3 do d[i] = p[i] - self.at[i] end
     local f, u = self.forward, self.up
@@ -38,6 +40,15 @@ function Scene:CreateActor()
     last = { SetUseCenterForOrigin = Nothing, SetPitch = Nothing, SetAnimation = function(a, id, _, _, from) a.animation, a.from = id, from end }
     function last:SetModelByCreatureDisplayID(id) assert(not self.carries and not self.carried, "the client crashes") if refuses then error("refused") end self.look = id return true end
     function last:IsLoaded() return loads end
+    -- (no box of one that is seen through, to be on the safe side: the game may well be so)
+    function last:GetActiveBoundingBox()
+        if empty or (self.alpha or 1) == 0 then return end
+        if vectors then return { x = -0.5, y = -0.5, z = 0 }, { x = 0.5, y = 0.5, z = 2 } end
+        return -0.5, -0.5, 0, 0.5, 0.5, 2
+    end
+    function last:GetAlpha() return self.alpha end
+    function last:GetScale() return self.size end
+    function last:IsShown() return self.shown end
     function last:Show() self.shown = true end
     function last:Hide() self.shown = false end
     function last:SetAlpha(a) self.alpha = a end
@@ -161,20 +172,72 @@ own:Stand("player", 300, -150, 30, 0, 17, 1, true)
 assert(me.animation == 17 and me.away == false, "their weapon stays away")
 own:Stand("player", 300, -150, 30, 0, 5, 1.4)
 assert(me.away == true)
+-- In other clothes they are gone for a moment, which isn't worth the arrow; longer than that is, however often they change.
+loads = false
+own:Redress("player")
+now = 900.5
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == true)
+for n = 1, 4 do
+    now = 901 + n * 2.5
+    own:Redress("player")
+    assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == nil, "gone, and no arrow")
+end
+loads = true
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4))
+-- No box for any so far: that says nothing, and they stay.
+now = 911
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) and own:Report():find("never given") and own:Report():find("box none"))
+-- It gives them, in either of two ways, and then none, though it says the model is loaded: the arrow, after a moment. The model is
+-- put in its place all the same, should it be there.
+for _, way in ipairs({ true, false }) do
+    empty, vectors, now = false, way, now + 5
+    assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4), "a box, and the arrow")
+    assert(own:Report():find("given") and not own:Report():find("never given"))
+    empty = true
+    assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == true)
+    now = now + 1.5
+    local was = me.place[1]
+    assert(own:Stand("player", 100, -150, 30, 0, 5, 1.4) == nil and me.place[1] ~= was, "nothing to be seen, and no arrow")
+    empty = false
+    assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4))
+end
+-- The map closed for long, and in other clothes since: gone for a moment only.
+now = now + 60
+loads = false
+own:Redress("player")
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == true, "the arrow for a moment")
+loads = true
+-- A frame for which the game gives no places: as it was.
+now, places = now + 1, false
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == true and stage:Place("a", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) and stage.actors.a.alpha > 0)
+places, now = true, now + 1
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4))
+-- First measured as the window had no size yet: right with the next frame.
+do
+    local right = own.unit
+    wide, now = 0, 1113
+    own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+    wide, now = 1, 1114
+    own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+    wide, now = 1600, 1115
+    own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+    Near(own.unit, right, 1e-6, "the measure")
+end
+now = 1120
 me.SetModelByUnit = function() sets = sets + 1 return true end
 own:Redress("player")
 own:Stand("player", 300, -150, 30, 0, 5, 1.4)
-now = 903
+now = 1121
 own:Redress("player")
 for _ = 1, 5 do own:Stand("player", 300, -150, 30, 0, 5, 1.4) end
 assert(sets == 1, "dressed " .. sets .. " times")
 own.actors.player.SetModelByUnit = function() error("refused") end
 own:Redress("player")
-now = 910
+now = 1130
 assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == false and own.footless and not Models.off, "the arrow isn't asked for")
 
 -- Mounted: the mount has the place and moves, as large as they need it, with them in its saddle; another mount is two new ones.
-known, seats, near, now, made = true, true, true, 1000, 0
+known, seats, near, now, made = true, true, true, 1200, 0
 local field = Models.Stage({}, 5)
 local function Ride(look)
     for _ = 1, 3 do field:Stand("player", 10, 20, 30, 0, 5, 0.4, false, look) now = now + 1 end
@@ -195,7 +258,7 @@ assert(made < 8, made .. " actors made for the mounts")
 
 -- The game refuses the rider: the creatures stay.
 stage:Hide("r")
-now, rider.SetModelByUnit = 800, function() error("refused") end
+now, rider.SetModelByUnit = 1800, function() error("refused") end
 Fly("player")
 assert(stage.seatless and not Models.off and mount.on and not rider.shown)
 

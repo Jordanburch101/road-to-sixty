@@ -27,7 +27,7 @@ local function Height(c, x, y)
 end
 
 -- A function from a zone's map and place (0 to 1) to the screen's pixels, as the map lies now, and the pixels a yard
--- takes. It goes by one of the land's textures on the screen, and by which part of the picture that is.
+-- takes. high: how high it is there, else the addon's own bridges and piers (`decks` holds those to the models), or the land. It goes by one of the land's textures on the screen, and by which part of the picture that is.
 function Land.Now(canvas)
     local A = SmoothMapAssets
     local found
@@ -48,9 +48,10 @@ function Land.Now(canvas)
     local r, side = found[1], (A.size - 2 * A.gutter) * 2 ^ (8 - found[2])
     local s = r:GetEffectiveScale()
     local unit, left, top = r:GetWidth() * s / side, r:GetLeft() * s, r:GetTop() * s
-    return function(map, x, y)
+    return function(map, x, y, high)
         local c, at = C_Map.GetWorldPosFromMapPos(map, CreateVector2D(x, y))
-        local m, high = A.maps[c], Height(c, at.x, at.y)
+        local m = A.maps[c]
+        high = high or canvas.decks and canvas.decks:At(c, at.x, at.y) or Height(c, at.x, at.y)
         local px = (32 - at.y / YARDS + m.dx + 17) * 512
         local py = (32 - at.x / YARDS + m.dy + 6) * 512 * COS - high * SIN * 512 / YARDS
         return left + (px - found[3] * side) * unit, top - (py - found[4] * side) * unit

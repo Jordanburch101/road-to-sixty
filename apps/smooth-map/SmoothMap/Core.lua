@@ -79,6 +79,11 @@ SlashCmdList.SMOOTHMAP = function(text)
     elseif command == "time" and hour and hour >= 0 and hour <= 24 then
         ns.db.time, ns.db.hour = "hour", hour
         ns.Settings:Refresh()
+    elseif command == "report" then
+        -- (for somebody whose character or whose other addons' marks don't show, to pass on)
+        ns.Print(("version %s; %s"):format(C_AddOns.GetAddOnMetadata("SmoothMap", "Version") or "?", ns.Hero:Report()))
+        ns.Print(ns.Trays:Report())
+        ns.Print("Left where the flat map has them: " .. ns.Markers:Report())
     --@debug@
     elseif command == "where" then
         ns.Map:Where()
@@ -90,6 +95,6 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Models:Command(rest)
     --@end-debug@
     else
-        ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5")
+        ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5. /sm report prints what to send along when something doesn't show")
     end
 end

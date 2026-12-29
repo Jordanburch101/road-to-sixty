@@ -22,6 +22,8 @@
 
 Core.lua
 Relief.lua
+DeckHeights.lua
+Decks.lua
 Sky.lua
 Lies.lua
 Ground.lua
@@ -44,7 +46,9 @@ Birds.lua
 Riders.lua
 Hero.lua
 Names.lua
+Trays.lua
 Markers.lua
+Pointing.lua
 Window.lua
 Map.lua
 Settings.lua
