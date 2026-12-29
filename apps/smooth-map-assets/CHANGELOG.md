@@ -2,6 +2,14 @@
 
 What changed in the pictures, written for players: a version's section goes on CurseForge with its zip (AGENTS.md, Release).
 
+## 1.2.0
+
+The pictures for Smooth Map 1.2.0. Still works with the versions before it.
+
+### New
+
+- Blackrock Mountain opens room by room: the quarries and halls down to the door of Blackrock Depths, the crypt, the ring over the lava, and the walk to the door of Blackrock Spire. It is twice as sharp as before.
+
 ## 1.1.0
 
 The pictures for Smooth Map 1.1.0. Still works with Smooth Map 1.0.0.

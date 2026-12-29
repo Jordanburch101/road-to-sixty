@@ -70,14 +70,14 @@ def send(sharp, site, changed):
 def close_ups(viewer, site, city):
     """The city's close-ups for the site, in place of those it had: its closed picture and its quarters, or the one."""
     import webpack
-    live = site / "relief-live"; rows = json.loads((live / "cities.json").read_text()); at = next(i for i, c in enumerate(rows) if c["name"] == city); mine = lambda c: c["name"] == city or c["name"].startswith(city + " ")
+    live = site / "relief-live"; rows = json.loads((live / "cities-2.json").read_text()); at = next(i for i, c in enumerate(rows) if c["name"] == city); mine = lambda c: c["name"] == city or c["name"].startswith(city + " ")
     for c in rows:
         if mine(c): shutil.rmtree(live / c["folder"], ignore_errors=True)
     new = []
     for c in webpack.listed(viewer / "cities.js"):
         if not mine(c): continue
-        folder = f"cities/{c['name'].replace(' ', '-')}"; size, there, px = webpack.city((viewer / c.pop("file"), live / folder, QUALITY[1])); c.update(folder=folder, piece=webpack.PIECE, pixels=px, pieces=there); new.append(c); print(c["name"], round(size / 1e6, 2), "MB", px)
-    (live / "cities.json").write_text(json.dumps([c for c in rows[:at] if not mine(c)] + new + [c for c in rows[at:] if not mine(c)]))
+        folder = f"cities/{c['name'].replace(' ', '-')}"; size, there, px = webpack.city((viewer / c.pop("file"), live / folder, QUALITY[1])); webpack.rooms(viewer, c["name"], live / folder); c.update(folder=folder, piece=webpack.PIECE, pixels=px, pieces=there); new.append(c); print(c["name"], round(size / 1e6, 2), "MB", px)
+    (live / "cities-2.json").write_text(json.dumps([c for c in rows[:at] if not mine(c)] + new + [c for c in rows[at:] if not mine(c)]))
 
 
 if __name__ == "__main__":

@@ -34,13 +34,13 @@ buttons and panels are the page's own (`apps/web/src/map/`).
 - `living.ts` lays what moves over the ground: the relief viewer's own sea,
   Maelstrom and mist, loaded as they are, and the cities that open under
   the pointer. Stormwind opens a quarter at a time: each is a place of its own in
-  `cities.json` ("stormwind keep") with an `outline` it opens in (`outline.ts`), and the row marked
+  `cities-2.json` ("stormwind keep") with an `outline` it opens in (`outline.ts`), and the row marked
   `closer` is the city closed, sharper than the map's tiles, drawn under them once the view is closer
   than those hold (`SHARPER`). The mines and caves open the same way (`caves.json`, made by
   `scripts/relief/cavepack.py`), fetched one by one as the pointer or a road comes to
   them; by night a cave's rooms lie over the night (`WITHIN`), as light as by day.
   Each opens by a light that goes in at its gate and runs through its rooms
-  (`reveal.ts`, Jordan's choice of three; `ways.json` has the gates and the cities' rooms), and
+  (`reveal.ts`, Jordan's choice of three; `ways-2.json` has the gates and the cities' rooms), and
   while it does nothing else is drawn over a map at rest: the roads are worked on for seconds after
   each move, and held it up. Time it in real Chrome: the headless shell draws the roads many times slower. `night.ts` is the light over all of it: the sky by the hour,
   the moon on the slopes, and the game's own lamps (each in its own colours, from the game), fires and

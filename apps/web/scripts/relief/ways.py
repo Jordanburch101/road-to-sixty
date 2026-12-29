@@ -2,7 +2,7 @@
 
     python ways.py WORK MAP HILLS LIVE CITIES...    WORK and HILLS as cavelay.py has them, LIVE the art's live folder; CITIES: city.py's folders that hold the cities' own cuts
 
-Writes LIVE/ways.json: {"<uid, or the city's name>": {"in": [[across, down], ...]}}, the ways in, as shares of its picture (one may lie a
+Writes LIVE/ways-2.json: {"<uid, or the city's name>": {"in": [[across, down], ...]}}, the ways in, as shares of its picture (one may lie a
 little outside it), and "way" for a city, the file of its rooms alone (small: it is only asked where they are)."""
 import json, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +17,8 @@ from caves import CAVES
 MAP = 512
 # each city dug out, its own cut, and its gates, by eye
 CITY = {"ironhill": ("ironforge", [[.345, .42]]), "underpit": ("undercity", [[.02, .3], [.658, .5]]), "gnomepit": ("gnomeregan", [[.845, .82]])}
+# and a mountain opened in one picture with its rooms marked in it (city.py's "rooms"): its gates to the gorge and to the steppes
+ROOMS = {"blackrock": [[.575, .4], [.62, .975]]}
 
 
 def pieces(m):
@@ -41,10 +43,13 @@ def cave(row):
 if __name__ == "__main__":
     with ThreadPoolExecutor(5) as pool: ways = {u: {"in": g} for u, g in pool.map(cave, json.loads((live / "caves.json").read_text(encoding="utf-8"))) if g}
     print(len(ways), "caves with a way in on the map")
-    for c in json.loads((live / "cities.json").read_text()):
+    for c in json.loads((live / "cities-2.json").read_text()):
+        if c["name"] in ROOMS:
+            on = Image.open(live / c["folder"] / "rooms.png").convert("RGB").getchannel("R"); k = 256 / max(on.size); on = on.resize((round(on.width * k), round(on.height * k)), Image.BOX).point(lambda q: 255 if q > 90 else 0)
+            way = Image.new("RGBA", on.size, (255, 255, 255, 0)); way.putalpha(on); file = f"cities/{c['name']}-way.webp"; way.save(live / file, "WEBP", lossless=True); ways[c["name"]] = {"in": ROOMS[c["name"]], "way": file}; print(c["name"], on.size)
         if c["name"] not in CITY: continue
         own, gates = CITY[c["name"]]; e = next(p / own for p in cities if (p / own / "city.png").exists()); v, had = json.loads((e / "city_view.json").read_text()), json.loads((e / "prepared.json").read_text())
         a = Image.open(e / "city.png").getchannel("A"); k = 256 / max(c["w"], c["h"]); x, y = (v[0] + had["gx"] - 1 - cavelay.gx0) * MAP, (v[1] + had["gy"] - 1 - cavelay.gy0) * MAP * cavelay.cos_t; wide = v[2] * MAP
         a = a.resize((max(1, round(wide * k)), max(1, round(a.height * wide / a.width * k))), Image.BOX).point(lambda q: 255 if q > 90 else 0); on = Image.new("L", (round(c["w"] * k), round(c["h"] * k)), 0); on.paste(a, (round((x - c["x"]) * k), round((y - c["y"]) * k)))
         way = Image.new("RGBA", on.size, (255, 255, 255, 0)); way.putalpha(on); file = f"cities/{c['name']}-way.webp"; way.save(live / file, "WEBP", lossless=True); ways[c["name"]] = {"in": gates, "way": file}; print(c["name"], on.size)
-    (live / "ways.json").write_text(json.dumps(ways, separators=(",", ":")))
+    (live / "ways-2.json").write_text(json.dumps(ways, separators=(",", ":")))
