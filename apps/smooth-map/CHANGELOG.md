@@ -13,11 +13,9 @@ release (AGENTS.md, Release).
 - Polestar works with the painted map: the way to your target, its marks and quest areas, rares and dungeons lie where they belong and
   move with the map as you zoom and drag.
 - The map markers of EllesmereUI (dungeons, raids, boats, flight points) do too, and icons of other addons that work the same way.
-- Many more addons' marks, routes and lines lie where they belong. How over fifty map addons for Forever draw was looked at, and every
-  way they do it is followed now, Shortest Path Forever's and routes for gathering among them. Marks that lay hidden under the painted
-  land are lifted over it.
-- A note or pin made with a key held near a zone's border is no longer lost, and an addon that asks the map where you clicked is given
-  the right place.
+- Marks, routes and lines that other addons draw in ways which weren't followed before should lie right too, among them those of
+  Shortest Path Forever and of addons with routes for gathering. Marks that lay hidden under the painted land are lifted over it.
+- A note or pin made with a key held near a zone's border is no longer lost.
 - `/sm report` also names what other addons have on the map that isn't followed yet.
 - What an addon shows only as you point at the bare map still goes by the game's flat map, unless its author asks Smooth Map, which now
   has a way to do so (API.md in the source).
