@@ -98,6 +98,10 @@ function Hero:Create(top, toCanvas)
     Weapon()
 end
 
+function Hero:Report()
+    return (ns.db.hero and "character" or "arrow") .. (self.drawn and ", drawn; " or ", not drawn; ") .. (stage and stage:Report() or "map not opened yet")
+end
+
 -- Every frame: their place on the picture (nil when there is none to be shown), and which way they look, as the game says it. True
 -- when they are drawn, and the arrow isn't to be.
 function Hero:Step(elapsed, px, py, facing)

@@ -75,5 +75,6 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 How fast anything is in the game (another Lua, other drawing), hitches as
 large textures load, memory on the card, what taint and combat do, what the
 server does. (Other addons can be loaded beside ours and their frames
-measured, scenarios `addons`, `routes` and `guide`.) Zones are rectangles here, so a place by a
+measured, scenarios `addons`, `routes`, `guide` and
+`onemorequest`.) Zones are rectangles here, so a place by a
 border may be named as its neighbour. Those still need the game.

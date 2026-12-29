@@ -580,6 +580,9 @@ local function Create()
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
+    -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
+    -- which it knows by this: else its objectives' tooltips come up in the wrong places)
+    canvas.mark = true
     canvas:SetPoint("TOPLEFT", container)
     canvas:SetPoint("BOTTOMRIGHT", container)       -- (the bar moves that up)
     -- (over the flat map's art, under its pins, which begin at 2000)

@@ -18,6 +18,7 @@ local _, ns = ...
 --     itself: found among its children, and their own SetPoint hooked
 --   lines: drawn between two places, so both ends get an anchor. Routes
 --     that are pieces of artwork (Questie) are drawn anew as lines
+--   layers that hold many of them (OneMoreQuest): Trays.lua
 --
 -- Nothing of the map's own is called or written but by hooks and by frames'
 -- own methods, so that the map stays the game's (a map an addon has written
@@ -41,7 +42,7 @@ local AREAS = { QuestBlobPinTemplate = true, ScenarioBlobPinTemplate = true }
 
 local map, canvas, content, area, lines
 local on = false                -- the painted map is up, and has a place for the shown map
-local shown, fits               -- the map the game shows, and whether the picture has a place for it
+local shown, fits, across       -- the map the game shows, whether the picture has a place for it, and how many of its units one of the map's is
 local layers = {}               -- the canvas, and pins as large as it that hold icons: [frame] = its own level, or true
 local known = {}                -- [frame] = true: its SetPoint is hooked, or it needs nothing
 local placed = {}               -- [frame] = { anchor, point = what it had, map, x, y }
@@ -311,6 +312,8 @@ local function Scan(all)
                     end
                 elseif child.waypointRuns then
                     if all or not routes[child] then TakeRoute(child) end
+                elseif layer == canvas and not known[child] and not child.layerIndex and ns.Trays:Is(child, canvas) then
+                    ns.Trays:Add(child)
                 elseif (all or not known[child]) and not child.layerIndex and not routes[child] and FlatPoint(child) then     -- (layerIndex: the map's own art)
                     Watch(child)
                 end
@@ -360,6 +363,7 @@ local function Restore()
             end
         end
     end
+    ns.Trays:Restore()
     for _, route in pairs(routes) do Unroute(route) end
     for layer, level in pairs(layers) do
         if level ~= true then
@@ -378,11 +382,16 @@ local function Look()
         local x1, y1, x2, y2 = Markers:Box(id)
         fits = x1 ~= nil
         if fits then
+            across = (x2 - x1) / canvas:GetWidth()
             area:ClearAllPoints()
             area:SetPoint("TOPLEFT", content, "TOPLEFT", x1, -y1)
             area:SetPoint("BOTTOMRIGHT", content, "TOPLEFT", x2, -y2)
         end
     end
+end
+
+local function Layers(anew)
+    if fits then ns.Trays:Step(shown, across, anew) end
 end
 
 -- Whether the picture has a place for a map.
@@ -396,6 +405,7 @@ function Markers:Set(state)
         on, shown = true, nil
         Look()
         Scan(true)
+        Layers(true)
         DockWatchPins(true)
     else
         on = false
@@ -412,6 +422,7 @@ function Markers:Changed()
     again = 0.5
     Look()
     Scan(true)
+    Layers()
 end
 
 -- The character went into a cave or came out: what lies in it goes to its floor, or back onto the land.
@@ -421,6 +432,7 @@ function Markers:Moved()
         if own.anchor and own.x and not own.away then Lay(own.anchor, own.map, own.x, own.y) end
     end
     for _, route in pairs(routes) do route.map = nil end
+    Layers(true)
     again = 0                   -- (and those are drawn anew with the next frame)
 end
 
@@ -435,9 +447,11 @@ function Markers:Step(elapsed)
             Scan(true)
         end
     end
+    ns.Trays:Zoom()
     if since > 0.1 then
         since = 0
         Scan()
+        Layers()
         DockWatchPins(true)
     end
 end
@@ -446,6 +460,7 @@ end
 function Markers:Create(worldMap, viewport, picture)
     map, content, canvas = worldMap, picture, worldMap:GetCanvas()
     layers[canvas] = true
+    ns.Trays:Create(canvas, content)
     area = CreateFrame("Frame", nil, content)
     lines = CreateFrame("Frame", nil, viewport)
     lines:SetAllPoints()

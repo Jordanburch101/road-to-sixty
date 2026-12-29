@@ -23,6 +23,7 @@ local LEAN = math.rad(35)
 local FAR, SEES = 3000, 0.1                     -- how far off the camera is, and how wide it sees (radians)
 local FLY, SOAR, MOUNTED = 135, 234, 91         -- the game's animations
 local PATIENCE = 4                              -- seconds one may take to load before the pictures stand in
+local GONE = 1                                  -- seconds the character may be gone, as they change clothes, before the arrow is back
 local COMES = 0.3                               -- seconds one takes to come in, once it is there
 local MOUNT = "mount"                           -- the key of the one the character rides on the ground
 local ASKS, TRIES = 2, 20                       -- seconds between two looks for a rider the client doesn't know yet, and how often one is tried in the saddle
@@ -75,7 +76,7 @@ function Stage:Take(key)
     if key then self.actors[key] = actor end
     return actor
 end
-local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "stood" }
+local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "seen" }
 function Stage:Release(key)
     local actor = self.actors[key]
     if not actor then return end
@@ -100,17 +101,18 @@ function Models.Stage(parent, level)
 end
 
 -- How many of the parent's units one of the models' is: the game projects two places for us. It tells them in units of the whole
--- screen, not the frame's own: the middle, where the first lies, says how many of the one the other is.
+-- screen, not the frame's own: the middle, where the first lies, says how many of the one the other is. Asked anew each frame: what
+-- was kept from a moment when the window wasn't laid out yet would put them all out of sight for good.
 function Stage:Measure()
-    local scene, up = self.scene, self.up
-    local w, h = scene:GetSize()
-    if self.unit and self.w == w and self.h == h then return self.unit end
+    local scene, up, now = self.scene, self.up, GetTime()
+    if self.unit and self.measured == now then return self.unit end
+    local w = scene:GetSize()
     local x1, y1 = scene:Project3DPointTo2D(0, 0, 0)
     local x2, y2 = scene:Project3DPointTo2D(up[1] * 10, up[2] * 10, up[3] * 10)
-    if not (x1 and x2 and x1 > 0) then return end
+    if not (x1 and x2 and x1 > 0 and w > 0) then return end
     local unit = sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / 10 * (w / 2) / x1
     if unit <= 0 then return end
-    self.w, self.h, self.unit = w, h, unit
+    self.measured, self.unit = now, unit
     return unit
 end
 
@@ -240,6 +242,13 @@ function Stage:Seat(key, unit)
     --@end-debug@
 end
 
+-- Whether there is anything to be seen of one: the game may say that a model is loaded and show nothing, and has no box for it then.
+local function Visible(actor)
+    if not actor:IsLoaded() then return false end
+    local ok, low, _, _, high = pcall(actor.GetActiveBoundingBox, actor)
+    return not ok or low ~= nil and high ~= nil and low ~= high
+end
+
 -- A unit on its own feet, which are at that place; yard: how many of the parent's units one of its yards is; does: its animation, and at
 -- what pace; armed: their weapon is in their hand, not put away;
 -- mount: they sit on that creature (its look), which is what moves then, and whose place it is. True once it is there, nil while it is on its way, false when it can't be shown.
@@ -268,12 +277,13 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed, mount)
         actor:Show()
     end
     local size = self:Measure()
-    if not size or not actor:IsLoaded() then
-        -- (in other clothes it is gone for a moment: that isn't worth the arrow)
-        if actor.stood and now - actor.asked < PATIENCE then return true end
+    if not size or not Visible(actor) then
+        -- (in other clothes it is gone for a moment: that isn't worth the arrow. From when it was last seen, not from when it was
+        -- asked for: they may change again and again)
+        if actor.seen and now - actor.seen < GONE then return true end
         return nil
     end
-    actor.came, actor.stood = actor.came or now, true
+    actor.came, actor.seen = actor.came or now, now
     armed = armed or false
     if actor.armed ~= armed and not mount then
         actor.armed = armed
@@ -307,6 +317,21 @@ end
 -- What it wears is another: looked at anew, but not more than now and then.
 function Stage:Redress(unit)
     if self.actors[unit] then self.actors[unit].dressed = nil end
+end
+
+-- What is to be known of the character's model where it doesn't show, for a player to pass on (/sm report).
+function Stage:Report()
+    if Models.off or self.footless then return Models.off and "models off" or "refused" end
+    local all = {}
+    for key, actor in pairs(self.actors) do
+        local ok, low, bottom, _, high, top = pcall(actor.GetActiveBoundingBox, actor)
+        all[#all + 1] = ("%s: %s, %s, box %s, scale %.3f, seen %s"):format(key == MOUNT and "mount" or "character", actor.dressed and "asked for" or "not to be had",
+            actor:IsLoaded() and "loaded" or "not loaded", ok and low and ("%.1f by %.1f"):format(high - low, top - bottom) or "none", actor:GetScale() or 0,
+            actor.seen and ("%.1f s ago"):format(GetTime() - actor.seen) or "never")
+    end
+    local w, h = 0, 0
+    if self.scene then w, h = self.scene:GetSize() end
+    return ("%s; unit %.4f, window %d by %d, %s"):format(#all > 0 and table.concat(all, "; ") or "no model", self.unit or 0, w, h, self.scene and self.scene:IsVisible() and "up" or "hidden")
 end
 
 --@debug@

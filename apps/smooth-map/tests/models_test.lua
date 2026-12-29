@@ -2,7 +2,7 @@
 -- must come out at the place on the window it was put, as wide as it was asked to be, the way it faces; and where the game won't
 -- show one, the pictures must be asked for.
 --   luajit tests/models_test.lua
-local now, loads, refuses = 100, true, false
+local now, loads, refuses, empty, wide = 100, true, false, false, 1600
 local known, seats, near, made = true, true, true, 0
 UnitGUID = function(unit) return unit .. "-guid" end
 UnitIsVisible = function() return near end
@@ -22,7 +22,7 @@ end
 function Scene:GetCameraForward() return unpack(self.forward) end
 function Scene:GetCameraUp() return unpack(self.up) end
 function Scene:SetCameraPosition(...) self.at = { ... } end
-function Scene:GetSize() return 1600, 1000 end
+function Scene:GetSize() return wide, 1000 end
 function Scene:Project3DPointTo2D(...)
     local d, p = {}, { ... }
     for i = 1, 3 do d[i] = p[i] - self.at[i] end
@@ -38,6 +38,7 @@ function Scene:CreateActor()
     last = { SetUseCenterForOrigin = Nothing, SetPitch = Nothing, SetAnimation = function(a, id, _, _, from) a.animation, a.from = id, from end }
     function last:SetModelByCreatureDisplayID(id) assert(not self.carries and not self.carried, "the client crashes") if refuses then error("refused") end self.look = id return true end
     function last:IsLoaded() return loads end
+    function last:GetActiveBoundingBox() if not empty then return -0.5, -0.5, 0, 0.5, 0.5, 2 end end
     function last:Show() self.shown = true end
     function last:Hide() self.shown = false end
     function last:SetAlpha(a) self.alpha = a end
@@ -161,16 +162,45 @@ own:Stand("player", 300, -150, 30, 0, 17, 1, true)
 assert(me.animation == 17 and me.away == false, "their weapon stays away")
 own:Stand("player", 300, -150, 30, 0, 5, 1.4)
 assert(me.away == true)
+-- In other clothes they are gone for a moment, which isn't worth the arrow; longer than that is, however often they change.
+loads = false
+own:Redress("player")
+now = 900.5
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == true)
+for n = 1, 4 do
+    now = 901 + n * 2
+    own:Redress("player")
+    assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == nil, "gone, and no arrow")
+end
+loads = true
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4))
+-- Loaded, says the game, and shows nothing: the arrow.
+empty, now = true, 912
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) == nil, "nothing to be seen, and no arrow")
+empty = false
+assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4))
+-- First measured as the window had no size yet: right with the next frame.
+do
+    local right = own.unit
+    wide, now = 0, 913
+    own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+    wide, now = 1, 914
+    own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+    wide, now = 1600, 915
+    own:Stand("player", 300, -150, 30, 0, 5, 1.4)
+    Near(own.unit, right, 1e-6, "the measure")
+end
+now = 920
 me.SetModelByUnit = function() sets = sets + 1 return true end
 own:Redress("player")
 own:Stand("player", 300, -150, 30, 0, 5, 1.4)
-now = 903
+now = 921
 own:Redress("player")
 for _ = 1, 5 do own:Stand("player", 300, -150, 30, 0, 5, 1.4) end
 assert(sets == 1, "dressed " .. sets .. " times")
 own.actors.player.SetModelByUnit = function() error("refused") end
 own:Redress("player")
-now = 910
+now = 930
 assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == false and own.footless and not Models.off, "the arrow isn't asked for")
 
 -- Mounted: the mount has the place and moves, as large as they need it, with them in its saddle; another mount is two new ones.
