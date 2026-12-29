@@ -6,6 +6,7 @@ local _, ns = ...
 --
 -- SmoothMapDB (account):
 --   on         the painted map shows; off is the game's own (/sm off)
+--   theirs     it is off for OpenMap's map (OpenMap.lua)
 --   time       "server", or "hour": the hour below, all the time, or
 --              "cycle": a whole day every CYCLE seconds (Living.lua)
 --   hour       0 to 24

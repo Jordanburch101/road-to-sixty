@@ -374,6 +374,10 @@ function Settings:Open()
     return panel ~= nil and panel:IsShown()
 end
 
+function Settings:Over()
+    return self:Open() and panel:IsMouseOver()
+end
+
 function Settings:Close()
     panel:Hide()
 end

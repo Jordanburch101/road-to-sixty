@@ -83,7 +83,13 @@ local function PutAway()
     for _, frame in ipairs({ world.ScrollContainer:GetChildren() }) do
         if type(frame.player) == "table" and type(frame.cursor) == "table" and frame:IsShown() then Leave(frame) end
     end
-    if OpenMapMenu then OpenMapMenu:Hide() end
+    -- (hidden, its menu notes that it is to stay shut, among its settings: that isn't for us to say)
+    if OpenMapMenu then
+        local open = module.db.menuOpen
+        OpenMapMenu:Hide()
+        module.db.menuOpen = open
+    end
+    if OpenMapPins then OpenMapPins:Hide() end
 end
 local function PutBack()
     for frame, was in pairs(put) do
@@ -145,14 +151,14 @@ function Open:Choose(on)
     local api, up = OpenMapAPI, world:IsShown()
     if on then
         local ok, x, y, zoom = pcall(Ours, api)
-        module.enabled, ns.db.on = false, true
+        module.enabled, ns.db.on, ns.db.theirs = false, true, nil
         PutAway()
         if up then Anew() end
         ns.Map:Switch()
         if up and ok and x and ns.Map:Painted() then ns.Map:Look(x, y, zoom) end
     else
         local ok, u, v, zoom = pcall(Theirs, api)
-        module.enabled, ns.db.on = true, false
+        module.enabled, ns.db.on, ns.db.theirs = true, false, true
         ns.Map:Switch()
         PutBack()
         if up then
@@ -207,7 +213,22 @@ end
 local function Start()
     world = WorldMapFrame
     module = Module()
-    if not (world and module) then return end
+    -- (OpenMap was chosen last, and is gone or off: that was no choice for the game's own map)
+    if not module and ns.db.theirs then
+        ns.db.on, ns.db.theirs = true, nil
+        ns.Map:Switch()
+    end
+    if not world then return end
+    if not module then
+        -- (its map may be turned on later, as one leaves the game's controller interface: too late for a button)
+        if not _G.OpenMap then return end
+        local told
+        return world:HookScript("OnShow", function()
+            if told or not Module() then return end
+            told = true
+            ns.Print("OpenMap's map is on now. After a /reload each of the two has a button to the other.")
+        end)
+    end
     module.enabled = not ns.db.on
     -- (OpenMap's buttons begin at the lower left or on a side: the upper right corner is free)
     back = Round(world.ScrollContainer, 30, OURS, "Smooth Map", "Shows this place on the painted map", function() Open:Choose(true) end)
@@ -216,7 +237,19 @@ local function Start()
     mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
     back.art:AddMaskTexture(mask)
     back:SetPoint("TOPRIGHT", -10, -10)
-    back:SetFrameLevel(math.min(world.ScrollContainer:GetFrameLevel() + 9300, 9950))
+    back:SetFrameLevel(math.min(world.ScrollContainer:GetFrameLevel() + 8700, 9700))
+    -- (its maps of dungeons are closed in that corner: under one of those there is no button)
+    local wait, under = 0, false
+    back:SetScript("OnUpdate", function(self, elapsed)
+        wait = wait - elapsed
+        if wait > 0 then return end
+        wait = 0.1
+        local now = OpenMapDungeonView ~= nil and OpenMapDungeonView:IsVisible()
+        if now == under then return end
+        under = now
+        self:SetAlpha(now and 0 or 1)
+        self:EnableMouse(not now)
+    end)
     Open.back = back                    -- (for the test)
     if type(OpenMapAPI.RegisterMenuToggle) == "function" then
         pcall(OpenMapAPI.RegisterMenuToggle, "SmoothMap", { id = "painted", label = "Smooth Map", icon = OURS, tab = "look", section = "Smooth Map",
@@ -224,13 +257,13 @@ local function Start()
     end
     -- (what it set up as its map was made, and whatever turned it on again meanwhile)
     world:HookScript("OnShow", function()
-        if module and ns.db.on and not InCombatLockdown() then
-            if module.enabled then
-                module.enabled = false
-                Anew()
-            end
-            PutAway()
+        if not (module and ns.db.on) then return end
+        if module.enabled then
+            module.enabled = false
+            if not InCombatLockdown() then Anew() end
         end
+        -- (in a fight too: its buttons are frames of its own, and come up with the map)
+        PutAway()
     end)
     if ns.db.on then PutAway() end
     Open:Refresh()

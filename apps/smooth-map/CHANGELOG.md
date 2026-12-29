@@ -8,8 +8,8 @@ release (AGENTS.md, Release).
 ### New
 
 - Point at a zone and it lights up like golden torchlight, spreading over the land from your pointer. It fades as you move on.
-- The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Shen'dralas has
-  none yet: nobody agrees on them.)
+- The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Moonglade has
+  none, nor has Shen'dralas yet: nobody agrees on them.)
 - Choose where the map opens: on you, on you at the zoom you last had, on your whole zone, or where you left it. It is in the
   settings, with the way it worked before as the first choice.
 - The settings are sorted into pages now, and pointing at one says what it does. You can also stop the map from going back to you

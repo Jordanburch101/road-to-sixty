@@ -82,8 +82,9 @@ end
 local CONTINENTS = { { 2991, 2521 }, { 1, 1414 }, { 0, 1415 } }
 local HALFWAY = 29300           -- the middle of the sea between the two, on the picture
 local YARDS, COS, SIN = 1600 / 3, math.cos(math.rad(35)), math.sin(math.rad(35))
--- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's; and the zone whose land it looks to be
--- (Glow:At): the land's outer rims are another's to the game, or nobody's, and it is the first of these too where its map holds the place.
+-- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's. The zone is the one whose land it looks to
+-- be (Glow:At) where its map holds the place: the land's outer rims are another's to the game, or nobody's. Then: what it is to be
+-- called, which may be that zone past its map's edge; the zone to light up; and the one the game takes it for.
 local function ZoneAt(px, py)
     local sea
     for _, continent in ipairs(CONTINENTS) do
@@ -120,19 +121,21 @@ local function ZoneAt(px, py)
             if deck then wx = North(deck) end
             local _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), uiMap)
             if at and at.x > 0 and at.x < 1 and at.y > 0 and at.y < 1 then
-                if c == 2991 then return uiMap, at, uiMap, uiMap end
-                local zone = C_Map.GetMapInfoAtPosition(uiMap, at.x, at.y)
                 local looks = ns.Glow:At(c, wx, wy)
-                -- (but a city the shapes don't have is that city)
-                if looks and not (zone and zone.mapID ~= uiMap and not ns.GlowShapes[zone.mapID]) then
+                if c == 2991 then return uiMap, at, uiMap, uiMap, looks, uiMap end
+                local own = C_Map.GetMapInfoAtPosition(uiMap, at.x, at.y)
+                own = own and own.mapID ~= uiMap and own.mapID or nil
+                -- (a city the shapes don't have is that city, and nothing lights up: it opens there, under the land's light)
+                local city = own and not ns.GlowShapes[own]
+                if looks and not city then
                     local _, there = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), looks)
-                    if there and there.x > 0 and there.x < 1 and there.y > 0 and there.y < 1 then return looks, there, uiMap, looks end
+                    if there and there.x > 0 and there.x < 1 and there.y > 0 and there.y < 1 then return looks, there, uiMap, looks, looks, own end
                 end
-                if zone and zone.mapID ~= uiMap then
-                    _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), zone.mapID)
-                    if at then return zone.mapID, at, uiMap, looks or zone.mapID end
+                if own then
+                    _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), own)
+                    if at then return own, at, uiMap, not city and looks or own, not city and looks or nil, own end
                 end
-                if looks then return nil, nil, uiMap, looks end
+                if looks then return nil, nil, uiMap, looks, looks end
                 if not sea or c == 0 and px > HALFWAY then sea = uiMap end
             end
         end
@@ -275,8 +278,11 @@ end
 -- The map to have beneath for a place on the picture: its zone's when
 -- close enough, or else its continent's.
 local function Beneath(x, y)
-    local zone, _, continent, land = ZoneAt(x, y)
+    local zone, _, continent, land, _, own = ZoneAt(x, y)
     zone = land or zone
+    -- (what is there now stays where the game has the place in it: the character's own city, or the zone they stand at the edge of,
+    -- with all that other addons have on that map)
+    if own and own == world:GetMapID() then zone = own end
     if zone then
         local _, _, fit = Fit(zone)
         if fit and view.zoom >= fit * (zone == world:GetMapID() and LEAVE or ENTER) then return zone end
@@ -390,12 +396,12 @@ end
 -- What the pointer is on, and what the game's own map should show for it, once all is at rest.
 local function Point(elapsed, moved)
     local ux, uy = Under()
-    if ux and not canvas:IsMouseOver() then ux, uy = nil, nil end
+    if ux and (not canvas:IsMouseOver() or ns.Settings:Over()) then ux, uy = nil, nil end
     if ux ~= askedX or uy ~= askedY then
         askedX, askedY = ux, uy
-        local zone, at, land, _
-        if ux then zone, at, _, land = ZoneAt(ux, uy) end
-        if land ~= lit then lit, still = land, 0 end
+        local zone, at, land, light, _
+        if ux then zone, at, _, land, light = ZoneAt(ux, uy) end
+        if light ~= lit then lit, still = light, 0 end
         -- (the land may go on past its own map's edge: it is named, but no place on it is)
         if land and zone ~= land then zone, at = land, nil end
         pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, at and at.x, at and at.y
@@ -407,7 +413,7 @@ local function Point(elapsed, moved)
     if rested > 2 then asked = nil end      -- (it was refused)
     if moved or drag then
         looked = nil
-    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) and not InCombatLockdown() then
+    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) and not InCombatLockdown() and not (OpenMapDungeonView and OpenMapDungeonView:IsVisible()) then
         looked = hovered or 0
         local x, y = ux or view.x, uy or view.y
         local want = Beneath(x, y)
@@ -495,12 +501,13 @@ local function Step(_, elapsed)
     end
     Part("flights", ns.Riders.Step, ns.Riders, elapsed)
     local ux, uy = Part("the pointer", Point, elapsed, moved)
+    local on = ux and ns.Places:At(ux, uy)
     -- (only where the pointer stays a moment: on its way over the map it would leave a trail of half lit zones)
-    Part("the zone's glow", ns.Glow.Step, ns.Glow, elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
+    Part("the zone's glow", ns.Glow.Step, ns.Glow, elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved, on and on.town and ns.Places:Share(on.id) or 0)
 
     local w = canvas:GetWidth() / view.zoom
     local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom
-    Part("cities and caves", ns.Places.Step, ns.Places, elapsed, ux and ns.Places:At(ux, uy), near and me.place or nil, w, perPixel, ns.Ground.view)
+    Part("cities and caves", ns.Places.Step, ns.Places, elapsed, on, near and me.place or nil, w, perPixel, ns.Ground.view)
     Part("the bar", ns.Bar.Step, ns.Bar, elapsed, pointed, pointedX, pointedY, ns.Living.hour)
     Part("names", ns.Names.Step, ns.Names)
     Map:Stepped()

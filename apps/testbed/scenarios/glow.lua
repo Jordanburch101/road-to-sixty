@@ -55,6 +55,21 @@ return function(Drive, World)
         Drive.Wait(1)
         assert(On() == 1426 and map:Zone(px, py) == 1426, y .. " in Dun Morogh's snow: lit " .. tostring(On()) .. ", clicked " .. tostring(map:Zone(px, py)))
     end
+    -- A city without a shape is itself, to a click and to the game's map beneath, and lights nothing up around it.
+    local IRONFORGE = 1455
+    local px, py = canvas.relief:ToPicture(0, -4860, -1100)
+    World.Stand(0, -4860, -1100)
+    map:Look(px + 100, py + 100, 0.17)
+    Drive.Wait(0.4)
+    Point(px, py)
+    Drive.Wait(1)
+    assert(map:Zone(px, py) == IRONFORGE and not On(), "in Ironforge: clicked " .. tostring(map:Zone(px, py)) .. ", lit " .. tostring(On()))
+    C_Map.OpenWorldMap(IRONFORGE)
+    Drive.Wait(0.3)
+    map:Look(px, py, 0.6)
+    Drive.Move(canvas, 0.5, 0.5)
+    Drive.Wait(4)
+    assert(WorldMapFrame:GetMapID() == IRONFORGE, "the game's map left the city for " .. WorldMapFrame:GetMapID())
     -- For the picture: settled, by night.
     map:Look(39750, 17100, 0.17)
     Drive.Wait(0.3)

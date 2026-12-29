@@ -42,8 +42,9 @@ NOBODYS = {17065, 16757, 16756, 17066, 408}     # Gilneas and Gillijim's Isle: l
 # What still looked wrong when every zone was looked at: of a zone's land, what lies in a box of the picture (left, top, right, bottom,
 # None: no end; and how bright it is at least) is another's.
 GIVEN = [
-    (0, 1427, (None, None, 40160, None, 0), 1426),          # the forest under Dun Morogh's snow, not the Searing Gorge's
-    (0, 1427, (None, None, None, 14950, 150), 1426),        # and the snow over the gorge
+    (0, 1427, (None, None, 40000, None, 0), 1426),          # the forest under Dun Morogh's snow, not the Searing Gorge's
+    (0, 1427, (None, None, 41120, 14790, 0), 1426),        # and the snow over the gorge
+    (0, 1416, (40600, None, 41000, 9400, 0), 1422),         # Chillwind Camp is the Plaguelands'
     (0, 1428, (None, None, 39520, None, 0), 1429),          # the hills north of Stormwind, not the Burning Steppes'
     (0, 1436, (None, None, None, 17320, 0), 1429),          # the cliffs from Westfall up to it
     (0, 2548, (None, None, 44250, 15320, 0), 1418),         # the Badlands' east
