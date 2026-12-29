@@ -11,7 +11,7 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 
 | File | Role |
 |---|---|
-| Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
+| Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding, and `ns.Part`: each part of a frame's work runs by itself through it, so one that fails doesn't stop the rest (and `/sm report` names it). New work in `Step` or `Apply` goes through it too |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
 | Decks.lua, DeckHeights.lua | how high the bridges, piers and floating islands are, which the assets' heights (land and water) don't have: the character, the group, pins, flight masters and clicks there. Whether the character is on a bridge or under it goes by how high they were a moment ago; on Zephras Isle always on it. DeckHeights.lua is generated, `scripts/decks.py`: again when the game's land or the assets' heights change |
 | OpenMap.lua | the other map addon most players have: one of the two shows at a time (`SmoothMapDB.on`), a button on each leads to the other at the same place. How OpenMap is made to step aside, and which of its inside that needs, is in the header; its settings are never written to, and its window is left to it |
@@ -43,7 +43,8 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 | Pointing.lua | what goes by where the pointer is, which the game and other addons ask the flat map: map pins (Ctrl and a click, or the pin button; a hook on `C_Map.SetUserWaypoint` puts right those set by a click on another pin), the tooltip of quest areas, and clicks handed on to other addons, for which the flat map is slid to where its answer is right (seen only with the test bed made to behave as the game; where it doesn't move nothing changes). `SmoothMapAPI`, for other addons, is here too: API.md, for their authors |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
-| Settings.lua | the settings panel |
+| Settings.lua | the settings, in pages: `PAGES` is the list of them, a new setting is a row there and a default in `Core.lua` |
+| Opening.lua | where the map opens: the ways to choose from, as a plain function of the view kept and where the character is (`tests/opening_test.lua`) |
 | Bench.lua | developers only, left out of releases: `/sm bench` measures frame times in the game |
 
 ## Rules that bite
@@ -220,7 +221,7 @@ result in `SmoothMapDB.bench`.
 Questie as further `--addon`s), `run guide` (RXPGuides) and `run onemorequest`
 (OneMoreQuest and QuestieDB) `run polestar` (Polestar's release, with its
 Nav and Nav_EK), `run pins` (the game's own: every kind of pin, map pins, quest
-areas), `run decks` (on bridges and piers), `run openmap` (with the game's own OpenMap: changing over both ways; the others can be run with it too, but those that take the flat map for the truth, by `/sm off`, get OpenMap's then), `run adventure` (Adventure Guide Forever's release: its own pins; an error of its settings page is the simulator's), `run shortest` (Shortest Path Forever's: no flash as its way is drawn anew, and goals by a click; it cuts its way at the edge of the zone's map beneath, unless OpenMap is on), `run shapes` (a stand-in for every way
+areas), `run decks` (on bridges and piers), `run faults` and `run halfmade` (parts broken on purpose: the arrow stays, the flat map comes back), `run opening`, `run openmap` and `run openmap2` (with the game's own OpenMap: changing over both ways; the others can be run with it too, but those that take the flat map for the truth, by `/sm off`, get OpenMap's then), `run adventure` (Adventure Guide Forever's release: its own pins; an error of its settings page is the simulator's), `run shortest` (Shortest Path Forever's: no flash as its way is drawn anew, and goals by a click; it cuts its way at the edge of the zone's map beneath, unless OpenMap is on), `run shapes` (a stand-in for every way
 addons were found to draw) and `run anyaddon` (any other: all it shows on the
 flat map against the painted one, for a new report) and `run othermarks` (EllesmereUI and its
 ForeverEssentials, copied, with that one's `_Camelot.toc` under the plain name

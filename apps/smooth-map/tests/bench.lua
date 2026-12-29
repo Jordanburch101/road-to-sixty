@@ -215,7 +215,7 @@ WorldMapFrame.BorderFrame, WorldMapFrame.QuestLog, WorldMapFrame.SidePanelToggle
 rawset(WorldMapFrame, "GetCanvas", function() return canvas end)
 rawset(WorldMapFrame, "GetMapID", function() return shownMap end)
 rawset(WorldMapFrame, "GetPinFrameLevelsManager", function() return { GetValidFrameLevel = function() return 2000 end } end)
-SmoothMapDB = { hero = true }          -- (off to begin with, and the dearest)
+SmoothMapDB = nil
 
 -- The addon ------------------------------------------------------------------------------------------------------------
 local function Load(file, ...) assert(loadfile(file), file)(...) end
@@ -229,8 +229,16 @@ for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, rects = {} }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, opens = "auto", back = true, rects = {} }
 ns.defaults, ns.Print = {}, print
+-- (as Core.lua has it, but here an error is one)
+ns.broken = {}
+local function Broke(why) return debug.traceback(why, 2) end
+function ns.Part(_, work, ...)
+    local ok, a, b, c = xpcall(work, Broke, ...)
+    if not ok then error(a, 0) end
+    return a, b, c
+end
 ns.Map:Start()
 local from = Clock()
 WorldMapFrame.scripts.OnShow()
