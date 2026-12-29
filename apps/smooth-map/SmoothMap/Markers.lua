@@ -51,6 +51,20 @@ Markers.placed, Markers.routes = placed, routes         -- (for the test)
 
 local AZEROTH, CONTINENTS = 947, { 1414, 1415 }
 
+-- Each map's land: its continent and where its two corners are in the world, between which all is even. (To ask the game for each of
+-- a thousand marks takes long enough to be felt.)
+local lands = {}
+local function Land(mapID)
+    local land = lands[mapID]
+    if not land then
+        local c, a = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(0, 0))
+        local _, b = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(1, 1))
+        land = c and a and b and { c, a.x, a.y, b.x - a.x, b.y - a.y } or nil
+        lands[mapID] = land
+    end
+    return land
+end
+
 -- Where a place on a flat map lies on the picture, or nil.
 function Markers:Spot(mapID, x, y)
     if mapID == AZEROTH then
@@ -63,8 +77,11 @@ function Markers:Spot(mapID, x, y)
         end
         return
     end
-    local c, at = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(x, y))
-    if c and at then return ns.Relief:ToPicture(c, at.x, at.y, ns.Places:Floor(c, at.x, at.y)) end
+    local land = Land(mapID)
+    if not land then return end
+    -- (north is up on a map, west to the left: the world's x goes with a map's y)
+    local wx, wy = land[2] + land[4] * y, land[3] + land[5] * x
+    return ns.Relief:ToPicture(land[1], wx, wy, ns.Places:Floor(land[1], wx, wy))
 end
 
 -- A map's box on the picture: left, top, right, bottom, or nil. Its ground
@@ -490,10 +507,10 @@ function Markers:Moved()
     again = 0                   -- (and those are drawn anew with the next frame)
 end
 
-local since = 0
+local since, walked = 0, 0
 function Markers:Step(elapsed)
     if not on then return end
-    since = since + elapsed
+    since, walked = since + elapsed, walked + elapsed
     if again then
         again = again - elapsed
         if again < 0 then
@@ -503,11 +520,15 @@ function Markers:Step(elapsed)
     end
     ns.Pointing:Step(elapsed)
     local busy = ns.Trays:Frame()
-    if busy and since <= 0.1 then Layers() end
+    -- (the more there is to look through in others' layers, the more seldom: a hundredth of the time at rest, and a fifth while
+    -- new things come)
+    if walked > (busy and ns.Trays.took * 0.005 or math.max(0.1, math.min(0.6, ns.Trays.took * 0.1))) then
+        walked = 0
+        Layers()
+    end
     if since > 0.1 then
         since = 0
         Scan()
-        Layers()
         DockWatchPins(true)
     end
 end

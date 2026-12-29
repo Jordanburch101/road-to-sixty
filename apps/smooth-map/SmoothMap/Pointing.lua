@@ -11,6 +11,10 @@ local _, ns = ...
 --   the names and objectives of quest areas: the game's own tooltip is taken
 --     away, and one like it shown for the area that is under the pointer
 --
+-- Other addons ask the flat map as well. While a click is handed on to
+-- them, that is slid to where it has the pointer over the right place (As);
+-- for what they show as one points at something there is SmoothMapAPI.
+--
 -- Nothing of the map's is written to.
 
 local Pointing = {}
@@ -50,6 +54,41 @@ local function Set(point)
     ours = true
     C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(zone, at.x, at.y))
     ours = false
+end
+
+-- Does something with the flat map slid so that the pointer is at x, y of it (0 to 1). It is back before anything is drawn. Which
+-- way it goes, and how far, is tried first; where it doesn't move, all is as without this.
+function Pointing:As(x, y, act)
+    local scroll = map.ScrollContainer
+    local was, across, down = { scroll:GetHorizontalScroll(), scroll:GetVerticalScroll() }, nil, nil
+    local function At() return map:GetNormalizedCursorPosition() end
+    local flat, s = map:GetCanvas(), map:GetEffectiveScale()
+    local cx, cy = GetCursorPosition()
+    local scale = map:GetCanvasScale() or 1
+    -- (not by its own answer, which stops at the map's edges)
+    local function Left() return flat:GetLeft() or 0 end
+    local function Top() return flat:GetTop() or 0 end
+    local left, top = Left(), Top()
+    scroll:SetHorizontalScroll(was[1] + 10)
+    scroll:SetVerticalScroll(was[2] + 10)
+    across, down = (Left() - left) / 10, (Top() - top) / 10
+    if across ~= 0 and down ~= 0 then
+        scroll:SetHorizontalScroll(was[1] + (cx / s / scale - x * flat:GetWidth() - left) / across)
+        scroll:SetVerticalScroll(was[2] + (cy / s / scale + y * flat:GetHeight() - top) / down)
+    end
+    local ok, why = pcall(act, At())
+    scroll:SetHorizontalScroll(was[1])
+    scroll:SetVerticalScroll(was[2])
+    if not ok then geterrorhandler()(why) end
+end
+
+-- For other addons (API.md).
+SmoothMapAPI = { version = 1 }
+function SmoothMapAPI.IsPainted() return map ~= nil and ns.Map:Painted() == true end
+function SmoothMapAPI.PlaceAtPointer(mapID)
+    if not SmoothMapAPI.IsPainted() or not canvas:IsMouseOver() then return end
+    local on, at = Place(mapID)
+    if on then return on, at.x, at.y end
 end
 
 -- Quest areas: the frame the game draws them in knows which is at a place.

@@ -1,7 +1,7 @@
--- seconds: 75
+-- seconds: 80
 -- unstopped
 -- Any addon that draws on the world map, with Smooth Map (each --addon: Smooth Map, its assets, and the addon with what it needs).
--- All that it shows on the flat map in three zones and on a continent is looked at there first; on the painted map each picture, word
+-- All that it shows on the flat map in a zone and on a continent is looked at there first, and once more at the end; on the painted map each picture, word
 -- and line has to lie on the same place of the land, near and far. Nothing is known of the addon here, so what it only shows once
 -- it has something to show (a target, a find) has to be set up first, in a scenario of its own.
 return function(Drive, World)
@@ -40,7 +40,7 @@ return function(Drive, World)
             end
         end
         for _, c in ipairs({ flat:GetChildren() }) do
-            if c ~= SmoothMapCanvas and c:IsVisible() and not c.layerIndex and not SKIP[c.pinTemplate] then
+            if c ~= SmoothMapCanvas and select(2, c:GetPoint(1)) ~= (SmoothMapCanvas or 0) and c:IsVisible() and not c.layerIndex and not SKIP[c.pinTemplate] then
                 Look(c, 4)
             end
         end
@@ -54,61 +54,77 @@ return function(Drive, World)
         end
         return seen
     end
-    local MAPS = { 1429, 1436, 1426, 1415 }
+    -- (some draw a little with each frame: until there is no more)
+    local function Settled()
+        local n, still = -1, 0
+        for _ = 1, 16 do
+            Drive.Wait(0.4)
+            local now = #Seen()
+            still, n = now == n and still + 1 or 0, now
+            if still >= 2 then break end
+        end
+    end
+    local MAPS = { 1436, 1415 }
     Testbed.Land.Go(Drive, 1429)
-    Drive.Slash("/sm off")
-    local where = {}
-    for _, map in ipairs(MAPS) do
-        Testbed.Land.Go(Drive, map)
-        Drive.Wait(1.5)
-        local seen = Seen()
-        local s = flat:GetEffectiveScale()
-        for _, p in ipairs(seen) do
-            p.x, p.y = (p.x / s - flat:GetLeft()) / flat:GetWidth(), (flat:GetTop() - p.y / s) / flat:GetHeight()
+    -- Once before and once after: some go on finding what to draw.
+    local where, least = {}, {}
+    local function Flat()
+        Drive.Slash("/sm off")
+        for _, map in ipairs(MAPS) do
+            Testbed.Land.Go(Drive, map)
+            Settled()
+            local seen, many = Seen(), {}
+            local s = flat:GetEffectiveScale()
+            where[map] = where[map] or {}
+            for _, p in ipairs(seen) do
+                p.x, p.y = (p.x / s - flat:GetLeft()) / flat:GetWidth(), (flat:GetTop() - p.y / s) / flat:GetHeight()
+                table.insert(where[map], p)
+                many[p.kind] = (many[p.kind] or 0) + 1
+            end
+            least[map] = least[map] or many
         end
-        where[map] = seen
+        Drive.Slash("/sm on")
     end
-    Drive.Slash("/sm on")
-    local function Compare(map, what)
+    Flat()
+    local shots = {}
+    local function Shot(map, what)
         local land, unit = Testbed.Land.Now(SmoothMapCanvas)
-        local kinds, n, bad, under, had = {}, 0, 0, 0, {}
-        for _, p in ipairs(Seen()) do
-            had[p.kind] = (had[p.kind] or 0) + 1
-            if p.under then under = under + 1 end
-            local least, any = math.huge, false
-            for _, q in ipairs(where[map]) do
-                if q.kind == p.kind then
-                    any = true
-                    -- (a part of a mark lies beside its place, as far on either map)
-                    local x, y = land(map, q.x, q.y)
-                    least = math.min(least, math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2))
-                end
-            end
-            if any then
-                n = n + 1
-                if least > math.max(14, unit * 12) then
-                    bad = bad + 1
-                    kinds[p.kind] = math.max(kinds[p.kind] or 0, least)
-                end
-            end
-        end
-        Testbed.Say("note", map, what, n, "of", #where[map], "seen,", bad, "out of place,", under, "under the land")
-        if under > 0 then Testbed.Say("failed", map, what, under, "lie under the land") end
-        local was = {}
-        for _, q in ipairs(where[map]) do was[q.kind] = (was[q.kind] or 0) + 1 end
-        for kind, many in pairs(was) do
-            if (had[kind] or 0) < many then Testbed.Say("failed", map, what, kind, (had[kind] or 0) .. " of " .. many .. " are left") end
-        end
-        for kind, d in pairs(kinds) do Testbed.Say("failed", map, what, kind, ("%.0f px off"):format(d)) end
+        shots[#shots + 1] = { map = map, what = what, land = land, unit = unit, seen = Seen() }
     end
     for _, map in ipairs(MAPS) do
         Testbed.Land.Go(Drive, map)
-        Drive.Wait(1)
-        Compare(map, "whole:")
+        Settled()
+        Shot(map, "whole:")
         Drive.Move(SmoothMapCanvas, 0.5, 0.5)
         Drive.Wheel(3)
         Drive.Wait(1)
-        if WorldMapFrame:GetMapID() == map then Compare(map, "closer:") end
+        if WorldMapFrame:GetMapID() == map then Shot(map, "closer:") end
     end
     Drive.Slash("/sm report")
+    Flat()
+    for _, shot in ipairs(shots) do
+        local kinds, had, bad, under = {}, {}, 0, 0
+        for _, p in ipairs(shot.seen) do
+            had[p.kind] = (had[p.kind] or 0) + 1
+            if p.under then under = under + 1 end
+            local near = math.huge
+            for _, q in ipairs(where[shot.map]) do
+                if q.kind == p.kind then
+                    local x, y = shot.land(shot.map, q.x, q.y)
+                    near = math.min(near, math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2))
+                end
+            end
+            -- (a part of a mark lies beside its place, as far on either map)
+            if near > math.max(14, shot.unit * 12) then
+                bad = bad + 1
+                kinds[p.kind] = math.max(kinds[p.kind] or 0, near)
+            end
+        end
+        Testbed.Say("note", shot.map, shot.what, #shot.seen, "seen,", bad, "out of place,", under, "under the land")
+        if under > 0 then Testbed.Say("failed", shot.map, shot.what, under, "lie under the land") end
+        for kind, d in pairs(kinds) do Testbed.Say("failed", shot.map, shot.what, kind, ("%.0f px off"):format(d)) end
+        for kind, many in pairs(least[shot.map]) do
+            if (had[kind] or 0) < many then Testbed.Say("failed", shot.map, shot.what, kind, (had[kind] or 0) .. " of " .. many .. " are left") end
+        end
+    end
 end

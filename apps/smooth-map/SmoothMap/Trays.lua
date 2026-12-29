@@ -63,6 +63,7 @@ local restless = {}             -- [thing] = until when it is looked at every fr
 local busy = 0                  -- until when all are, as new ones come
 local free, made = {}, 0        -- anchors not in use, and how many there are in all
 Trays.trays, Trays.tops = trays, tops       -- (for the test)
+Trays.took = 0                  -- milliseconds the last look through all took
 
 -- How far a frame's corner lies from the corner it is tied to, by whichever of its points that is.
 local function Corner(frame)
@@ -514,7 +515,7 @@ function Trays:Report()
             if thing.a or thing.on then things = things + 1 end
         end
     end
-    return ("%d things of other addons in %d of %d layers (%d left alone), on %d anchors; %.2f ms to look through, %.2f at most"):format(things, up, layers, lost, made - #free, self.took or 0, self.most or 0)
+    return ("%d things of other addons in %d of %d layers (%d left alone), on %d anchors; %.2f ms to look through, %.2f at most"):format(things, up, layers, lost, made - #free, self.took, self.most or 0)
 end
 
 -- Every frame: the shapes keep up with a zoom, and what is placed again and again is hung again at once. True when all are to be

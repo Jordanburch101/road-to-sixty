@@ -114,6 +114,44 @@ return function(Drive, World)
         end
     end
 
+    -- Another addon's click handler, one that goes by what it is told and by what it asks the map itself.
+    Testbed.Land.Go(Drive, 1429)
+    Drive.Move(SmoothMapCanvas, 0.5, 0.5)
+    Drive.Wheel(3)
+    Drive.Wait(1)
+    -- (In the game a scrolled map lies elsewhere, as Blizzard's own NormalizeUIPosition goes by; the simulator leaves it where it is.)
+    local under, scroll = WorldMapFrame:GetCanvas(), WorldMapFrame.ScrollContainer
+    local Left, Top = under.GetLeft, under.GetTop
+    under.GetLeft = function(self) return Left(self) - scroll:GetHorizontalScroll() end
+    under.GetTop = function(self) return Top(self) + scroll:GetVerticalScroll() end
+    local told
+    WorldMapFrame:AddCanvasClickHandler(function(map, button, x, y)
+        local ax, ay = map:GetNormalizedCursorPosition()
+        told = { x, y, ax, ay }
+        return true
+    end, 1000)
+    for _, at in ipairs({ { 0.4, 0.45 }, { 0.62, 0.58 } }) do
+        told = nil
+        Drive.Move(SmoothMapCanvas, at[1], at[2])
+        local mx, my = GetCursorPosition()
+        held = true
+        Drive.Click(nil, "RightButton")
+        held = false
+        local api, ax, ay = SmoothMapAPI and SmoothMapAPI.PlaceAtPointer(1429)
+        if SmoothMapAPI then api, ax, ay = SmoothMapAPI.PlaceAtPointer(1429) end
+        if told then
+            local a, b, c = Off(1429, told[1], told[2], mx, my), Off(1429, told[3], told[4], mx, my), api and Off(api, ax, ay, mx, my) or -1
+            Testbed.Say("note", ("another addon's click: told %.1f px off, asks %.1f px off, by the API %.1f"):format(a, b, c))
+            if a > 3 or b > 3 or c < 0 or c > 3 then Testbed.Say("failed", "another addon's click is in the wrong place") end
+        else
+            Testbed.Say("failed", "another addon's click never came")
+        end
+        local s, t = WorldMapFrame.ScrollContainer:GetHorizontalScroll(), WorldMapFrame.ScrollContainer:GetVerticalScroll()
+        if math.abs(s) + math.abs(t) > 0.01 then Testbed.Say("failed", "the flat map wasn't put back", s, t) end
+    end
+
+    under.GetLeft, under.GetTop = nil, nil
+
     -- A quest's area, as the frame that draws them would say: a round one about 40, 60 of Elwynn.
     Testbed.Land.Go(Drive, 1429)
     local blob

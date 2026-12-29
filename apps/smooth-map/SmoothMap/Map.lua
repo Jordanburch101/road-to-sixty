@@ -530,7 +530,7 @@ local function Others(button, x, y)
     local notes = ace and ace:GetAddon("HandyNotes", true)
     notes = notes and notes:GetModule("HandyNotes", true)
     if not (notes and notes.OnCanvasClicked and notes.OnCanvasClicked(world, button, at.x, at.y)) then
-        world:ProcessCanvasClickHandlers(button, at.x, at.y)
+        ns.Pointing:As(at.x, at.y, function() world:ProcessCanvasClickHandlers(button, at.x, at.y) end)
     end
     return true
 end
