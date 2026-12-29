@@ -7,24 +7,23 @@ release (AGENTS.md, Release).
 
 ### Fixed
 
-- A map pin lands where you click, with Ctrl held or after the pin button. It went to where the game's flat map would have had it, and
-  the button did nothing. You can place one straight on a zone from a continent's map too.
-- On the docks of Zephras Isle, and on high bridges and piers everywhere, you stand on them. The map had you far below, at the
-  foot of the isle's cliffs or on the floor of Thousand Needles' canyon. Your group, map pins and other marks there are right too.
-- The tooltips of the game's own quest areas come up over those areas, not elsewhere.
-- Polestar works with the painted map: the way to your target, its marks and quest areas, rares and dungeons lie where they belong and
-  move with the map as you zoom and drag.
-- The numbered stops of Adventure Guide Forever lie on their places. They stayed where the game's flat map has them.
-- The map markers of EllesmereUI (dungeons, raids, boats, flight points) do too, and icons of other addons that work the same way.
-- Shortest Path Forever's route, its stops, docks and flight masters lie on their places and stay there as you walk, and a goal set
-  with Shift and a click is where you clicked. (It draws its route only as far as the zone's map reaches; go out to the continent
-  to see all of it.)
-- Marks, routes and lines that other addons draw in ways which weren't followed before should lie right too, among them those of
-  addons with routes for gathering. Marks that lay hidden under the painted land are lifted over it.
+- Map pins land where you click, with Ctrl held or after the pin button. Before, they went to the wrong place and the button did
+  nothing. You can also place one straight onto a zone from a continent's map.
+- On docks and high bridges you now stand on them. Before, the map had you at the foot of Zephras Isle's cliffs, or on the floor of
+  Thousand Needles' canyon. Your group, map pins and other marks there are right too.
+- Shortest Path Forever: its route, stops, docks and flight masters are in the right place and stay there as you walk, and
+  Shift-click sets your goal where you clicked. It draws its route only as far as the zone's map reaches, so go out to the
+  continent to see all of it.
+- Polestar: the way to your target, its marks, quest areas, rares and dungeons are in the right place and move with the map.
+- Adventure Guide Forever: its numbered stops are in the right place.
+- EllesmereUI: its map markers (dungeons, raids, boats, flight points) are in the right place.
+- Marks, routes and lines from many other addons should be right too, gathering routes among them. Marks that were hidden under the
+  land now show on top of it.
+- The tooltips of the game's own quest areas come up over those areas.
 - A note or pin made with a key held near a zone's border is no longer lost.
 - `/sm report` also names what other addons have on the map that isn't followed yet.
-- What an addon shows only as you point at the bare map still goes by the game's flat map, unless its author asks Smooth Map, which now
-  has a way to do so (API.md in the source).
+- What an addon shows only as you point at the bare map can still be off, unless its author uses the new way to ask Smooth Map
+  (API.md in the source).
 
 ## 1.1.2
 
