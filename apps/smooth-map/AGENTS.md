@@ -35,8 +35,8 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 | Hero.lua | the character on foot as their own model with gold light at their feet, in place of the arrow (setting `hero`); the arrow is there while the model loads, or where the game shows none (a player saw the light with nobody in it: one that is loaded but for which the game gives no box counts as none, but only once it has given a box for any model that session, and a loaded one is drawn whatever that says). `/sm report` tells a player what to pass on. Mounted they sit on their mount (`Stage:Stand` with its look), in a fight they swing by what is in the main hand and the light beats red. `/sm pace` (developers) has sliders for all of it |
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
-| Trays.lua | layers of other addons over the map that hold many marks, areas and lines (OneMoreQuest's, two and three deep): each thing in them is hung on the picture by its own place, looked through ten times a second as their owner may place them past any hook. What hangs by its middle keeps its size, what hangs by a corner is drawn on the ground and grows with it (as wide as its ground, so a fifth too tall: a frame has one scale). Points are set past the owner's own `SetPoint`, or OneMoreQuest would put all of them back with each drawing; a layer with nothing in it yet is left until it has. A thing may be tied to the map or to an outer layer in place of its own (EllesmereUI), and an icon under the painted map's level is lifted over it (RareScanner's layer, as OpenMap tells of it; its code wasn't to be had). Polestar's layers are in one frame with no place at all, empty as the map first opens (`empty` in Markers.lua waits for it); a frame there with a picture, no mouse and the map's own scale is an area and gets the picture's scale, and what is placed again and again (dots that run along a way) is hung again by a hook on it. A layer at the level of the flat map's explored land is put out of sight |
-| Pointing.lua | what the game does by where the pointer is, which it asks the flat map: map pins (Ctrl and a click, or the pin button; a hook on `C_Map.SetUserWaypoint` puts right those set by a click on another pin) and the tooltip of quest areas |
+| Trays.lua | what other addons have in layers over the map (OneMoreQuest, Polestar, EllesmereUI and most others): its header has every way that was found, from 53 addons for Forever read on 2026-12-29. Each thing is hung on the picture by its own place, looked through as often as the time that takes allows, as its owner may place it past any hook; points are set past the owner's own `SetPoint` too, or OneMoreQuest would put all of them back with each drawing. Marks keep their size; what hangs by a corner, or is an area (a frame with a picture, no mouse and the map's own scale), grows with its ground, as wide as that and so a fifth too tall, as a frame has one scale. A layer with nothing in it yet is left until it has. Marks and lines under the painted map's level are lifted over it, a layer with large pictures is another flat map and isn't, and one at the level of the flat map's explored land is put out of sight |
+| Pointing.lua | what goes by where the pointer is, which the game and other addons ask the flat map: map pins (Ctrl and a click, or the pin button; a hook on `C_Map.SetUserWaypoint` puts right those set by a click on another pin), the tooltip of quest areas, and clicks handed on to other addons, for which the flat map is slid to where its answer is right (seen only with the test bed made to behave as the game; where it doesn't move nothing changes). `SmoothMapAPI`, for other addons, is here too: API.md, for their authors |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings panel |
@@ -62,6 +62,10 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   ours, so its tooltips came up in the wrong places. It leaves alone what
   has a field `mark`, so `SmoothMapCanvas` has one; its areas and spawn
   icons have no tooltip on the painted map for that, its buttons do.
+- `GetNormalizedCursorPosition` can't be made to answer for our map: to
+  replace it would write to the game's map. So what an addon shows as one
+  points at the bare map (17 of the 53 read ask for that) is in the wrong
+  place unless it uses `SmoothMapAPI`.
 - The game doesn't say how high the character is, only whether they are
   indoors (`IsIndoors`). So one is in a cave when a floor of it lies under
   the land there and the game says indoors; `air` in the table marks those it
@@ -203,8 +207,9 @@ result in `SmoothMapDB.bench`.
 Questie as further `--addon`s), `run guide` (RXPGuides) and `run onemorequest`
 (OneMoreQuest and QuestieDB) `run polestar` (Polestar's release, with its
 Nav and Nav_EK), `run pins` (the game's own: every kind of pin, map pins, quest
-areas), `run anyaddon` (any other: all it shows on the flat map against the
-painted one, for a new report) and `run othermarks` (EllesmereUI and its
+areas), `run shapes` (a stand-in for every way
+addons were found to draw) and `run anyaddon` (any other: all it shows on the
+flat map against the painted one, for a new report) and `run othermarks` (EllesmereUI and its
 ForeverEssentials, copied, with that one's `_Camelot.toc` under the plain name
 too) measure each marker against its true place on the land. Run `addons` by itself: on a busy PC its click comes while the map still
 glides, and it fails.
