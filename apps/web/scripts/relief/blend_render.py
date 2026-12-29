@@ -1541,6 +1541,13 @@ if CITY.get("open") and CITY_AT:
                 o.hide_render = True
         props_o = [o for o in scene.objects if o.type == "MESH" and o.get("city") == 1]
         print("open:", z_["groups"][:50], taken, "pieces cut at", round(plane_, 1), ";", gone_, "props off")
+    if any(z_.get("bare") for z_ in zones_):
+        # the lamps of rooms that stay shut, and of those with a picture of their own, are not to shine through the rock over them
+        gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); low_g = gv.reshape(N, N, 3)[..., 2]; hid_ = 0
+        for o in [o for o in scene.objects if o.type == "LIGHT" and o.data.type != "SUN" or o.name.startswith("flame")]:
+            x_, y_, z_o = o.matrix_world.translation if o.type == "MESH" else o.location; i_, j_ = int(np.clip(x_ / c, 0, N - 1)), int(np.clip(-y_ / c, 0, N - 1))
+            if z_o < Z[j_, i_] - 3 or low_g[j_, i_] < Z[j_, i_] - 3: o.hide_render = True; hid_ += 1
+        print("open: lamps shut in:", hid_)
     if any(z_.get("bare") for z_ in zones_):           # how the land lies now, for what is set into it (city.py: "under")
         gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); np.save(f"{folder}/city_ground.npy", gv.reshape(-1, 3).astype(np.float32))
 
