@@ -23,6 +23,7 @@ local LEAN = math.rad(35)
 local FAR, SEES = 3000, 0.1                     -- how far off the camera is, and how wide it sees (radians)
 local FLY, SOAR, MOUNTED = 135, 234, 91         -- the game's animations
 local PATIENCE = 4                              -- seconds one may take to load before the pictures stand in
+local GONE = 1                                  -- seconds the character may be gone, as they change clothes, before the arrow is back
 local COMES = 0.3                               -- seconds one takes to come in, once it is there
 local MOUNT = "mount"                           -- the key of the one the character rides on the ground
 local ASKS, TRIES = 2, 20                       -- seconds between two looks for a rider the client doesn't know yet, and how often one is tried in the saddle
@@ -75,7 +76,7 @@ function Stage:Take(key)
     if key then self.actors[key] = actor end
     return actor
 end
-local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "stood" }
+local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "seen", "gone" }
 function Stage:Release(key)
     local actor = self.actors[key]
     if not actor then return end
@@ -100,17 +101,19 @@ function Models.Stage(parent, level)
 end
 
 -- How many of the parent's units one of the models' is: the game projects two places for us. It tells them in units of the whole
--- screen, not the frame's own: the middle, where the first lies, says how many of the one the other is.
+-- screen, not the frame's own: the middle, where the first lies, says how many of the one the other is. Asked anew each frame: what
+-- was kept from a moment when the window wasn't laid out yet would put them all out of sight for good.
 function Stage:Measure()
-    local scene, up = self.scene, self.up
-    local w, h = scene:GetSize()
-    if self.unit and self.w == w and self.h == h then return self.unit end
+    local scene, up, now = self.scene, self.up, GetTime()
+    if self.unit and self.measured == now then return self.unit end
+    local w = scene:GetSize()
     local x1, y1 = scene:Project3DPointTo2D(0, 0, 0)
     local x2, y2 = scene:Project3DPointTo2D(up[1] * 10, up[2] * 10, up[3] * 10)
-    if not (x1 and x2 and x1 > 0) then return end
+    -- (the game may give no place for a frame: the last measure stands)
+    if not (x1 and x2 and x1 > 0 and w > 0) then return self.unit end
     local unit = sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / 10 * (w / 2) / x1
-    if unit <= 0 then return end
-    self.w, self.h, self.unit = w, h, unit
+    if unit <= 0 then return self.unit end
+    self.measured, self.unit = now, unit
     return unit
 end
 
@@ -127,6 +130,20 @@ local function Put(self, actor, dx, dy, scale, mid, yaw)
     actor:SetPosition((right[1] * dx + up[1] * dy) / scale - mid[1] * c + mid[2] * s,
         (right[2] * dx + up[2] * dy) / scale - mid[1] * s - mid[2] * c, (right[3] * dx + up[3] * dy) / scale - mid[3])
     actor:SetYaw(yaw)
+end
+
+-- Whether there is anything to be seen of one that is loaded: the game may say so of a model and show nothing, and has no box for it
+-- then. That it gives none counts only once it has given one for any of them, as the arrow for everybody would be worse.
+local boxes = false
+local function Boxed(actor)
+    local ok, there = pcall(function()
+        local a, b, _, d = actor:GetActiveBoundingBox()
+        if type(a) == "table" then a, d = a.x, b.x end          -- (its documentation has two places, its own code takes six numbers)
+        return a ~= nil and d ~= nil and a ~= d
+    end)
+    if not ok then return true end
+    boxes = boxes or there
+    return there or not boxes
 end
 
 local function Lit(self, r, g, b)
@@ -167,6 +184,7 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     actor:SetPitch(-atan(climb) * 0.6)
     actor.alpha = there * min(1, (now - actor.came) / COMES)
     actor:SetAlpha(actor.alpha)
+    if not boxes and actor.alpha > 0 then Boxed(actor) end
     Lit(self, r, g, b)
     return true
 end
@@ -264,31 +282,39 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed, mount)
     end
     if not actor.came and not actor.dressed then return false end
     if not actor.on then
-        actor.on, actor.asked = true, now
+        actor.on, actor.asked, actor.gone = true, now, nil
         actor:Show()
     end
     local size = self:Measure()
-    if not size or not actor:IsLoaded() then
-        -- (in other clothes it is gone for a moment: that isn't worth the arrow)
-        if actor.stood and now - actor.asked < PATIENCE then return true end
-        return nil
+    local there = size and actor:IsLoaded()
+    if there then
+        actor.came = actor.came or now
+        armed = armed or false
+        if actor.armed ~= armed and not mount then
+            actor.armed = armed
+            actor:SetSheathed(not armed)
+        end
+        if actor.does ~= does or math.abs(actor.pace - pace) > 0.04 then
+            actor.does, actor.pace = does, pace
+            actor:SetAnimation(does, nil, pace)
+        end
+        -- (a mount is as large as its rider needs it, once they sit on it)
+        Put(self, actor, dx, dy, yard / size * (mount and actor.needs or 1), ORIGIN, yaw)
+        actor.alpha = 1
+        actor:SetAlpha(1)
+        Lit(self, 1, 1, 1)
+        -- (only now: there may be no box of one that is still seen through. It is drawn whatever that says)
+        there = mount ~= nil or Boxed(actor)
     end
-    actor.came, actor.stood = actor.came or now, true
-    armed = armed or false
-    if actor.armed ~= armed and not mount then
-        actor.armed = armed
-        actor:SetSheathed(not armed)
+    if there then
+        actor.seen, actor.gone = now, nil
+        return true
     end
-    if actor.does ~= does or math.abs(actor.pace - pace) > 0.04 then
-        actor.does, actor.pace = does, pace
-        actor:SetAnimation(does, nil, pace)
-    end
-    -- (a mount is as large as its rider needs it, once they sit on it)
-    Put(self, actor, dx, dy, yard / size * (mount and actor.needs or 1), ORIGIN, yaw)
-    actor.alpha = 1
-    actor:SetAlpha(1)
-    Lit(self, 1, 1, 1)
-    return true
+    -- In other clothes it is gone for a moment: that isn't worth the arrow. Counted from when it went, not from when it was asked
+    -- for: they may change again and again.
+    actor.gone = actor.gone or now
+    if actor.seen and now - actor.gone < GONE then return true end
+    return nil
 end
 function Stage:Stand(...)
     if self.footless or Models.off then return false end
@@ -298,7 +324,7 @@ function Stage:Stand(...)
         if stands and mount then self:Seat(MOUNT, unit) end
         return stands
     end
-    self.footless = true
+    self.footless, self.why = true, tostring(stands)
     --@debug@
     ns.Print("The character's model can't be shown: " .. tostring(stands))
     --@end-debug@
@@ -307,6 +333,26 @@ end
 -- What it wears is another: looked at anew, but not more than now and then.
 function Stage:Redress(unit)
     if self.actors[unit] then self.actors[unit].dressed = nil end
+end
+
+-- What is to be known of the character's model where it doesn't show, for a player to pass on (/sm report).
+function Stage:Report()
+    if Models.off then return "models off" end
+    if self.footless then return "refused: " .. self.why end
+    local all = {}
+    for key, actor in pairs(self.actors) do
+        local ok, said = pcall(function()
+            local box = { actor:GetActiveBoundingBox() }
+            for i = 1, #box do box[i] = type(box[i]) == "number" and ("%.1f"):format(box[i]) or type(box[i]) end
+            return ("%s, %s, box %s, scale %.3f, alpha %s, %s"):format(actor.dressed and "asked for" or "not to be had", actor:IsLoaded() and "loaded" or "not loaded",
+                #box > 0 and table.concat(box, " ") or "none", actor:GetScale() or 0, tostring(actor:GetAlpha()), actor:IsShown() and "shown" or "not shown")
+        end)
+        all[#all + 1] = ("%s: %s, seen %s"):format(key == MOUNT and "mount" or "character", tostring(said), actor.seen and ("%.1f s ago"):format(GetTime() - actor.seen) or "never")
+    end
+    local w, h = 0, 0
+    if self.scene then w, h = self.scene:GetSize() end
+    return ("%s; boxes %s; unit %.4f, window %d by %d, %s"):format(#all > 0 and table.concat(all, "; ") or "no model", boxes and "given" or "never given", self.unit or 0, w, h,
+        self.scene and self.scene:IsVisible() and "up" or "hidden")
 end
 
 --@debug@

@@ -3,6 +3,17 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.1.2
+
+### Fixed
+
+- The marks, areas and paths of OneMoreQuest lie where they belong on the painted map. They were far off, and more so the closer you
+  zoomed in. Its objectives no longer pop up in the wrong places as you point at the map; its own tooltips over areas and small
+  icons show only on the game's flat map (`/sm off`).
+- Where the game can't show your character on the map, the arrow is there instead. There could be a patch of golden light with nobody
+  in it.
+- `/sm report` prints a few lines about both, to send along if something still doesn't show.
+
 ## 1.1.1
 
 ### Fixed

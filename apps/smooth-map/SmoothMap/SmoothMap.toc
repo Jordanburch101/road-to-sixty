@@ -44,6 +44,7 @@ Birds.lua
 Riders.lua
 Hero.lua
 Names.lua
+Trays.lua
 Markers.lua
 Window.lua
 Map.lua
