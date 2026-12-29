@@ -153,8 +153,8 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 - Ships have 32 headings' pictures and turn through all ways between: the
   picture is turned as the leaning ground is (`Turn`), and the next loads
   unseen, then fades in (`Show`). `fleet.ts` does the same: change both.
-- A boat's waves are pictures of what the website's shader makes of one, for
-  each heading. Unlike there they don't bend after a turn, don't end at a
+- A boat's waves are pictures of what the website's shader makes of one,
+  bent along its course (`Wakes.lua`). Unlike there they don't end at a
   shore, and there are none round a boat at its pier.
 - On a flight one rides what the flight master one left keeps, all the way.
   The assets' paths tell which, so no list of flight masters is needed; the

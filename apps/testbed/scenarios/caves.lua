@@ -47,9 +47,10 @@ return function(Drive, World)
     local _, low = map.arrow:GetCenter()
     assert(low < high - 5, "the arrow is not on its floor")
     -- Opened in there, the map is close to it.
-    Drive.Slash("/sm")
+    -- (closed and opened, not asked for again: the simulator, whose zones are boxes, has the mine in Duskwood, and would go there)
+    WorldMapFrame:Hide()
     Drive.Wait(0.5)
-    if not frame:IsVisible() then Drive.Slash("/sm") end
+    Drive.Slash("/sm")
     Drive.Wait(3)
     local vx, vy, zoom = map:Look()
     assert(math.abs(vx - cave.x - cave.w / 2) < cave.w and zoom > 1.5, "the map did not open on the cave")

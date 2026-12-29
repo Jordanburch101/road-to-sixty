@@ -560,6 +560,7 @@ function Fleet:Draw(now, elapsed, r, g, b, dark)
     self.now = now + self.ahead
     if waiting[1] then Make() end
     if not (self.shown and view) then return end
+    ns.Wakes.spare = 1
     ns.Timetable:Step(routes, self.now)
     for i, route in ipairs(routes) do
         if route.near and now >= route.sleeps then self:Sail(i, route, now, elapsed, r, g, b) end
@@ -590,10 +591,14 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
     route.sailed = now
     if ship.foam then
         -- (it comes as the boat gets under way, and dies down at the pier)
-        ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-(at and 0.25 or 0.33) * math.min(elapsed, 1)))
-        local last = route.far[route.stops[((at or to) - 2) % #route.stops + 1]]
-        local come = (far - last) % route.long
-        ns.Wakes:Show(ship, route, far, come == 0 and at and route.long or come, room / WIDE[route.kind] * YARD, stirs and ship.foam * (share or 1) or 0, r, g, b)
+        ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-(at and 0.25 or 0.33) * elapsed))
+        -- (counted on from that stop, for the course begins anew somewhere at sea; and at a pier all lies as it came there)
+        if not at then
+            local last = route.far[route.stops[(to - 2) % #route.stops + 1]]
+            ship.trail = (far - last) % route.long
+            ship.sailed = last + ship.trail
+        end
+        ns.Wakes:Show(ship, route, ship.sailed or far, ship.trail or 0, room / WIDE[route.kind] * YARD, stirs and ship.foam * (share or 1) or 0, r, g, b)
     end
     if seen then
         -- (a real one is gone from one side of the sea, and there on the other)

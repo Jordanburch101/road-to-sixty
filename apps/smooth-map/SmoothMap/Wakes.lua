@@ -39,6 +39,7 @@ for i, b in ipairs(CUTS) do
     EDGES[1][i], EDGES[2][i], EDGES[3][i], EDGES[4][i] = out, split, -split, -out
 end
 Wakes.REACH = LONG - BOW
+Wakes.spare = 0                 -- whether one may be made, or laid in another size, in this frame: not all boats' at once (Fleet:Draw)
 
 local parent, Along
 local older, newer              -- the colours of a piece's two ends
@@ -184,10 +185,14 @@ function Wakes:Show(ship, route, far, come, times, strong, r, g, b)
             wake.on = false
             wake[0]:Hide()
             wake[1]:Hide()
+            -- (the next to show is another one, though the boat may not have moved since: it is off from its pier)
+            wake[0].step, wake[1].step = nil, nil
         end
         return
     end
     if not wake then
+        if self.spare < 1 then return end
+        self.spare = 0
         wake = { [0] = Layer(), [1] = Layer(), on = true }
         ship.wake = wake
     end
@@ -197,7 +202,8 @@ function Wakes:Show(ship, route, far, come, times, strong, r, g, b)
         wake[1]:Show()
     end
     -- (from far off its size changes with every frame of a zoom: it isn't laid anew for each)
-    if not wake.times or math.abs(wake.times / times - 1) > 0.12 then wake.times = times end
+    local off = wake.times and math.abs(wake.times / times - 1)
+    if not off or off > 0.4 or self.spare > 0 and (off > 0.12 or off > 0 and times < 1.001) then wake.times, self.spare = times, 0 end
     times = wake.times
     local at = far / times / STEP
     local step = floor(at)
