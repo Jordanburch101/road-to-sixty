@@ -14,6 +14,10 @@ local function Walk(o, stages, on, from)
             me.x, me.y, seen.time = me.x + st[2] / FPS, me.y + st[3] / FPS, seen.time + 1 / FPS
             local what, x, y, zoom = C.Step(c, o, { elapsed = 1 / FPS, px = me.x, py = me.y, vx = st[2], vy = st[3], kind = st[4] or "foot", x = view.x, y = view.y, zoom = view.zoom, w = 700, h = 440, used = st[5] })
             if what then
+                if zoom then
+                    zoom = math.max(zoom, o.least or 0)
+                    C.Went(c, view.zoom, zoom)
+                end
                 local by = math.abs(x - view.x) * view.zoom
                 if what == "at" then seen.most = math.max(seen.most or 0, by) else seen.went, seen.wentAt = seen.went + 1, seen.time end
                 view.x, view.y, view.zoom, seen.moves = x, y, zoom or view.zoom, seen.moves + 1
@@ -64,6 +68,10 @@ r = Walk(Opts({ gears = true }), { { 5, 0, 0 }, { 5, 2 * RUN, 0, "mount" } }, tr
 Check(math.abs(r.view.zoom - 0.35) < 1e-6 and r.went == 1, "on a mount: " .. r.view.zoom)
 r = Walk(Opts({ gears = true }), { { 5, 0, 0 }, { 5, 2 * RUN, 0, "mount" }, { 5, 30, 0, "flight" }, { 5, 0, 0 } }, true)
 Check(math.abs(r.view.zoom - 0.5) < 1e-6 and r.went == 3, "and off it: " .. r.view.zoom)
+r = Walk(Opts({ gears = true, least = 0.5 }), { { 5, 0, 0 }, { 5, 2 * RUN, 0, "mount" }, { 5, 0, 0 } }, true)
+Check(math.abs(r.view.zoom - 0.5) < 1e-6, "no room to go out, and off the mount it goes in: " .. r.view.zoom)
+r = Walk(Opts({ gears = true, least = 0.4 }), { { 5, 0, 0 }, { 5, 2 * RUN, 0, "mount" }, { 5, 0, 0 } }, true)
+Check(math.abs(r.view.zoom - 0.5) < 1e-6, "some room to go out, and back it is elsewhere: " .. r.view.zoom)
 r = Walk(Opts({ follow = "idle", gears = true }), { { 40, 2 * RUN, 0, "mount" } }, false)
 Check(math.abs(r.view.zoom - 0.5) < 1e-6, "left alone on a mount it changes how close it is: " .. r.view.zoom)
 r = Walk(Opts({ gears = true }), { { 5, 2 * RUN, 0, "mount" } }, true)

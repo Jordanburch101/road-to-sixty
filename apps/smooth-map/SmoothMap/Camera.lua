@@ -47,7 +47,7 @@ function Camera.Closer(step) return 1.316 ^ step end
 
 -- The map has opened, or is to begin again. on: with them from the start.
 function Camera.Begin(c, on)
-    c.on, c.since, c.catching, c.gear, c.ax, c.ay = on, 0, on, nil, 0, 0
+    c.on, c.since, c.catching, c.gear, c.real, c.ax, c.ay = on, 0, on, nil, nil, 0, 0
 end
 
 -- One frame. c: the camera's own (Begin). o: what is chosen. s: how things are:
@@ -68,9 +68,10 @@ function Camera.Step(c, o, s)
     c.since = c.since + s.elapsed
     -- (as close by as it is when it begins is right for how they go then: else it went further out each time they opened it on a mount)
     c.gear = c.gear or Camera.GEARS[s.kind]
+    c.real = c.real or c.gear           -- (how far out it really is for it: the view may have had no room to go: Went)
     if not c.on then
         if s.busy or c.since < o.wait then return end
-        c.on, c.catching, c.gear = true, true, Camera.GEARS[s.kind]
+        c.on, c.catching, c.gear, c.real = true, true, Camera.GEARS[s.kind], Camera.GEARS[s.kind]
         return "go", s.px, s.py, s.zoom
     end
     -- The way they go, evened out, and how much of a run it is.
@@ -83,7 +84,7 @@ function Camera.Step(c, o, s)
     local tx, ty = s.px + c.ax * reach, s.py + c.ay * reach
     local gear = o.gears and Camera.GEARS[s.kind] or c.gear
     if gear ~= c.gear then
-        local zoom = s.zoom * gear / c.gear
+        local zoom = s.zoom * gear / c.real
         c.gear, c.catching = gear, true
         return "go", tx, ty, zoom
     end
@@ -98,3 +99,6 @@ function Camera.Step(c, o, s)
     k = 1 - exp(-o.pace * s.elapsed)
     return "at", s.x + dx * k, s.y + dy * k
 end
+
+-- After a "go" for another gear: the view went from one zoom to another, which may be less far than it was to, or not at all.
+function Camera.Went(c, from, to) c.real = c.real * to / from end

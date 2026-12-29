@@ -377,7 +377,7 @@ local function Follow(elapsed, px, py)
     local always = db.follow == "always"
     -- (with them all the time the wheel only goes closer to them, and the pointer may look about)
     local used = drag and (drag.far or not always) or glide or fly and not cam.fly or zoomTo and not (always and cam.on)
-        or not always and (pointer and canvas:IsMouseOver() or ns.Settings:Open())
+        or not (always and cam.on) and pointer and canvas:IsMouseOver() or not always and ns.Settings:Open()
     if view.x ~= cam.vx or view.y ~= cam.vy or view.zoom ~= cam.vzoom then cam.x, cam.y = view.x, view.y end
     local w, h = canvas:GetSize()
     now.elapsed, now.px, now.py, now.vx, now.vy, now.kind = elapsed, px, py, me.vx, me.vy, me.kind
@@ -387,7 +387,12 @@ local function Follow(elapsed, px, py)
     local moved
     if what == "go" then
         -- (with them already it only goes further out or closer: all of the world in view stays that)
-        if with then x, y, zoom = Reach(x, y, zoom) else x, y, zoom = Over(x, y, zoom) end
+        if with then
+            x, y, zoom = Reach(x, y, zoom)
+            ns.Camera.Went(cam, view.zoom, zoom)
+        else
+            x, y, zoom = Over(x, y, zoom)
+        end
         if zoom ~= view.zoom or (math.abs(x - view.x) + math.abs(y - view.y)) * zoom > 4 then
             fly = { x, y, zoom }
             cam.fly = fly
