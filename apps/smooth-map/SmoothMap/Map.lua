@@ -90,11 +90,29 @@ local function ZoneAt(px, py)
         local x, y, off = ns.Relief:ToPicture(c, 0, 0, 0)
         if x then
             local wy, wx = (x - px) * YARDS / 512, nil
-            local high = 0
+            local high, low, top = 0, 0, 0
+            local function North(h) return ((y - py) - h * SIN * 512 / YARDS) * YARDS / 512 / COS end
             for _ = 1, 6 do
-                wx = ((y - py) - high * SIN * 512 / YARDS) * YARDS / 512 / COS
+                wx = North(high)
                 high, off = ns.Relief:Height(c, wx, wy), high
+                low, top = math.min(low, high), math.max(top, high)
                 if math.abs(high - off) < 1 then break end
+            end
+            if math.abs(high - off) >= 1 then
+                -- By a cliff it goes to and fro between its foot and its top: the ground that is seen is the first one met
+                -- on the way down from above.
+                local step = (top + 20 - low) / 40
+                for h = top + 20, low, -step do
+                    if ns.Relief:Height(c, North(h), wy) >= h then
+                        local a, b = h, h + step
+                        for _ = 1, 8 do
+                            local m = (a + b) / 2
+                            if ns.Relief:Height(c, North(m), wy) >= m then a = m else b = m end
+                        end
+                        wx = North(a)
+                        break
+                    end
+                end
             end
             local _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), uiMap)
             if at and at.x > 0 and at.x < 1 and at.y > 0 and at.y < 1 then
@@ -496,15 +514,16 @@ end
 -- given the place on the map beneath as if that had been clicked.
 local function Others(button, x, y)
     if not IsModifierKeyDown() then return false end
-    local zone, at, continent = ZoneAt(x, y)
+    local zone, at = ZoneAt(x, y)
     local shown = world:GetMapID()
     if zone ~= shown then
-        if shown ~= continent then return true end
-        local c, place = C_Map.GetWorldPosFromMapPos(zone or shown, at or CreateVector2D(0.5, 0.5))
-        if not zone or not c then return true end
+        -- (a neighbour's land is on a zone's map too, as far as that goes)
+        local c, place
+        if zone then c, place = C_Map.GetWorldPosFromMapPos(zone, at) end
+        if not c then return true end
         _, at = C_Map.GetMapPosFromWorldPos(c, place, shown)
     end
-    if not at then return true end
+    if not at or at.x < 0 or at.x > 1 or at.y < 0 or at.y > 1 then return true end
     -- HandyNotes on this client waits for its clicks on a frame of its own, under ours, that reads them off the flat map: it
     -- is told of them by the same function that frame calls.
     local ace = LibStub and LibStub("AceAddon-3.0", true)
@@ -518,7 +537,9 @@ end
 
 local function Click(button)
     local x, y = Under()
-    if not x or Others(button, x, y) then return end
+    if not x then return end
+    if ns.Pointing:Wants(button) then return ns.Pointing:Pin() end
+    if Others(button, x, y) then return end
     local zone, _, continent = ZoneAt(x, y)
     if button == "LeftButton" then
         local _, _, fit = zone and Fit(zone)
@@ -631,6 +652,16 @@ local function Create()
     ns.Hero:Create(top, ToCanvas)
     ns.Names:Create(overlay, ToCanvas)
     ns.Markers:Create(world, canvas, content)
+    -- The zone under the pointer and the place in it; on: that map's place instead, or nil outside it.
+    ns.Pointing:Create(world, canvas, function(on)
+        local x, y = Under()
+        if not x then return end
+        local zone, at = ZoneAt(x, y)
+        if not zone or not on or on == zone then return zone, at end
+        local c, where = C_Map.GetWorldPosFromMapPos(zone, at)
+        local _, spot = C_Map.GetMapPosFromWorldPos(c, where, on)
+        if spot and spot.x >= 0 and spot.x <= 1 and spot.y >= 0 and spot.y <= 1 then return on, spot end
+    end)
 
     canvas:SetScript("OnMouseWheel", function(_, delta)
         zoomTo = Clamp((zoomTo or fly and fly[3] or view.zoom) * (delta > 0 and ZOOM_STEP or 1 / ZOOM_STEP), MinZoom(), MAX_ZOOM)

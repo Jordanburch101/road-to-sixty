@@ -36,6 +36,7 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 | Living.lua | the clock, the water, the surf, lava and fel, mist and clouds, and each frame's work |
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Trays.lua | layers of other addons over the map that hold many marks, areas and lines (OneMoreQuest's, two and three deep): each thing in them is hung on the picture by its own place, looked through ten times a second as their owner may place them past any hook. What hangs by its middle keeps its size, what hangs by a corner is drawn on the ground and grows with it (as wide as its ground, so a fifth too tall: a frame has one scale). Points are set past the owner's own `SetPoint`, or OneMoreQuest would put all of them back with each drawing; a layer with nothing in it yet is left until it has. A thing may be tied to the map or to an outer layer in place of its own (EllesmereUI), and an icon under the painted map's level is lifted over it (RareScanner's layer, as OpenMap tells of it; its code wasn't to be had). Polestar's layers are in one frame with no place at all, empty as the map first opens (`empty` in Markers.lua waits for it); a frame there with a picture, no mouse and the map's own scale is an area and gets the picture's scale, and what is placed again and again (dots that run along a way) is hung again by a hook on it. A layer at the level of the flat map's explored land is put out of sight |
+| Pointing.lua | what the game does by where the pointer is, which it asks the flat map: map pins (Ctrl and a click, or the pin button; a hook on `C_Map.SetUserWaypoint` puts right those set by a click on another pin) and the tooltip of quest areas |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings panel |
@@ -201,7 +202,9 @@ result in `SmoothMapDB.bench`.
 `run addons` and `run routes` (with the game's own HandyNotes, QuestieDB and
 Questie as further `--addon`s), `run guide` (RXPGuides) and `run onemorequest`
 (OneMoreQuest and QuestieDB) `run polestar` (Polestar's release, with its
-Nav and Nav_EK) and `run othermarks` (EllesmereUI and its
+Nav and Nav_EK), `run pins` (the game's own: every kind of pin, map pins, quest
+areas), `run anyaddon` (any other: all it shows on the flat map against the
+painted one, for a new report) and `run othermarks` (EllesmereUI and its
 ForeverEssentials, copied, with that one's `_Camelot.toc` under the plain name
 too) measure each marker against its true place on the land. Run `addons` by itself: on a busy PC its click comes while the map still
 glides, and it fails.

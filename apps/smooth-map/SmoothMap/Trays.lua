@@ -49,6 +49,15 @@ local busy = 0                  -- until when all are, as new ones come
 local free, made = {}, 0        -- anchors not in use, and how many there are in all
 Trays.trays, Trays.tops = trays, tops       -- (for the test)
 
+-- How far a frame's corner lies from the corner it is tied to, by whichever of its points that is.
+local function Corner(frame)
+    local point, _, _, x, y = frame:GetPoint(1)
+    if x == AWAY then return 0, 0 end
+    if point == "TOPLEFT" then return x, y end
+    local w, h = frame:GetSize()
+    return x + (MIDDLE[point][1] - 0.5) * w, y + (MIDDLE[point][2] + 0.5) * h
+end
+
 -- Whether a frame is such a layer, on the canvas or in another one.
 function Trays:Is(frame, parent)
     if trays[frame] then return true end
@@ -62,7 +71,13 @@ function Trays:Is(frame, parent)
         return frame:GetObjectType() == "Frame" and frame:GetNumRegions() == 0 and frame:GetNumChildren() > 0
     end
     local point, to, toPoint, x, y = frame:GetPoint(1)
-    if point ~= "TOPLEFT" or toPoint ~= "TOPLEFT" then return false end
+    if toPoint ~= "TOPLEFT" then return false end
+    if point ~= "TOPLEFT" then
+        -- (as large as the map and hung by its middle: Shortest Path Forever's way)
+        local dx, dy = Corner(frame)
+        return n == 1 and parent ~= canvas and (to == canvas or to == parent) and w * frame:GetScale() >= canvas:GetWidth() * 0.9
+            and math.abs(dx) < 1 and math.abs(dy) < 1
+    end
     if to ~= parent then
         -- (on all of the map, though it is in another layer)
         return to == canvas and n == 1 and x == 0 and y == 0 and (w <= 2 and h <= 2 or w * frame:GetScale() >= canvas:GetWidth() * 0.9)
@@ -294,9 +309,9 @@ local function Walk(frame, x, y, scale)
         if child:IsShown() and child:GetNumPoints() > 0 then
             if Trays:Is(child, frame) then
                 local own = Own(child)
-                local _, to, _, dx, dy = child:GetPoint(1)
+                local _, to = child:GetPoint(1)
+                local dx, dy = Corner(child)
                 local from = to == frame and tray or to and trays[to] or MAP
-                if dx == AWAY then dx = 0 end
                 Walk(child, from.x + dx * own * scale, from.y + dy * own * scale, own * scale)
             elseif child:GetNumRegions() > 0 or child:GetNumChildren() > 0 then
                 -- (one with nothing in it yet may turn out to be a layer)

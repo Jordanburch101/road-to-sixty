@@ -146,6 +146,7 @@ local function TakePin(pin, x, y)
         Keep(pin, { "CENTER", canvas, "TOPLEFT", canvas:GetWidth() / 2, -canvas:GetHeight() / 2 })
         pin:ClearAllPoints()
         pin:SetAllPoints(area)
+        ns.Pointing:Found(pin)
     elseif x and y and not Large(pin) then
         -- Pins on top of each other are nudged apart; that stays, as it is on the screen.
         local point = FlatPoint(pin)
@@ -357,6 +358,38 @@ local function DockWatchPins(hidden)
     end
 end
 
+-- What lies on the flat map under ours and is seen though nothing here has a place for it, by whose pictures it has: for /sm report.
+local function Whose(frame, depth)
+    for _, region in ipairs({ frame:GetRegions() }) do
+        if region:IsVisible() and region:IsObjectType("Texture") then
+            local addon = tostring(region:GetTexture()):match("[Aa]dd[Oo]ns[\\/]([^\\/]+)")
+            return addon or tostring(region:GetTexture() or region:GetAtlas() or "a colour")
+        elseif region:IsVisible() and region:IsObjectType("FontString") and region:GetText() then
+            return "text"
+        end
+    end
+    for _, child in ipairs(depth > 0 and { frame:GetChildren() } or {}) do
+        local whose = child:IsVisible() and Whose(child, depth - 1)
+        if whose then return whose end
+    end
+end
+function Markers:Report()
+    if not on then return "nothing: the painted map is not up" end
+    local all, list = {}, {}
+    for _, child in ipairs({ canvas:GetChildren() }) do
+        if child:GetFrameLevel() >= lines:GetFrameLevel() and child:IsVisible() and not (placed[child] or routes[child] or layers[child] or child.layerIndex or ns.Trays.trays[child]) and FlatPoint(child) then
+            local whose = Whose(child, 2)
+            if whose then
+                whose = (child.pinTemplate or child:GetName() or "?") .. " (" .. whose .. ")"
+                all[whose] = (all[whose] or 0) + 1
+            end
+        end
+    end
+    for whose, n in pairs(all) do list[#list + 1] = n .. " " .. whose end
+    table.sort(list)
+    return #list == 0 and "none" or table.concat(list, ", "):sub(1, 600)
+end
+
 -- Back to the flat map: what still hangs on an anchor of ours gets the point it had.
 local function Restore()
     for frame, own in pairs(placed) do
@@ -455,6 +488,7 @@ function Markers:Step(elapsed)
             Scan(true)
         end
     end
+    ns.Pointing:Step(elapsed)
     local busy = ns.Trays:Frame()
     if busy and since <= 0.1 then Layers() end
     if since > 0.1 then

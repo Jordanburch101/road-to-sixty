@@ -46,6 +46,7 @@ Hero.lua
 Names.lua
 Trays.lua
 Markers.lua
+Pointing.lua
 Window.lua
 Map.lua
 Settings.lua

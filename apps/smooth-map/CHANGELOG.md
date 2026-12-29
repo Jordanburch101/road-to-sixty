@@ -7,9 +7,15 @@ release (AGENTS.md, Release).
 
 ### Fixed
 
+- A map pin lands where you click, with Ctrl held or after the pin button. It went to where the game's flat map would have had it, and
+  the button did nothing. You can place one straight on a zone from a continent's map too.
+- The tooltips of the game's own quest areas come up over those areas, not elsewhere.
 - Polestar works with the painted map: the way to your target, its marks and quest areas, rares and dungeons lie where they belong and
   move with the map as you zoom and drag.
 - The map markers of EllesmereUI (dungeons, raids, boats, flight points) do too, and icons of other addons that work the same way.
+- Shortest Path Forever's route is drawn in a way that wasn't followed before, and should now lie right as well.
+- A note or pin made with a key held near a zone's border is no longer lost.
+- `/sm report` also names what other addons have on the map that isn't followed yet.
 
 ## 1.1.2
 
