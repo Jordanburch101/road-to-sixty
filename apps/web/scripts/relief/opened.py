@@ -78,6 +78,8 @@ ROCK = [dict(groups=r"(^|_)(bigass01|crypt|firstroomcrypt|goinginstair|turndowst
              lit=r"(searinggate|crypt)", power=260)]
 # The same rooms in their own light (blackhall): which of the model's groups they are
 BLACKHALL = r"^(bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow0[12])"
+# Blackrock Mountain cut level round those rooms, whose own picture (blackhall) is set into it
+BLACKPIT = [dict(ROCK[0], groups=r"(^|_)(bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow0[12])", plane=58.0, slice=16, bare=True, lit=None, shelves=[], lids=[], cap=(0.2, 0.17, 0.15))]
 # Ironforge's mountain cut level round the city, whose own cut-away picture is set into it (set_in). The cut keeps the
 # mountain's snow, up to the city's walls (Jordan's choice over bare rock)
 HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2, 0.18, 0.16))]
@@ -124,6 +126,7 @@ CITIES = [
     dict(name="oracletree", continent=1, model="nightelfabbey_set1.obj", north=0.45, high=450, open=ORACLE, wet=False, look=dict(roof_shade=0)),
     # (torchlit as Ironforge is; blackpit sets it into its mountain)
     dict(name="blackhall", continent=0, model="21070_set0.obj", cut=True, part=True,
-         look=dict(only=BLACKHALL, over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+         look=dict(only=BLACKHALL, round=(-22.0, 101.0, 112.0, -35.0), molten=(Path(os.environ["RELIEF_EXPORT"]) / "dungeons/textures/lava/mm_molten_01.png").as_posix(), over=-120.0, level=256.0, clip=52.0, squeeze=0.45, shallow=20.0, whole=r"statue01|chain01", pours=r"lavaflow", lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="blackpit", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=BLACKPIT, set_in="blackhall", wet=False, look=dict(roof_shade=0)),
     dict(name="blackrock", continent=0, model="21070_set0.obj", north=0.5, high=600, px=2048, render=dict(holes=0), open=ROCK, wet=False, look=dict(roof_shade=0)),
 ]

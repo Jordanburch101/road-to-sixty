@@ -1690,6 +1690,22 @@ if CITY.get("cut"):
         meta_ = json.load(open(os.path.splitext(f_)[0] + ".json", encoding="utf-8"))
         name_ = {t["fileDataID"]: t.get("mtlName") for t in meta_["textures"]}
         CUTOUT |= {name_.get(m.get("texture1")) for m in meta_["materials"] if m.get("blendMode", 0) == 1}
+    round_ = None
+    if CITY.get("round"):                       # what lies deep is shown inside a circle only (Blackrock's ring road): the model's x, y, how far, and how deep is deep
+        cx_, cy_, far_, deep_ = CITY["round"]; at0_ = np.array(CITY_AT[0]); mid0_ = (at0_ @ np.array([cx_, cy_, 0, 1]))[:3]
+        far_ *= float(np.linalg.norm(at0_[:3, 0])); round_ = (mid0_[0], mid0_[1], far_); deep_ = float((at0_ @ np.array([cx_, cy_, deep_, 1]))[2])
+        for o in shells:
+            M_ = mw_(o); bm = bmesh.new(); bm.from_mesh(o.data)
+            off_ = [f for f in bm.faces if (lambda q: q[2] < deep_ and math.hypot(q[0] - round_[0], q[1] - round_[1]) > far_)(M_[:3, :3] @ np.array(f.calc_center_median()) + M_[:3, 3])]
+            if off_: bmesh.ops.delete(bm, geom=off_, context="FACES"); bm.to_mesh(o.data)
+            bm.free()
+        shells = [o for o in shells if len(o.data.polygons)]
+    if CITY.get("only"):                        # (and nothing that stands in rooms left out)
+        spots_ = np.concatenate([read(o) for o in shells]); kd0_ = KDTree(len(spots_))
+        for i_, q in enumerate(spots_): kd0_.insert((q[0], q[1], 0), i_)
+        kd0_.balance(); far_props = [o for o in keep if o.get("city") == 1 and (lambda q: kd0_.find((q[0], q[1], 0))[2] > float(CITY.get("reach", 7.0)))(o.matrix_world @ (sum((Vector(b) for b in o.bound_box), Vector()) / 8))]
+        for o in far_props: keep.remove(o); bpy.data.objects.remove(o, do_unlink=True)
+        print("props of other rooms:", len(far_props))
     if CITY.get("lid"):                         # (a black sheet the game lays over a tunnel, so that nobody sees past it: by its picture)
         import bmesh
         for o in shells:
@@ -1940,7 +1956,7 @@ if CITY.get("cut"):
         zs = [(o.matrix_world @ Vector(b)).z for b in o.bound_box]
         if CITY.get("pours") and re.search(CITY["pours"], (o.name + " " + o.data.name + " " + " ".join(m_.name for m_ in o.data.materials if m_)).lower()):
             # what pours from the walls (falls of lava): from the cut down, drawn up with the room it falls in; from high on a wall that is gone, not at all
-            if max(zs) > plane + 20: bpy.data.objects.remove(o, do_unlink=True); props_gone += 1; continue
+            if max(zs) > plane + 20 or round_ and math.hypot(mid[0] - round_[0], mid[1] - round_[1]) > round_[2]: bpy.data.objects.remove(o, do_unlink=True); props_gone += 1; continue
             me_ = o.data.copy(); me_.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4); bm = bmesh.new(); bm.from_mesh(me_)
             bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, plane), plane_no=(0, 0, 1), clear_outer=True)
             for v in bm.verts: v.co.z = float(drawn(v.co.z)); v.co.y += float(slid(v.co.z))
@@ -1980,6 +1996,7 @@ if CITY.get("cut"):
         inb = (i >= 0) & (j >= 0) & (i < shape[1]) & (j < shape[0])
         i, j = np.clip(i, 0, shape[1] - 1), np.clip(j, 0, shape[0] - 1)
         fine_ = (inb if CITY.get("liquids", 1) else np.zeros(n_, bool)) & (bed[j, i] <= ce[:, 2] + 1) & (bed[j, i] >= ce[:, 2] - 25) & (ce[:, 2] < plane) & (ce[:, 2] > level - float(CITY.get("liquid_depth", 400.0)))
+        if round_: fine_ &= np.hypot(ce[:, 0] - round_[0], ce[:, 1] - round_[1]) < round_[2]
         at_ = wob.data.color_attributes.get("depth")
         if at_ is not None:
             nl = len(wob.data.loops); vi = np.empty(nl, np.int64); wob.data.loops.foreach_get("vertex_index", vi)
@@ -2018,16 +2035,31 @@ if CITY.get("cut"):
         bm.to_mesh(wob.data); bm.free()
         # and its lava the molten stone of the model's own canals, laid on from above
         molten = next((i_ for i_ in bpy.data.images if "molten" in i_.filepath.lower()), None)
+        if molten is None and CITY.get("molten"): molten = bpy.data.images.load(CITY["molten"])
         if molten and len(wob.data.materials) > 1:
             lv = bpy.data.materials.new("molten"); lv.use_nodes = True; lt = lv.node_tree; lb_ = lt.nodes["Principled BSDF"]
             ge = lt.nodes.new("ShaderNodeNewGeometry"); mp_ = lt.nodes.new("ShaderNodeMapping")
             mp_.inputs["Scale"].default_value = (1 / 22.0,) * 3; lt.links.new(ge.outputs["Position"], mp_.inputs["Vector"])
             ti = lt.nodes.new("ShaderNodeTexImage"); ti.image = molten; lt.links.new(mp_.outputs["Vector"], ti.inputs["Vector"])
+            if round_:                          # (a lake of it: the same stone larger and turned, one or the other by slow patches, or its squares show)
+                mp_.inputs["Scale"].default_value = (1 / 34.0,) * 3
+                m2_ = lt.nodes.new("ShaderNodeMapping"); m2_.inputs["Scale"].default_value = (1 / 53.0,) * 3; m2_.inputs["Rotation"].default_value = (0, 0, 0.9); lt.links.new(ge.outputs["Position"], m2_.inputs["Vector"])
+                t2_ = lt.nodes.new("ShaderNodeTexImage"); t2_.image = molten; lt.links.new(m2_.outputs["Vector"], t2_.inputs["Vector"])
+                no_ = lt.nodes.new("ShaderNodeTexNoise"); no_.inputs["Scale"].default_value = 1 / 38.0; lt.links.new(ge.outputs["Position"], no_.inputs["Vector"])
+                ra_ = lt.nodes.new("ShaderNodeMapRange"); ra_.inputs["From Min"].default_value, ra_.inputs["From Max"].default_value = 0.42, 0.58; lt.links.new(no_.outputs[0], ra_.inputs[0])
+                mx_ = lt.nodes.new("ShaderNodeMixRGB"); lt.links.new(ra_.outputs[0], mx_.inputs["Fac"]); lt.links.new(ti.outputs["Color"], mx_.inputs["Color1"]); lt.links.new(t2_.outputs["Color"], mx_.inputs["Color2"]); ti = mx_
             tn = lt.nodes.new("ShaderNodeMixRGB"); tn.blend_type = "MULTIPLY"; tn.inputs["Fac"].default_value = 1.0
             tn.inputs["Color2"].default_value = (1.0, 0.45, 0.22, 1); lt.links.new(ti.outputs["Color"], tn.inputs["Color1"])
             lt.links.new(tn.outputs["Color"], lb_.inputs["Emission Color"]); lb_.inputs["Emission Strength"].default_value = S.get("lava_glow", 1.0)
             lb_.inputs["Base Color"].default_value = (0, 0, 0, 1)
             wob.data.materials[1] = lv
+            if round_:
+                z_l = float(np.median([v.co.z for v in wob.data.vertices])) if len(wob.data.vertices) else None
+                if z_l is not None:
+                    ang_ = np.linspace(0, 2 * math.pi, 97)[:-1]; ys_ = float(np.median([v.co.y for v in wob.data.vertices])) * 0
+                    dm_ = bpy.data.meshes.new("lake"); sl_ = float(slid(z_l))
+                    dm_.from_pydata([(round_[0] + round_[2] * math.cos(a), round_[1] + sl_ + round_[2] * math.sin(a), z_l - 0.3) for a in ang_], [], [tuple(range(len(ang_)))]); dm_.materials.append(lv)
+                    scene.collection.objects.link(bpy.data.objects.new("lake", dm_))
         print("city liquids kept:", int(fine_.sum()), "cells")
 
     for n_ in scene.world.node_tree.nodes:
