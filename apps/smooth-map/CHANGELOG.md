@@ -10,7 +10,10 @@ release (AGENTS.md, Release).
 - Point at a zone and it lights up like golden torchlight, spreading over the land from your pointer. It fades as you move on.
 - The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Shen'dralas has
   none yet: nobody agrees on them.)
-- Settings has a switch to turn the glow off.
+- Choose where the map opens: on you, on you at the zoom you last had, on your whole zone, or where you left it. It is in the
+  settings, with the way it worked before as the first choice.
+- The settings are sorted into pages now, and pointing at one says what it does. You can also stop the map from going back to you
+  when you leave it alone, and turn off the glow.
 - Smooth Map and OpenMap work together. A button on the bar under the map brings up OpenMap, and one in the upper right corner of
   OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. With both on you
   start with Smooth Map; after that, whichever you had last is kept, and the
@@ -23,6 +26,8 @@ release (AGENTS.md, Release).
 
 ### Fixed
 
+- Sometimes you were not on the map at all, or there was a light with nobody in it. The arrow is there now when the
+  game shows no character, and a fault in one part of the map no longer stops the rest.
 - The wake behind a boat bends with the way it came, and the foam stays where it was made as the boat sails on. Before, it was one
   stiff picture that swung round with the boat.
 

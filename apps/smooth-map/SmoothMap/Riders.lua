@@ -202,6 +202,12 @@ function Riders:Look(unit, mark, c, wx, wy)
 end
 
 -- The group is another: what was known of its members' flights is another's.
+-- Whether what a unit rides is to be seen yet: it takes a moment to load.
+function Riders:Shown(unit)
+    local r = all[unit]
+    return r ~= nil and r.on and (r.pictured or stage:There(r)) or false
+end
+
 function Riders:Forget()
     for unit, r in pairs(all) do
         if unit ~= "player" and r.on then Show(r, false) end

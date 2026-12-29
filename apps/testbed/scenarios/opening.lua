@@ -10,7 +10,7 @@ return function(Drive, World)
     Drive.Wait(1)
     local map, relief = SmoothMapCanvas.map, SmoothMapCanvas.relief
     local mx, my = relief:ToPicture(0, -9464, 62)
-    local function Close() HideUIPanel(WorldMapFrame) Drive.Wait(0.2) end
+    local function Close() WorldMapFrame:Hide() Drive.Wait(0.2) end
     local function Shows()
         local x, y, zoom = map:Look()
         if math.abs(x - 28000) < 60 and math.abs(y - 9000) < 60 then return "left", zoom end

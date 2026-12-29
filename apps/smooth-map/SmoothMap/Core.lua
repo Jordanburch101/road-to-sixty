@@ -49,6 +49,23 @@ function ns.Print(text)
     print("|cffe8b866Smooth Map|r: " .. text)
 end
 
+-- One part of the map's work, by itself: where it fails the others go on. All of it was one script once, and whatever failed first
+-- left the map without the character. Its first error goes where errors go, and /sm report names it. Gives what it gave, or nothing.
+ns.broken = {}
+local working
+local function Broke(why)
+    if ns.broken[working] then return end
+    ns.broken[working] = tostring(why)
+    geterrorhandler()(why)
+end
+function ns.Part(name, work, ...)
+    local before = working
+    working = name
+    local ok, a, b, c = xpcall(work, Broke, ...)
+    working = before
+    if ok then return a, b, c end
+end
+
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(self, _, name)
@@ -89,7 +106,10 @@ SlashCmdList.SMOOTHMAP = function(text)
     elseif command == "report" then
         -- (for somebody whose character or whose other addons' marks don't show, to pass on)
         ns.Print(("version %s; %s"):format(C_AddOns.GetAddOnMetadata("SmoothMap", "Version") or "?", ns.Hero:Report()))
-        ns.Print(ns.Trays:Report())
+        for name, why in pairs(ns.broken) do ns.Print(("Broken: %s, %s"):format(name, why)) end
+        -- (what never came to be has nothing to say)
+        local ok, layers = pcall(ns.Trays.Report, ns.Trays)
+        if ok then ns.Print(layers) end
         ns.Print("Left where the flat map has them: " .. ns.Markers:Report())
     --@debug@
     elseif command == "where" then

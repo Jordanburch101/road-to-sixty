@@ -151,6 +151,14 @@ end
 local function Character()
     local mapID = C_Map.GetBestMapForUnit("player")
     local spot = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+    -- (the smallest map they are on may have no place for them, and a larger one has)
+    local above = mapID
+    while above and not spot do
+        local info = C_Map.GetMapInfo(above)
+        above = info and info.parentMapID and info.parentMapID > 0 and info.parentMapID or nil
+        spot = above and C_Map.GetPlayerMapPosition(above, "player")
+        if spot then mapID = above end
+    end
     if not spot then return end
     local c, at
     if mapID ~= AZEROTH then c, at = C_Map.GetWorldPosFromMapPos(mapID, spot) end
@@ -172,8 +180,16 @@ local function Fit(mapID)
         Clamp(math.min(canvas:GetWidth() / (x2 - x1), canvas:GetHeight() / (y2 - y1)), MinZoom(), MAX_ZOOM)
 end
 
+-- How close by a zone is looked at from. (Out at sea the game may know of no more than the continent, or the world: as any other.)
+local function Close(mapID)
+    if not mapID or mapID == AZEROTH or mapID == 1414 or mapID == 1415 then return ZONE end
+    local _, _, fit = Fit(mapID)
+    return fit or ZONE
+end
+
 -- The view that shows the cave the character is in from close by, when the map is opened there. (A city has a map of its own.)
 local opened = 0
+local caved                     -- that view, where the map opened on it, and the one kept before
 local function Inside(mapID)
     if not ns.db.inside or GetTime() - opened > 0.2 or mapID ~= C_Map.GetBestMapForUnit("player") then return end
     local x, y, place = Character()
@@ -181,6 +197,7 @@ local function Inside(mapID)
     local zoom = Clamp(math.min(canvas:GetWidth() / place.w, canvas:GetHeight() / place.h) * FILLS, MinZoom(), CLOSE)
     -- (all of it where it fits, and them in the middle where it doesn't)
     if place.w * zoom < canvas:GetWidth() * 0.6 then x, y = place.x + place.w / 2, place.y + place.h / 2 end
+    caved = { x = x, y = y, zoom = zoom, was = ns.db.view }
     return x, y, zoom
 end
 
@@ -246,13 +263,13 @@ local function Apply()
     end
     content:SetPoint("TOPLEFT", canvas, "TOPLEFT", -x1, y1)
     local began = debugprofilestop()
-    ns.Ground:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
-    ns.Places:Update()
+    placed = true
+    ns.Part("the land's pictures", ns.Ground.Update, ns.Ground, x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel)
+    ns.Part("cities and caves in view", ns.Places.Update, ns.Places)
     -- (where much new land took long, the water and the rest wait for the next frame, but never for more than three)
     late = late < 3 and debugprofilestop() - began > 8 and late + 1 or 0
-    ns.Living:Update(x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel, late > 0)
-    ns.Names:Update(w, h, view.zoom, MinZoom(), 1 / (perPixel * view.zoom))
-    placed = true
+    ns.Part("what lives in view", ns.Living.Update, ns.Living, x1, y1, x1 + 2 * halfW, y1 + 2 * halfH, perPixel, late > 0)
+    ns.Part("names in view", ns.Names.Update, ns.Names, w, h, view.zoom, MinZoom(), 1 / (perPixel * view.zoom))
 end
 
 -- The map to have beneath for a place on the picture: its zone's when
@@ -331,8 +348,7 @@ local function Over(px, py, zoom)
     local x, y
     x, y, zoom = Reach(px, py, zoom)
     if math.abs(px - x) * zoom > canvas:GetWidth() * OFF or math.abs(py - y) * zoom > canvas:GetHeight() * OFF then
-        local _, _, fit = Fit(C_Map.GetBestMapForUnit("player"))
-        x, y, zoom = Reach(px, py, math.max(zoom, fit or ZONE))
+        x, y, zoom = Reach(px, py, math.max(zoom, Close(C_Map.GetBestMapForUnit("player"))))
     end
     return x, y, zoom
 end
@@ -359,8 +375,50 @@ local function Return(elapsed, moved, px, py)
     if zoom > view.zoom or (math.abs(x - view.x) + math.abs(y - view.y)) * zoom > 4 then fly, left.going = { x, y, zoom }, true end
 end
 
+-- Where the character is, looked up ten times a second: in one a runner gets less than a yard further.
+local function Locate()
+    local x, y, place, c, wx, wy = Character()
+    local flies = ns.Riders:Look("player", nil, c, wx, wy)
+    if flies ~= me.flies then me.flies, placed = flies, true end
+    if place ~= me.place then
+        me.place = place
+        ns.Markers:Moved()
+    end
+    if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
+end
+
+-- What the pointer is on, and what the game's own map should show for it, once all is at rest.
+local function Point(elapsed, moved)
+    local ux, uy = Under()
+    if ux and not canvas:IsMouseOver() then ux, uy = nil, nil end
+    if ux ~= askedX or uy ~= askedY then
+        askedX, askedY = ux, uy
+        local zone, at, land, _
+        if ux then zone, at, _, land = ZoneAt(ux, uy) end
+        if land ~= lit then lit, still = land, 0 end
+        -- (the land may go on past its own map's edge: it is named, but no place on it is)
+        if land and zone ~= land then zone, at = land, nil end
+        pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, at and at.x, at and at.y
+        local levels = zone and ns.Glow:Levels(zone)
+        if levels then pointed = ("%s (%s)"):format(pointed, levels) end
+        if zone ~= hovered then hovered, still = zone, 0 end
+    end
+    rested, still = moved and 0 or rested + elapsed, still + elapsed
+    if rested > 2 then asked = nil end      -- (it was refused)
+    if moved or drag then
+        looked = nil
+    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) and not InCombatLockdown() then
+        looked = hovered or 0
+        local x, y = ux or view.x, uy or view.y
+        local want = Beneath(x, y)
+        if want and world:GetMapID() ~= AZEROTH then Ask(want) end
+    end
+    return ux, uy
+end
+
+-- Each frame. (Each of its parts by itself, ns.Part: one that fails doesn't take the others along.)
 local function Step(_, elapsed)
-    local moved
+    local Part, moved = ns.Part, nil
     Unscroll()
     if drag then
         local x, y = Cursor()
@@ -400,36 +458,30 @@ local function Step(_, elapsed)
             view.x, view.y, view.zoom, fly = x, y, zoom, nil
         end
     end
-    if ns.Living:Step(elapsed) or moved or resized or late > 0 or ns.Ground.short then
+    if Part("the time of day", ns.Living.Step, ns.Living, elapsed) or moved or resized or late > 0 or ns.Ground.short then
         resized = nil
-        Apply()
+        Part("the land", Apply)
     else
-        ns.Ground:Rest(elapsed)
+        Part("the land at rest", ns.Ground.Rest, ns.Ground, elapsed)
     end
-    ns.Living:Draw(elapsed)
-    ns.Markers:Step(elapsed)
+    Part("what lives on it", ns.Living.Draw, ns.Living, elapsed)
+    Part("markers", ns.Markers.Step, ns.Markers, elapsed)
 
-    -- (looked up ten times a second: in one a runner gets less than a yard further)
     located = located + elapsed
     if located > 0.1 then
         located = 0
-        local x, y, place, c, wx, wy = Character()
-        local flies = ns.Riders:Look("player", nil, c, wx, wy)
-        if flies ~= me.flies then me.flies, placed = flies, true end
-        if place ~= me.place then
-            me.place = place
-            ns.Markers:Moved()
-        end
-        if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
+        Part("where you are", Locate)
     end
     local px, py = me.x, me.y
-    Return(elapsed, moved, px, py)
+    Part("going back to you", Return, elapsed, moved, px, py)
     local facing = px and GetPlayerFacing() or 0
-    local stands = ns.Hero:Step(elapsed, not me.flies and px or nil, py, facing)
+    local stands = Part("your character", ns.Hero.Step, ns.Hero, elapsed, not me.flies and px or nil, py, facing)
     if stands ~= me.stands then me.stands, placed = stands, true end
+    local rides = me.flies and ns.Riders:Shown("player")
+    if rides ~= me.rides then me.rides, placed = rides, true end
     if placed then
         placed = nil
-        arrow:SetShown(px ~= nil and not me.flies and not stands)
+        arrow:SetShown(px ~= nil and not rides and not stands)
         if px then arrow:SetPoint("CENTER", overlay, "TOPLEFT", ToCanvas(px, py)) end
     end
     if facing ~= me.facing then
@@ -439,43 +491,18 @@ local function Step(_, elapsed)
     dotted = dotted + elapsed
     if #group > 0 and (moved or dotted > 0.2) then
         dotted = 0
-        Dots()
+        Part("your group", Dots)
     end
-    ns.Riders:Step(elapsed)
-    local ux, uy = Under()
-    if ux and not canvas:IsMouseOver() then ux, uy = nil, nil end
-    if ux ~= askedX or uy ~= askedY then
-        askedX, askedY = ux, uy
-        local zone, at, land, _
-        if ux then zone, at, _, land = ZoneAt(ux, uy) end
-        if land ~= lit then lit, still = land, 0 end
-        -- (the land may go on past its own map's edge: it is named, but no place on it is)
-        if land and zone ~= land then zone, at = land, nil end
-        pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, at and at.x, at and at.y
-        local levels = zone and ns.Glow:Levels(zone)
-        if levels then pointed = ("%s (%s)"):format(pointed, levels) end
-        if zone ~= hovered then hovered, still = zone, 0 end
-    end
+    Part("flights", ns.Riders.Step, ns.Riders, elapsed)
+    local ux, uy = Part("the pointer", Point, elapsed, moved)
     -- (only where the pointer stays a moment: on its way over the map it would leave a trail of half lit zones)
-    ns.Glow:Step(elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
-    -- What the game's own map should show, once all is at rest.
-    rested, still = moved and 0 or rested + elapsed, still + elapsed
-    if rested > 2 then asked = nil end      -- (it was refused)
-    if moved or drag then
-        looked = nil
-    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) and not InCombatLockdown() then
-        looked = hovered or 0
-        local x, y = ux or view.x, uy or view.y
-        local want = Beneath(x, y)
-        if want and world:GetMapID() ~= AZEROTH then Ask(want) end
-    end
+    Part("the zone's glow", ns.Glow.Step, ns.Glow, elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
 
     local w = canvas:GetWidth() / view.zoom
     local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom
-    ns.Places:Step(elapsed, ux and ns.Places:At(ux, uy), near and me.place or nil, w, perPixel, ns.Ground.view)
-    local hour = ns.Living.hour
-    ns.Bar:Step(elapsed, pointed, pointedX, pointedY, hour)
-    ns.Names:Step()
+    Part("cities and caves", ns.Places.Step, ns.Places, elapsed, ux and ns.Places:At(ux, uy), near and me.place or nil, w, perPixel, ns.Ground.view)
+    Part("the bar", ns.Bar.Step, ns.Bar, elapsed, pointed, pointedX, pointedY, ns.Living.hour)
+    Part("names", ns.Names.Step, ns.Names)
     Map:Stepped()
 end
 
@@ -595,8 +622,9 @@ local function Click(button)
 end
 
 -- Whether to show, by the setting and by the map the game shows.
+local failed                    -- it could not be made (Open)
 local function Decide()
-    local want = ns.db.on and ns.Markers:Has(world:GetMapID())
+    local want = not failed and ns.db.on and ns.Markers:Has(world:GetMapID())
     if want ~= up then
         up = want
         canvas:SetShown(up)
@@ -758,6 +786,12 @@ end
 function Map:Keep()
     local x, y, zoom = view.x, view.y, zoomTo or view.zoom
     if fly then x, y, zoom = unpack(fly) end
+    -- (the map had gone close to a cave by itself, and nobody has looked elsewhere since: what they last chose stays)
+    if caved and math.abs(zoom / caved.zoom - 1) < 0.01 and math.abs(x - caved.x) * zoom < canvas:GetWidth() / 2 and math.abs(y - caved.y) * zoom < canvas:GetHeight() / 2 then
+        ns.db.view = caved.was
+        if caved.was then caved.was.place = nil end
+        return
+    end
     local px, py, place = Character()
     ns.db.view = {
         at = GetServerTime(), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
@@ -774,18 +808,17 @@ local function Kept()
     if not v then
         -- (shown for another map, or in a cave, it opens on that)
         if not px or world:GetMapID() ~= mapID or ns.db.inside and place and not place.town then return false end
-        local x, y, fit = Fit(mapID)
-        if way == "zone" and x then Map:Look(x, y, fit) else Map:Look(Over(px, py, fit or ZONE)) end
+        way = way == "zone" and Close(mapID) ~= ZONE and "zone" or "me"
+        if way == "zone" then Map:Look(Fit(mapID)) else Map:Look(Over(px, py, Close(mapID))) end
         return true
     end
     if ns.db.inside and place and not place.town and (place.id ~= v.place or way == "me" or way == "zone") then return false end
     local what, zoom = ns.Opening:Where(way, v, px, py, canvas:GetWidth(), canvas:GetHeight(), GetServerTime())
     local x, y = v.x, v.y
-    if what == "zone" then
+    if what == "zone" and Close(mapID) ~= ZONE then
         x, y, zoom = Fit(mapID)
-    elseif what == "me" then
-        local _, _, fit = Fit(mapID)
-        x, y, zoom = Over(px, py, zoom or fit or ZONE)
+    elseif what ~= "kept" then
+        x, y, zoom = Over(px, py, zoom or Close(mapID))
     end
     if not x then return false end
     Map:Look(x, y, zoom)
@@ -801,6 +834,7 @@ end
 
 local ready
 local function Open()
+    if failed then return end
     if not ready then
         -- (loaded when the map is first opened: its table is no use before)
         C_AddOns.LoadAddOn("SmoothMapAssets")
@@ -810,11 +844,23 @@ local function Open()
             ns.OpenMap:GiveUp()
             return ns.Print("Smooth Map Assets is missing or of another version: update both.")
         end
-        ns.Places:Use(SmoothMapAssets.places, SmoothMapAssets.cities)
-        Create()
-        ns.Window:Start(world)
+        -- (once: made halfway, as where the game stops a script that takes too long in a fight, the map can't be used, and what
+        -- there is of it stays away. The game's own map, or OpenMap's, is there then.)
+        local made = ns.Part("the map itself", function()
+            ns.Places:Use(SmoothMapAssets.places, SmoothMapAssets.cities)
+            Create()
+            ns.Window:Start(world)
+            return true
+        end)
+        if not made then
+            failed = true
+            if canvas then pcall(canvas.Hide, canvas) end
+            if ns.Bar.frame then pcall(ns.Bar.frame.Hide, ns.Bar.frame) end
+            ns.OpenMap:GiveUp()
+            return ns.Print("The painted map could not be made, so the game's own is here. /reload brings it back; /sm report says what failed.")
+        end
     end
-    opened = GetTime()
+    opened, caved = GetTime(), nil
     ns.Flights:Open()
     local turned = Decide()
     if not up then return end

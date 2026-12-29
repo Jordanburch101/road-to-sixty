@@ -18,9 +18,9 @@ local PAGES = {
     { "Map",
         { head = "When the map opens" },
         { ways = true },
+        { check = "inside", "In a cave, close up on it", "Opened while you are in a cave, the map shows that cave from close by, whatever is chosen above." },
         { head = "While it is open" },
         { check = "back", "Go back to me when left alone", "After half a minute without a touch the map goes back to you, and follows you." },
-        { check = "inside", "Close up when I'm in a cave", "Opened in a cave, the map shows that cave from close by." },
         { check = "window", "Move and resize the window", "Drag the map by its title, and make it larger or smaller by its corner." },
     },
     { "Shown",
@@ -32,7 +32,7 @@ local PAGES = {
         { check = "flights", "Flight masters", "Those you haven't learned yet look different." },
         { check = "doors", "Dungeons and raids", "Their entrances." },
         { head = "On the land" },
-        { check = "glow", "Light up the zone I point at", "The zone under the pointer glows, and the levels it is for show under its name." },
+        { check = "glow", "Light up the zone I point at", "The zone under the pointer glows, and its name shows which levels it is for." },
         { check = "flyers", "Creatures and birds", "What flies over the land: gryphons, wind riders, birds, and the dragons." },
         { check = "hero", "My character, not an arrow", "Your character as they look, with their mount, where you are on the map." },
     },
@@ -49,7 +49,7 @@ local PAGES = {
         { slider = "night", "How dark nights are", "At 0 it stays as bright as by day." },
     },
 }
-local TIMES = { { "Server's", "server", "The time of day where you play." }, { "Always at", "hour", "One hour, all the time." }, { "A day goes by", "cycle", "Morning to night, again and again." } }
+local TIMES = { { "Server time", "server", "The time of day where you play." }, { "Always at", "hour", "One hour, all the time." }, { "A day goes by", "cycle", "Morning to night, again and again." } }
 
 local GOLD, PALE = { 1, 0.82, 0 }, { 0.92, 0.88, 0.8 }
 local WIDE = 262                -- a page's rows
@@ -67,7 +67,14 @@ end
 local function Says(frame, title, says)
     frame:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(panel, "ANCHOR_NONE")
-        GameTooltip:SetPoint("TOPRIGHT", panel, "TOPLEFT", -4, math.min(0, (self:GetTop() * self:GetEffectiveScale() - panel:GetTop() * panel:GetEffectiveScale()) / GameTooltip:GetEffectiveScale()))
+        -- (to its right where there is no room at its left)
+        local size = GameTooltip:GetEffectiveScale()
+        local down = math.min(0, (self:GetTop() * self:GetEffectiveScale() - panel:GetTop() * panel:GetEffectiveScale()) / size)
+        if panel:GetLeft() * panel:GetEffectiveScale() / size > 260 then
+            GameTooltip:SetPoint("TOPRIGHT", panel, "TOPLEFT", -4, down)
+        else
+            GameTooltip:SetPoint("TOPLEFT", panel, "TOPRIGHT", 4, down)
+        end
         GameTooltip:SetText(title, 1, 1, 1)
         GameTooltip:AddLine(says, nil, nil, nil, true)
         GameTooltip:Show()
@@ -75,14 +82,14 @@ local function Says(frame, title, says)
     frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
--- A tick or a dot with its words, which count as it.
-local function Tick(page, y, template, size, text, says, get, set)
+-- A tick or a dot with its words, which count as it. wide: how far they go.
+local function Tick(page, y, template, size, text, says, get, set, wide)
     local tick = CreateFrame("CheckButton", nil, page, template)
     tick:SetSize(size, size)
     tick:SetPoint("LEFT", page, "TOPLEFT", 11 - size / 2, y - 11)
     local words = Text(tick, "GameFontHighlightSmall", text, PALE)
     words:SetPoint("LEFT", page, "TOPLEFT", 26, y - 11)
-    tick:SetHitRectInsets(0, -(WIDE - size), 0, 0)
+    tick:SetHitRectInsets(0, -((wide or WIDE) - 11 - size / 2), 0, 0)
     tick:SetScript("OnClick", function(self)
         set(self:GetChecked() and true or false)
         PlaySound(self:GetChecked() and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -100,7 +107,6 @@ local function Slider(page, y, high, step, text, says, get, set, describe)
     slider:SetMinMaxValues(0, high)
     slider:SetValueStep(step)
     slider:SetObeyStepOnDrag(true)
-    slider:SetHitRectInsets(-134, 0, 0, 0)
     local words, much = Text(page, "GameFontHighlightSmall", text, PALE), Text(page, "GameFontHighlightSmall", "", GOLD)
     words:SetPoint("LEFT", page, "TOPLEFT", 2, y - 11)
     much:SetPoint("RIGHT", page, "TOPLEFT", WIDE, y - 11)
@@ -111,7 +117,14 @@ local function Slider(page, y, high, step, text, says, get, set, describe)
         end
         much:SetText(describe(value))
     end)
-    Says(slider, text, says)
+    Says(slider, text ~= "" and text or "Hour", says)
+    -- (its name says it too, but isn't part of it: a click there would set it to nothing)
+    if text ~= "" then
+        local name = CreateFrame("Frame", nil, page)
+        name:SetPoint("TOPLEFT", 0, y)
+        name:SetSize(130, 22)
+        Says(name, text, says)
+    end
     parts[#parts + 1] = function()
         slider:SetValue(get())
         much:SetText(describe(get()))
@@ -161,7 +174,7 @@ local function Row(page, y, row)
                 if t[2] == "cycle" then ns.Living:Cycle() end
                 if t[2] == "hour" and ns.db.time ~= "hour" then ns.db.hour = math.floor(ns.Living.hour * 4 + 0.5) / 4 end
                 ns.db.time = t[2]
-            end)
+            end, 126)
         end
         Slider(page, y - 20, 24, 0.25, "", "Drag to choose the hour.", function() return ns.db.hour end, function(v) ns.db.time, ns.db.hour = "hour", v end, Clock)
         return #TIMES * 20
@@ -244,6 +257,7 @@ function LAYOUT.A(parent)
     reset:SetText("Defaults")
     reset:SetPoint("BOTTOMRIGHT", -12, 10)
     reset:SetScript("OnClick", Defaults)
+    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
     panel.Turn = Turn
     Turn(1)
 end
@@ -290,6 +304,7 @@ function LAYOUT.B(parent)
     reset:SetText("Defaults")
     reset:SetPoint("BOTTOMLEFT", 16, 14)
     reset:SetScript("OnClick", Defaults)
+    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
     panel.Turn = Turn
     Turn(1)
 end
@@ -327,6 +342,7 @@ function LAYOUT.C(parent)
     reset:SetText("Defaults")
     reset:SetPoint("TOPLEFT", 0, y)
     reset:SetScript("OnClick", Defaults)
+    Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
     body:SetSize(WIDE, 24 - y)
     scroll:SetScrollChild(body)
     panel.scroll = scroll
@@ -337,6 +353,13 @@ function Settings:Create(parent)
     LAYOUT[SMOOTHMAP_LAYOUT or "A"](parent)
     panel:SetFrameLevel(parent:GetFrameLevel() + 30)
     panel:EnableMouse(true)
+    -- (the wheel over it is not for the map)
+    panel:EnableMouseWheel(true)
+    panel:SetScript("OnMouseWheel", function() end)
+    -- (no taller than the map: the window may be made lower than it)
+    local function Fit() if panel:GetHeight() > 0 and panel:GetNumPoints() == 1 then panel:SetScale(math.min(1, math.max(0.5, (parent:GetHeight() - 16) / panel:GetHeight()))) end end
+    panel:SetScript("OnShow", Fit)
+    parent:HookScript("OnSizeChanged", Fit)
     panel:Hide()
     self.panel = panel
     self:Refresh()

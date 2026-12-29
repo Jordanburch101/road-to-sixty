@@ -206,7 +206,7 @@ function HangLine(tray, line, thing)
     if not thing.hooked then
         thing.hooked, thing.tray = true, tray
         hooksecurefunc(line, "SetEndPoint", function()
-            if thing.tray.hung and not thing.tray.lost and trays[line:GetParent()] == thing.tray then pcall(HangLine, thing.tray, line, thing) end
+            if thing.tray.hung and not thing.tray.lost and trays[line:GetParent()] == thing.tray and thing.tray.things[line] == thing then pcall(HangLine, thing.tray, line, thing) end
         end)
     end
     Forget(thing)
@@ -456,7 +456,8 @@ function Release(frame)
         Forget(thing)
         if tray.bare then region:SetParent(canvas) end
     end
-    if tray.bare then tray.things, tray.regions = {}, {} end
+    -- (what is known of each stays: its line would else be hooked again each time, and be held by the old place)
+    if tray.bare then tray.regions = {} end
     if tray.level and frame:GetFrameLevel() == over:GetFrameLevel() then frame:SetFrameLevel(tray.level) end
     tray.level = nil
     if tray.given and frame:GetScale() == tray.given then frame:SetScale(tray.own) end
@@ -542,8 +543,8 @@ function Trays:Frame()
         size = is
         local all = scaled
         scaled = {}
-        for _, tray in ipairs(all) do Fit(tray) end
-        for thing in pairs(grown) do Grow(thing) end
+        for _, tray in ipairs(all) do if not pcall(Fit, tray) then tray.lost = true end end
+        for thing in pairs(grown) do if not pcall(Grow, thing) then grown[thing] = nil end end
     end
     if now < busy then return true end
     -- (one that has got something new)

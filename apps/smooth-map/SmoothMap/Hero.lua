@@ -41,11 +41,12 @@ local function Weapon()
 end
 
 -- The look of the mount they sit on just now, or nil.
-local rides, mount = false, nil
+local rides, mount, askedAt = false, nil, 0
 local function Mount()
     local on = IsMounted() and not UnitOnTaxi("player")
-    if on == rides then return mount end
-    rides, mount = on, nil
+    -- (asked again now and then: one mount may be changed for another, and the list of them may come late)
+    if on == rides and (not on or GetTime() - askedAt < 2) then return mount end
+    rides, mount, askedAt = on, nil, GetTime()
     if not on then return end
     for _, id in ipairs(C_MountJournal.GetMountIDs()) do
         if select(4, C_MountJournal.GetMountInfoByID(id)) then
