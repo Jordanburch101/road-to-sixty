@@ -175,8 +175,8 @@ end
 function Flights:Create(over, toCanvas)
     parent, ToCanvas, points = over, toCanvas, {}
     for id, p in pairs(ns.FLIGHT_POINTS) do
-        -- (on the floor of a city under the ground, as the entrances are)
-        local x, y = ns.Relief:ToPicture(p[3], p[4], p[5], ns.Places:Under(p[3], p[4], p[5]))
+        -- (on the floor of a city under the ground, as the entrances are, or on a pier)
+        local x, y = ns.Relief:ToPicture(p[3], p[4], p[5], ns.Places:Under(p[3], p[4], p[5]) or ns.Decks:At(p[3], p[4], p[5]))
         if x then points[id] = { id = id, name = p[1], side = p[2], c = p[3], wx = p[4], wy = p[5], x = x, y = y } end
     end
     Ask()

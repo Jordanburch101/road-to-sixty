@@ -9,6 +9,8 @@ release (AGENTS.md, Release).
 
 - A map pin lands where you click, with Ctrl held or after the pin button. It went to where the game's flat map would have had it, and
   the button did nothing. You can place one straight on a zone from a continent's map too.
+- On the docks of Zephras Isle, and on high bridges and piers everywhere, you stand on them. The map had you far below, at the
+  foot of the isle's cliffs or on the floor of Thousand Needles' canyon. Your group, map pins and other marks there are right too.
 - The tooltips of the game's own quest areas come up over those areas, not elsewhere.
 - Polestar works with the painted map: the way to your target, its marks and quest areas, rares and dungeons lie where they belong and
   move with the map as you zoom and drag.

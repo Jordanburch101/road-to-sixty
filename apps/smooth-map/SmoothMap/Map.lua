@@ -114,6 +114,9 @@ local function ZoneAt(px, py)
                     end
                 end
             end
+            -- (a bridge stands before the land behind it)
+            local deck = ns.Decks:Seen(c, North, wy, ns.Relief:Height(c, wx, wy))
+            if deck then wx = North(deck) end
             local _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), uiMap)
             if at and at.x > 0 and at.x < 1 and at.y > 0 and at.y < 1 then
                 if c == 2991 then return uiMap, at, uiMap end
@@ -146,7 +149,9 @@ local function Character()
     -- (out at sea the game may have the whole world's map only)
     if not (c and at) then return ns.Markers:Spot(mapID, spot.x, spot.y) end
     local place, height = ns.Places:Within(mapID, c, at.x, at.y)
-    if UnitOnTaxi("player") then height = ns.Relief:FlightHeight(c, at.x, at.y) or height end
+    local flies = UnitOnTaxi("player")
+    if flies then height = ns.Relief:FlightHeight(c, at.x, at.y) or height end
+    if height or flies then ns.Decks:Forget() else height = ns.Decks:Stands(c, at.x, at.y) end
     local x, y = ns.Relief:ToPicture(c, at.x, at.y, height)
     return x, y, place, c, at.x, at.y
 end
@@ -599,7 +604,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)

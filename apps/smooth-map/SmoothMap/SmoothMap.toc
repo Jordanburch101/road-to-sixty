@@ -22,6 +22,8 @@
 
 Core.lua
 Relief.lua
+DeckHeights.lua
+Decks.lua
 Sky.lua
 Lies.lua
 Ground.lua

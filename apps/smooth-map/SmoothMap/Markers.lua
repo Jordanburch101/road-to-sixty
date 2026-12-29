@@ -81,7 +81,7 @@ function Markers:Spot(mapID, x, y)
     if not land then return end
     -- (north is up on a map, west to the left: the world's x goes with a map's y)
     local wx, wy = land[2] + land[4] * y, land[3] + land[5] * x
-    return ns.Relief:ToPicture(land[1], wx, wy, ns.Places:Floor(land[1], wx, wy))
+    return ns.Relief:ToPicture(land[1], wx, wy, ns.Places:Floor(land[1], wx, wy) or ns.Decks:At(land[1], wx, wy))
 end
 
 -- A map's box on the picture: left, top, right, bottom, or nil. Its ground

@@ -13,6 +13,7 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 |---|---|
 | Core.lua | `SmoothMapDB` (its header has the form), `/sm`, the key binding |
 | Relief.lua | where a world position lands on the picture, which textures a view needs. Road to Sixty's file, letter for letter: change both, the test holds them alike |
+| Decks.lua, DeckHeights.lua | how high the bridges, piers and floating islands are, which the assets' heights (land and water) don't have: the character, the group, pins, flight masters and clicks there. Whether the character is on a bridge or under it goes by how high they were a moment ago; on Zephras Isle always on it. DeckHeights.lua is generated, `scripts/decks.py`: again when the game's land or the assets' heights change |
 | Sky.lua | the light by the hour (the website's `night.ts`), and the two sizes a repeating pattern is drawn at (no game calls) |
 | Lies.lua | where there is anything on a see-through picture, from the assets' table, so that only that is painted |
 | Ground.lua | the land's textures, the low sun and moon on its slopes, its lights by night |
@@ -207,7 +208,7 @@ result in `SmoothMapDB.bench`.
 Questie as further `--addon`s), `run guide` (RXPGuides) and `run onemorequest`
 (OneMoreQuest and QuestieDB) `run polestar` (Polestar's release, with its
 Nav and Nav_EK), `run pins` (the game's own: every kind of pin, map pins, quest
-areas), `run shapes` (a stand-in for every way
+areas), `run decks` (on bridges and piers), `run shapes` (a stand-in for every way
 addons were found to draw) and `run anyaddon` (any other: all it shows on the
 flat map against the painted one, for a new report) and `run othermarks` (EllesmereUI and its
 ForeverEssentials, copied, with that one's `_Camelot.toc` under the plain name
