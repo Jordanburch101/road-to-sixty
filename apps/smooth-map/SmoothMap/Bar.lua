@@ -273,12 +273,13 @@ end
 
 -- A place's name and coordinates, or only those.
 local function Say(name, x, y, short)
+    if not x then return name end
     return ("%s|cffffffff%.1f, %.1f|r"):format(short and "" or name .. "  ", x * 100, y * 100)
 end
 
 local wait, corner, told, how = 0, nil, nil, nil
 local was = {}                  -- what the pointer's was worked out from
--- Each frame. name, x, y: the zone under the pointer and where in it, 0 to 1, if any.
+-- Each frame. name, x, y: the zone under the pointer and where in it, 0 to 1, if any (no x on land past its map's edge).
 function Bar:Step(elapsed, name, x, y, hour)
     Fit()
     wait = wait - elapsed

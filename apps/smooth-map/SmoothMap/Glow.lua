@@ -13,6 +13,13 @@ local _, ns = ...
 -- ns.GlowShapes (GlowShapes.lua, scripts/glow.py) has each zone's box, and
 -- Glow/<map>.blp is its mask. Two lights are enough: one goes out while the
 -- next comes.
+--
+-- The shapes are what one takes a zone for by the look of the map, not quite
+-- what the game does: by that the snow west of Dun Morogh is the Wetlands'
+-- (its "Great Sea"). ns.GlowLand has whose each spot is by them:
+--   [continent] = { zones = { map, ... }, rows = { [row] = "2:311;0:540;..." } }
+-- by 33 yards from the continent's north west corner, a row being runs of a
+-- zone's number (0: none) and the column each goes up to.
 
 local Glow = {}
 ns.Glow = Glow
@@ -23,6 +30,7 @@ local FADES = 0.45              -- and in which it goes out
 local LEAN = 0.82               -- the disc lies on the leaning ground
 local TORCH = { 1, 0.60, 0.22 }
 local DAY, NIGHT = 0.46, 0.78   -- how strong the light is
+local HAZE = 0.13               -- and how much of it shows on what is black
 local EVERY = 1 / 30            -- once it has settled it moves only so often: it flickers slowly
 local AT_ONCE = 8               -- pieces of land lit up in a frame
 -- How much of the window the zone may fill before its light goes (the land is all one sees then), and from how small it comes, in
@@ -62,6 +70,30 @@ function Glow:Levels(map)
     return low == high and tostring(low) or low .. "\226\128\147" .. high
 end
 
+-- The zone a place in the world is in, by the shapes, or nil.
+local CELL = 1600 / 3 / 16
+local laid = {}                 -- [continent] = { [row] = { number, end, number, end, ... } }
+function Glow:At(continent, x, y)
+    local own = ns.GlowLand[continent]
+    if not own then return end
+    local rows = laid[continent] or {}
+    laid[continent] = rows
+    local row, col = math.floor(512 - x / CELL), math.floor(512 - y / CELL)
+    local runs = rows[row]
+    if not runs then
+        runs = {}
+        for number, ends in (own.rows[row] or ""):gmatch("(%d+):(%d+)") do
+            runs[#runs + 1] = tonumber(number)
+            runs[#runs + 1] = tonumber(ends)
+        end
+        rows[row] = runs
+    end
+    if col < 0 then return end
+    for i = 1, #runs, 2 do
+        if col < runs[i + 1] then return own.zones[runs[i]] end
+    end
+end
+
 local over                      -- the frame both lights are on: over the mist, which else took their colour
 local lights = {}
 
@@ -92,6 +124,12 @@ local function New()
     light.ring:SetTexture(ART .. "ring", "CLAMP", "CLAMP", "TRILINEAR")
     light.ring:SetBlendMode("ADD")
     light.ring:AddMaskTexture(light.shape)
+    -- (a little of the light's own, for dark woods: they have next to none to give back)
+    light.haze = ns.Soft(light.passes[2].parent:CreateTexture(nil, "OVERLAY"))
+    light.haze:SetColorTexture(unpack(TORCH))
+    light.haze:SetBlendMode("ADD")
+    for _, mask in ipairs(light.passes[2].masks) do light.haze:AddMaskTexture(mask) end
+    light.haze:SetAlpha(HAZE)
     return light
 end
 
@@ -104,6 +142,7 @@ local function Begin(light, map, box, x, y)
     light.far = sqrt(dx * dx + dy * dy)
     light.shape:SetTexture(ART .. map, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
     Box(light.shape, box)
+    Box(light.haze, box)
     for _, pool in ipairs(light.passes) do Box(pool.fires, box) end
     for _, region in ipairs({ light.disc, light.ring }) do
         region:ClearAllPoints()

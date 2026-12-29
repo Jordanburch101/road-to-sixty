@@ -162,7 +162,14 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   that goes the same way tells. The game gives a place ten times a second (a
   companion's far more seldom), so between two a rider goes on as it went.
 - What the zone's glow is drawn with lies over the mist: under it by night the gold was blue.
-- The game counts squares of open sea to its coastal zones, so a zone's shape is cut to its shore (`ashore` in `glow.py`).
+- A zone's shape is what one takes it for by the look of the map, as Jordan
+  asked, not what the game's terrain says: there the snow west of Dun Morogh
+  is the Wetlands', and squares of open sea are a coastal zone's. `glow.py`
+  shares the outer rims out anew and lets borders come to lie along ridges;
+  what still looked wrong is put right by hand in its `GIVEN`. The pointer's
+  zone (`ZoneAt`) goes by the same shapes (`Glow:At`), so what lights up is
+  what is named and clicked, but a place's coordinates stay the game's: past
+  the edge of the zone's own map there are none. Thunder Bluff is Mulgore's.
 - Icons of ours shrink from far off (`Doors.Size`), as Jordan asked: at one
   size they covered the land. A dungeon's lies on the floor inside its cave,
   also while that is shut, or it would move as the pointer opens the hill.
@@ -195,7 +202,7 @@ that one in the test bed too. The page's text is
 ## Trying it
 
 ```
-luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on, and timetable_test.lua, DockWatch's times
+luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on, timetable_test.lua, DockWatch's times, and glow_test.lua, whose land a spot looks to be
 bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run glow`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`, `run alone` and `run alonefar`; `run dockwatch` with the game's own DockWatch and `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 

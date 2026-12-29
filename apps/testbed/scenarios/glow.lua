@@ -46,6 +46,15 @@ return function(Drive, World)
     Point(40000, 17450)
     Drive.Wait(0.8)
     assert(not glow.now or glow.now.passes[1].shown < 0.02, "it glows from close by")
+    -- The snow west of Dun Morogh is past its own map's edge: it is Dun Morogh all the same, there and to a click.
+    for _, y in ipairs({ -480, 1700, 1950 }) do
+        local px, py = canvas.relief:ToPicture(0, -4900, y)
+        map:Look(px + 200, py + 100, 0.17)
+        Drive.Wait(0.4)
+        Point(px, py)
+        Drive.Wait(1)
+        assert(On() == 1426 and map:Zone(px, py) == 1426, y .. " in Dun Morogh's snow: lit " .. tostring(On()) .. ", clicked " .. tostring(map:Zone(px, py)))
+    end
     -- For the picture: settled, by night.
     map:Look(39750, 17100, 0.17)
     Drive.Wait(0.3)

@@ -82,7 +82,8 @@ end
 local CONTINENTS = { { 2991, 2521 }, { 1, 1414 }, { 0, 1415 } }
 local HALFWAY = 29300           -- the middle of the sea between the two, on the picture
 local YARDS, COS, SIN = 1600 / 3, math.cos(math.rad(35)), math.sin(math.rad(35))
--- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's.
+-- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's; and the zone whose land it looks to be
+-- (Glow:At): the land's outer rims are another's to the game, or nobody's, and it is the first of these too where its map holds the place.
 local function ZoneAt(px, py)
     local sea
     for _, continent in ipairs(CONTINENTS) do
@@ -119,12 +120,19 @@ local function ZoneAt(px, py)
             if deck then wx = North(deck) end
             local _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), uiMap)
             if at and at.x > 0 and at.x < 1 and at.y > 0 and at.y < 1 then
-                if c == 2991 then return uiMap, at, uiMap end
+                if c == 2991 then return uiMap, at, uiMap, uiMap end
                 local zone = C_Map.GetMapInfoAtPosition(uiMap, at.x, at.y)
+                local looks = ns.Glow:At(c, wx, wy)
+                -- (but a city the shapes don't have is that city)
+                if looks and not (zone and zone.mapID ~= uiMap and not ns.GlowShapes[zone.mapID]) then
+                    local _, there = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), looks)
+                    if there and there.x > 0 and there.x < 1 and there.y > 0 and there.y < 1 then return looks, there, uiMap, looks end
+                end
                 if zone and zone.mapID ~= uiMap then
                     _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), zone.mapID)
-                    if at then return zone.mapID, at, uiMap end
+                    if at then return zone.mapID, at, uiMap, looks or zone.mapID end
                 end
+                if looks then return nil, nil, uiMap, looks end
                 if not sea or c == 0 and px > HALFWAY then sea = uiMap end
             end
         end
@@ -250,7 +258,8 @@ end
 -- The map to have beneath for a place on the picture: its zone's when
 -- close enough, or else its continent's.
 local function Beneath(x, y)
-    local zone, _, continent = ZoneAt(x, y)
+    local zone, _, continent, land = ZoneAt(x, y)
+    zone = land or zone
     if zone then
         local _, _, fit = Fit(zone)
         if fit and view.zoom >= fit * (zone == world:GetMapID() and LEAVE or ENTER) then return zone end
@@ -313,6 +322,7 @@ local left = { since = 0 }     -- the map left alone: for how long, and once it 
 local LEFT, OFF = 30, 0.15     -- seconds, and how much of the window they go from there before it follows
 local STIR = 3                 -- by less than this the pointer hasn't been moved: a mouse at rest stirs
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
+local lit                       -- the zone to light up there
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 
 -- The view over the character from as close by as asked. From so far off that the picture's edge keeps them out of the middle it is
@@ -436,15 +446,18 @@ local function Step(_, elapsed)
     if ux and not canvas:IsMouseOver() then ux, uy = nil, nil end
     if ux ~= askedX or uy ~= askedY then
         askedX, askedY = ux, uy
-        local zone, at
-        if ux then zone, at = ZoneAt(ux, uy) end
-        pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, zone and at.x, zone and at.y
+        local zone, at, land, _
+        if ux then zone, at, _, land = ZoneAt(ux, uy) end
+        if land ~= lit then lit, still = land, 0 end
+        -- (the land may go on past its own map's edge: it is named, but no place on it is)
+        if land and zone ~= land then zone, at = land, nil end
+        pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, at and at.x, at and at.y
         local levels = zone and ns.Glow:Levels(zone)
         if levels then pointed = ("%s (%s)"):format(pointed, levels) end
         if zone ~= hovered then hovered, still = zone, 0 end
     end
     -- (only where the pointer stays a moment: on its way over the map it would leave a trail of half lit zones)
-    ns.Glow:Step(elapsed, still > 0.12 and hovered or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
+    ns.Glow:Step(elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
     -- What the game's own map should show, once all is at rest.
     rested, still = moved and 0 or rested + elapsed, still + elapsed
     if rested > 2 then asked = nil end      -- (it was refused)
@@ -481,7 +494,10 @@ function Map:GoTo(x, y, zoom)
 end
 
 -- The zone at a place on the picture (for the test).
-function Map:Zone(x, y) return (ZoneAt(x, y)) end
+function Map:Zone(x, y)
+    local zone, _, _, land = ZoneAt(x, y)
+    return land or zone
+end
 
 -- Frame units a picture unit.
 function Map:Zoom() return view.zoom end
@@ -558,7 +574,8 @@ local function Click(button)
     if not x then return end
     if ns.Pointing:Wants(button) then return ns.Pointing:Pin() end
     if Others(button, x, y) then return end
-    local zone, _, continent = ZoneAt(x, y)
+    local zone, _, continent, land = ZoneAt(x, y)
+    zone = land or zone
     if button == "LeftButton" then
         local _, _, fit = zone and Fit(zone)
         if fit and view.zoom < fit * 0.8 then
@@ -618,7 +635,7 @@ local function Create()
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
-    canvas.glow = ns.Glow
+    canvas.glow, canvas.relief = ns.Glow, ns.Relief
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)
