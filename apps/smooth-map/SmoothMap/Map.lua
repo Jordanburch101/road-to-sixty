@@ -319,7 +319,7 @@ local askedX, askedY           -- the place last looked up under the pointer
 local resized
 local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
 local left = { since = 0 }     -- the map left alone: for how long, and once it has gone back to the character, where they were then
-local LEFT, OFF = 30, 0.15     -- seconds, and how much of the window they go from there before it follows
+local LEFT, OFF = ns.Opening.LEFT, 0.15     -- seconds, and how much of the window they go from there before it follows
 local STIR = 3                 -- by less than this the pointer hasn't been moved: a mouse at rest stirs
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local lit                       -- the zone to light up there
@@ -350,7 +350,7 @@ local function Return(elapsed, moved, px, py)
         return
     end
     left.since = left.since + elapsed
-    if left.since < LEFT or not px or fly then return end
+    if left.since < LEFT or not px or fly or not ns.db.back then return end
     -- (from where they were then, not from the middle: at the picture's edge the view can't have them there)
     local w, h = canvas:GetWidth() * OFF, canvas:GetHeight() * OFF
     if left.x and math.abs(px - left.x) * view.zoom < w and math.abs(py - left.y) * view.zoom < h then return end
@@ -481,6 +481,9 @@ end
 
 -- (for the test: called once a frame's work is done)
 function Map:Stepped() end
+
+-- (for the test: as if nobody had touched it for so long)
+function Map:LeftFor(seconds) left.since = seconds end
 
 function Map:FindMe()
     local x, y = Character()
@@ -635,7 +638,7 @@ local function Create()
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
-    canvas.glow, canvas.relief = ns.Glow, ns.Relief
+    canvas.glow, canvas.relief, canvas.settings = ns.Glow, ns.Relief, ns.Settings
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)
@@ -762,27 +765,29 @@ function Map:Keep()
     }
 end
 
--- That view again. Where the map has been closed for as long as an open one is left alone (Return), or the character was in sight in
--- it and has gone out of it since, it is over them now, from as close by. With none kept, as after a login, it is over them too, from
--- as close by as their zone is looked at from.
--- Not in a cave they have only just gone into: the map opens on that.
+-- That view again, or the character, or their zone: by the way chosen (Opening.lua). With none kept, as after a login, it is over
+-- them, from as close by as their zone is looked at from.
+-- Not in a cave they have only just gone into, or in any where it is always to open on them: the map opens on that.
 local function Kept()
-    local v, mapID = ns.db.view, C_Map.GetBestMapForUnit("player")
+    local v, mapID, way = ns.db.view, C_Map.GetBestMapForUnit("player"), ns.db.opens
     local px, py, place = Character()
     if not v then
         -- (shown for another map, or in a cave, it opens on that)
         if not px or world:GetMapID() ~= mapID or ns.db.inside and place and not place.town then return false end
-        local _, _, fit = Fit(mapID)
-        Map:Look(Over(px, py, fit or ZONE))
+        local x, y, fit = Fit(mapID)
+        if way == "zone" and x then Map:Look(x, y, fit) else Map:Look(Over(px, py, fit or ZONE)) end
         return true
     end
-    if ns.db.inside and place and not place.town and place.id ~= v.place then return false end
-    -- (as much of the map in a window of another size)
-    local x, y, zoom = v.x, v.y, v.zoom * canvas:GetWidth() / v.wide
-    local gone = px and v.near and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom)
-    if px and (gone or GetServerTime() - v.at >= LEFT) then
-        x, y, zoom = Over(px, py, zoom)
+    if ns.db.inside and place and not place.town and (place.id ~= v.place or way == "me" or way == "zone") then return false end
+    local what, zoom = ns.Opening:Where(way, v, px, py, canvas:GetWidth(), canvas:GetHeight(), GetServerTime())
+    local x, y = v.x, v.y
+    if what == "zone" then
+        x, y, zoom = Fit(mapID)
+    elseif what == "me" then
+        local _, _, fit = Fit(mapID)
+        x, y, zoom = Over(px, py, zoom or fit or ZONE)
     end
+    if not x then return false end
     Map:Look(x, y, zoom)
     return true
 end

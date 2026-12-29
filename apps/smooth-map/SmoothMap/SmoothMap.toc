@@ -53,6 +53,7 @@ Markers.lua
 Pointing.lua
 Window.lua
 OpenMap.lua
+Opening.lua
 Map.lua
 Settings.lua
 Bar.lua
