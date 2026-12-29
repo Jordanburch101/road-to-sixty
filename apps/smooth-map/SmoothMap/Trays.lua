@@ -13,8 +13,10 @@ local _, ns = ...
 --   lines: both ends on an anchor
 --
 -- An owner may place its things past their SetPoint, so there is nothing to
--- hook: they are looked through ten times a second. One that hangs on the
--- layer again was placed anew.
+-- hook: they are looked through ten times a second, and every frame while new
+-- ones come. One that hangs on the layer again was placed anew. We place them
+-- past their SetPoint too: an owner may keep there what it last gave them, and
+-- would put them all back with its next drawing.
 
 local Trays = {}
 ns.Trays = Trays
@@ -29,6 +31,9 @@ local canvas, content
 local shown, across             -- the map the game shows, and how many of the picture's units one of the canvas's is there
 local trays = {}                -- [frame] = { things, children, regions, stamp, x, y, scale, own, given }
 local tops = {}                 -- those on the canvas itself, in order
+local scaled = {}               -- the layers whose scale is ours, those that hold others first
+local restless = {}             -- [thing] = until when it is looked at every frame: its owner goes on placing it (a patch under somebody who walks)
+local busy = 0                  -- until when all are, as new ones come
 local free, made = {}, 0        -- anchors not in use, and how many there are in all
 Trays.trays, Trays.tops = trays, tops       -- (for the test)
 
@@ -90,6 +95,13 @@ local function Anchor(tray, x, y)
     return anchor
 end
 
+-- One of the game's own methods, past what an owner put in its place.
+local function Raw(region, name)
+    local methods = getmetatable(region)
+    methods = methods and methods.__index
+    return type(methods) == "table" and methods[name] or region[name]
+end
+
 local function Forget(thing)
     for _, name in ipairs({ "a", "b" }) do
         if thing[name] then
@@ -112,14 +124,21 @@ local function HangLine(tray, line, thing)
     thing.a = Anchor(tray, tray.x + thing.ax * s, tray.y + thing.ay * s)
     thing.b = Anchor(tray, tray.x + thing.bx * s, tray.y + thing.by * s)
     thing.stamp = tray.stamp
-    line:SetStartPoint("CENTER", thing.a, 0, 0)
-    line:SetEndPoint("CENTER", thing.b, 0, 0)
+    Raw(line, "SetStartPoint")(line, "CENTER", thing.a, 0, 0)
+    Raw(line, "SetEndPoint")(line, "CENTER", thing.b, 0, 0)
 end
 
 local function Hang(tray, region, thing)
     local point, to, toPoint, x, y = region:GetPoint(1)
     if to == tray.frame then
         if toPoint ~= "TOPLEFT" or region:GetNumPoints() ~= 1 then return end
+        if thing.on then
+            thing.often = (thing.often or 0) + 1
+            if thing.often > 2 then
+                thing.region, thing.tray = region, tray
+                restless[thing] = GetTime() + 2
+            end
+        end
         thing.point, thing.x, thing.y = point, x, y
     elseif not thing.on or to ~= thing.on or thing.stamp == tray.stamp then
         return
@@ -133,25 +152,31 @@ local function Hang(tray, region, thing)
     if point == "CENTER" or region:IsObjectType("Frame") then
         thing.a = Anchor(tray, tray.x + (x + mx) * s, tray.y + (y + my) * s)
         thing.on = thing.a
-        region:SetPoint(point, thing.a, "CENTER", -mx, -my)
+        Raw(region, "SetPoint")(region, point, thing.a, "CENTER", -mx, -my)
     else
         -- (by the point its owner gave it, so that the next one takes this one's place)
         local px, py = ns.Markers:Spot(shown, (tray.x + (x + mx) * s) / canvas:GetWidth(), -(tray.y + (y + my) * s) / canvas:GetHeight())
-        thing.on, tray.ground = content, true
+        thing.on = content
         local k = across * s
-        region:SetPoint(point, content, "TOPLEFT", (px or AWAY) / k - mx, -(py or 0) / k - my)
+        Raw(region, "SetPoint")(region, point, content, "TOPLEFT", (px or AWAY) / k - mx, -(py or 0) / k - my)
     end
 end
 
--- The scale at which a layer's shapes are as large as their ground.
+-- The scale at which a layer's shapes are as large as their ground; and at which marks in a layer inside such a one stay as they are.
 local function Fit(tray)
-    if not tray.ground then return end
-    local now = tray.frame:GetScale()
-    if now ~= tray.given then tray.own = now end
-    local want = tray.scale * across * content:GetEffectiveScale() / tray.frame:GetParent():GetEffectiveScale()
+    local frame, parent = tray.frame, trays[tray.frame:GetParent()]
+    local now = frame:GetScale()
+    if now ~= tray.given then tray.own, tray.given = now, nil end
+    if not (tray.ground or parent and parent.given) then
+        if tray.given then frame:SetScale(tray.own) end
+        tray.given = nil
+        return
+    end
+    scaled[#scaled + 1] = tray
+    local want = tray.scale * (tray.ground and across * content:GetEffectiveScale() or canvas:GetEffectiveScale()) / frame:GetParent():GetEffectiveScale()
     if not tray.given or math.abs(want / tray.given - 1) > 0.0001 then
-        tray.frame:SetScale(want)
-        tray.given = tray.frame:GetScale()
+        frame:SetScale(want)
+        tray.given = frame:GetScale()
     end
 end
 
@@ -172,29 +197,34 @@ end
 
 -- x, y: where its corner lies on the canvas, y up; scale: how many of the canvas's units one of its own is.
 local epoch = 0
+local Release
 local function Walk(frame, x, y, scale)
-    if not frame:IsShown() then return end
+    if not frame:IsShown() then return Release(frame) end
     local tray = Known(frame)
+    tray.hung = true
     if tray.x ~= x or tray.y ~= y or tray.scale ~= scale or tray.epoch ~= epoch then
         tray.x, tray.y, tray.scale, tray.epoch, tray.stamp = x, y, scale, epoch, tray.stamp + 1
     end
     if frame:GetNumRegions() ~= #tray.regions then tray.regions = { frame:GetRegions() } end
-    if frame:GetNumChildren() ~= #tray.children then tray.children = { frame:GetChildren() } end
-    local things = tray.things
+    tray.children = { frame:GetChildren() }     -- (always: an owner may give one to another layer and take one from there)
+    local things, ground = tray.things, false
     for _, region in ipairs(tray.regions) do
         if region:IsShown() then
             local thing = things[region]
             if not thing then
                 thing = { line = region:IsObjectType("Line") }
                 things[region] = thing
+                busy = GetTime() + 0.3
             end
             if thing.line then
                 HangLine(tray, region, thing)
             elseif region:GetNumPoints() > 0 then
                 Hang(tray, region, thing)
+                ground = ground or thing.on == content
             end
         end
     end
+    tray.ground = ground
     Fit(tray)
     for _, child in ipairs(tray.children) do
         -- (one that is let go by one layer may be taken by the next)
@@ -203,7 +233,8 @@ local function Walk(frame, x, y, scale)
                 local own = Own(child)
                 local _, _, _, dx, dy = child:GetPoint(1)
                 Walk(child, x + dx * own * scale, y + dy * own * scale, own * scale)
-            else
+            elseif child:GetNumRegions() > 0 or child:GetNumChildren() > 0 then
+                -- (one with nothing in it yet may turn out to be a layer)
                 local thing = things[child]
                 if not thing then
                     thing = {}
@@ -211,8 +242,50 @@ local function Walk(frame, x, y, scale)
                 end
                 Hang(tray, child, thing)
             end
+        elseif trays[child] then
+            Release(child)
         end
     end
+end
+
+-- Lets go of a layer that is hidden, and of all in it: what still hangs where it was put gets its owner's point again. The game
+-- lays out with every pan whatever hangs on the picture, shown or not.
+function Release(frame)
+    local tray = trays[frame]
+    if not (tray and tray.hung) then return end
+    tray.hung = nil
+    for region, thing in pairs(tray.things) do
+        if thing.line then
+            local _, from = region:GetStartPoint()
+            if thing.a and from == thing.a then
+                Raw(region, "SetStartPoint")(region, "TOPLEFT", frame, thing.ax, thing.ay)
+                Raw(region, "SetEndPoint")(region, "TOPLEFT", frame, thing.bx, thing.by)
+            end
+        elseif thing.on then
+            local _, to = region:GetPoint(1)
+            if to == thing.on then Raw(region, "SetPoint")(region, thing.point, frame, "TOPLEFT", thing.x, thing.y) end
+            thing.on, thing.often = nil, nil
+        end
+        restless[thing] = nil
+        Forget(thing)
+    end
+    if tray.given and frame:GetScale() == tray.given then frame:SetScale(tray.own) end
+    tray.given, tray.own, tray.ground = nil, nil, nil
+    for _, child in ipairs(tray.children) do
+        if child:GetParent() == frame then Release(child) end
+    end
+end
+
+-- One whose frames can't be handled (the game may keep some to itself) is left alone from then on.
+local function Try(what, frame, ...)
+    if trays[frame].lost then return end
+    local ok, why = pcall(what, frame, ...)
+    if ok then return end
+    trays[frame].lost = true
+    pcall(Release, frame)
+    --@debug@
+    ns.Print("A layer over the map is left alone: " .. tostring(why))
+    --@end-debug@
 end
 
 function Trays:Add(frame)
@@ -223,11 +296,14 @@ end
 
 -- anew: another map, or another floor; everything is laid again.
 function Trays:Step(mapID, wide, anew)
-    if anew or mapID ~= shown or wide ~= across then epoch = epoch + 1 end
+    if anew or mapID ~= shown or wide ~= across then
+        epoch, busy = epoch + 1, GetTime() + 0.5
+    end
     shown, across = mapID, wide
+    wipe(scaled)
     local from = debugprofilestop()
     for _, frame in ipairs(tops) do
-        Walk(frame, 0, 0, Own(frame))
+        Try(Walk, frame, 0, 0, Own(frame))
     end
     local took = debugprofilestop() - from
     self.took, self.most = took, math.max(self.most or 0, took)
@@ -244,40 +320,32 @@ function Trays:Report()
     return ("%d things of other addons in %d layers, on %d anchors; %.2f ms to look through, %.2f at most"):format(things, layers, made - #free, self.took or 0, self.most or 0)
 end
 
--- Every frame: the shapes keep up with a zoom.
+-- Every frame: the shapes keep up with a zoom, and what is placed again and again is hung again at once. True when all are to be
+-- looked through with this frame.
 local size
-function Trays:Zoom()
-    local now = content:GetEffectiveScale()
-    if now == size then return end
-    size = now
-    for _, tray in pairs(trays) do
-        if tray.ground and tray.frame:IsShown() then Fit(tray) end
+function Trays:Frame()
+    local now = GetTime()
+    for thing, till in pairs(restless) do
+        if till < now then
+            restless[thing], thing.often = nil, nil
+        elseif thing.region:IsShown() and thing.region:GetNumPoints() > 0 then
+            Hang(thing.tray, thing.region, thing)
+        end
     end
+    local is = content:GetEffectiveScale()
+    if is ~= size then
+        size = is
+        local all = scaled
+        scaled = {}
+        for _, tray in ipairs(all) do Fit(tray) end
+    end
+    return now < busy
 end
 
--- Back to the flat map: what still hangs where it was put gets its owner's point again.
+-- Back to the flat map.
 function Trays:Restore()
-    for frame, tray in pairs(trays) do
-        for region, thing in pairs(tray.things) do
-            if thing.line then
-                local _, from = region:GetStartPoint()
-                if thing.a and from == thing.a then
-                    region:SetStartPoint("TOPLEFT", frame, thing.ax, thing.ay)
-                    region:SetEndPoint("TOPLEFT", frame, thing.bx, thing.by)
-                end
-            elseif thing.on then
-                local _, to = region:GetPoint(1)
-                if to == thing.on then region:SetPoint(thing.point, frame, "TOPLEFT", thing.x, thing.y) end
-                thing.on = nil
-            end
-            Forget(thing)
-        end
-        if tray.given then
-            if frame:GetScale() == tray.given then frame:SetScale(tray.own) end
-            tray.given, tray.own = nil, nil
-        end
-        tray.ground = nil
-    end
+    for _, frame in ipairs(tops) do Try(Release, frame) end
+    wipe(scaled)
     size = nil
 end
 

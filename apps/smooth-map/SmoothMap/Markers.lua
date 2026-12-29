@@ -447,7 +447,8 @@ function Markers:Step(elapsed)
             Scan(true)
         end
     end
-    ns.Trays:Zoom()
+    local busy = ns.Trays:Frame()
+    if busy and since <= 0.1 then Layers() end
     if since > 0.1 then
         since = 0
         Scan()
