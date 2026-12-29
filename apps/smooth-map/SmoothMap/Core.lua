@@ -26,7 +26,8 @@ local _, ns = ...
 --              character is in from close by
 --   window     the window can be moved and resized, with no black round it
 --   rects      where it was put, and how large (Window.lua)
---   view       where the map was looked at when it was closed (Map.lua)
+--   view       where the map was looked at when it was closed, until the
+--              next login or reload (Map.lua)
 --   taxi       where a flight was last taken (Riders.lua)
 --   bench      developer only: what /sm bench last measured, as text
 --   look       LOOK: which looks those strengths were chosen for

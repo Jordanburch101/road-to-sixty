@@ -29,6 +29,7 @@ local FLY = 5                   -- how fast it goes to a map asked for
 local ENTER, LEAVE = 0.33, 0.25 -- a zone's map is asked for from this part of the zoom that fits it, and left below that
 local REST, HOVER = 0.45, 0.5   -- seconds the view, and the pointer over another zone, have been still by then
 local AZEROTH = 947
+local ZONE = 0.2                -- about what a zone is looked at from
 local ARROW = "Interface\\WorldMap\\WorldMapArrow"
 
 local world                     -- the game's window
@@ -44,6 +45,15 @@ local function Clamp(v, low, high) return math.max(low, math.min(high, v)) end
 
 local function MinZoom()
     return canvas:GetWidth() / ns.Relief.width
+end
+
+-- The nearest to it that the view can be: it never shows what is past the picture's edge.
+local function Reach(x, y, zoom)
+    zoom = Clamp(zoom, MinZoom(), MAX_ZOOM)
+    local halfW, halfH = canvas:GetWidth() / 2 / zoom, canvas:GetHeight() / 2 / zoom
+    -- (taller than the picture: its middle stays in the middle)
+    local low, high = halfH, ns.Relief.height - halfH
+    return Clamp(x, halfW, ns.Relief.width - halfW), low < high and Clamp(y, low, high) or ns.Relief.height / 2, zoom
 end
 
 -- Picture units a screen pixel covers.
@@ -193,12 +203,8 @@ local function Apply()
     Unscale()
     local w, h = canvas:GetSize()
     midX, midY = w / 2, h / 2
-    view.zoom = Clamp(view.zoom, MinZoom(), MAX_ZOOM)
+    view.x, view.y, view.zoom = Reach(view.x, view.y, view.zoom)
     local halfW, halfH = w / 2 / view.zoom, h / 2 / view.zoom
-    view.x = Clamp(view.x, halfW, ns.Relief.width - halfW)
-    -- (taller than the picture: its middle stays in the middle)
-    local low, high = halfH, ns.Relief.height - halfH
-    view.y = low < high and Clamp(view.y, low, high) or ns.Relief.height / 2
     local x1, y1 = view.x - halfW, view.y - halfH
     content:SetScale(view.zoom)
     perPixel = PerPixel()
@@ -282,28 +288,42 @@ local resized
 local me, located = {}, 1      -- the character's place on the picture, and when it was last looked up
 local left = { since = 0 }     -- the map left alone: for how long, and once it has gone back to the character, where they were then
 local LEFT, OFF = 30, 0.15     -- seconds, and how much of the window they go from there before it follows
+local STIR = 3                 -- by less than this the pointer hasn't been moved: a mouse at rest stirs
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
+
+-- The view over the character from as close by as asked. From so far off that the picture's edge keeps them out of the middle it is
+-- as close as their zone is looked at from.
+local function Over(px, py, zoom)
+    local x, y
+    x, y, zoom = Reach(px, py, zoom)
+    if math.abs(px - x) * zoom > canvas:GetWidth() * OFF or math.abs(py - y) * zoom > canvas:GetHeight() * OFF then
+        local _, _, fit = Fit(C_Map.GetBestMapForUnit("player"))
+        x, y, zoom = Reach(px, py, math.max(zoom, fit or ZONE))
+    end
+    return x, y, zoom
+end
 
 -- Nobody has used the map for a while: it goes back to the character, as close by as it was, and after them as they go on. moved: the
 -- view has just moved, by whatever.
 local function Return(elapsed, moved, px, py)
     local cx, cy = GetCursorPosition()
-    local pointer = (cx ~= left.cx or cy ~= left.cy) and canvas:IsMouseOver()
-    left.cx, left.cy = cx, cy
+    local pointer = math.abs(cx - (left.cx or cx)) + math.abs(cy - (left.cy or cy)) > STIR
+    if pointer or not left.cx then left.cx, left.cy = cx, cy end
     local ours = left.going         -- (its last step too is no use of the map)
     if not fly then left.going = nil end
-    if pointer or drag or zoomTo or moved and not ours or ns.Settings:Open() then
+    if pointer and canvas:IsMouseOver() or drag or zoomTo or moved and not ours or ns.Settings:Open() then
         left.since, left.x = 0, nil
         return
     end
     left.since = left.since + elapsed
     if left.since < LEFT or not px or fly then return end
     -- (from where they were then, not from the middle: at the picture's edge the view can't have them there)
-    local dx, dy = math.abs(px - (left.x or view.x)) * view.zoom, math.abs(py - (left.y or view.y)) * view.zoom
-    if left.x and dx < canvas:GetWidth() * OFF and dy < canvas:GetHeight() * OFF then return end
+    local w, h = canvas:GetWidth() * OFF, canvas:GetHeight() * OFF
+    if left.x and math.abs(px - left.x) * view.zoom < w and math.abs(py - left.y) * view.zoom < h then return end
     left.x, left.y = px, py
-    if dx + dy > 4 then fly, left.going = { px, py, view.zoom }, true end
+    local x, y, zoom = Over(px, py, view.zoom)
+    if zoom > view.zoom or (math.abs(x - view.x) + math.abs(y - view.y)) * zoom > 4 then fly, left.going = { x, y, zoom }, true end
 end
 
 local function Step(_, elapsed)
@@ -338,11 +358,13 @@ local function Step(_, elapsed)
         if new == zoomTo then zoomTo = nil end
     end
     if fly then
+        -- (to where it can be: on its way to a place past that it would never arrive, and be laid out anew for every frame)
+        local x, y, zoom = Reach(fly[1], fly[2], fly[3])
         local k = 1 - math.exp(-FLY * elapsed)
-        view.x, view.y = view.x + (fly[1] - view.x) * k, view.y + (fly[2] - view.y) * k
-        view.zoom, moved = view.zoom * (fly[3] / view.zoom) ^ k, true
-        if math.abs(view.zoom / fly[3] - 1) < 0.002 and math.abs(view.x - fly[1]) + math.abs(view.y - fly[2]) < 1 / view.zoom then
-            view.x, view.y, view.zoom, fly = fly[1], fly[2], fly[3], nil
+        view.x, view.y = view.x + (x - view.x) * k, view.y + (y - view.y) * k
+        view.zoom, moved = view.zoom * (zoom / view.zoom) ^ k, true
+        if math.abs(view.zoom / zoom - 1) < 0.002 and math.abs(view.x - x) + math.abs(view.y - y) < 1 / view.zoom then
+            view.x, view.y, view.zoom, fly = x, y, zoom, nil
         end
     end
     if ns.Living:Step(elapsed) or moved or resized or late > 0 or ns.Ground.short then
@@ -657,28 +679,37 @@ local function Create()
     hooksecurefunc(world, "OnMapChanged", Changed)
 end
 
--- The view as the map is closed, to open on again. near: the character was in sight; place: the cave they were in.
+-- The view as the map is closed, to open on again. near: the character was in sight; place: the cave they were in; at: when.
 function Map:Keep()
     local x, y, zoom = view.x, view.y, zoomTo or view.zoom
     if fly then x, y, zoom = unpack(fly) end
     local px, py, place = Character()
     ns.db.view = {
-        who = UnitGUID("player"), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
+        at = GetServerTime(), x = x, y = y, zoom = zoom, wide = canvas:GetWidth(), place = place and place.id or nil,
         near = px and math.abs(px - x) < canvas:GetWidth() / 2 / zoom and math.abs(py - y) < canvas:GetHeight() / 2 / zoom or false,
     }
 end
 
--- That view again. Where the character was in sight in it and has gone out of it since, it is over them now, from as close by.
+-- That view again. Where the map has been closed for as long as an open one is left alone (Return), or the character was in sight in
+-- it and has gone out of it since, it is over them now, from as close by. With none kept, as after a login, it is over them too, from
+-- as close by as their zone is looked at from.
 -- Not in a cave they have only just gone into: the map opens on that.
 local function Kept()
-    local v = ns.db.view
-    if type(v) ~= "table" or v.who ~= UnitGUID("player") or not (v.x and v.y and v.zoom and v.wide) then return false end
+    local v, mapID = ns.db.view, C_Map.GetBestMapForUnit("player")
     local px, py, place = Character()
+    if not v then
+        -- (shown for another map, or in a cave, it opens on that)
+        if not px or world:GetMapID() ~= mapID or ns.db.inside and place and not place.town then return false end
+        local _, _, fit = Fit(mapID)
+        Map:Look(Over(px, py, fit or ZONE))
+        return true
+    end
     if ns.db.inside and place and not place.town and place.id ~= v.place then return false end
     -- (as much of the map in a window of another size)
     local x, y, zoom = v.x, v.y, v.zoom * canvas:GetWidth() / v.wide
-    if v.near and px and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom) then
-        x, y = px, py
+    local gone = px and v.near and (math.abs(px - x) > canvas:GetWidth() / 2 / zoom or math.abs(py - y) > canvas:GetHeight() / 2 / zoom)
+    if px and (gone or GetServerTime() - v.at >= LEFT) then
+        x, y, zoom = Over(px, py, zoom)
     end
     Map:Look(x, y, zoom)
     return true
@@ -715,6 +746,7 @@ end
 
 function Map:Start()
     world = WorldMapFrame
+    ns.db.view = nil            -- (after a login or a reload of the interface it opens on the character)
     world:HookScript("OnShow", Open)
     hooksecurefunc(world, "HandleUserActionOpenSelf", Told)
     hooksecurefunc(world, "HandleUserActionOpenQuestLog", Told)
