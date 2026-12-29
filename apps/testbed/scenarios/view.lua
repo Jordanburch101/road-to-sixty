@@ -1,10 +1,11 @@
 -- seconds: 40
 -- unstopped
--- Smooth Map opens where it was left (--addon for it and its assets): the same place from as close by, also in a window of another
+-- Smooth Map opens where it was left, where that is chosen (--addon for it and its assets): the same place from as close by, also in a window of another
 -- size; over the character where they have gone out of that view since or it was closed for half a minute; and on the zone it is opened to see.
 -- (The simulator's own errors as a window closes, "rawget" and "SecureHelper", are those window.lua tells of.)
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
+    SmoothMapDB.opens = "auto"
     Drive.Slash("/sm") Drive.Slash("/sm time 12")
     Drive.Wait(1)
     local world, map = WorldMapFrame, SmoothMapCanvas.map

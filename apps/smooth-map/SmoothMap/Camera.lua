@@ -47,7 +47,7 @@ function Camera.Closer(step) return 1.316 ^ step end
 
 -- The map has opened, or is to begin again. on: with them from the start.
 function Camera.Begin(c, on)
-    c.on, c.since, c.catching, c.gear, c.ax, c.ay = on, 0, on, 1, 0, 0
+    c.on, c.since, c.catching, c.gear, c.ax, c.ay = on, 0, on, nil, 0, 0
 end
 
 -- One frame. c: the camera's own (Begin). o: what is chosen. s: how things are:
@@ -66,10 +66,11 @@ function Camera.Step(c, o, s)
         return
     end
     c.since = c.since + s.elapsed
+    -- (as close by as it is when it begins is right for how they go then: else it went further out each time they opened it on a mount)
+    c.gear = c.gear or Camera.GEARS[s.kind]
     if not c.on then
         if s.busy or c.since < o.wait then return end
-        c.on, c.catching = true, true
-        c.gear = Camera.GEARS[s.kind]       -- (as close by as it is now is taken to be right for how they go now)
+        c.on, c.catching, c.gear = true, true, Camera.GEARS[s.kind]
         return "go", s.px, s.py, s.zoom
     end
     -- The way they go, evened out, and how much of a run it is.

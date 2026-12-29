@@ -138,8 +138,8 @@ local function Drop(hidden)
     if not drag then return end
     if hidden ~= true and Window:Active() and Free() then Set() end     -- (as far as it was dragged since the last frame)
     drag = nil
-    -- (the map is told of its last size after this)
-    C_Timer.After(0, function() Window.sizing = drag ~= nil and drag.how ~= "move" end)
+    -- (the map is told of its last size after this, a frame or two on)
+    C_Timer.After(0.15, function() Window.sizing = drag ~= nil and drag.how ~= "move" end)
     for _, h in ipairs(handles) do
         h:SetScript("OnUpdate", nil)
         if h.light then h.light:SetShown(h:IsMouseOver()) end

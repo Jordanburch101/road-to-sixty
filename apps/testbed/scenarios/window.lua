@@ -31,7 +31,7 @@ return function(Drive, World)
     assert(Near(select(4, At()), h + 90), "not higher by its lower side: " .. select(4, At()) .. " from " .. h)
     assert(Near(frame:GetWidth() * frame:GetEffectiveScale() / world:GetEffectiveScale(), world.ScrollContainer:GetWidth()), "the map does not fill it")
     local _, _, after = frame.map:Look()
-    assert(math.abs(after / zoom - 1) < 0.01, "the map changed its size")
+    assert(math.abs(after / zoom - 1) < 0.01, ("the map changed its size: %.3f from %.3f"):format(after, zoom))
     local kept = { At() }
     -- The maximised one: no black, and a size of its own.
     world:HandleUserActionMaximizeSelf()

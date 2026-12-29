@@ -35,6 +35,7 @@ release (AGENTS.md, Release).
   game shows no character, and a fault in one part of the map no longer stops the rest.
 - The wake behind a boat bends with the way it came, and the foam stays where it was made as the boat sails on. Before, it was one
   stiff picture that swung round with the boat.
+- The map no longer zooms a little as you let go of the window's edge after resizing it.
 
 ## 1.1.3
 

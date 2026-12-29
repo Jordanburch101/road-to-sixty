@@ -66,6 +66,8 @@ r = Walk(Opts({ gears = true }), { { 5, 0, 0 }, { 5, 2 * RUN, 0, "mount" }, { 5,
 Check(math.abs(r.view.zoom - 0.5) < 1e-6 and r.went == 3, "and off it: " .. r.view.zoom)
 r = Walk(Opts({ follow = "idle", gears = true }), { { 40, 2 * RUN, 0, "mount" } }, false)
 Check(math.abs(r.view.zoom - 0.5) < 1e-6, "left alone on a mount it changes how close it is: " .. r.view.zoom)
+r = Walk(Opts({ gears = true }), { { 5, 2 * RUN, 0, "mount" } }, true)
+Check(r.view.zoom == 0.5 and r.went == 0, "begun on a mount it goes out: " .. r.view.zoom)
 r = Walk(Opts(), { { 5, 2 * RUN, 0, "mount" } }, true)
 Check(r.view.zoom == 0.5, "without gears it changes how close it is")
 -- Quicker is quicker.

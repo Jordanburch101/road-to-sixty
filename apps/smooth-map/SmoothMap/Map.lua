@@ -875,8 +875,9 @@ local function Kept()
         return true
     end
     if ns.db.inside and place and not place.town and (place.id ~= v.place or way == "me" or way == "zone") then
-        -- (there at once, not on its way from where it was)
-        local x, y, zoom = Inside(mapID)
+        -- (there at once, not on its way from where it was; but a map opened to see another is that one)
+        local x, y, zoom
+        if world:GetMapID() == mapID then x, y, zoom = Inside(mapID) end
         if not x then return false end
         Map:Look(x, y, zoom)
         return true
