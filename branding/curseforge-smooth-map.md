@@ -67,7 +67,7 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her
 *   On a flight you ride the gryphon, wyvern, hippogryph or bat across the map. Your group is on it too.
 *   Flight masters are marked, gold where you know the flight path and grey where you don't.
 *   Choose where the map opens: on you, on your whole zone, or where you left it.
-*   Have the map follow you, all the time or only once you leave it alone, and set how far you can walk before it moves, how quickly it does and how close it stays.
+*   Have the map follow you, all the time or only once you leave it alone, and set how far you can walk before it moves, how quickly it does, and whether it zooms out as you mount up or fly.
 *   Dungeon and raid entrances are marked, Forever's new dungeons too. Point at one for its name and rough level.
 *   Docks and zeppelin towers are marked for your own faction.
 *   Drag to move the map and scroll to zoom. You can drag the window by its title and make it any size you like.

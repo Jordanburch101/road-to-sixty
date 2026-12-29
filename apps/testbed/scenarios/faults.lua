@@ -72,5 +72,19 @@ return function(Drive, World)
         assert(select(2, line:GetEndPoint()) ~= flat, "the line isn't on the picture, round " .. round)
     end
     Lies("after it all")
+    -- The settings can't be made (a template of the game's gone): the map stays, and the hour can still be chosen.
+    local create = CreateFrame
+    CreateFrame = function(kind, name, parent, template, ...)
+        if template == "MinimalSliderWithSteppersTemplate" then error("on purpose") end
+        return create(kind, name, parent, template, ...)
+    end
+    for _ = 1, 2 do frame.settings:Toggle() end
+    CreateFrame = create
+    assert(not frame.settings.panel and not frame.settings:Open() and frame:IsVisible(), "without the settings the map is gone")
+    frame.settings:Close()
+    Drive.Slash("/sm time 23")
+    Drive.Wait(0.5)
+    assert(SmoothMapDB.hour == 23, "nor can the hour be set")
+    Lies("without settings")
     seterrorhandler(handler)
 end

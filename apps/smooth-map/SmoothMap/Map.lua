@@ -382,10 +382,12 @@ local function Follow(elapsed, px, py)
     local w, h = canvas:GetSize()
     now.elapsed, now.px, now.py, now.vx, now.vy, now.kind = elapsed, px, py, me.vx, me.vy, me.kind
     now.x, now.y, now.zoom, now.w, now.h, now.used, now.busy = cam.x, cam.y, view.zoom, w, h, used, fly or zoomTo or drag
+    local with = cam.on
     local what, x, y, zoom = ns.Camera.Step(cam, db, now)
     local moved
     if what == "go" then
-        x, y, zoom = Over(x, y, zoom)
+        -- (with them already it only goes further out or closer: all of the world in view stays that)
+        if with then x, y, zoom = Reach(x, y, zoom) else x, y, zoom = Over(x, y, zoom) end
         if zoom ~= view.zoom or (math.abs(x - view.x) + math.abs(y - view.y)) * zoom > 4 then
             fly = { x, y, zoom }
             cam.fly = fly

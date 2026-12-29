@@ -242,10 +242,11 @@ local function Page(parent, from)
 end
 
 function Settings:Refresh()
-    if not panel then return end
-    quiet = true
-    for _, refresh in ipairs(parts) do refresh() end
-    quiet = nil
+    if panel then
+        quiet = true
+        for _, refresh in ipairs(parts) do refresh() end
+        quiet = nil
+    end
     ns.Map:Refresh()
 end
 
@@ -292,7 +293,12 @@ end
 -- The frame's own parts have levels meant for a window that stands by itself, which lie under the map's: in their order, over it.
 local PARTS = { "PortraitContainer", "NineSlice", "TitleContainer", "CloseButton" }
 
-function Settings:Create(parent)
+-- parent: what it goes on, over the pins. (Made when it is first asked for, by itself: a fault in it, as where a patch changes one of
+-- the game's templates, isn't to cost anybody the map.)
+local parent
+function Settings:Create(frame) parent = frame end
+
+local function Make()
     panel = CreateFrame("Frame", nil, parent, "PortraitFrameTemplate")
     panel:SetSize(LIST + WIDE + 48, TALL)
     panel:SetPoint("CENTER", parent)
@@ -352,11 +358,21 @@ function Settings:Create(parent)
     panel:HookScript("OnShow", Fit)
     parent:HookScript("OnSizeChanged", Fit)
     panel:Hide()
-    self.panel = panel
-    self:Refresh()
+    Settings.panel = panel
+    return true
 end
 
+local made
 function Settings:Toggle()
+    if made == nil then
+        made = ns.Part("the settings", Make) or false
+        -- (what there is of it half made stays away)
+        if not made and panel then
+            panel:Hide()
+            panel, parts, quiet = nil, {}, nil
+        end
+    end
+    if not made then return ns.Print("The settings can't be shown; /sm report says why.") end
     panel:SetShown(not panel:IsShown())
     self:Refresh()
 end
@@ -370,5 +386,5 @@ function Settings:Over()
 end
 
 function Settings:Close()
-    panel:Hide()
+    if panel then panel:Hide() end
 end
