@@ -461,11 +461,11 @@ end
 function Markers:Create(worldMap, viewport, picture)
     map, content, canvas = worldMap, picture, worldMap:GetCanvas()
     layers[canvas] = true
-    ns.Trays:Create(canvas, content)
     area = CreateFrame("Frame", nil, content)
     lines = CreateFrame("Frame", nil, viewport)
     lines:SetAllPoints()
     lines:SetFrameLevel(viewport:GetFrameLevel() + 22)
+    ns.Trays:Create(canvas, content, lines)
     hooksecurefunc(map, "ApplyPinPosition", function(_, pin, x, y, inset)
         if not on or inset then return end
         Look()

@@ -12,6 +12,10 @@ local _, ns = ...
 --     itself, with no anchors
 --   lines: both ends on an anchor
 --
+-- A thing may be tied to the map itself, or to a layer round its own
+-- (EllesmereUI's, RareScanner's): it is the same but for where that begins. A
+-- mark whose own level is under the painted map is lifted over it.
+--
 -- An owner may place its things past their SetPoint, so there is nothing to
 -- hook: they are looked through ten times a second, and every frame while new
 -- ones come. One that hangs on the layer again was placed anew. We place them
@@ -27,7 +31,7 @@ local MIDDLE = {                -- from each point of a thing to its middle, in 
 }
 local AWAY = -100000            -- a point nothing at which is seen
 
-local canvas, content
+local canvas, content, over     -- (over: a frame at the level that icons are to be at least)
 local shown, across             -- the map the game shows, and how many of the picture's units one of the canvas's is there
 local trays = {}                -- [frame] = { things, children, regions, stamp, x, y, scale, own, given }
 local tops = {}                 -- those on the canvas itself, in order
@@ -128,9 +132,10 @@ local function HangLine(tray, line, thing)
     Raw(line, "SetEndPoint")(line, "CENTER", thing.b, 0, 0)
 end
 
+local MAP = { x = 0, y = 0 }     -- where the map itself begins, as a layer does
 local function Hang(tray, region, thing)
     local point, to, toPoint, x, y = region:GetPoint(1)
-    if to == tray.frame then
+    if to and (to == tray.frame or to == canvas or trays[to]) then
         if toPoint ~= "TOPLEFT" or region:GetNumPoints() ~= 1 then return end
         if thing.on then
             thing.often = (thing.often or 0) + 1
@@ -139,23 +144,24 @@ local function Hang(tray, region, thing)
                 restless[thing] = GetTime() + 2
             end
         end
-        thing.point, thing.x, thing.y = point, x, y
+        thing.point, thing.x, thing.y, thing.to = point, x, y, to
     elseif not thing.on or to ~= thing.on or thing.stamp == tray.stamp then
         return
     end
     point, x, y = thing.point, thing.x, thing.y
     local w, h = region:GetSize()
     local mx, my, own = MIDDLE[point][1] * w, MIDDLE[point][2] * h, region:GetScale()
-    local s = tray.scale * own
+    local s, from = tray.scale * own, thing.to == canvas and MAP or trays[thing.to]
+    if not from.x then return end           -- (tied to a layer not looked at yet)
     Forget(thing)
     thing.stamp = tray.stamp
     if point == "CENTER" or region:IsObjectType("Frame") then
-        thing.a = Anchor(tray, tray.x + (x + mx) * s, tray.y + (y + my) * s)
+        thing.a = Anchor(tray, from.x + (x + mx) * s, from.y + (y + my) * s)
         thing.on = thing.a
         Raw(region, "SetPoint")(region, point, thing.a, "CENTER", -mx, -my)
     else
         -- (by the point its owner gave it, so that the next one takes this one's place)
-        local px, py = ns.Markers:Spot(shown, (tray.x + (x + mx) * s) / canvas:GetWidth(), -(tray.y + (y + my) * s) / canvas:GetHeight())
+        local px, py = ns.Markers:Spot(shown, (from.x + (x + mx) * s) / canvas:GetWidth(), -(from.y + (y + my) * s) / canvas:GetHeight())
         thing.on = content
         local k = across * s
         Raw(region, "SetPoint")(region, point, content, "TOPLEFT", (px or AWAY) / k - mx, -(py or 0) / k - my)
@@ -241,6 +247,10 @@ local function Walk(frame, x, y, scale)
                     things[child] = thing
                 end
                 Hang(tray, child, thing)
+                if thing.on and child:GetFrameLevel() < over:GetFrameLevel() and child:IsMouseMotionEnabled() then
+                    thing.level = child:GetFrameLevel()
+                    child:SetFrameLevel(over:GetFrameLevel())
+                end
             end
         elseif trays[child] then
             Release(child)
@@ -263,8 +273,9 @@ function Release(frame)
             end
         elseif thing.on then
             local _, to = region:GetPoint(1)
-            if to == thing.on then Raw(region, "SetPoint")(region, thing.point, frame, "TOPLEFT", thing.x, thing.y) end
-            thing.on, thing.often = nil, nil
+            if to == thing.on then Raw(region, "SetPoint")(region, thing.point, thing.to, "TOPLEFT", thing.x, thing.y) end
+            if thing.level and region:GetFrameLevel() == over:GetFrameLevel() then region:SetFrameLevel(thing.level) end
+            thing.on, thing.often, thing.level = nil, nil, nil
         end
         restless[thing] = nil
         Forget(thing)
@@ -349,6 +360,6 @@ function Trays:Restore()
     size = nil
 end
 
-function Trays:Create(flat, picture)
-    canvas, content = flat, picture
+function Trays:Create(flat, picture, above)
+    canvas, content, over = flat, picture, above
 end

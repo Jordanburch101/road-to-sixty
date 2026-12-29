@@ -3,6 +3,13 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.1.3
+
+### Fixed
+
+- The map markers of EllesmereUI (dungeons, raids, boats, flight points) lie where they belong and stay there as you zoom. Icons of
+  other addons that work the same way do too.
+
 ## 1.1.2
 
 ### Fixed
