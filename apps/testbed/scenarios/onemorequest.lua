@@ -4,6 +4,7 @@
 -- areas and lines in layers of its own over the map, two and three deep. Each has to lie on the land where the flat map has it, near and
 -- far, in a zone they were never drawn in and as they are drawn anew; and what a quest had there has to go with the quest.
 -- (The run ends in FAILED for an error of the simulator's own, "bad argument #1 to 'rawget'"; look for "failed" said by itself.)
+-- (For its lines, which it draws with its other look of areas, put Drive.Slash("/omq ovals") before the first zone.)
 return function(Drive, World)
     assert(SlashCmdList.SMOOTHMAP and OneMoreQuestAPI, "give Smooth Map, its assets, QuestieDB and OneMoreQuest with --addon")
     -- A log of three quests: kobolds and gnolls in Elwynn, wendigos in Dun Morogh.
@@ -24,7 +25,9 @@ return function(Drive, World)
     local function Told() for _, event in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED" }) do A_Admin.FireEvent(event) end end
 
     hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text)
-        if text:find("Smooth Map") then Testbed.Say("note", text) end
+        if not text:find("Smooth Map") then return end
+        Testbed.Say("note", text)
+        if text:find("left alone:") or (tonumber(text:match("(%d+) left alone")) or 0) > 0 then Testbed.Say("failed", text) end
     end)
     World.Stand(0, -9464, 62, 0.6)
     Told()
@@ -145,6 +148,7 @@ return function(Drive, World)
     Testbed.Land.Go(Drive, 1429)
     Drive.Wait(4)
     Shot("Elwynn", 1429)
+    Drive.Slash("/sm report")
     Drive.Move(SmoothMapCanvas, 0.5, 0.5)
     Drive.Wheel(4)
     Drive.Wait(1)
@@ -160,10 +164,19 @@ return function(Drive, World)
     Testbed.Land.Go(Drive, 1415)
     Drive.Wait(3.5)
     Shot("the continent", 1415)
+    Testbed.Land.Go(Drive, 1429)
+    Drive.Wait(1)
+    Shot("Elwynn again", 1429)
+    Drive.Slash("/sm report")
+    Drive.Slash("/sm off")
+    Drive.Wait(0.5)
+    Drive.Slash("/sm on")
+    Drive.Wait(1)
+    Shot("off and on", 1429)
     -- The flat map, for all of these.
     Drive.Slash("/sm off")
     Flat(1429)
-    local elwynn = places
+    local places0, elwynn = places, nil
     Flat(1426)
     Flat(1415)
 
@@ -176,10 +189,14 @@ return function(Drive, World)
     Told()
     Drive.Wait(2)
     local painted = Whose((Seen()))
+    shots = {}
+    Shot("after that", 1429)
     Drive.Slash("/sm report")
     Drive.Slash("/sm off")
-    Testbed.Land.Go(Drive, 1429)
-    local was = Whose((Seen()))
+    elwynn = {}
+    for r, p in pairs(places0) do elwynn[r] = p end
+    Flat(1429)
+    local was = Whose(places)
     Testbed.Say("note", "one finished, one handed in:", painted)
     if painted ~= was then Testbed.Say("failed", "and on the flat map", was) end
     done[11] = nil

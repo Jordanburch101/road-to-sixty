@@ -310,14 +310,14 @@ function Trays:Step(mapID, wide, anew)
 end
 
 function Trays:Report()
-    local layers, things = 0, 0
+    local layers, things, up, lost = 0, 0, 0, 0
     for _, tray in pairs(trays) do
-        layers = layers + 1
+        layers, up, lost = layers + 1, up + (tray.hung and 1 or 0), lost + (tray.lost and 1 or 0)
         for _, thing in pairs(tray.things) do
             if thing.a or thing.on then things = things + 1 end
         end
     end
-    return ("%d things of other addons in %d layers, on %d anchors; %.2f ms to look through, %.2f at most"):format(things, layers, made - #free, self.took or 0, self.most or 0)
+    return ("%d things of other addons in %d of %d layers (%d left alone), on %d anchors; %.2f ms to look through, %.2f at most"):format(things, up, layers, lost, made - #free, self.took or 0, self.most or 0)
 end
 
 -- Every frame: the shapes keep up with a zoom, and what is placed again and again is hung again at once. True when all are to be
@@ -329,7 +329,7 @@ function Trays:Frame()
         if till < now then
             restless[thing], thing.often = nil, nil
         elseif thing.region:IsShown() and thing.region:GetNumPoints() > 0 then
-            Hang(thing.tray, thing.region, thing)
+            if not pcall(Hang, thing.tray, thing.region, thing) then restless[thing] = nil end
         end
     end
     local is = content:GetEffectiveScale()
