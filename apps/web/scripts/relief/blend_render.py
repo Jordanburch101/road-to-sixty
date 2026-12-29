@@ -756,9 +756,10 @@ if S.get("wowexport"):
                     for o in off_: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
                     for o in [o for o in made_ if o.type == "MESH"]:
                         bm = bmesh.new(); bm.from_mesh(o.data); low_ = [f for f in bm.faces if max((o.matrix_world @ v.co).z for v in f.verts) < CITY["over"]]
-                        for x0_, y0_, x1_, y1_, z0_, (cx_, cy_, r_) in CITY.get("off", []):
-                            # (a front with no room behind it, over other rooms: a box, how high from, and outside a circle)
-                            low_ += [f for f in bm.faces if f not in low_ and (lambda q: x0_ < q.x < x1_ and y0_ < q.y < y1_ and q.z > z0_ and math.hypot(q.x - cx_, q.y - cy_) > r_)(o.matrix_world @ f.calc_center_median())]
+                        for x0_, y0_, x1_, y1_, z0_, (cx_, cy_, r_), *of_ in CITY.get("off", []):
+                            # (a front with no room behind it, over other rooms: a box, how high from, outside a circle, and of which materials)
+                            mine_ = {i_ for i_, m_ in enumerate(o.data.materials) if m_ and re.search(of_[0], m_.name.lower())} if of_ else None
+                            low_ += [f for f in bm.faces if f not in low_ and (mine_ is None or f.material_index in mine_) and (lambda q: x0_ < q.x < x1_ and y0_ < q.y < y1_ and q.z > z0_ and math.hypot(q.x - cx_, q.y - cy_) > r_)(o.matrix_world @ f.calc_center_median())]
                         if low_: bmesh.ops.delete(bm, geom=low_, context="FACES"); bm.to_mesh(o.data)
                         bm.free()
                     for o in [o for o in made_ if o.type == "MESH" and not len(o.data.vertices)]: made_.remove(o); bpy.data.objects.remove(o, do_unlink=True)
@@ -1872,7 +1873,7 @@ if CITY.get("cut"):
             f = fam.setdefault(key_, [0.0, 0.0, 0.0, []])
             f[0] += ar_[s_ & (nz > 0.3)].sum(); f[1] += ar_[s_ & (nz < -0.3)].sum(); f[2] += ar_[s_].sum(); f[3].append((o.name, int(k)))
     for key_, (u_, d_, all_, who) in fam.items():
-        if d_ > 5 * u_ and d_ > 0.35 * all_:
+        if d_ > 5 * u_ and d_ > 0.35 * all_ and not (CITY.get("solid") and re.search(CITY["solid"], key_[1].lower())):        # (but what is known to be more than a roof)
             for w_ in who: id_roof[w_] = 1
     slimy, stays = {}, set()
     roofless = {}                                             # each piece's triangles that are no roof
@@ -2013,6 +2014,10 @@ if CITY.get("cut"):
         um_ = bpy.data.materials.new("underroad"); um_.use_nodes = True; ub_ = um_.node_tree.nodes["Principled BSDF"]; ub_.inputs["Base Color"].default_value = (0.055, 0.042, 0.033, 1); ub_.inputs["Roughness"].default_value = 1.0
         ub_.inputs["Emission Color"].default_value = (0.05, 0.032, 0.02, 1); ub_.inputs["Emission Strength"].default_value = 0.5
         me_ = bpy.data.meshes.new("underroad"); me_.from_pydata(vs_, [], fs_); me_.materials.append(um_); scene.collection.objects.link(bpy.data.objects.new("underroad", me_)); print("rock under the road:", len(fs_))
+        for x_, y_, r_, z_ in CITY.get("beds", []):          # (and under rooms of another picture, where their walls and the rock round them do not meet: the model's x, y, how far and how high)
+            m_ = (at0_ @ np.array([x_, y_, z_, 1]))[:3]; r_ *= float(np.linalg.norm(at0_[:3, 0])); z_d = float(drawn(m_[2]))
+            be_ = bpy.data.meshes.new("bed"); be_.from_pydata([(m_[0] + r_ * math.cos(a), m_[1] + float(slid(z_d)) + r_ * math.sin(a), z_d) for a in np.linspace(0, 2 * math.pi, 49)[:-1]], [], [tuple(range(48))]); be_.materials.append(um_)
+            scene.collection.objects.link(bpy.data.objects.new("bed", be_))
     print("props over the cut:", props_gone)
 
     # its liquids (wmowater.py's, in the block's water): in the city's footprint, over their own beds; deep lava is in
