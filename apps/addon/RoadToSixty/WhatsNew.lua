@@ -172,13 +172,15 @@ end
 -- The game's slim scroll bar beside scroll, as Smooth Map's window has it.
 -- Returns false where the client has none.
 local function SlimBar(scroll)
-    if not (ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar) then return false end
-    local ok, bar = pcall(CreateFrame, "EventFrame", nil, frame, "MinimalScrollBar")
-    if not ok then return false end
-    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, -2)
-    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 2)
-    ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
-    return true
+    local bar
+    local ok = pcall(function()
+        bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
+        bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, -2)
+        bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 2)
+        ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+    end)
+    if not ok and bar then bar:Hide() end
+    return ok
 end
 
 local function Create()
