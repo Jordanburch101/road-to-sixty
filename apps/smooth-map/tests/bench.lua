@@ -90,6 +90,8 @@ function real:SetTexture(file) self.file = file if not self.soft and type(file) 
 function real:CreateFontString() return New("FontString", self) end
 function real:CreateLine() return New("Line", self) end
 function real:AddMaskTexture(m) self.mask = m end
+function real:GetNumRegions() return 0 end
+function real:GetNumChildren() return 0 end
 function real:GetHorizontalScroll() return 0 end
 function real:GetVerticalScroll() return 0 end
 function real:IsMaximized() return false end
@@ -148,6 +150,8 @@ local clock = 12 * 60
 GetGameTime = Counted("GetGameTime", function() local m = clock + math.floor((now - 1000) / 60) return math.floor(m / 60) % 24, m % 60 end)
 GetPhysicalScreenSize = function() return SCREEN * 16 / 9, SCREEN end
 GetCursorPosition = Counted("GetCursorPosition", function() return cursor[1], cursor[2] end)
+-- (the character model asks for the weapon in hand)
+GetInventoryItemID = function() end
 GetPlayerFacing = function() return 1 end
 GetRealZoneText = function() return "" end
 UnitFactionGroup = function() return "Alliance" end
@@ -210,6 +214,7 @@ WorldMapFrame.ScrollContainer = canvas
 WorldMapFrame.BorderFrame, WorldMapFrame.QuestLog, WorldMapFrame.SidePanelToggle, WorldMapFrame.BlackoutFrame = New("Frame", WorldMapFrame), false, false, false
 rawset(WorldMapFrame, "GetCanvas", function() return canvas end)
 rawset(WorldMapFrame, "GetMapID", function() return shownMap end)
+rawset(WorldMapFrame, "GetPinFrameLevelsManager", function() return { GetValidFrameLevel = function() return 2000 end } end)
 SmoothMapDB = nil
 
 -- The addon ------------------------------------------------------------------------------------------------------------
@@ -224,7 +229,7 @@ for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true, rects = {} }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, rects = {} }
 ns.defaults, ns.Print = {}, print
 ns.Map:Start()
 local from = Clock()
@@ -374,6 +379,13 @@ end
 Scene("rest, noon", 12, elwynn[1], elwynn[2], 0.6)
 Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
+-- (a made-up zone given a real one's shape: it lights up, settles, goes out and comes again; and then as it stays)
+local function Lit(i)
+    if i == 0 then ns.GlowShapes[ns.Map:Zone(elwynn[1], elwynn[2])] = nil return end
+    ns.GlowShapes[ns.Map:Zone(elwynn[1], elwynn[2])] = ns.GlowShapes[1429]
+    if i % 150 == 1 then cursor[1] = cursor[1] + 4000 elseif i % 150 == 20 then cursor[1] = WIDE / 2 * SCALE end
+end
+Scene("zone lights up, night", 23, elwynn[1], elwynn[2], 0.3, Lit)
 Scene("birds, noon", 12, 38500, 16690, 0.45)                    -- (all of them)
 Scene("close, noon", 12, stormwind[1], stormwind[2], 1.8)
 Scene("close, night", 23, stormwind[1], stormwind[2], 1.8)

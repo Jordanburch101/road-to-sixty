@@ -15,7 +15,7 @@ local SLIDERS = {
     { "Water", "water" }, { "Mist", "mist" }, { "Clouds", "clouds" }, { "The Maelstrom", "whirl" }, { "Lights by night", "lights" }, { "Sun and moon on slopes", "slopes" }, { "How dark nights are", "night" },
 }
 
-local CHECKS = { { "Names of lands and zones", "names" }, { "Names of towns and places", "towns" }, { "Boats, zeppelins and lifts", "fleet" }, { "Dungeon and raid entrances", "doors" }, { "Flight masters", "flights" }, { "Creatures and birds", "flyers" }, { "Your character, not an arrow", "hero" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
+local CHECKS = { { "Names of lands and zones", "names" }, { "Names of towns and places", "towns" }, { "Boats, zeppelins and lifts", "fleet" }, { "Dungeon and raid entrances", "doors" }, { "Flight masters", "flights" }, { "Light up the zone pointed at", "glow" }, { "Creatures and birds", "flyers" }, { "Your character, not an arrow", "hero" }, { "Close up when in a cave", "inside" }, { "Move and resize the window", "window" } }
 
 local function Button(text, width, onClick)
     local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
@@ -56,7 +56,7 @@ end
 
 local function CreatePanel(parent, canvas)
     panel = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
-    panel:SetSize(250, 744)
+    panel:SetSize(250, 770)
     panel:SetPoint("BOTTOMRIGHT", canvas, "BOTTOMRIGHT", -8, 8)
     panel:SetFrameLevel(canvas:GetFrameLevel() + 30)
     panel:EnableMouse(true)

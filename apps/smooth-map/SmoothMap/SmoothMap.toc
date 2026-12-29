@@ -45,6 +45,8 @@ Flyers.lua
 Birds.lua
 Riders.lua
 Hero.lua
+GlowShapes.lua
+Glow.lua
 Names.lua
 Trays.lua
 Markers.lua

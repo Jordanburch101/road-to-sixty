@@ -7,6 +7,11 @@ release (AGENTS.md, Release).
 
 ### New
 
+- Point at a zone and it lights up like golden torchlight. Two sparks race round its border and meet on the far side, and small
+  lights keep going round it while you stay. It fades as you move on.
+- The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Shen'dralas has
+  none yet: nobody agrees on them.)
+- Settings has a switch to turn the glow off.
 - Smooth Map and OpenMap work together. A button on the bar under the map brings up OpenMap, and one in the upper right corner of
   OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. With both on you
   start with Smooth Map; after that, whichever you had last is kept, and the

@@ -26,6 +26,7 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 | Lifts.lua | the lifts of Thunder Bluff and Thousand Needles, by the game's own timing; a still mask over each car's whole way hides it behind the pole, a mesa or a roof (packages/map's `lifts.ts` does the same: change both) |
 | Bar.lua | the bar under the map, which ends above it: both places, the hour and the day's strip, Find me, Settings; its icons (`Bar/*.tga`) are ours, drawn by `scripts/bar-icons.py` |
 | Names.lua | the names of lands, seas, zones, towns and places, by the rules of packages/map's `names.ts` (change both): pictures from the assets' `names.py`, or plain text in the client's language where there are none for it |
+| Glow.lua, GlowShapes.lua | the zone under the pointer lit up as by torchlight, a golden line round it (Jordan's picks, T1 and M1, #361), and its levels under its name (`Names:Below`) and on the bar: a table of ours, as Forever's client has none for any zone. The light is the zone's land added to itself under masks: its shape, the disc it has reached, where fires burn. GlowShapes.lua and `Glow/` are generated, `scripts/glow.py`: again when the game's land or the assets' heights change |
 | Flights.lua, FlightPoints.lua | the flight masters of one's own side, grey until learned (kept for each character from what a flight master's window lists: on Forever `isUndiscovered` is said to be false for all); FlightPoints.lua is generated, `scripts/flight-points.py` |
 | Fleet.lua | the boats, zeppelins and skyships on their courses, lit by night, an icon at each pier they stop at (not the other side's; a town's piers share one while theirs would overlap), their tooltips; a click leads to the other end |
 | Crossings.lua, Timetable.lua | where the boats truly are, for who has the addon DockWatch: its times through its public API (`DockWatchAPI`), and between them the game's own speed and leaps over the sea; Crossings.lua is generated, `scripts/crossings.py`, for the assets' courses: make it again whenever those change (on others the boats keep to our timetable) |
@@ -160,6 +161,10 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   map may be opened only in the air. Where it isn't known, the path underneath
   that goes the same way tells. The game gives a place ten times a second (a
   companion's far more seldom), so between two a rider goes on as it went.
+- What the zone's glow is drawn with lies over the mist: under it by night the gold was blue. A wide `Line` shows a tick at each joint
+  (the pieces lie over each other on one side and gape on the other), so the border's line is thin and its soft light is in the
+  zone's own picture: the mask is its alpha, how near the border a spot is its colour.
+- The game counts squares of open sea to its coastal zones, so a zone's shape is cut to its shore (`ashore` in `glow.py`).
 - Icons of ours shrink from far off (`Doors.Size`), as Jordan asked: at one
   size they covered the land. A dungeon's lies on the floor inside its cave,
   also while that is shut, or it would move as the pointer opens the hill.
@@ -193,7 +198,7 @@ that one in the test bed too. The page's text is
 
 ```
 luajit tests/sky_test.lua               # from here; and places_test.lua, which place and floor one is on, and timetable_test.lua, DockWatch's times
-bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`, `run alone` and `run alonefar`; `run dockwatch` with the game's own DockWatch and `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
+bun testbed.ts run smooth --addon <SmoothMap folder> --addon <SmoothMapAssets folder>     # from apps/testbed; `run fleet` for the boats, `run caves`, `run quarters`, `run flyers`, `run nefarian`, `run riders`, `run doors`, `run piers`, `run flights`, `run glow`, `run view`, `run names`, `run bar`, `run lifts`, `run isle`, `run window`, `run pan`, `run alone` and `run alonefar`; `run dockwatch` with the game's own DockWatch and `run leatrix` with the game's own Leatrix_Maps as a further `--addon`
 ```
 
 `luajit -joff tests/bench.lua [scene]` runs the addon on a stand-in that

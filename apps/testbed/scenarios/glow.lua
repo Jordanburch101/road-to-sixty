@@ -1,0 +1,60 @@
+-- seconds: 40
+-- unstopped
+-- The zone under the pointer lights up on Smooth Map (--addon for it and its assets): the land, the border, its levels under its
+-- name; it goes out as the pointer leaves, comes for the next, and not at all with the setting off, on a zone only passed over, or
+-- once the zone is all one sees. (The simulated client takes zones for boxes, so whether the shapes are the game's is told by
+-- its highlights, not here.)
+return function(Drive, World)
+    World.Stand(0, -9464, 62, 0.6)
+    SmoothMapDB.fleet, SmoothMapDB.flyers, SmoothMapDB.birds = false, false, false
+    Drive.Slash("/sm") Drive.Slash("/sm time 23")
+    Drive.Wait(1)
+    SmoothMapCanvas.IsMouseOver = function() return true end
+    local canvas = SmoothMapCanvas
+    local map, glow, names = canvas.map, canvas.glow, canvas.names
+    local ELWYNN, WESTFALL = 1429, 1436
+    -- The pointer to a place of the picture.
+    local function Point(x, y)
+        local vx, vy, zoom = map:Look()
+        Drive.Move(canvas, 0.5 + (x - vx) * zoom / canvas:GetWidth(), 0.5 + (y - vy) * zoom / canvas:GetHeight())
+    end
+    local function On() return glow.now and glow.now.map end
+    map:Look(39750, 17100, 0.17)
+    Drive.Wait(0.6)
+    Point(40000, 17450)
+    Drive.Wait(0.3)
+    assert(On() == ELWYNN, "Elwynn doesn't light up: " .. tostring(On()))
+    local light = glow.now
+    assert(light.t < 0.3 and light.passes[1].shown > 0, "its land gives no light")
+    Drive.Wait(2)
+    local lit, alpha = 0, 0
+    for n = 1, light.lit do
+        if light.lines[n].art and light.lines[n].alpha > 0.1 then lit = lit + 1 end
+        alpha = math.max(alpha, light.lines[n].alpha)
+    end
+    assert(lit == light.lit, ("only %d of %d of its border's lines show"):format(lit, light.lit))
+    assert(names.below and names.below:IsShown() and names.below:GetText():find("1\226\128\14710"), "its levels aren't under its name")
+    -- Passed over quickly, a zone stays dark; and the light goes as the pointer does.
+    Point(38000, 18500)
+    Drive.Wait(0.05)
+    assert(On() == nil, "it lights up at once")
+    Drive.Wait(1)
+    assert(On() == WESTFALL or On() ~= ELWYNN, "Elwynn is lit still")
+    assert(light.map ~= ELWYNN, "Elwynn's light hasn't gone out")
+    -- Off by its setting.
+    SmoothMapDB.glow = false
+    Drive.Wait(0.7)
+    for _, l in ipairs(glow.lights) do assert(not l.map, "it is switched off, and lit") end
+    SmoothMapDB.glow = true
+    -- So close that the zone is all there is, none.
+    map:Look(40000, 17450, 2)
+    Drive.Wait(0.8)
+    Point(40000, 17450)
+    Drive.Wait(0.8)
+    assert(not glow.now or glow.now.passes[1].shown < 0.02, "it glows from close by")
+    -- For the picture: settled, by night.
+    map:Look(39750, 17100, 0.17)
+    Drive.Wait(0.3)
+    Point(40000, 17450)
+    Drive.Wait(2.4)
+end

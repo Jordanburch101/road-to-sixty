@@ -41,6 +41,7 @@ local lands, zones, towns, places = {}, {}, {}, {}
 local shown = {}                -- [name] = true
 local turn, gliding, at = 0, false, {}
 local dark = 0
+local below                     -- the line under a zone's name (Below)
 local fine = 1                  -- screen pixels a frame unit
 
 local function Ramp(v, r) return min(1, max(0, (v - r[1]) / (r[2] - r[1]))) end
@@ -247,7 +248,11 @@ function Names:Update(w, h, zoom, whole, pixels)
                 if x > -120 and y > -30 and x < w + 120 and y < h + 30 then
                     local size = n.plain and n.size or min(27, max(13, wide / 15))
                     local to, come = Settle(n, x, y, n.long * size / 2 + 7, size * 0.62, MOVES.zone, min(size * 1.2, wide * 0.08), dots, now)
-                    if to then Draw(n, x, to, size, strength * come) end
+                    if to then
+                        Draw(n, x, to, size, strength * come)
+                        -- (the line under it has room of its own, from the towns)
+                        if below and below.map == n.map then Take(x, to + size * 0.62 + 9, below:GetStringWidth() / 2 + 6, 9) end
+                    end
                 end
             end
         end
@@ -279,6 +284,41 @@ function Names:Step()
     end
 end
 
+-- A line of text under the name of a zone, by its map, so strong; without one it goes. It hangs on the name, and moves with it.
+function Names:Below(map, text, strength)
+    if not below then
+        if not (map and text and parent) then return end
+        below = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        local font, size = below:GetFont()
+        if font then below:SetFont(font, size + 2, "OUTLINE") end
+        below:Hide()
+        self.below = below              -- (for the test)
+    end
+    local over
+    if below.map ~= map then
+        below.map, gliding = map, true          -- (the names about it make room, or come back)
+    end
+    if map and text and strength > 0.01 then
+        for _, n in ipairs(zones) do
+            if n.map == map then over = shown[n] and n.art and n or nil end
+        end
+    end
+    below:SetShown(over ~= nil)
+    if not over then return end
+    if below.text ~= text then
+        below.text = text
+        below:SetText(text)
+    end
+    -- (a name's picture is half as high again as its letters)
+    local lift = over.plain and 0 or (over.size or 16) * 0.32
+    if below.over ~= over or below.lift ~= lift then
+        below.over, below.lift = over, lift
+        below:ClearAllPoints()
+        below:SetPoint("TOP", over.art, "BOTTOM", 0, lift)
+    end
+    below:SetAlpha(strength * (over.alpha or 1))
+end
+
 -- over: the frame they lie on; toCanvas gives where on that a place of the picture is.
 function Names:Create(over, toCanvas)
     parent, ToCanvas = over, toCanvas
@@ -303,6 +343,7 @@ function Names:Create(over, toCanvas)
         local x, y = ns.Relief:ToPicture(c, middle.x, middle.y)
         if not x then return end
         local n = Art(pictures and data.zones[map], info.name, "GameFontNormalLarge", 16)
+        n.map = map
         n.x, n.y, n.wide = x, y, abs(west.y - middle.y) * 2 / (1600 / 3)
         zones[#zones + 1] = n
     end

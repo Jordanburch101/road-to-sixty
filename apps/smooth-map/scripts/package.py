@@ -51,6 +51,7 @@ def main():
             stop(f"{name} is in the toc but isn't there")
         build[name] = strip((ADDON / name).read_text("utf-8"), "--", name)
     pictures = sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Bar").glob("*.tga"))
+    pictures += sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Glow").glob("*.*") if f.suffix in (".tga", ".blp"))
     for f in ADDON.rglob("*"):
         if f.is_file() and f.suffix not in (".lua", ".toc") and f.relative_to(ADDON).as_posix() not in pictures:
             stop(f"{f} doesn't belong in a release, or this script should know of it")

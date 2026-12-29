@@ -439,8 +439,12 @@ local function Step(_, elapsed)
         local zone, at
         if ux then zone, at = ZoneAt(ux, uy) end
         pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, zone and at.x, zone and at.y
+        local levels = zone and ns.Glow:Levels(zone)
+        if levels then pointed = ("%s (%s)"):format(pointed, levels) end
         if zone ~= hovered then hovered, still = zone, 0 end
     end
+    -- (only where the pointer stays a moment: on its way over the map it would leave a trail of half lit zones)
+    ns.Glow:Step(elapsed, still > 0.12 and hovered or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
     -- What the game's own map should show, once all is at rest.
     rested, still = moved and 0 or rested + elapsed, still + elapsed
     if rested > 2 then asked = nil end      -- (it was refused)
@@ -475,6 +479,9 @@ end
 function Map:GoTo(x, y, zoom)
     drag, glide, zoomTo, fly = nil, nil, nil, { x, y, zoom and math.max(view.zoom, zoom) or Clamp(view.zoom, 0.12, 0.6) }
 end
+
+-- The zone at a place on the picture (for the test).
+function Map:Zone(x, y) return (ZoneAt(x, y)) end
 
 -- Frame units a picture unit.
 function Map:Zoom() return view.zoom end
@@ -611,6 +618,7 @@ local function Create()
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
+    canvas.glow = ns.Glow
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)
@@ -625,8 +633,8 @@ local function Create()
     content = CreateFrame("Frame", nil, canvas)
     content:SetSize(ns.Relief.width, ns.Relief.height)
     content:SetPoint("TOPLEFT")
-    -- (each with room over it for frames of its own: Ground.lua, Living.lua, Places.lua, Flyers.lua)
-    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15 }) do
+    -- (each with room over it for frames of its own: Ground.lua, Living.lua, Places.lua, Flyers.lua, Glow.lua)
+    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15, glow = 17 }) do
         local layer = CreateFrame("Frame", nil, content)
         layer:SetAllPoints()
         layer:SetFrameLevel(canvas:GetFrameLevel() + level)
@@ -647,6 +655,7 @@ local function Create()
     arrow:SetTexelSnappingBias(0)
 
     ns.Ground:Create(layers.land)
+    ns.Glow:Create(layers.glow)
     ns.Places:Create(layers.city)
     ns.Living:Create(layers.water, layers.air)
     local stops = CreateFrame("Frame", nil, canvas)
@@ -712,6 +721,7 @@ local function Create()
     hooksecurefunc(world, "OnCanvasScaleChanged", function() if up then Apply() end end)
     canvas:SetScript("OnHide", function()
         Map:Keep()
+        ns.Glow:Stop()
         drag, glide, zoomTo, fly = nil, nil, nil, nil
     end)
     canvas:SetScript("OnEvent", Group)
