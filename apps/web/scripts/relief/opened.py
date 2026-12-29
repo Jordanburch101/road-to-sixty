@@ -77,7 +77,7 @@ BLACKROCK = (Path(os.environ["RELIEF_EXPORT"]) / "tileset/burningstepps/burnings
 # Blackrock Mountain cut level round each of those levels, whose own pictures are set into it, the lowest first (blackrock). The
 # rock under the higher rooms stays ("holds": whose, how far round them, up to where)
 def pit_(groups, plane, **more):
-    return dict(groups=rf"(^|_)({groups})", plane=plane, ground=True, bare=True, stays=r"outside", rock=BLACKROCK, rock_all=True, rock_size=80.0, rock_dim=0.45, cap=(0.2, 0.17, 0.15), wide=2.0, **more)
+    return dict(groups=rf"(^|_)({groups})", plane=plane, ground=True, bare=True, shut=True, stays=r"outside", rock=BLACKROCK, rock_all=True, rock_size=80.0, rock_dim=0.45, cap=(0.2, 0.17, 0.15), wide=2.0, **more)
 RING = r"bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow02|storeroom"
 BLACKPIT = [pit_(RING, 58.0, slice=16, rise=5.0), pit_(BLACKWALK[2:-1], 76.0, slice=8, rise=5.0),
             pit_(r"elbow01|burningsteppesgate", 4.0, slice=8, rise=3.0),

@@ -1541,7 +1541,7 @@ if CITY.get("open") and CITY_AT:
                 o.hide_render = True
         props_o = [o for o in scene.objects if o.type == "MESH" and o.get("city") == 1]
         print("open:", z_["groups"][:50], taken, "pieces cut at", round(plane_, 1), ";", gone_, "props off")
-    if any(z_.get("bare") for z_ in zones_):
+    if any(z_.get("shut") for z_ in zones_):           # (Blackrock's alone: the pits of the other cities are lit by theirs)
         # the lamps of rooms that stay shut, and of those with a picture of their own, are not to shine through the rock over them
         gv = np.empty(len(ground.data.vertices) * 3); ground.data.vertices.foreach_get("co", gv); low_g = gv.reshape(N, N, 3)[..., 2]; hid_ = 0
         for o in [o for o in scene.objects if o.type == "LIGHT" and o.data.type != "SUN" or o.name.startswith("flame")]:

@@ -200,7 +200,7 @@ def behind(at, size, v, px, high, yard):
 
 def render(c):
     if quarter: c = dict(c, **c["apart"][quarter])
-    if closed: c = {q: w for q, w in c.items() if q not in ("open", "shade_too", "variants")}
+    if closed: c = {q: w for q, w in c.items() if q not in ("open", "shade_too", "variants", "set_in", "rooms", "under")}
     cid = c["continent"]
     folder_, _, DX, DY = adt.tiles.CONTINENTS[cid]
     (x, y, w, h), z = locate(c)
