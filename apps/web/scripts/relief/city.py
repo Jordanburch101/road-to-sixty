@@ -175,9 +175,8 @@ def as_mapped(size, x, y, px):
     return on.resize(size, Image.LANCZOS) if on.size != size else on
 
 
-def behind(at, size, v, px, high, yard):
-    """Where the cut land stands in front of what lies at a height (yards), 0 to 1, over a picture: the last ground to the south
-    that shows at each spot is nearer than that is. Two pictures laid one on another say nothing of the rock between them."""
+def ground_seen(at, size, v, px):
+    """Which of the cut land shows at each spot of a picture, a quarter of its size: how far south it lies (yards), and its column."""
     P = np.load(at); n = int(round(len(P) ** .5)); X, Y, Z = (P[:, k].reshape(n, n) for k in range(3))        # (rows go south)
     k_ = 4; W_, H_ = size[0] // k_, size[1] // k_; q = px / k_
     col = np.clip(((np.arange(W_) + .5) / q + v[0]) * T / (X[0, 1] - X[0, 0]), 0, n - 1.001); i = col.astype(int); f = (col - i)[None]
@@ -187,7 +186,14 @@ def behind(at, size, v, px, high, yard):
         a, b = np.minimum(s[j], s[j + 1]), np.maximum(s[j], s[j + 1]); lo, hi = np.ceil(a).astype(int), np.floor(b).astype(int)
         for r in range(int((hi - lo).max(initial=-1)) + 1):
             row = lo + r; ok = (row <= hi) & (row >= 0) & (row < H_); far[row[ok], cols[ok]] = at_y[j + 1, 0]
-    here = ((np.arange(H_) + .5) / q / cos_t + v[1])[:, None] * T + high * tan_t       # (where a spot at that height stands)
+    return far, col
+
+
+def behind(at, size, v, px, high, yard):
+    """Where the cut land stands in front of what lies at a height (yards), 0 to 1, over a picture: the last ground to the south
+    that shows at each spot is nearer than that is. Two pictures laid one on another say nothing of the rock between them."""
+    far, _ = ground_seen(at, size, v, px)
+    here = ((np.arange(len(far)) + .5) * 4 / px / cos_t + v[1])[:, None] * T + high * tan_t       # (where a spot at that height stands)
     out = Image.fromarray(((far > here + yard) * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(5)).resize(size, Image.BICUBIC)
     return out
 
@@ -435,7 +441,9 @@ def render(c):
                 # which of it is the rooms and which is dug out, small: a picture of a whole mountain is solid over rock and road too (lights.py)
                 rooms_ = Image.new("L", rgb.size, 0)
                 for *_, one in layers: rooms_ = ImageChops.lighter(rooms_, one)
-                dug_ = Image.fromarray((np.maximum(off[..., 0] > 40, np.asarray(rooms_) > 128) * 255).astype(np.uint8)); spots = Image.merge("RGB", (rooms_, dug_, Image.new("L", rgb.size, 0)))
+                far, col = ground_seen(d / "city_ground.npy", rgb.size, v, px); was_h, now_h = np.load(d / "heights_fine.npy") * R["exag"], np.load(d / "city_ground.npy")[:, 2]; n_ = was_h.shape[0]; now_h = now_h.reshape(n_, n_)
+                rows = np.clip(far / (T * (had["n"] + 2) / (n_ - 1)), 0, n_ - 1).astype(int); low_ = (was_h - now_h)[rows, np.broadcast_to(col.astype(int), rows.shape)] > 3       # (the ground that shows there was cut down; what only stood behind the mountain was not)
+                dug_ = ImageChops.lighter(Image.fromarray((low_ * 255).astype(np.uint8)).resize(rgb.size, Image.BILINEAR), rooms_); spots = Image.merge("RGB", (rooms_, dug_, Image.new("L", rgb.size, 0)))
             if c.get("cave"):
                 # (a mouth that faces the view stands before most of a den behind it: there the room is cut into it, and only its arch is left)
                 a_ = np.asarray(ca) > 128; over_ = float((np.asarray(mouth) > 128)[a_].mean()) if a_.any() else 0
