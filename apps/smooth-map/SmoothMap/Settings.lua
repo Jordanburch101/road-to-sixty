@@ -123,6 +123,7 @@ local function Slider(page, y, high, step, text, says, get, set, describe)
         local name = CreateFrame("Frame", nil, page)
         name:SetPoint("TOPLEFT", 0, y)
         name:SetSize(130, 22)
+        name:EnableMouse(true)
         Says(name, text, says)
     end
     parts[#parts + 1] = function()

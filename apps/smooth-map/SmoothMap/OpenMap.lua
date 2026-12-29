@@ -213,9 +213,10 @@ end
 local function Start()
     world = WorldMapFrame
     module = Module()
-    -- (OpenMap was chosen last, and is gone or off: that was no choice for the game's own map)
-    if not module and ns.db.theirs then
-        ns.db.on, ns.db.theirs = true, nil
+    -- (OpenMap was chosen last, and is gone, or off for now: that was no choice for the game's own map. Once it is back it is
+    -- chosen still.)
+    if ns.db.theirs then
+        ns.db.on = not module
         ns.Map:Switch()
     end
     if not world then return end

@@ -593,6 +593,8 @@ function Fleet:Sail(i, route, now, elapsed, r, g, b)
         -- (it comes as the boat gets under way, and dies down at the pier)
         ship.foam = ship.foam + ((at and 0 or 1) - ship.foam) * (1 - math.exp(-(at and 0.25 or 0.33) * elapsed))
         -- (counted on from that stop, for the course begins anew somewhere at sea; and at a pier all lies as it came there)
+        -- (one that came in unseen has none to lie there)
+        if at and elapsed > 2 then ship.sailed, ship.trail = nil, nil end
         if not at then
             local last = route.far[route.stops[(to - 2) % #route.stops + 1]]
             ship.trail = (far - last) % route.long

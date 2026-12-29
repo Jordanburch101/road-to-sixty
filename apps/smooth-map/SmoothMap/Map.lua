@@ -84,7 +84,8 @@ local HALFWAY = 29300           -- the middle of the sea between the two, on the
 local YARDS, COS, SIN = 1600 / 3, math.cos(math.rad(35)), math.sin(math.rad(35))
 -- The zone's map (or 2521, Zephras Isle's), the place on it, 0 to 1, and the continent's. The zone is the one whose land it looks to
 -- be (Glow:At) where its map holds the place: the land's outer rims are another's to the game, or nobody's. Then: what it is to be
--- called, which may be that zone past its map's edge; the zone to light up; and the one the game takes it for.
+-- called, which may be that zone past its map's edge; the zone to light up; the one the game takes it for; and round a city the
+-- shapes don't have, the zone it lies in.
 local function ZoneAt(px, py)
     local sea
     for _, continent in ipairs(CONTINENTS) do
@@ -133,7 +134,7 @@ local function ZoneAt(px, py)
                 end
                 if own then
                     _, at = C_Map.GetMapPosFromWorldPos(c, CreateVector2D(wx, wy), own)
-                    if at then return own, at, uiMap, not city and looks or own, not city and looks or nil, own end
+                    if at then return own, at, uiMap, not city and looks or own, not city and looks or nil, own, city and looks or nil end
                 end
                 if looks then return nil, nil, uiMap, looks, looks end
                 if not sea or c == 0 and px > HALFWAY then sea = uiMap end
@@ -278,7 +279,7 @@ end
 -- The map to have beneath for a place on the picture: its zone's when
 -- close enough, or else its continent's.
 local function Beneath(x, y)
-    local zone, _, continent, land, _, own = ZoneAt(x, y)
+    local zone, _, continent, land, _, own, round = ZoneAt(x, y)
     zone = land or zone
     -- (what is there now stays where the game has the place in it: the character's own city, or the zone they stand at the edge of,
     -- with all that other addons have on that map)
@@ -286,6 +287,11 @@ local function Beneath(x, y)
     if zone then
         local _, _, fit = Fit(zone)
         if fit and view.zoom >= fit * (zone == world:GetMapID() and LEAVE or ENTER) then return zone end
+    end
+    -- (too far off for a city: the zone round it)
+    if round and round ~= zone then
+        local _, _, fit = Fit(round)
+        if fit and view.zoom >= fit * (round == world:GetMapID() and LEAVE or ENTER) then return round end
     end
     return continent
 end
@@ -346,6 +352,7 @@ local LEFT, OFF = ns.Opening.LEFT, 0.15     -- seconds, and how much of the wind
 local STIR = 3                 -- by less than this the pointer hasn't been moved: a mouse at rest stirs
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
 local lit                       -- the zone to light up there
+local mine = 0                  -- and which the game takes it for, as a part of one: with hovered what the map beneath was asked for
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
 
 -- The view over the character from as close by as asked. From so far off that the picture's edge keeps them out of the middle it is
@@ -399,8 +406,9 @@ local function Point(elapsed, moved)
     if ux and (not canvas:IsMouseOver() or ns.Settings:Over()) then ux, uy = nil, nil end
     if ux ~= askedX or uy ~= askedY then
         askedX, askedY = ux, uy
-        local zone, at, land, light, _
-        if ux then zone, at, _, land, light = ZoneAt(ux, uy) end
+        local zone, at, land, light, own, _
+        if ux then zone, at, _, land, light, own = ZoneAt(ux, uy) end
+        mine = (own or 0) / 10000
         if light ~= lit then lit, still = light, 0 end
         -- (the land may go on past its own map's edge: it is named, but no place on it is)
         if land and zone ~= land then zone, at = land, nil end
@@ -413,8 +421,8 @@ local function Point(elapsed, moved)
     if rested > 2 then asked = nil end      -- (it was refused)
     if moved or drag then
         looked = nil
-    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) and not InCombatLockdown() and not (OpenMapDungeonView and OpenMapDungeonView:IsVisible()) then
-        looked = hovered or 0
+    elseif rested >= REST and still >= HOVER and looked ~= (hovered or 0) + mine and not InCombatLockdown() and not (OpenMapDungeonView and OpenMapDungeonView:IsVisible()) then
+        looked = (hovered or 0) + mine
         local x, y = ux or view.x, uy or view.y
         local want = Beneath(x, y)
         if want and world:GetMapID() ~= AZEROTH then Ask(want) end
@@ -503,7 +511,7 @@ local function Step(_, elapsed)
     local ux, uy = Part("the pointer", Point, elapsed, moved)
     local on = ux and ns.Places:At(ux, uy)
     -- (only where the pointer stays a moment: on its way over the map it would leave a trail of half lit zones)
-    Part("the zone's glow", ns.Glow.Step, ns.Glow, elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved, on and on.town and ns.Places:Share(on.id) or 0)
+    Part("the zone's glow", ns.Glow.Step, ns.Glow, elapsed, still > 0.12 and lit or nil, ux, uy, view.zoom, canvas:GetWidth(), canvas:GetHeight(), moved)
 
     local w = canvas:GetWidth() / view.zoom
     local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom

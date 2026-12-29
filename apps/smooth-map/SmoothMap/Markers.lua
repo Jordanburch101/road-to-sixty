@@ -498,6 +498,7 @@ function Markers:Set(state)
     else
         on = false
         Restore()
+        wipe(lost)              -- (pins are used again: what couldn't be read once may be another by now)
         DockWatchPins(false)
     end
 end

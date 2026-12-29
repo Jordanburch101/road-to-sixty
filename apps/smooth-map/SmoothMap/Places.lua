@@ -512,6 +512,15 @@ function Places:Find(id)
 end
 
 -- Whether a place is open, and how far, 0 to 1.
+-- How far a city is open, 0 to 1, whichever of its parts it is.
+function Places:Opened(town)
+    local most = 0
+    for _, open in ipairs({ self.under, self.pointed }) do
+        if open.place and open.place.town == town then most = math.max(most, open.come) end
+    end
+    return most
+end
+
 function Places:Share(id)
     for _, open in ipairs({ self.under, self.pointed }) do
         if open.place and open.place.id == id then return open.come end

@@ -152,7 +152,7 @@ function Hero:Step(elapsed, px, py, facing)
         stage:Hide("player")
         stage:Hide("mount")
     end
-    return drawn
+    return drawn and not stage.unsure
 end
 
 --@debug@

@@ -77,7 +77,7 @@ function Stage:Take(key)
     if key then self.actors[key] = actor end
     return actor
 end
-local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "seen", "gone", "blank", "boxed" }
+local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "seen", "gone", "blank", "boxed", "looked" }
 function Stage:Release(key)
     local actor = self.actors[key]
     if not actor then return end
@@ -165,7 +165,7 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     actor = actor or self:Take(key)
     -- (one that lands flies on as the creature of its next flight)
     if actor.coat ~= coat then
-        actor.coat, actor.asked, actor.came, actor.blank, actor.boxed = coat, now, nil, nil, nil
+        actor.coat, actor.asked, actor.came, actor.blank, actor.boxed, actor.looked = coat, now, nil, nil, nil, nil
         actor:SetModelByCreatureDisplayID(look[1])
     end
     if not actor.on then
@@ -176,6 +176,7 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     local unit = self:Measure()
     if not unit or not actor:IsLoaded() then
         actor:SetAlpha(0)
+        actor.came, actor.boxed = nil, nil
         return now - actor.asked < PATIENCE
     end
     if not actor.came then
@@ -188,8 +189,9 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     actor:SetAlpha(actor.alpha)
     if actor.alpha > 0 and not actor.boxed then
         actor.boxed = Boxed(actor)
+        actor.looked = (actor.looked or 0) + 1
         -- (there for a while now, and still nothing to be seen of it, unlike of others: its picture)
-        if not actor.boxed and boxes and now - actor.came > EMPTY then
+        if not actor.boxed and boxes and now - actor.came > EMPTY and actor.looked > 20 then
             actor.blank = true
             actor:SetAlpha(0)
             return false
@@ -258,7 +260,7 @@ end
 -- Whether there is a creature to be seen for that name.
 function Stage:There(key)
     local actor = self.actors[key]
-    return actor ~= nil and actor.on == true and actor.came ~= nil and not actor.blank
+    return actor ~= nil and actor.on == true and actor.came ~= nil and actor.boxed == true
 end
 
 -- Puts a unit on the creature it rides, once that is there: after each Place.
@@ -322,6 +324,17 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed, mount)
         -- (only now: there may be no box of one that is still seen through. It is drawn whatever that says, and the arrow with it
         -- where there is none: better both than neither, as two players had it)
         there = Boxed(actor)
+        -- (of a mount: where no model has ever had a box, it is taken to be there, with the arrow over it; where others have, it
+        -- isn't, and they are shown on foot)
+        self.unsure = mount ~= nil and not there and not boxes
+        if mount and not there then
+            if boxes then
+                actor.alpha = 0
+                actor:SetAlpha(0)
+            else
+                there = true
+            end
+        end
     end
     if there then
         actor.seen, actor.gone = now, nil

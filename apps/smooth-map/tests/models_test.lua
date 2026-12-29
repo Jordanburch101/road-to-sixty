@@ -158,7 +158,8 @@ known, seats, empty, now = true, true, true, 700
 local none = Models.Stage({}, 5)
 for _ = 1, 40 do
     now = now + 0.1
-    assert(none:Stand("player", 0, 0, 30, 0, 0, 1) == nil and none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77) == nil, "nobody there, and no arrow")
+    assert(none:Stand("player", 0, 0, 30, 0, 0, 1) == nil and not none.unsure, "nobody there, and no arrow")
+    assert(none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77) == true and none.unsure, "a mount nobody sees, and no arrow")
 end
 assert(none.actors.player.alpha == 1)
 -- A creature that is there and never seen, where others were: its picture; and the next one is looked at anew.
@@ -168,12 +169,19 @@ now = now + 1
 assert(none:Place("a", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) and none:There("a"))
 empty = true
 none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1)
-assert(none:There("b") and not none:There("c"))
-now = now + 1
-none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1)
-now = now + 1
+assert(not none:There("b") and not none:There("c"), "the arrow gives way to what nobody has seen")
+-- (closed and opened again: the time in between doesn't count)
+now = now + 100
+assert(none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1))
+for _ = 1, 40 do now = now + 0.05 none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) end
+-- (and a mount, now that others are known to have a box: they are shown on foot, not beside it)
+none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77)
+now = now + 2
+assert(none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77) == nil and not none.unsure)
 assert(none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) == false and not none:There("b") and none.actors.b.alpha == 0, "a flyer nobody sees")
 empty = false
+assert(none:Place("b", "gryphon", 0, 0, 50, 0, 0, 1, 1, 1, 1))
+now = now + 1
 assert(none:Place("b", "gryphon", 0, 0, 50, 0, 0, 1, 1, 1, 1) and none:There("b"))
 empty = true
 -- On their own feet: these at the place, looking the way they look; they run once they do, and are looked at anew in other clothes.

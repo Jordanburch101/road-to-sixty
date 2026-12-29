@@ -454,7 +454,7 @@ function Release(frame)
         end
         restless[thing] = nil
         Forget(thing)
-        if tray.bare then region:SetParent(canvas) end
+        if tray.bare and region:GetParent() == frame then region:SetParent(canvas) end
     end
     -- (what is known of each stays: its line would else be hooked again each time, and be held by the old place)
     if tray.bare then tray.regions = {} end
@@ -543,7 +543,7 @@ function Trays:Frame()
         size = is
         local all = scaled
         scaled = {}
-        for _, tray in ipairs(all) do if not pcall(Fit, tray) then tray.lost = true end end
+        for _, tray in ipairs(all) do if not pcall(Fit, tray) then tray.lost = true pcall(Release, tray.frame) end end
         for thing in pairs(grown) do if not pcall(Grow, thing) then grown[thing] = nil end end
     end
     if now < busy then return true end

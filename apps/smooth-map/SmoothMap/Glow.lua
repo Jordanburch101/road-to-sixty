@@ -224,10 +224,10 @@ local function Frame(light, elapsed, much)
 end
 
 -- Each frame. zone: the one to light up, if any; x, y: the pointer's place on the picture; zoom: frame units a picture unit;
--- wide, high: the window; moved: the view is on its way, so nothing new begins; open: how far a city is open there, 0 to 1. A city's
--- own light goes as it opens: it is the roofs that are lit, and they are gone.
+-- wide, high: the window; moved: the view is on its way, so nothing new begins.
+-- (A city's own light goes as any of it opens: it is the roofs that are lit, and they are gone.)
 local CITIES = { [1453] = true, [1454] = true, [1457] = true }
-function Glow:Step(elapsed, zone, x, y, zoom, wide, high, moved, open)
+function Glow:Step(elapsed, zone, x, y, zoom, wide, high, moved)
     if not over then return end
     if not ns.db.glow then zone = nil end
     local now = self.now
@@ -263,7 +263,7 @@ function Glow:Step(elapsed, zone, x, y, zoom, wide, high, moved, open)
         if light.map then
             local box = light.box
             local much = (1 - Ramp(max(box[3] * zoom / wide, box[4] * zoom / high), FILLS)) * Ramp(max(box[3], box[4]) * zoom, SMALL)
-            if CITIES[light.map] and open then much = much * (1 - open) end
+            if CITIES[light.map] then much = much * (1 - ns.Places:Opened(light.map)) end
             Frame(light, elapsed, much)
         end
     end

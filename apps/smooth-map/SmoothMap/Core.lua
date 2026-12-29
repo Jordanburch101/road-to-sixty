@@ -95,7 +95,7 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Map:Toggle()
     elseif command == "on" or command == "off" then
         if ns.OpenMap:Has() then return ns.OpenMap:Choose(command == "on") end
-        ns.db.on = command == "on"
+        ns.db.on, ns.db.theirs = command == "on", nil
         ns.Map:Switch()
         ns.Window:Refresh()
     elseif command == "time" and (rest == "server" or rest == "cycle") then
