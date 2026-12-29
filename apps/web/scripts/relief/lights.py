@@ -193,9 +193,16 @@ DUG = ("ironhill", "underpit", "gnomepit", "blackrock")
 WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
 
-def opened(folder, city):
-    """How solid a close-up's picture is at a spot of the map, 0 to 1, from its packed pieces."""
+def opened(folder, city, dug=False):
+    """How solid a close-up's picture is at a spot of the map, 0 to 1, from its packed pieces. Of one that is a whole mountain
+    (Blackrock's) only its rooms count, or with dug all the ground that is gone (city.py's "rooms")."""
     from PIL import Image
+    if (spots := folder / city["folder"] / "rooms.png").exists():
+        a = np.asarray(Image.open(spots).convert("RGB"))[..., 1 if dug else 0] / 255
+        def spot(x, y):
+            i, j = int((x * 512 - city["x"]) / city["w"] * a.shape[1]), int((y * 512 - city["y"]) / city["h"] * a.shape[0])
+            return float(a[j, i]) if 0 <= i < a.shape[1] and 0 <= j < a.shape[0] else 0.0
+        return spot
     piece, scale = city["piece"], city["pixels"][0] / city["w"]; got = {}
     def at(x, y):
         x, y = (x * 512 - city["x"]) * scale, (y * 512 - city["y"]) * scale; k = (int(x // piece), int(y // piece))
@@ -225,7 +232,7 @@ def covered(out, folder, cities):
     gone = {}
     for c in cities:
         if c["name"] not in PITS: continue
-        at = opened(folder, c)
+        at = opened(folder, c, dug=True)
         for kind, rows_ in out.items():
             if kind in ("inside", "gone", "smoke", "colours"): continue
             gone.setdefault(c["name"], []).extend([kind, *q] for q in rows_ if at(q[0], q[1]) > 0.5); out[kind] = [q for q in rows_ if at(q[0], q[1]) <= 0.5]
@@ -290,7 +297,7 @@ def gathered(export, table, lean, continents, cities, folder):
                     if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it; its few lamps light it all)
                         if not shown["gnomepit"](x, v): continue
                         far, much = reach * 2, 1.1
-                    if c_["name"] == "blackrock" and not shown["blackrock"](x, v): continue       # (nor the prison's, past the Depths' portal: closed)
+                    if c_["name"] == "blackrock" and not shown["blackrock"](x, v): continue       # (only in rooms that show: not the prison's, past the Depths' portal, nor what lies under others)
                     inside.setdefault(name, []).append([kind, round(x, 4), round(v, 4), far, much, colour, *seen])
                 continue
             # one that is part of a building stands by its walls: over a smaller yard

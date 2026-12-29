@@ -78,10 +78,14 @@ BLACKROCK = (Path(os.environ["RELIEF_EXPORT"]) / "tileset/burningstepps/burnings
 def pit_(groups, plane, **more):
     return dict(groups=rf"(^|_)({groups})", plane=plane, ground=True, bare=True, stays=r"outside", rock=BLACKROCK, rock_all=True, rock_size=80.0, rock_dim=0.62, cap=(0.2, 0.17, 0.15), wide=2.0, **more)
 RING = r"bigass01|cryptexit|crypt|firstroomcrypt|goinginstair|turndowstair|ramp|searinggateinside|elbow02|storeroom"
-BLACKPIT = [pit_(RING, 58.0, slice=16), pit_(BLACKSPIRE[2:-1], 76.0, slice=12),
+def black_(spire, low):
+    return [pit_(RING, 58.0, slice=16, rise=3.0), pit_(spire[2:-1], 76.0, slice=12, rise=3.0),
             pit_(r"elbow01|burningsteppesgate", 4.0, slice=8, rise=3.0),
-            pit_(BLACKLOW[2:-1], 28.0, slice=5, rise=4.0, holds=[(rf"(^|_)({BLACKSPIRE[2:-1]})", 3, 76.0)]),
+            pit_(low[2:-1], 28.0, slice=5, rise=4.0, holds=[(rf"(^|_)({spire[2:-1]})", 3, 76.0)]),
             pit_(r"quarry|workshop", -44.0, slice=17, rise=5.0, holds=[(r"(^|_)bigass01", 6, 58.0, (-22.0, 101.0, 134.0)), (r"(^|_)(elbow02|searinggate)", 6, 58.0)])]
+BLACKPIT = black_(BLACKSPIRE, BLACKLOW)
+# (the same without Blackrock Spire's halls, which lie past its portal: only the walk along the ring up to it, and the tunnel under that)
+BLACKWALK, BLACKBEND = r"^(viewroom|whoopthereitis|lookoutgeorge|highwalk|bitohallway|outpost)", r"^(elbow3)"
 # Ironforge's mountain cut level round the city, whose own cut-away picture is set into it (set_in). The cut keeps the
 # mountain's snow, up to the city's walls (Jordan's choice over bare rock)
 HILL = [dict(groups=r".", plane=13.0, ground=True, slice=14, bare=True, cap=(0.2, 0.18, 0.16))]
@@ -137,5 +141,11 @@ CITIES = [
          look=dict(only=BLACKLOW, cap=(0.17, 0.135, 0.11), over=-10.0, level=248.0, clip=20.0, squeeze=1.0, shallow=60.0, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
     dict(name="blackspire", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
          look=dict(only=BLACKSPIRE, cap=(0.17, 0.135, 0.11), over=30.0, level=298.0, clip=14.0, squeeze=1.0, shallow=60.0, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
-    dict(name="blackrock", continent=0, model="21070_set0.obj", rect=(33.4422, 45.1522, 1.3574, 1.26), height=235.9, north=0.0, high=600, px=4096, render=dict(holes=0), open=BLACKPIT, set_in=("blackdeep", "blackhall", "blackcrypt", "blacklow", "blackspire"), under=dict(blackdeep=192.0, blacklow=264.0), clip="line", wet=False, look=dict(roof_shade=0)),
+    dict(name="blackrock", continent=0, model="21070_set0.obj", rooms=True, rect=(33.4422, 45.1522, 1.3574, 1.26), height=235.9, north=0.0, high=600, px=4096, render=dict(holes=0), open=BLACKPIT, set_in=("blackdeep", "blackhall", "blackcrypt", "blacklow", "blackspire"), under=dict(blackdeep=192.0, blacklow=264.0), clip="line", wet=False, look=dict(roof_shade=0)),
+    dict(name="blackwalk", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
+         look=dict(only=BLACKWALK, cap=(0.17, 0.135, 0.11), over=30.0, level=298.0, clip=14.0, squeeze=1.0, shallow=60.0, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="blackbend", continent=0, model="21070_set0.obj", cut=True, part=True, px=4096,
+         look=dict(only=BLACKBEND, cap=(0.17, 0.135, 0.11), over=-10.0, level=248.0, clip=20.0, squeeze=1.0, shallow=60.0, lamp=2200, ambient=0.08, key=0.6, bake=0.85)),
+    dict(name="blackrock-a", trial=True, continent=0, model="21070_set0.obj", rooms=True, rect=(33.4422, 45.1522, 1.3574, 1.26), height=235.9, north=0.0, high=600, px=4096, render=dict(holes=0), open=BLACKPIT, set_in=("blackdeep", "blackhall", "blackcrypt", "blacklow", "blackspire"), under=dict(blackdeep=192.0, blacklow=264.0), clip="line", wet=False, look=dict(roof_shade=0)),
+    dict(name="blackrock-b", trial=True, continent=0, model="21070_set0.obj", rooms=True, rect=(33.4422, 45.1522, 1.3574, 1.26), height=235.9, north=0.0, high=600, px=4096, render=dict(holes=0), open=black_(BLACKWALK, BLACKBEND), set_in=("blackdeep", "blackhall", "blackcrypt", "blackbend", "blackwalk"), under=dict(blackdeep=192.0, blackbend=264.0), clip="line", wet=False, look=dict(roof_shade=0)),
 ]

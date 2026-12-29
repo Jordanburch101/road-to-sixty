@@ -142,6 +142,8 @@ def cities(src, dest, quality):
     with ProcessPoolExecutor(4) as pool:
         done = list(pool.map(city, jobs))
     for c, (_, pieces, size) in zip(there, done):
+        rooms = src / c["file"].replace(".png", ".rooms.png")       # (which of a dug out mountain is rooms: city.py. lights.py reads it)
+        if rooms.exists(): shutil.copyfile(rooms, dest / "cities" / c["name"].replace(" ", "-") / "rooms.png")
         c.pop("file"); c.update(folder=f"cities/{c['name'].replace(' ', '-')}", piece=PIECE, pixels=size, pieces=pieces)
     (dest / "cities.json").write_text(json.dumps(there))
     return sum(j[0].stat().st_size for j in jobs), sum(d[0] for d in done)

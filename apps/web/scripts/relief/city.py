@@ -431,6 +431,11 @@ def render(c):
                 warm = np.asarray(warm.filter(ImageFilter.GaussianBlur(9 * px / T))).astype(np.float32)
                 rgb = Image.fromarray(np.clip(np.asarray(rgb).astype(np.float32) * (1 - 0.5 * shade)[..., None] + warm * 0.4, 0, 255).astype(np.uint8))
                 rgb.paste(finish.finish(on.convert("RGB"), px), at, ci.getchannel("A")); alpha = np.maximum(alpha, np.asarray(ca))
+            if c.get("rooms"):
+                # which of it is the rooms and which is dug out, small: a picture of a whole mountain is solid over rock and road too (lights.py)
+                rooms_ = Image.new("L", rgb.size, 0)
+                for *_, one in layers: rooms_ = ImageChops.lighter(rooms_, one)
+                dug_ = Image.fromarray((np.maximum(off[..., 0] > 40, np.asarray(rooms_) > 128) * 255).astype(np.uint8)); spots = Image.merge("RGB", (rooms_, dug_, Image.new("L", rgb.size, 0)))
             if c.get("cave"):
                 # (a mouth that faces the view stands before most of a den behind it: there the room is cut into it, and only its arch is left)
                 a_ = np.asarray(ca) > 128; over_ = float((np.asarray(mouth) > 128)[a_].mean()) if a_.any() else 0
@@ -446,6 +451,9 @@ def render(c):
         # (one drawn inside a line of its own is no larger than that: it opens under the pointer)
         box = pic.getchannel("A").getbbox() if c.get("clip") == "line" else (0, 0, W_, H_)
         pic = pic.crop(box)
+        if c.get("rooms"):
+            spots = spots.crop(box); spots = spots.resize((spots.width // 8, spots.height // 8), Image.BOX); spots.save(d / "spots.png")
+            if "--try" not in sys.argv: spots.save(out / "cities" / f"{c['name']}.rooms.png")
         if c.get("cave"):                       # (which of it is the rooms: they are lit from within, night or day. cavepack.py)
             Image.fromarray(np.minimum(np.asarray(ca), alpha)).crop(box).save(d / "rooms.png")
     if "--try" in sys.argv:                 # only to look at: into the work folder, nothing on the map changes
