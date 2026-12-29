@@ -7,8 +7,9 @@ release (AGENTS.md, Release).
 
 ### Fixed
 
-- The map markers of EllesmereUI (dungeons, raids, boats, flight points) lie where they belong and stay there as you zoom. Icons of
-  other addons that work the same way do too.
+- Polestar works with the painted map: the way to your target, its marks and quest areas, rares and dungeons lie where they belong and
+  move with the map as you zoom and drag.
+- The map markers of EllesmereUI (dungeons, raids, boats, flight points) do too, and icons of other addons that work the same way.
 
 ## 1.1.2
 

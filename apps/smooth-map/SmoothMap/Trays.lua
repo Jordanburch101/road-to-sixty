@@ -14,7 +14,13 @@ local _, ns = ...
 --
 -- A thing may be tied to the map itself, or to a layer round its own
 -- (EllesmereUI's, RareScanner's): it is the same but for where that begins. A
--- mark whose own level is under the painted map is lifted over it.
+-- mark whose own level is under the painted map is lifted over it. The
+-- layer round them all may have no place at all (Polestar's), only frames in
+-- it that are tied to the map: marks, areas as wide as their ground, which
+-- are given the picture's scale each, and layers with the way's lines.
+--
+-- A layer at the level of the flat map's explored land holds more of that
+-- (Polestar's, EllesmereUI's), and is out of sight while ours shows.
 --
 -- An owner may place its things past their SetPoint, so there is nothing to
 -- hook: they are looked through ten times a second, and every frame while new
@@ -32,6 +38,8 @@ local MIDDLE = {                -- from each point of a thing to its middle, in 
 local AWAY = -100000            -- a point nothing at which is seen
 
 local canvas, content, over     -- (over: a frame at the level that icons are to be at least)
+local fog                       -- the level of the flat map's explored land
+local grown = {}                -- [thing] = true: a frame as large as its ground, which has a scale of ours
 local shown, across             -- the map the game shows, and how many of the picture's units one of the canvas's is there
 local trays = {}                -- [frame] = { things, children, regions, stamp, x, y, scale, own, given }
 local tops = {}                 -- those on the canvas itself, in order
@@ -48,9 +56,17 @@ function Trays:Is(frame, parent)
     local w, h = frame:GetSize()
     if not (w and h) then return false end
     local n = frame:GetNumPoints()
-    if n == 0 then return parent ~= canvas and w <= 2 and h <= 2 end
+    if n == 0 then
+        if parent ~= canvas then return w <= 2 and h <= 2 end
+        -- (no place, no picture, and frames in it)
+        return frame:GetObjectType() == "Frame" and frame:GetNumRegions() == 0 and frame:GetNumChildren() > 0
+    end
     local point, to, toPoint, x, y = frame:GetPoint(1)
-    if to ~= parent or point ~= "TOPLEFT" or toPoint ~= "TOPLEFT" then return false end
+    if point ~= "TOPLEFT" or toPoint ~= "TOPLEFT" then return false end
+    if to ~= parent then
+        -- (on all of the map, though it is in another layer)
+        return to == canvas and n == 1 and x == 0 and y == 0 and (w <= 2 and h <= 2 or w * frame:GetScale() >= canvas:GetWidth() * 0.9)
+    end
     if n == 2 then              -- (laid on all of it)
         local point2, to2, toPoint2 = frame:GetPoint(2)
         return point2 == "BOTTOMRIGHT" and to2 == parent and toPoint2 == "BOTTOMRIGHT" and x == 0 and y == 0
@@ -115,10 +131,27 @@ local function Forget(thing)
     end
 end
 
-local function HangLine(tray, line, thing)
+-- What its owner goes on placing, many times a second (dots that run along a way, a patch under somebody who walks), is hung again
+-- as it does, and looked at every frame for those who do it past their own methods.
+local HangLine, Hang
+local function Often(tray, region, thing)
+    thing.often = (thing.often or 0) + 1
+    if thing.often <= 2 then return end
+    thing.region, thing.tray = region, tray
+    restless[thing] = GetTime() + 2
+    if not thing.hooked then
+        thing.hooked = true
+        hooksecurefunc(region, thing.line and "SetEndPoint" or "SetPoint", function()
+            if thing.tray.hung and restless[thing] then (thing.line and HangLine or Hang)(thing.tray, region, thing) end
+        end)
+    end
+end
+
+function HangLine(tray, line, thing)
     local pa, from, ax, ay = line:GetStartPoint()
     local pb, to, bx, by = line:GetEndPoint()
     if from == tray.frame and to == tray.frame and pa == "TOPLEFT" and pb == "TOPLEFT" then
+        if thing.a then Often(tray, line, thing) end
         thing.ax, thing.ay, thing.bx, thing.by = ax, ay, bx, by
     elseif not thing.a or from ~= thing.a or to ~= thing.b or thing.stamp == tray.stamp then
         return
@@ -132,18 +165,22 @@ local function HangLine(tray, line, thing)
     Raw(line, "SetEndPoint")(line, "CENTER", thing.b, 0, 0)
 end
 
+-- The scale at which a frame is as large as its ground.
+local function Grow(thing)
+    local region = thing.region
+    local want = thing.own * thing.tray.scale * across * content:GetEffectiveScale() / region:GetParent():GetEffectiveScale()
+    if not thing.given or math.abs(want / thing.given - 1) > 0.0001 then
+        region:SetScale(want)
+        thing.given = region:GetScale()
+    end
+end
+
 local MAP = { x = 0, y = 0 }     -- where the map itself begins, as a layer does
-local function Hang(tray, region, thing)
+function Hang(tray, region, thing)
     local point, to, toPoint, x, y = region:GetPoint(1)
     if to and (to == tray.frame or to == canvas or trays[to]) then
         if toPoint ~= "TOPLEFT" or region:GetNumPoints() ~= 1 then return end
-        if thing.on then
-            thing.often = (thing.often or 0) + 1
-            if thing.often > 2 then
-                thing.region, thing.tray = region, tray
-                restless[thing] = GetTime() + 2
-            end
-        end
+        if thing.on then Often(tray, region, thing) end
         thing.point, thing.x, thing.y, thing.to = point, x, y, to
     elseif not thing.on or to ~= thing.on or thing.stamp == tray.stamp then
         return
@@ -151,14 +188,24 @@ local function Hang(tray, region, thing)
     point, x, y = thing.point, thing.x, thing.y
     local w, h = region:GetSize()
     local mx, my, own = MIDDLE[point][1] * w, MIDDLE[point][2] * h, region:GetScale()
+    if own == thing.given then own = thing.own end
+    local frame, text = region:IsObjectType("Frame"), region:IsObjectType("FontString")
+    if text then mx, my = 0, 0 end          -- (words keep their size: the point they were given is their place)
     local s, from = tray.scale * own, thing.to == canvas and MAP or trays[thing.to]
     if not from.x then return end           -- (tied to a layer not looked at yet)
     Forget(thing)
     thing.stamp = tray.stamp
-    if point == "CENTER" or region:IsObjectType("Frame") then
+    if point == "CENTER" or frame or text then
         thing.a = Anchor(tray, from.x + (x + mx) * s, from.y + (y + my) * s)
         thing.on = thing.a
         Raw(region, "SetPoint")(region, point, thing.a, "CENTER", -mx, -my)
+        -- A picture nobody can point at, in the map's own units where marks are scaled against its zoom, is an area.
+        if frame and point == "CENTER" and own == 1 and w > 4 and region:GetNumRegions() > 0 and math.abs(canvas:GetScale() - 1) > 0.01
+            and not (region:IsMouseEnabled() or region:IsMouseMotionEnabled()) then
+            thing.region, thing.tray, thing.own = region, tray, own
+            grown[thing] = true
+            Grow(thing)
+        end
     else
         -- (by the point its owner gave it, so that the next one takes this one's place)
         local px, py = ns.Markers:Spot(shown, (from.x + (x + mx) * s) / canvas:GetWidth(), -(from.y + (y + my) * s) / canvas:GetHeight())
@@ -204,10 +251,20 @@ end
 -- x, y: where its corner lies on the canvas, y up; scale: how many of the canvas's units one of its own is.
 local epoch = 0
 local Release
+-- Out of sight, with all that isn't hung on the picture.
+local function Aside(frame, tray)
+    local _, _, _, x = frame:GetPoint(1)
+    if x == AWAY then return end
+    tray.points = {}
+    for i = 1, frame:GetNumPoints() do tray.points[i] = { frame:GetPoint(i) } end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", canvas, "TOPLEFT", AWAY, 0)
+end
 local function Walk(frame, x, y, scale)
     if not frame:IsShown() then return Release(frame) end
     local tray = Known(frame)
     tray.hung = true
+    if frame:GetNumPoints() > 0 and frame:GetFrameLevel() == fog then return Aside(frame, tray) end
     if tray.x ~= x or tray.y ~= y or tray.scale ~= scale or tray.epoch ~= epoch then
         tray.x, tray.y, tray.scale, tray.epoch, tray.stamp = x, y, scale, epoch, tray.stamp + 1
     end
@@ -237,8 +294,10 @@ local function Walk(frame, x, y, scale)
         if child:IsShown() and child:GetNumPoints() > 0 then
             if Trays:Is(child, frame) then
                 local own = Own(child)
-                local _, _, _, dx, dy = child:GetPoint(1)
-                Walk(child, x + dx * own * scale, y + dy * own * scale, own * scale)
+                local _, to, _, dx, dy = child:GetPoint(1)
+                local from = to == frame and tray or to and trays[to] or MAP
+                if dx == AWAY then dx = 0 end
+                Walk(child, from.x + dx * own * scale, from.y + dy * own * scale, own * scale)
             elseif child:GetNumRegions() > 0 or child:GetNumChildren() > 0 then
                 -- (one with nothing in it yet may turn out to be a layer)
                 local thing = things[child]
@@ -275,13 +334,23 @@ function Release(frame)
             local _, to = region:GetPoint(1)
             if to == thing.on then Raw(region, "SetPoint")(region, thing.point, thing.to, "TOPLEFT", thing.x, thing.y) end
             if thing.level and region:GetFrameLevel() == over:GetFrameLevel() then region:SetFrameLevel(thing.level) end
-            thing.on, thing.often, thing.level = nil, nil, nil
+            if thing.given and region:GetScale() == thing.given then region:SetScale(thing.own) end
+            thing.on, thing.often, thing.level, thing.given = nil, nil, nil, nil
+            grown[thing] = nil
         end
         restless[thing] = nil
         Forget(thing)
     end
     if tray.given and frame:GetScale() == tray.given then frame:SetScale(tray.own) end
     tray.given, tray.own, tray.ground = nil, nil, nil
+    if tray.points then
+        local _, _, _, x = frame:GetPoint(1)
+        if x == AWAY then
+            frame:ClearAllPoints()
+            for _, point in ipairs(tray.points) do frame:SetPoint(unpack(point)) end
+        end
+        tray.points = nil
+    end
     for _, child in ipairs(tray.children) do
         if child:GetParent() == frame then Release(child) end
     end
@@ -349,6 +418,7 @@ function Trays:Frame()
         local all = scaled
         scaled = {}
         for _, tray in ipairs(all) do Fit(tray) end
+        for thing in pairs(grown) do Grow(thing) end
     end
     return now < busy
 end
@@ -360,6 +430,7 @@ function Trays:Restore()
     size = nil
 end
 
-function Trays:Create(flat, picture, above)
+function Trays:Create(flat, picture, above, map)
     canvas, content, over = flat, picture, above
+    fog = map:GetPinFrameLevelsManager():GetValidFrameLevel("PIN_FRAME_LEVEL_MAP_EXPLORATION")
 end

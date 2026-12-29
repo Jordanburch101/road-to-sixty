@@ -287,7 +287,13 @@ end
 
 -- Looks for frames not met yet, or takes all there are again.
 local counts = {}
+local empty = {}                -- [frame] = true: with no place and nothing in it yet; it may turn out to be a layer (Trays.lua)
 local function Scan(all)
+    for frame in pairs(empty) do
+        if frame:GetNumChildren() > 0 or frame:GetNumPoints() > 0 or frame:GetNumRegions() > 0 then
+            empty[frame], counts[canvas] = nil, nil
+        end
+    end
     for layer, level in pairs(layers) do
         -- (over the picture, as its icons are to be)
         if layer ~= canvas and layer:GetFrameLevel() < lines:GetFrameLevel() then
@@ -316,6 +322,8 @@ local function Scan(all)
                     ns.Trays:Add(child)
                 elseif (all or not known[child]) and not child.layerIndex and not routes[child] and FlatPoint(child) then     -- (layerIndex: the map's own art)
                     Watch(child)
+                elseif layer == canvas and not known[child] and child:GetNumPoints() == 0 and child:GetNumChildren() == 0 and child:GetNumRegions() == 0 then
+                    empty[child] = true
                 end
             end
         end
@@ -465,7 +473,7 @@ function Markers:Create(worldMap, viewport, picture)
     lines = CreateFrame("Frame", nil, viewport)
     lines:SetAllPoints()
     lines:SetFrameLevel(viewport:GetFrameLevel() + 22)
-    ns.Trays:Create(canvas, content, lines)
+    ns.Trays:Create(canvas, content, lines, map)
     hooksecurefunc(map, "ApplyPinPosition", function(_, pin, x, y, inset)
         if not on or inset then return end
         Look()
