@@ -208,7 +208,7 @@ result in `SmoothMapDB.bench`.
 Questie as further `--addon`s), `run guide` (RXPGuides) and `run onemorequest`
 (OneMoreQuest and QuestieDB) `run polestar` (Polestar's release, with its
 Nav and Nav_EK), `run pins` (the game's own: every kind of pin, map pins, quest
-areas), `run decks` (on bridges and piers), `run shapes` (a stand-in for every way
+areas), `run decks` (on bridges and piers), `run adventure` (Adventure Guide Forever's release: its own pins, by the map library that Shortest Path Forever has too; an error of its settings page is the simulator's), `run shapes` (a stand-in for every way
 addons were found to draw) and `run anyaddon` (any other: all it shows on the
 flat map against the painted one, for a new report) and `run othermarks` (EllesmereUI and its
 ForeverEssentials, copied, with that one's `_Camelot.toc` under the plain name

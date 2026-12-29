@@ -14,6 +14,7 @@ release (AGENTS.md, Release).
 - The tooltips of the game's own quest areas come up over those areas, not elsewhere.
 - Polestar works with the painted map: the way to your target, its marks and quest areas, rares and dungeons lie where they belong and
   move with the map as you zoom and drag.
+- The numbered stops of Adventure Guide Forever lie on their places. They stayed where the game's flat map has them.
 - The map markers of EllesmereUI (dungeons, raids, boats, flight points) do too, and icons of other addons that work the same way.
 - Marks, routes and lines that other addons draw in ways which weren't followed before should lie right too, among them those of
   Shortest Path Forever and of addons with routes for gathering. Marks that lay hidden under the painted land are lifted over it.
