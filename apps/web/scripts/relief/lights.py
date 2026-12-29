@@ -1,8 +1,8 @@
 """Everything that gives light at night in the game's world, for the map's own night: each campfire, torch, lantern and
 glowing plant the game places, in the open and in its buildings, with where it stands in the leaning picture; and what moves
-in the air by day too (chimney smoke). Written small: lamps-2.json, a list a kind.
+in the air by day too (chimney smoke). Written small: lamps-3.json, a list a kind.
 
-    python lights.py HEIGHTS_PNG RELIEF_JSON OUT/lamps-2.json     (RELIEF_EXPORT as for the renders; run by webworld.py)
+    python lights.py HEIGHTS_PNG RELIEF_JSON OUT/lamps-3.json     (RELIEF_EXPORT as for the renders; run by webworld.py)
 
 Beside it goes slopes.webp, how the ground slopes, for the moon and the lamps to fall on.
 
@@ -186,16 +186,23 @@ def slopes(table, lean, path):
 
 
 # close-ups that open the ground itself: what stood on it there is gone while they show, and its lights with it
-PITS = ("underpit", "gnomepit")
+PITS = ("underpit", "gnomepit", "blackrock")
 # and those whose mountain or ground is dug out down to the city: all its lamps show
-DUG = ("ironhill", "underpit", "gnomepit")
+DUG = ("ironhill", "underpit", "gnomepit", "blackrock")
 # where a way out of such a city climbs to the surface: x, y, x, y on the grid. Its lamps are the city's however near the top
 WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
 
-def opened(folder, city):
-    """How solid a close-up's picture is at a spot of the map, 0 to 1, from its packed pieces."""
+def opened(folder, city, dug=False):
+    """How solid a close-up's picture is at a spot of the map, 0 to 1, from its packed pieces. Of one that is a whole mountain
+    (Blackrock's) only its rooms count, or with dug all the ground that is gone (city.py's "rooms")."""
     from PIL import Image
+    if (spots := folder / city["folder"] / "rooms.png").exists():
+        a = np.asarray(Image.open(spots).convert("RGB"))[..., 1 if dug else 0] / 255
+        def spot(x, y):
+            i, j = int((x * 512 - city["x"]) / city["w"] * a.shape[1]), int((y * 512 - city["y"]) / city["h"] * a.shape[0])
+            return float(a[j, i]) if 0 <= i < a.shape[1] and 0 <= j < a.shape[0] else 0.0
+        return spot
     piece, scale = city["piece"], city["pixels"][0] / city["w"]; got = {}
     def at(x, y):
         x, y = (x * 512 - city["x"]) * scale, (y * 512 - city["y"]) * scale; k = (int(x // piece), int(y // piece))
@@ -204,6 +211,21 @@ def opened(folder, city):
         x, y = int(x - k[0] * piece), int(y - k[1] * piece)
         return got[k].getpixel((x, y)) / 255 if x < got[k].width and y < got[k].height else 0.0
     return at
+
+
+def halls(folder, city):
+    """For a dug out mountain with rooms at several heights (city.py's "rooms": which of them lies uppermost at each spot), whether a lamp at a spot of the
+    map and a height is in one that shows: in it or hung at its very edge, and not in a room that runs on under it (opened.py: "lamps", or "over")."""
+    from PIL import Image
+    from opened import CITIES
+    a = np.asarray(Image.open(folder / city["folder"] / "rooms.png").convert("RGB")); by = {c["name"]: c for c in CITIES}; mine = by[city["name"]]
+    low = [mine["height"] + by[n]["look"].get("lamps", by[n]["look"]["over"]) for n in mine["set_in"]]
+    def shows(x, y, z):
+        u, v = (x * 512 - city["x"]) / city["w"] * a.shape[1], (y * 512 - city["y"]) / city["h"] * a.shape[0]; i, j, r = int(u), int(v), 2          # (a map pixel is a yard here)
+        if not (0 <= i < a.shape[1] and 0 <= j < a.shape[0]): return False
+        near = a[max(0, j - r):j + r + 1, max(0, i - r):i + r + 1]; jj, ii = np.nonzero((near[..., 0] > 128) & (near[..., 2] > 0)); d = np.hypot(jj + max(0, j - r) - v, ii + max(0, i - r) - u)
+        return bool(len(d) and d.min() < 1.7 and z > low[near[jj[d.argmin()], ii[d.argmin()], 2] - 1])
+    return shows
 
 
 def rooms_of(folder, cities):
@@ -225,7 +247,7 @@ def covered(out, folder, cities):
     gone = {}
     for c in cities:
         if c["name"] not in PITS: continue
-        at = opened(folder, c)
+        at = opened(folder, c, dug=True)
         for kind, rows_ in out.items():
             if kind in ("inside", "gone", "smoke", "colours"): continue
             gone.setdefault(c["name"], []).extend([kind, *q] for q in rows_ if at(q[0], q[1]) > 0.5); out[kind] = [q for q in rows_ if at(q[0], q[1]) <= 0.5]
@@ -269,6 +291,7 @@ def gathered(export, table, lean, continents, cities, folder):
     rooms_only = [c_ for c_ in cities if c_["name"] not in DUG]
     within = lambda c_, x, y, z: c_["x"] < x * 512 < c_["x"] + c_["w"] and c_["y"] < (y - z * lean["rise"]) * lean["cos"] * 512 < c_["y"] + c_["h"]
     roof, clear = roofed(lists, lean, cities, {c: np.array([not q[3] or bool(q[4]) and not any(within(c_, *q[:3]) for c_ in rooms_only) for q in here]) for c, here in placed.items()}); shown = rooms_of(folder, cities)
+    deep = {c_["name"]: halls(folder, c_) for c_ in cities if c_["name"] in DUG and (folder / c_["folder"] / "rooms.png").exists()}
     for c, (found, *_) in lists.items():
         dx, dy = continents[c]["dx"], continents[c]["dy"]
         for n, (lamp, (x, y, z, on_map, buried)) in enumerate(zip(found, placed[c])):
@@ -279,7 +302,7 @@ def gathered(export, table, lean, continents, cities, folder):
             seen = [0] if kind == "haze" else [own + 1] if own >= 0 else []; kind = "glow" if kind == "haze" else kind
             if buried:
                 v = (y - z * lean["rise"]) * lean["cos"]; under += 1
-                for c_ in cities:                        # (in 512 px a tile, as cities.json has them)
+                for c_ in cities:                        # (in 512 px a tile, as cities-2.json has them)
                     if c_.get("outline"): continue
                     if not within(c_, x, y, z): continue
                     name = c_["name"]
@@ -290,6 +313,7 @@ def gathered(export, table, lean, continents, cities, folder):
                     if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it; its few lamps light it all)
                         if not shown["gnomepit"](x, v): continue
                         far, much = reach * 2, 1.1
+                    if c_["name"] in deep and not deep[c_["name"]](x, v, z): continue       # (only in rooms that show: not the prison's, past the Depths' portal, nor what lies under others)
                     inside.setdefault(name, []).append([kind, round(x, 4), round(v, 4), far, much, colour, *seen])
                 continue
             # one that is part of a building stands by its walls: over a smaller yard
@@ -300,6 +324,8 @@ def gathered(export, table, lean, continents, cities, folder):
                     name, down = shows; v = round((y - (z - down) * lean["rise"]) * lean["cos"], 4)
                     if name := shown[name](x, v):           # (only where the close-up's picture has the room, not the roof)
                         inside.setdefault(name, []).append([kind, row[0], v, *row[2:5], *([0] if down else seen)])
+                elif name := next((k for k, at_ in deep.items() if at_(x, row[1], z)), None):       # (in a tunnel into a dug out mountain, near its mouth: not deep under the land)
+                    inside.setdefault(name, []).append([kind, *row[:2], reach, strong, colour, *seen])
                 if way_out:
                     (a, b, h), much = way_out
                     let.append([kind, round(a / TILE + dx, 4), round((-b / TILE + dy - h * lean["rise"]) * lean["cos"], 4), round(reach * .5, 1), round(strong * .6 * min(1, .3 + much), 2), colour])
@@ -346,7 +372,7 @@ def heights(path, lean):
 
 
 if __name__ == "__main__":
-    w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities.json"
+    w = json.loads(Path(sys.argv[2]).read_text()); to = Path(sys.argv[3]); up = heights(sys.argv[1], w["lean"]); there = to.parent / "cities-2.json"
     slopes(up, w["lean"], to.parent / "slopes.webp")
     cities_ = json.loads(there.read_text()) if there.exists() else ()
     all_ = gathered(Path(os.environ["RELIEF_EXPORT"]).as_posix(), up, w["lean"], w["continents"], cities_, to.parent); brighter(all_, cities_); all_["ring"] = ringed(); all_["gone"] = covered(all_, to.parent, cities_)

@@ -4,7 +4,7 @@ light runs through them as they open, and where one stands when one is in them.
   python scripts/places.py <sharp folder> <live folder> <pits> <exports> [WMOAreaTable.csv]
 
   <sharp folder>  the finished relief pyramid, as build.py has it; cities.js lies beside it
-  <live folder>   the website's (relief-live): caves.json, cities.json, ways.json and floors.bin
+  <live folder>   the website's (relief-live): caves.json, cities-2.json, ways-2.json and floors.bin
   <pits>          the caves as rendered (apps/web/scripts/relief/cavelay.py's WORK): cave-<uid>/over_plain.png and rooms.png
   <exports>       wow.export's folder, for which parts of a cave the game takes for indoors
 
@@ -271,7 +271,7 @@ def main():
     sharp, live, pits, exported = sys.argv[1:5]
     started = time.time()
     listed = {str(c["uid"]): c for c in json.loads((Path(__file__).resolve().parents[3] / "apps/web/scripts/relief/caves.json").read_text(encoding="utf-8"))}
-    rows, ways = json.loads((Path(live) / "caves.json").read_text(encoding="utf-8")), json.loads((Path(live) / "ways.json").read_text())
+    rows, ways = json.loads((Path(live) / "caves.json").read_text(encoding="utf-8")), json.loads((Path(live) / "ways-2.json").read_text())
     uid = lambda r: r[0].split("-")[0]
     cities = cities_of(Path(sharp).parent)
     exports = {p.name: p for p in Path(exported).glob("world/wmo/**/*_set*.json")}
