@@ -186,9 +186,9 @@ def slopes(table, lean, path):
 
 
 # close-ups that open the ground itself: what stood on it there is gone while they show, and its lights with it
-PITS = ("underpit", "gnomepit")
+PITS = ("underpit", "gnomepit", "blackrock")
 # and those whose mountain or ground is dug out down to the city: all its lamps show
-DUG = ("ironhill", "underpit", "gnomepit")
+DUG = ("ironhill", "underpit", "gnomepit", "blackrock")
 # where a way out of such a city climbs to the surface: x, y, x, y on the grid. Its lamps are the city's however near the top
 WAYS = {"underpit": (75.62, 20.7, 76.26, 21.2)}
 
@@ -290,6 +290,7 @@ def gathered(export, table, lean, continents, cities, folder):
                     if c_["name"] == "gnomepit":         # (the halls past its portal are left out of it; its few lamps light it all)
                         if not shown["gnomepit"](x, v): continue
                         far, much = reach * 2, 1.1
+                    if c_["name"] == "blackrock" and not shown["blackrock"](x, v): continue       # (nor the prison's, past the Depths' portal: closed)
                     inside.setdefault(name, []).append([kind, round(x, 4), round(v, 4), far, much, colour, *seen])
                 continue
             # one that is part of a building stands by its walls: over a smaller yard
