@@ -107,6 +107,7 @@ local function Text(font, used)
     if not fs then
         fs = frame.child:CreateFontString(nil, "OVERLAY", font)
         fs:SetJustifyH("LEFT")
+        fs:SetJustifyV("TOP")
         pool[used[font]] = fs
     end
     fs:ClearAllPoints()
@@ -126,6 +127,58 @@ local function Rule(used)
     line:ClearAllPoints()
     line:Show()
     return line
+end
+
+-- What the notes lie on, dark leather in a warm light, and the rod between
+-- it and the banner: Forever's own art, Jordan's pick from four. The classic
+-- clients may not have it: there the window's own ground shows, and a gold line.
+local LEATHER, ROD = "legacy-rewards-tracker-background-c60", "bank-divider-c60"
+
+local function HasAtlas(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+
+local function Dress(banner)
+    local width = banner:GetWidth()
+    local function Lay(level, bright)
+        local art = frame:CreateTexture(nil, "BORDER", nil, level)
+        art:SetAtlas(LEATHER)
+        art:SetVertexColor(bright, bright, bright)
+        art:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
+        art:SetPoint("TOPRIGHT", banner, "BOTTOMRIGHT")
+        art:SetPoint("BOTTOM", 0, 5)
+        return art
+    end
+    if HasAtlas(LEATHER) then
+        Lay(4, 1)
+        Lay(5, 0.55):SetBlendMode("ADD")        -- a little lighter than it is
+        local shade = frame:CreateTexture(nil, "BORDER", nil, 6)
+        shade:SetColorTexture(1, 1, 1)
+        shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.75))
+        shade:SetSize(width, 16)
+        shade:SetPoint("TOP", banner, "BOTTOM", 0, -2)
+    end
+    local rod = frame:CreateTexture(nil, "OVERLAY")
+    rod:SetPoint("CENTER", banner, "BOTTOM")
+    if HasAtlas(ROD) then
+        rod:SetAtlas(ROD)
+        rod:SetSize(width + 6, 20)
+    else
+        rod:SetColorTexture(0.72, 0.55, 0.2)
+        rod:SetSize(width, 2)
+    end
+end
+
+-- The game's slim scroll bar beside scroll, as Smooth Map's window has it.
+-- Returns false where the client has none.
+local function SlimBar(scroll)
+    if not (ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar) then return false end
+    local ok, bar = pcall(CreateFrame, "EventFrame", nil, frame, "MinimalScrollBar")
+    if not ok then return false end
+    bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, -2)
+    bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 2)
+    ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+    return true
 end
 
 local function Create()
@@ -152,11 +205,13 @@ local function Create()
     banner:SetTexCoord(0, 1, 0, BANNER_H / BANNER_FILE_H)
     banner:SetSize(w, bannerH)
     banner:SetPoint("TOP", 0, -26)
+    Dress(banner)
     frame.subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    frame.subtitle:SetPoint("TOP", banner, "BOTTOM", 0, -8)
+    frame.subtitle:SetPoint("TOP", banner, "BOTTOM", 0, -14)
 
-    local scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", PAD + 4, -26 - bannerH - 34)
+    local scroll = CreateFrame("ScrollFrame", nil, frame)
+    if not SlimBar(scroll) then scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate") end
+    scroll:SetPoint("TOPLEFT", PAD + 4, -26 - bannerH - 40)
     scroll:SetPoint("BOTTOMRIGHT", -32, 70)
     frame.child = CreateFrame("Frame", nil, scroll)
     frame.child:SetSize(WIDTH + 20 - PAD - 4 - 32, 1)
