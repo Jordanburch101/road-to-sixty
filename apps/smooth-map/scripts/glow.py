@@ -1,5 +1,5 @@
 """The zones' shapes, for the glow over the one under the pointer: SmoothMap/Glow/<map>.blp, a mask of each as it lies on the
-leaning picture, SmoothMap/GlowShapes.lua, its box and its outline, and the few soft pictures the light is drawn with.
+leaning picture, SmoothMap/GlowShapes.lua, its box, and the few soft pictures the light is drawn with.
 
   RELIEF_CACHE=<download cache> python scripts/glow.py <Smooth Map Assets' Data.lua> <folder with AreaTable.csv, UiMap.csv, UiMapAssignment.csv>     (a minute)
 
@@ -29,9 +29,7 @@ OFF = {0: (28, -14), 1: (-17, -5), 2991: (10, -10)}         # a continent's tile
 FINE = 8                                        # picture units a pixel the shapes are worked out at
 EVEN = 5                                        # and how many of those their edges are evened over: they go by squares
 SIDE = 256                                      # a mask's pixels
-POINTS = 240                                    # of an outline
 SHORE, DRY, INLET = 30, 1.5, 6                  # yards of water beside the land, how far from the sea's height land is, and how wide an inlet is filled (16 yards each)
-LEAST = 0.04                                    # a piece (an island) of less than this of the zone has no line of its own
 
 
 def areas(m):
@@ -68,52 +66,8 @@ def blur(a, r):
     return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(r)), np.float32) / 255
 
 
-def around(m):
-    """The outline of a piece of a mask, point by point, going round."""
-    m = np.pad(m, 1)
-    first = tuple(np.argwhere(m)[0])
-    ways = [(0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1), (-1, 0), (-1, 1)]
-    p, d, out = first, 6, [first]
-    while len(out) < 60000:
-        for k in range(8):
-            q = (d + 6 + k) % 8
-            n = (p[0] + ways[q][0], p[1] + ways[q][1])
-            if m[n]:
-                p, d = n, q
-                break
-        if p == first and len(out) > 2: break
-        out.append(p)
-    return np.array(out, float)[:, ::-1] - 1
-
-
-def pieces(m):
-    """The parts of a mask that hang together, the largest first."""
-    left, out = m.copy(), []
-    while left.any():
-        here = np.zeros_like(m)
-        here[tuple(np.argwhere(left)[0])] = True
-        while True:
-            wide = np.asarray(Image.fromarray(here.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(3))) > 0
-            wide = np.asarray(Image.fromarray((wide & m).astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(9))) > 0
-            wide &= m
-            if (wide == here).all(): break
-            here = wide
-        out.append(here)
-        left &= ~here
-    return sorted(out, key=lambda p: -p.sum())
-
-
-def line(p, many):
-    """That outline eased, or it goes by pixels, in so many even steps."""
-    k = 5
-    for _ in range(3): p = sum(np.roll(p, i, 0) for i in range(-k, k + 1)) / (2 * k + 1)
-    far = np.r_[0, np.cumsum(np.hypot(*(np.roll(p, -1, 0) - p).T))]
-    at, q = np.linspace(0, far[-1], many + 1)[:-1], np.vstack([p, p[:1]])
-    return np.stack([np.interp(at, far, q[:, 0]), np.interp(at, far, q[:, 1])], 1), far[-1]
-
-
 def shape(job):
-    """One zone: its box on the picture, its mask and its outlines."""
+    """One zone: its box on the picture, and its mask."""
     ui, x, y = job
     x1, y1 = x.min() - 24 * FINE, y.min() - 24 * FINE
     w, h = int((x.max() - x1) / FINE) + 25, int((y.max() - y1) / FINE) + 25
@@ -122,51 +76,27 @@ def shape(job):
     # (a steep slope's cells lie apart on the picture, and what a hill hides is still the zone's)
     m = np.asarray(Image.fromarray(m).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9)), np.float32) / 255
     m = np.clip((blur(m, EVEN) - 0.5) * 5 + 0.5, 0, 1)
-    parts = pieces(m > 0.5)
-    whole = sum(p.sum() for p in parts)
-    lines = []
-    for p in parts:
-        if lines and p.sum() < LEAST * whole: continue
-        lines.append(around(p))
-    long = max(len(p) for p in lines)
-    cut = [line(p, max(24, round(POINTS * len(p) / long))) for p in lines]
     soft = blur(m, 2)
     soft[[0, -1]] = 0
     soft[:, [0, -1]] = 0
     mask = np.asarray(Image.fromarray((soft * 255).astype(np.uint8)).resize((SIDE, SIDE), Image.LANCZOS), np.float32) / 255
     mask[[0, -1]] = 0
     mask[:, [0, -1]] = 0
-    # (its colour is how near the border a spot is, on the inside: the line's soft light, drawn with the same picture)
-    near = np.clip((1 - blur(m, 10)) * 2, 0, 1) ** 1.6
-    near = np.asarray(Image.fromarray((near * 255).astype(np.uint8)).resize((SIDE, SIDE), Image.BILINEAR), np.float32)
-    rgba = np.dstack([near] * 3 + [mask * 255])
+    rgba = np.dstack([np.full((SIDE, SIDE, 3), 255, np.float32), mask * 255])
     (GLOW / f"{ui}.blp").write_bytes(blp.encode_cover(rgba))
-    text = [";".join(f"{px * FINE + x1:.0f},{py * FINE + y1:.0f}" for px, py in p) for p, _ in cut]
-    return ui, (round(x1), round(y1), w * FINE, h * FINE), text
+    return ui, (round(x1), round(y1), w * FINE, h * FINE)
 
 
 def pictures():
-    """The light's own: the border's line across, a spark, the disc and the ring it spreads by, and two of where torches burn."""
+    """The light's own: the disc and the ring it spreads by, and two of where torches burn."""
     def save(name, rgb, a):
         im = np.dstack([np.broadcast_to(np.float32(rgb), (*a.shape, 3)) if np.ndim(rgb) == 1 else rgb, np.clip(a, 0, 1) * 255])
         Image.fromarray(im.round().astype(np.uint8)).save(GLOW / f"{name}.tga")
-    gold, pale = np.float32([255, 158, 48]), np.float32([255, 206, 112])
-    # (thin: at each joint of a wide line two pieces lie over each other on one side and gape on the other)
-    d = np.abs(np.arange(32) - 15.5) / 2.4
-    core, halo = np.exp(-d ** 2 / (2 * 1.0 ** 2)), 0.30 * np.exp(-d ** 2 / (2 * 2.2 ** 2))
-    a = np.maximum(core, halo)[:, None] * np.ones((1, 8))
-    mix = (core / np.maximum(core + halo, 1e-6))[:, None, None]
-    save("line", gold * (1 - mix) + pale * mix * np.ones((32, 8, 1)), a)
-    y, x = np.mgrid[:64, :64] - 31.5
-    r = np.hypot(x, y) / 31.5
-    core, halo = np.exp(-(r / 0.13) ** 2), 0.42 * np.exp(-(r / 0.42) ** 2) * np.clip((1 - r) * 4, 0, 1)
-    mix = (core / np.maximum(core + halo, 1e-6))[..., None]
-    save("spark", gold * (1 - mix) + np.float32([255, 232, 178]) * mix, np.maximum(core, halo))
     y, x = np.mgrid[:256, :256] - 127.5
     r = np.hypot(x, y) / 127.5
     ease = lambda v: (lambda q: q * q * (3 - 2 * q))(np.clip(v, 0, 1))
     save("disc", [255, 255, 255], ease((0.98 - r) / 0.16))
-    save("ring", gold, np.exp(-((r - 0.88) / 0.05) ** 2) * (r < 0.99))
+    save("ring", [255, 158, 48], np.exp(-((r - 0.88) / 0.05) ** 2) * (r < 0.99))
     for n in (1, 2):
         rng = np.random.default_rng(6 + n)
         v, u = np.mgrid[:128, :128] / 127
@@ -214,10 +144,10 @@ def main():
             jobs.append((int(ui), np.concatenate(xs), np.concatenate(ys)))
     with ProcessPoolExecutor(5) as pool: done = sorted(pool.map(shape, jobs))
     pictures()
-    out = ["-- Generated by scripts/glow.py: do not edit. Each zone's shape on the picture, by its map: { left, top, width, height, its", "-- outline, those of its islands }, in picture units.", "local _, ns = ...", "ns.GlowShapes = {"]
-    for ui, box, text in done: out.append(f"    [{ui}] = {{ {', '.join(map(str, box))}, " + ", ".join(f'"{q}"' for q in text) + " },")
+    out = ["-- Generated by scripts/glow.py: do not edit. Each zone's box on the picture, by its map: { left, top, width, height },", "-- in picture units.", "local _, ns = ...", "ns.GlowShapes = {"]
+    for ui, box in done: out.append(f"    [{ui}] = {{ {', '.join(map(str, box))} }},")
     OUT.write_text("\n".join(out + ["}"]) + "\n", encoding="utf-8", newline="\n")
-    print(len(done), "zones,", round(sum(f.stat().st_size for f in GLOW.iterdir()) / 1e6, 1), "MB,", OUT.stat().st_size // 1024, "KB of outlines")
+    print(len(done), "zones,", round(sum(f.stat().st_size for f in GLOW.iterdir()) / 1e6, 1), "MB")
 
 
 if __name__ == "__main__":

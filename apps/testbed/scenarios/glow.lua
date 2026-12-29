@@ -1,9 +1,9 @@
 -- seconds: 40
 -- unstopped
--- The zone under the pointer lights up on Smooth Map (--addon for it and its assets): the land, the border, its levels under its
--- name; it goes out as the pointer leaves, comes for the next, and not at all with the setting off, on a zone only passed over, or
--- once the zone is all one sees. (The simulated client takes zones for boxes, so whether the shapes are the game's is told by
--- its highlights, not here.)
+-- The zone under the pointer lights up on Smooth Map (--addon for it and its assets): the land, and its levels under its name. It
+-- goes out as the pointer leaves, comes for the next, and not at all with the setting off, on a zone only passed over, or once the
+-- zone is all one sees. (The simulated client takes zones for boxes, so whether the shapes are the game's is told by its
+-- highlights, not here.)
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
     SmoothMapDB.fleet, SmoothMapDB.flyers, SmoothMapDB.birds = false, false, false
@@ -27,12 +27,6 @@ return function(Drive, World)
     local light = glow.now
     assert(light.t < 0.3 and light.passes[1].shown > 0, "its land gives no light")
     Drive.Wait(2)
-    local lit, alpha = 0, 0
-    for n = 1, light.lit do
-        if light.lines[n].art and light.lines[n].alpha > 0.1 then lit = lit + 1 end
-        alpha = math.max(alpha, light.lines[n].alpha)
-    end
-    assert(lit == light.lit, ("only %d of %d of its border's lines show"):format(lit, light.lit))
     assert(names.below and names.below:IsShown() and names.below:GetText():find("1\226\128\14710"), "its levels aren't under its name")
     -- Passed over quickly, a zone stays dark; and the light goes as the pointer does.
     Point(38000, 18500)

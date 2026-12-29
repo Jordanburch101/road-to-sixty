@@ -7,8 +7,7 @@ release (AGENTS.md, Release).
 
 ### New
 
-- Point at a zone and it lights up like golden torchlight. Two sparks race round its border and meet on the far side, and small
-  lights keep going round it while you stay. It fades as you move on.
+- Point at a zone and it lights up like golden torchlight, spreading over the land from your pointer. It fades as you move on.
 - The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Shen'dralas has
   none yet: nobody agrees on them.)
 - Settings has a switch to turn the glow off.
