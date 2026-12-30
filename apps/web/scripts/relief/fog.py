@@ -72,6 +72,29 @@ def _wdt(folder):
     return _wdts[folder]
 
 
+def shifted(a, dy, dx):
+    """a moved dy rows and dx columns, what comes in from the edge left as zero."""
+    out = np.zeros_like(a); h, w = a.shape
+    out[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = a[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
+    return out
+
+
+def grow(values, owned, allowed, steps):
+    """Each spot allowed but not owned takes the values of the nearest owned one (by steps of a sample), so far."""
+    owned = owned.copy(); values = [v.copy() for v in values]
+    for _ in range(steps):
+        new = False
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            take = allowed & ~owned & shifted(owned, dy, dx)
+            if take.any():
+                for v in values:
+                    v[take] = shifted(v, dy, dx)[take]
+                owned |= take; new = True
+        if not new:
+            break
+    return values, owned
+
+
 def journey_points(saved):
     """(continent, north, west, level) for each step on foot (or as a ghost, or on a boat): flights uncover nothing."""
     ups = [e for e in saved["events"] if e["k"] == "lvl" and e.get("level")]
@@ -137,7 +160,7 @@ if __name__ == "__main__":
         px, py = u * W, v * H
         inside = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
         # the zone's own shape, for when it was first entered
-        mask = MASKS / f"{zid}.tga"; zone_area = int(a["AreaID"] or 0)
+        mask = MASKS / f"{zid}.tga"; zone_area = int(a["AreaID"] or 0); shape = np.zeros((y1 - y0, x1 - x0), bool)
         zl = min([first.get(zone_area, 99)] + [first.get(int(o[f"AreaID_{i}"]), 99) for o in overlays if o["UiMapArtID"] == art[zid] for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")])
         if mask.exists():
             m = np.asarray(Image.open(mask).convert("RGBA").getchannel("A")).astype(np.float32) / 255
@@ -145,7 +168,7 @@ if __name__ == "__main__":
             Z[y0:y1, x0:x1] = np.where(shape, 255, Z[y0:y1, x0:x1])
             if zl < 99:
                 B[y0:y1, x0:x1] = np.where(shape, np.minimum(B[y0:y1, x0:x1], zl * 4), B[y0:y1, x0:x1])
-        found = 0; total = 0
+        found = 0; total = 0; Lz = np.full((y1 - y0, x1 - x0), NEVER, np.uint8); Gz = np.zeros((y1 - y0, x1 - x0), np.float32)
         for o in overlays:
             if o["UiMapArtID"] != art[zid] or o["TextureWidth"] in ("", "0"):
                 continue
@@ -170,12 +193,25 @@ if __name__ == "__main__":
             al = np.where(on, alpha[np.clip(ly, 0, alpha.shape[0] - 1), np.clip(lx, 0, alpha.shape[1] - 1)], 0)
             lv = min([first.get(int(o[f"AreaID_{i}"]), 99) for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")] or [99])
             total += 1; found += lv < 99
-            G[y0:y1, x0:x1] = np.maximum(G[y0:y1, x0:x1], al)
-            cell = L[y0:y1, x0:x1]
-            L[y0:y1, x0:x1] = np.where(al > .5, np.minimum(cell, NEVER if lv == 99 else lv * 4), cell)
+            Gz = np.maximum(Gz, al)
+            Lz = np.where(al > .5, np.minimum(Lz, NEVER if lv == 99 else lv * 4), Lz)
+        # The game leaves land no overlay covers drawn as it is, seen or not: here it is tied to the zone's nearest
+        # overlay, and uncovered with it, so nothing of a zone shows before it is found
+        if total:
+            owned = Gz > .5
+            (Lz,), got = grow([Lz], owned, shape & ~owned, 400)
+            Gz = np.where(got & ~owned, 1., Gz)
+        G[y0:y1, x0:x1] = np.maximum(G[y0:y1, x0:x1], Gz)
+        L[y0:y1, x0:x1] = np.where(Gz > .5, np.minimum(L[y0:y1, x0:x1], Lz), L[y0:y1, x0:x1])
         report.append((z["name"], found, total, None if zl == 99 else zl))
     for r in report:
         print(f"  {r[0]}: {r[1]} of {r[2]} areas uncovered, entered at {r[3]}")
+    # Land outside every zone's shape (the coarse masks miss cliffs on the coast, and the unplayable land between zones
+    # is no zone's at all) goes with the nearest zone's nearest overlay, as far as four tiles: so the fog has no holes
+    dry = up > .5
+    (L, B), got = grow([L, B], G > .5, dry & (Z == 0) & (G <= .5), 4 * STEPS)
+    new = got & (G <= .5); G = np.where(new, 1., G); Z = np.where(new, 255, Z).astype(np.uint8)
+    print("land tied to the nearest zone:", int(new.sum()), "samples")
     if missing:
         print("overlays still to download:", missing)
     # Beyond the game's own rule: the land about each step on foot is uncovered as it is walked, some 60 yards round it,
