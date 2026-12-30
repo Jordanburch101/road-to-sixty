@@ -48,19 +48,26 @@ export const FOG_DECL = `
   // how hidden a spot is (veil.r), the lit front of a reveal running through it (g), whether its zone is still unentered
   // (b), and the warm light on land just revealed (a): worked out at the mask's own size by MASK_F (night.ts), filtered
   // as a picture between its samples
-  float hidden(vec2 g){ return texture(veil, g / fogWorld).r; }
-  float freshAt(vec2 g){ return texture(veil, g / fogWorld).b; }
-  float frontAt(vec2 g){ return texture(veil, g / fogWorld).g; }
-  float afterAt(vec2 g){ return texture(veil, g / fogWorld).a; }
+  // a picture read between its samples on a smooth curve, not straight lines: straight, its edges showed as steps and
+  // diamonds close by
+  vec4 smoothly(sampler2D s, vec2 uv){
+    vec2 n = vec2(textureSize(s, 0)), x = uv * n - .5, i = floor(x), f = x - i;
+    return texture(s, (i + f * f * (3. - 2. * f) + .5) / n);
+  }
+  float hidden(vec2 g){ return smoothly(veil, g / fogWorld).r; }
+  float freshAt(vec2 g){ return smoothly(veil, g / fogWorld).b; }
+  float frontAt(vec2 g){ return smoothly(veil, g / fogWorld).g; }
+  float afterAt(vec2 g){ return smoothly(veil, g / fogWorld).a; }
   // softened over r tiles: thirteen samples in two rings
   float softly(vec2 g, float r){
     // its edge wanders a little, a hundred yards at most, so an overlay's square corners read as fog's
-    g += (vec2(texture(drift, g * .33).r, texture(drift, g * .33 + .5).r) - .5) * .55;
+    vec2 wv = vec2(t * .0035, t * .0015);      // (and slowly wanders on, so the edge breathes)
+    g += (vec2(texture(drift, g * .33 + wv).r, texture(drift, g * .33 + .5 - wv).r) - .5) * .55;
     float a = hidden(g) * 2.;
     for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; vec2 d = vec2(cos(an), sin(an)); a += hidden(g + d * r) + hidden(g + d.yx * vec2(-1., 1.) * r * .5); }
     return a / 14.;
   }
-  vec3 landAt(vec2 g){ return texture(land, g / fogWorld).rgb; }
+  vec3 landAt(vec2 g){ return smoothly(land, g / fogWorld).rgb; }
   // the centre of the hex a spot is in: pointy-topped, s tiles across its flats... near enough, on the page
   vec2 hexOf(vec2 p, float s){
     vec2 q = vec2((.57735 * p.x - p.y / 3.) / s, (.66667 * p.y) / s);
@@ -101,13 +108,13 @@ export const FOG_DECL = `
       for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; deep += freshAt(p + vec2(cos(an), sin(an)) * .5); }
       deep = deep / 6.;
       vec3 Lp = landAt(p); float n0 = texture(drift, p * 2.2 + 4.).r;
-      float sea = 1. - texture(land, p / fogWorld).a, lift = .07 * (1. - smoothstep(110., 320., tile));
+      float sea = 1. - smoothly(land, p / fogWorld).a, lift = .07 * (1. - smoothstep(110., 320., tile));
       // how far the land stands out here, taken over a little round (some 40 yards): so a lone bump never comes out by
       // itself, only ground that rises as a whole
       float stand = Lp.g * 2.;
       for (int k = 0; k < 6; k++) {
         float an = float(k) * 1.0472 + .5; vec2 d = vec2(cos(an), sin(an));
-        stand += texture(land, (p + d * .07) / fogWorld).g + texture(land, (p + d.yx * vec2(-1., 1.) * .14) / fogWorld).g * .75;
+        stand += smoothly(land, (p + d * .07) / fogWorld).g + smoothly(land, (p + d.yx * vec2(-1., 1.) * .14) / fogWorld).g * .75;
       }
       stand = stand / 12.5 - .5;
       float ridge = smoothstep(.08 + lift, .22 + lift, stand + (n0 - .5) * .10);      // (from further off the small hills only came out as crumbs)
@@ -118,19 +125,22 @@ export const FOG_DECL = `
       float range = smoothstep(120., 190., (Lp.b - ring / ringW) * 1020. + (n0 - .5) * 30.) * smoothstep(.05, .15, stand);
       ridge = max(ridge, range) * (1. - .2 * deep);
       // how thick it lies: thicker the further in, swelling and drawing back as slow shapes pass through it
-      float swell = texture(drift, p * .19 - vec2(t * .0009, t * .0005)).r;
-      float D = hs * (.50 + .50 * hw) * (1. + .30 * deep) * (.62 + .85 * swell) * (1. - .55 * sea) - ridge * .35;
+      // the whole sea of cloud drifts slowly east and a little south, its billows changing as they go (the noise's own
+      // motion), and its reach swells and draws back
+      vec2 fl = vec2(t * .034, t * .012), pc = p - fl;
+      float swell = texture(drift, p * .19 - vec2(t * .004, t * .002)).r;
+      float D = hs * (.50 + .50 * hw) * (1. + .30 * deep) * (.62 + .85 * swell) * (1. - .55 * sea);      // (peaks clear it only by out_, below: thinned here as well, the torn edge cut them sharp)
       // the billows: broad banks and, closer, wisps on them; closer still a finer grain of them, so it is never a smear
-      float n = billow(p * 1.25, fine), nl = billow((p - vec2(.05, .05)) * 1.25, fine);
+      float n = billow(pc * 1.25, fine), nl = billow((pc - vec2(.05, .05)) * 1.25, fine);
       // close by, the tops of the billows: lumps on the banks that only catch the light, so it never looks a smear
       float close = smoothstep(160., 600., tile), lump = 0., lumpl = 0.;
       if (close > 0.) {
-        vec2 q = p * 2.7 + vec2(t * .0025, t * .0009), q2 = p * 6.2 + vec2(t * .004, 0.);
+        vec2 q = pc * 2.7 + vec2(t * .0025, t * .0009), q2 = pc * 6.2 + vec2(t * .004, 0.);
         lump = texture(drift, q).r * .65 + texture(drift, q2).r * .35;
         lumpl = texture(drift, q - vec2(.035, .035) * 2.7).r * .65 + texture(drift, q2 - vec2(.035, .035) * 6.2).r * .35;
       }
       // the thinner it lies, the more of a billow it takes to show at all: so its edge parts into wisps
-      float thin = 1. - smoothstep(.05, .95, D), torn = clamp((n - .36 - .08 * thin) / (.24 + .06 * thin), 0., 1.);
+      float thin = 1. - smoothstep(.05, .95, D), torn = clamp((n - .34 - .08 * thin) / (.32 + .06 * thin), 0., 1.);
       torn = torn * torn * (3. - 2. * torn) * .5 + .5;
       float full = clamp((D - .30) / .55, 0., 1.);
       float a = pow(clamp(D, 0., 1.), .6) * mix(torn, .80 + .20 * torn, full) * smoothstep(0., .16, D) * 1.15;
@@ -139,15 +149,15 @@ export const FOG_DECL = `
       float Dw = (hs * .35 + hw * .65) * (.75 + .5 * swell) * (1. - .5 * sea), broadA = texture(drift, p * .32 - vec2(t * .0006, 0.)).r;      // (from far off its edge is softer, and wider)
       a = clamp(mix(a, smoothstep(.10, .78, Dw) * (.80 + .17 * smoothstep(.30, .70, broadA)), far), 0., .97);
       // its body: the banks lit from the north-west, warm on their sunny sides, cool and blue-grey in the hollows between
-      // where the land comes out of it: never a hard edge, the fog thinning over a few pixels of the screen at the least,
-      // however far in the map is zoomed
+      // where the land comes out of it: never a hard edge, the fog thinning over a wide band of how far the land stands
+      // out. (Widened by fwidth it went in steps of two pixels, as the card works that out for each square of four)
       float e = ridge + (texture(drift, p * .9 + 7.).r - .5) * .22,      // (by a broad noise: the fine wisps scattered crumbs of land)
-        soft = max(.18, fwidth(e) * 5.), out_ = smoothstep(.55 - soft, .55 + soft, e);
+        soft = .32, out_ = smoothstep(.55 - soft, .55 + soft, e);
       a *= 1. - out_;
       float lit = clamp((n - nl) * 2.6 + (lump - lumpl) * 3.2 * close, -1., 1.), body2 = smoothstep(.22, .78, n * (1. - .25 * close) + lump * .25 * close);
       vec3 hollow = vec3(.71, .77, .83), crest = vec3(.90, .92, .935);
       // (from far off, broad soft shapes in it instead, lit the same way, and it is thinner at its edge)
-      float broad = texture(drift, p * .22 - vec2(t * .0006, 0.)).r, broadl = texture(drift, (p - vec2(.22, .22)) * .22 - vec2(t * .0006, 0.)).r;
+      float broad = texture(drift, pc * .22).r, broadl = texture(drift, (pc - vec2(.22, .22)) * .22).r;
       float shape = mix(.62, body2, fine * (1. - far));
       shape = mix(shape, .45 + .4 * smoothstep(.30, .70, broad), far * .7);
       lit = mix(lit, clamp((broad - broadl) * 3.5, -1., 1.) * .7, far * .7);
@@ -160,7 +170,7 @@ export const FOG_DECL = `
       float ee = mix(.10, .04, close), kk = mix(.45, .26, close);
       vec3 hh = vec3(0.);      // its height here, a little east, a little south
       for (int k = 0; k < 3; k++) {
-        vec2 q = p + (k == 1 ? vec2(ee, 0.) : k == 2 ? vec2(0., ee) : vec2(0.));
+        vec2 q = pc + (k == 1 ? vec2(ee, 0.) : k == 2 ? vec2(0., ee) : vec2(0.));
         // (the small heaps in two layers, turned and bent apart, or the noise's own tiling showed as a pattern)
         vec2 wq = q * 2.3 + (texture(drift, q * .7 + 3.).r - .5) * .8;
         float small = texture(drift, mat2(.8, .6, -.6, .8) * wq + dS).r * .55 + texture(drift, mat2(.6, -.8, .8, .6) * wq * 1.9 - dS + 5.).r * .45;
@@ -171,7 +181,7 @@ export const FOG_DECL = `
       vec3 heaped = mix(vec3(.69, .74, .83), vec3(1., .975, .94), sunny) * mix(.83, 1., crevice);
       col = mix(col, heaped, .78 * (1. - far * .45));
       // under the bank's top, its south face, and its shadow on the land beyond that
-      float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .35) * (1. - a) * (1. - out_);
+      float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .2) * (1. - a) * (1. - out_);
       over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .13 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - smoothstep(.3, .7, hs)));      // (only on the land seen, beside it: never on the peaks out of it)
       over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
       // the reveal: the fog's edge lit like the sunny side of a cloud as the front reaches it, thicker for a moment as it
@@ -184,7 +194,7 @@ export const FOG_DECL = `
       c.a = max(c.a, warm * .16);
       // high above the bank, thin wisps going their own faster way, and their shadows on it, south-east of them: so it
       // has depth, and moves as weather does
-      vec2 up = p + vec2(0., .22), wv = vec2(t * .009, t * .0028);
+      vec2 up = p + vec2(0., .22), wv = vec2(t * .030, t * .010);
       float over_ = smoothstep(.10, .55, hw) * (1. - far * .6);
       if (over_ > .003) {
         float wisp = smoothstep(.60, .84, texture(drift, up * .42 + wv).r * .7 + texture(drift, up * 1.3 + wv * 1.6).r * .3);

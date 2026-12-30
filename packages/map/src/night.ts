@@ -372,20 +372,22 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     changed();
   }
   // Mist goes a pixel or two a second: while nothing else changes, ten pictures of it a second look as smooth as thirty.
-  const SLOW = 95;
+  const SLOW = 95, FOGGY = 33;      // (the fog drifts faster: at ten pictures a second it went in jerks)
   let airOf = "", airAt = 0;
   function drawAir(v: NightView) {
     if (!air) return;
     const moving = foggy && fog.mode > 0 && revealing();
     if (moving) requestAnimationFrame(() => changed());      // (a reveal is drawn at every frame till it is done)
     const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.dawn, ...v.sky, v.clouds, v.mists, misty, fog.mode, fog.time, moving ? performance.now() : 0].join(), now = performance.now();
-    if (of === airOf && now - airAt < SLOW) return;
+    if (of === airOf && now - airAt < (foggy && fog.mode > 0 ? FOGGY : SLOW)) return;
     airOf = of;
     airAt = now;
     const { gl, canvas } = air, on = misty && (v.mists || (v.clouds && v.tile / v.dpr < 300) || (foggy && fog.mode > 0));
     canvas.style.display = on ? "block" : "none";
     if (!on) return;
-    sized(canvas, Math.max(1, Math.round((v.w / 2) * v.fine)), Math.max(1, Math.round((v.h / 2) * v.fine)));
+    // (the mists are soft enough for half the screen's pixels; the fog's edges round the peaks are not)
+    const sharp = foggy && fog.mode > 0 ? 1 : 0.5;
+    sized(canvas, Math.max(1, Math.round(v.w * sharp * v.fine)), Math.max(1, Math.round(v.h * sharp * v.fine)));
     if (foggy && fog.mode > 0 && (veilDirty || moving)) drawVeil();
     const { p, u } = clouded!;
     gl.viewport(0, 0, canvas.width, canvas.height);
