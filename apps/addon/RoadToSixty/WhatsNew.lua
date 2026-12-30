@@ -178,6 +178,8 @@ local function SlimBar(scroll)
         bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, -2)
         bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 2)
         ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+        scroll:EnableMouseWheel(true)       -- (that gives it what the wheel does, but doesn't turn it on)
+        scroll:SetPanExtent(60)             -- (a turn is four lines: the notes may be long)
     end)
     if not ok and bar then bar:Hide() end
     return ok
