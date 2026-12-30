@@ -7,6 +7,7 @@
 // Nefarian about Blackrock Mountain, which hides him on its far side;
 // and Un'Goro's devilsaws, on foot. Without WebGL 2 there are none. When each flies nobody can
 // know: they keep a timetable of ours by the clock, as the boats do.
+import { hush } from "./fog";
 const YARD = 1600 / 3 / 512;            // yards a unit of the picture
 const COS = Math.cos((35 * Math.PI) / 180), SIN = Math.sin((35 * Math.PI) / 180);
 const SPEED = 32;                       // yards a second
@@ -307,6 +308,7 @@ export function createFlyers(folder: string, again: () => void) {
         if (p.box[0] > x1 + room || p.box[2] < x0 - room || p.box[1] > y1 + room || p.box[3] < y0 - room) continue;
         const [east, south, up, ground] = spot(p, is.far), x = east / YARD, y = place(south, up);
         if (x < x0 - room || x > x1 + room || y < y0 - room || y > y1 + room) continue;
+        if (hush.hidden(x / 512, place(south, ground) / 512)) continue;      // (none over land not yet found: it is still)
         const pit = open.find((c) => PITS.includes(c.name) && x > c.x && x < c.x + c.w && y > c.y && y < c.y + c.h)?.open ?? 0;
         const free = clear(p, is.far), there = shown * is.there * Math.max(free, pit);
         if (there < 0.01) continue;

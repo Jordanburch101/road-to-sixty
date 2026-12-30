@@ -7,7 +7,7 @@
 // ground slopes, and water.py the light lava and fel throw.
 import { moonAt } from "./sky";
 import { MISTS } from "./mists";
-import { fog, MASK_F, REVEAL } from "./fog";
+import { fog, hush, MASK_F, REVEAL } from "./fog";
 
 // What each kind of light gives: its colour, how much it flickers, the size of
 // its flame in yards, and how it moves: 0 stands, 1 drifts, 2 flashes, 3 stands and
@@ -369,6 +369,17 @@ export function createNight(folder: string, changed: () => void, { under, over, 
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f === gl.NEAREST ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
       if (i >= 4) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.generateMipmap(gl.TEXTURE_2D); }      // (its fine ink, from far off, by its mipmaps: or it shimmered)
+      if (i === 0) {
+        // the mask's samples for what is drawn apart from the fog (hush): read back from the card, exact, as a 2D canvas
+        // would not keep them where the zone's shape (alpha) is nil
+        const there = gl.createFramebuffer(), samples = new Uint8Array(image.width * image.height * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, there);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
+        gl.readPixels(0, 0, image.width, image.height, gl.RGBA, gl.UNSIGNED_BYTE, samples);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.deleteFramebuffer(there);
+        Object.assign(hush, { samples, w: image.width, h: image.height, found: events.found, zones: events.zones, made: "" });
+      }
       gl.activeTexture(gl.TEXTURE0);
     });
     foggy = true;

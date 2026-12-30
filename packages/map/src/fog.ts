@@ -9,6 +9,51 @@
 // What the page sets: the look (0 none, 1 to 9), and the moment of the journey shown (Unix seconds; Infinity: its end).
 export const fog = { mode: 0, time: Infinity, changed: () => {} };
 export const REVEAL = 4.6;
+
+// What the fog hides, for the layers drawn apart from it (the sea's waves, the creatures on the flight paths, the gulls,
+// the boats and their lamps, the lifts, the moonwells' glow): land not yet found is still, with nothing moving or lit on
+// it, by Jordan's word (2026-12-31). Read on the page's own processor from fog.webp's samples, which night.ts hands over
+// once they are loaded: the same rule as the shader's, but a spot is hidden or not, with no reveal in between.
+export const hush = {
+  samples: null as Uint8Array | null, w: 0, h: 0, found: [] as number[], zones: [] as number[],
+  picture: null as HTMLCanvasElement | null, version: 0, made: "",
+  // whether a place on the page (in grid tiles) is hidden just now
+  hidden(gx: number, gy: number): boolean {
+    const s = this.samples;
+    if (!s || fog.mode === 0) return false;
+    const x = Math.floor(gx * 32), y = Math.floor(gy * 32);
+    if (x < 0 || y < 0 || x >= this.w || y >= this.h) return false;
+    const i = (y * this.w + x) * 4, g = s[i + 1]!, zid = s[i + 2]!;
+    const on = (t: number | undefined) => t !== undefined && t >= 0 && t <= fog.time;
+    return ((g >> 2) > 0 && !on(this.found[s[i]! + (g & 3) * 256])) || (s[i + 3]! >= 128 && (zid >= 255 || !on(this.zones[zid])));
+  },
+  // the hidden places as a picture for the sea, four samples a tile and softened, so its waves die away towards them
+  // over a few hundred yards; made again only when what has been found changes
+  still(): { image: HTMLCanvasElement; version: number; world: [number, number] } | null {
+    if (!this.samples || fog.mode === 0) return null;
+    const count = (list: number[]) => list.reduce((n, t) => n + (t >= 0 && t <= fog.time ? 1 : 0), 0);
+    const made = `${count(this.found)},${count(this.zones)}`;
+    if (made !== this.made || !this.picture) {
+      this.made = made;
+      const W = Math.ceil(this.w / 8), H = Math.ceil(this.h / 8), raw = document.createElement("canvas");
+      Object.assign(raw, { width: W, height: H });
+      const pen = raw.getContext("2d")!, data = pen.createImageData(W, H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const at = (y * W + x) * 4, v = this.hidden((x + 0.5) / 4, (y + 0.5) / 4) ? 255 : 0;
+        data.data[at] = data.data[at + 1] = data.data[at + 2] = v; data.data[at + 3] = 255;
+      }
+      pen.putImageData(data, 0, 0);
+      const soft = this.picture ?? document.createElement("canvas");
+      Object.assign(soft, { width: W, height: H });
+      const ink = soft.getContext("2d")!;
+      ink.filter = "blur(1.2px)";
+      ink.drawImage(raw, 0, 0);
+      this.picture = soft;
+      this.version++;
+    }
+    return { image: this.picture, version: this.version, world: [this.w / 32, this.h / 32] };
+  },
+};
 export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V", "Parchment", "Inked map", "Sepia print"];
 
 // The mask at its own size, worked out again when the journey's moment moves on and at every frame of a reveal: for
@@ -119,7 +164,7 @@ export const FOG_DECL = `
   // softened over r tiles: thirteen samples in two rings
   float softly(vec2 g, float r){
     // its edge wanders a little, a hundred yards at most, so an overlay's square corners read as fog's
-    vec2 wv = vec2(t * .0035, t * .0015);      // (and slowly wanders on, so the edge breathes)
+    vec2 wv = fogMode > 9.5 ? vec2(0.) : vec2(t * .0035, t * .0015);      // (and slowly wanders on, so the edge breathes; but a sheet's burnt edge is still)
     g += (vec2(texture(drift, g * .33 + wv).r, texture(drift, g * .33 + .5 - wv).r) - .5) * .55;
     float a = hidden(g) * 2.;
     for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; vec2 d = vec2(cos(an), sin(an)); a += hidden(g + d * r) + hidden(g + d.yx * vec2(-1., 1.) * r * .5); }
