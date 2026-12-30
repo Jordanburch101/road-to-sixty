@@ -191,6 +191,8 @@ local function Create()
     bar:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 8, -2)
     bar:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 8, 2)
     ScrollUtil.InitScrollFrameWithScrollBar(scroll, bar)
+    scroll:EnableMouseWheel(true)           -- (that gives it what the wheel does, but doesn't turn it on)
+    scroll:SetPanExtent(60)                 -- (a turn is four lines: the notes may be long)
     frame.scroll, frame.child, frame.texts, frame.rules = scroll, child, {}, {}
 
     local rule = frame:CreateTexture(nil, "ARTWORK")

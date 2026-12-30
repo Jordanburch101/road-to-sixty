@@ -25,6 +25,23 @@ return function(Drive, World)
     assert(not Change(first), "opening it changes " .. tostring(Change(first)))
     local top = panel:GetFrameLevel()
     for _, part in ipairs({ "NineSlice", "PortraitContainer", "TitleContainer", "CloseButton" }) do assert(panel[part]:GetFrameLevel() > top + 10, part .. " is under it") end
+    -- Nothing on the map is over it, whatever level another addon gives its marks.
+    local mark = CreateFrame("Frame", nil, WorldMapFrame:GetCanvas())
+    mark:SetFrameLevel(9900)
+    local ORDER = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+    local function Over(frame, what)
+        local own, depth = ORDER[what:GetFrameStrata()], what:GetFrameLevel()
+        for _, child in ipairs({ frame:GetChildren() }) do
+            if child ~= what and child:IsVisible() then
+                local at = ORDER[child:GetFrameStrata()]
+                if at > own or at == own and child:GetFrameLevel() > depth then return child end
+                local more = Over(child, what)
+                if more then return more end
+            end
+        end
+    end
+    local high = Over(WorldMapFrame, panel)
+    assert(not high, "over it is " .. (high and high:GetDebugName() or ""))
     local seen = { ticks = 0, sliders = 0 }
     local function Try(frame)
         if not frame:IsVisible() then return end

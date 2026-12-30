@@ -305,6 +305,10 @@ local function Make()
     panel = CreateFrame("Frame", nil, parent, "PortraitFrameTemplate")
     panel:SetSize(LIST + WIDE + 48, TALL)
     panel:SetPoint("CENTER", parent)
+    -- (over all that is on the map: other addons' marks may be higher than anything of ours there, and the game's own buttons in its
+    -- corners are in a layer over it)
+    panel:SetFrameStrata("DIALOG")
+    panel:SetFixedFrameStrata(true)         -- (the game sets the map's own anew as it opens)
     local level = parent:GetFrameLevel() + 30
     panel:SetFrameLevel(level)
     for i, name in ipairs(PARTS) do if panel[name] then panel[name]:SetFrameLevel(level + 20 + i * 2) end end
