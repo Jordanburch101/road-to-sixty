@@ -386,13 +386,20 @@ function Stage:Report()
 end
 
 --@debug@
+-- Who sits on one tilted as it is for that climb: to be tried in the game.
+function Stage:Tip(key, climb)
+    local rider = self.actors[key] and self.actors[key].rider
+    if rider and rider.seated then rider:SetPitch(-atan(climb) * 0.6) end
+end
+-- /sm models 1, 2, 3   how flights are, by the rows of `ride`: 3 is what a release has
+Models.way = 3
 -- /sm models       the models or our pictures, in turn, to compare them
 -- /sm models go    looks at the next of those that go round one place, from close by
 -- /sm models ride  the character on each of the four, turning and tipping up and down, over the map, in three rows: only the creature
 --                  tilts; both do; neither does. Again to put them away
 local seen = 0
 local show
-local ROWS = { "1: only the creature tilts, as it was", "2: both tilt", "3: both stay level, as on flights now" }
+local ROWS = { "1: only the creature tilts, as it was", "2: both tilt", "3: both stay level" }
 local function Ride()
     if show then return show:SetShown(not show:IsShown()) end
     local canvas, kinds = SmoothMapCanvas, { "gryphon", "wyvern", "hippogryph", "bat" }
@@ -413,8 +420,7 @@ local function Ride()
                 local key = kind .. row
                 stage:Place(key, kind, (i - 2.5) * w / 4, h * (2 - row) / 3, math.min(w * 0.2, h * 0.3), GetTime() * 0.4 + i, row < 3 and climb or 0, 1, 1, 1, 1, i * 0.3)
                 stage:Seat(key, "player")
-                local rider = stage.actors[key] and stage.actors[key].rider
-                if row == 2 and rider and rider.seated then rider:SetPitch(-atan(climb) * 0.6) end
+                if row == 2 then stage:Tip(key, climb) end
             end
         end
         if told and GetTime() > told then
@@ -436,6 +442,10 @@ function Models:Command(rest)
         return
     end
     if rest == "ride" then return SmoothMapCanvas and Ride() end
+    if ROWS[tonumber(rest)] then
+        self.way = tonumber(rest)
+        return ns.Print("On flights, " .. ROWS[self.way])
+    end
     self.off = not self.off
     for _, stage in ipairs(stages) do
         for key in pairs(stage.actors) do stage:Hide(key) end
