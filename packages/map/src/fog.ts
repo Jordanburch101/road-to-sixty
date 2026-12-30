@@ -212,10 +212,10 @@ export const FOG_DECL = `
       over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
       // spilling past its edge into the land seen: streaks of mist running out along the flow, more into the low ground,
       // thinning as they go
-      float nearby = max(textureLod(veil, uvp, 4.5).r, textureLod(veil, uvp, 5.5).r * .8), spill = smoothstep(.0, .45, nearby) * (1. - smoothstep(.12, .55, hs)) * (1. - .6 * sea) * (1. - .7 * far);
+      float nearby = max(textureLod(veil, uvp, 4.5).r, textureLod(veil, uvp, 5.5).r * .8), spill = smoothstep(.12, .6, nearby) * (1. - smoothstep(.12, .55, hs)) * (1. - .6 * sea) * (1. - .7 * far);
       if (spill > .01) {
         float st = streaks(p, normalize(flow)), low = clamp(.5 - stand * 3., 0., 1.);
-        over(c, day * (vec3(.86, .89, .92) + (st - .5) * .10), smoothstep(.40, .64, st) * spill * (.45 + .55 * low) * .80);
+        over(c, day * (vec3(.86, .89, .92) + (st - .5) * .10), smoothstep(.42, .66, st) * spill * (.45 + .55 * low) * .62);
       }
       // the reveal: the fog's edge lit like the sunny side of a cloud as the front reaches it, thicker for a moment as it
       // banks up; and behind the front the land warm with the light that broke through, cooling as the reveal ends
