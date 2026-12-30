@@ -3,6 +3,14 @@
 -- More of Smooth Map with OpenMap (--addon for Smooth Map, its assets and the game's own OpenMap): opened for the first time in a
 -- fight with OpenMap's menu left open, nothing of OpenMap's shows over the painted map, and its settings stay as they were; and
 -- our button isn't over the corner in which its map of a dungeon is closed.
+-- (what Smooth Map puts into OpenMap's menu, kept as it does)
+local toggle
+local early = CreateFrame("Frame")
+early:RegisterEvent("PLAYER_LOGIN")
+early:SetScript("OnEvent", function()
+    local Real = OpenMapAPI.RegisterMenuToggle
+    OpenMapAPI.RegisterMenuToggle = function(addon, what, ...) if addon == "SmoothMap" then toggle = what end return Real(addon, what, ...) end
+end)
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
     local wm = OpenMap:GetModule("worldmap")
@@ -39,4 +47,20 @@ return function(Drive, World)
     back:Click()
     Drive.Wait(0.5)
     assert(SmoothMapDB.on and not SmoothMapDB.theirs, "the painted map wasn't chosen")
+    -- By OpenMap's menu, there and back; and the two buttons pointed at.
+    if not WorldMapFrame:IsShown() then WorldMapFrame:Show() Drive.Wait(0.5) end
+    assert(toggle, "nothing of ours in OpenMap's menu")
+    for _, on in ipairs({ false, true, false, true }) do
+        toggle.set(on)
+        Drive.Wait(1)
+        assert(toggle.get() == on and SmoothMapDB.on == on and SmoothMapCanvas.map:Painted() == on, "its menu doesn't bring up the other map")
+        local button = on and SmoothMapCanvas.bar.other or SmoothMapCanvas.open.back
+        assert(button:IsVisible(), "no button to the other map")
+        button:GetScript("OnEnter")(button)
+        assert(GameTooltip:IsVisible(), "it says nothing")
+        button:GetScript("OnMouseDown")(button, "LeftButton")
+        button:GetScript("OnMouseUp")(button, "LeftButton")
+        button:GetScript("OnLeave")(button)
+        assert(not GameTooltip:IsVisible(), "its tip stays")
+    end
 end
