@@ -169,7 +169,7 @@ end
 
 local function Show(frame, how)
     if not tip then Create() end
-    GameTooltip:Hide()
+    ns.Tip():Hide()
     owner, write = frame, how
     tip:SetScale(GameTooltip:GetScale())
     tip:ClearAllPoints()

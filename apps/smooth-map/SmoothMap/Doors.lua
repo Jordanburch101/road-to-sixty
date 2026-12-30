@@ -31,13 +31,13 @@ function Doors.Size(perPixel, large, least)
 end
 
 local function Tip(self)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
     for i, d in ipairs(self.here) do
-        if i == 1 then GameTooltip:SetText(d.name) else GameTooltip:AddLine(d.name) end
-        GameTooltip:AddLine(d.raid and ("Raid, %d players"):format(d.many) or ("Dungeon, from about level %d"):format(d.many), 1, 1, 1)
+        if i == 1 then ns.Tip():SetText(d.name) else ns.Tip():AddLine(d.name) end
+        ns.Tip():AddLine(d.raid and ("Raid, %d players"):format(d.many) or ("Dungeon, from about level %d"):format(d.many), 1, 1, 1)
     end
-    GameTooltip:AddLine("Click to look closer", 0.6, 0.6, 0.6)
-    GameTooltip:Show()
+    ns.Tip():AddLine("Click to look closer", 0.6, 0.6, 0.6)
+    ns.Tip():Show()
 end
 
 local function Button(n)
@@ -51,9 +51,9 @@ local function Button(n)
     button.over:SetBlendMode("ADD")
     button.over:SetAlpha(0.35)
     button:SetScript("OnEnter", Tip)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:SetScript("OnLeave", function() ns.Tip():Hide() end)
     button:SetScript("OnClick", function(self)
-        GameTooltip:Hide()
+        ns.Tip():Hide()
         ns.Map:GoTo(self.x, self.y, LOOK)
     end)
     buttons[n] = button

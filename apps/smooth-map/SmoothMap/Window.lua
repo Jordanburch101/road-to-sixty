@@ -42,7 +42,7 @@ local function Beside() return not world:IsMaximized() and world.QuestLog and wo
 local function Free() return not (InCombatLockdown() and world:IsProtected()) end
 
 function Window:Active()
-    return world ~= nil and not self.other and ns.db.on and ns.db.window
+    return world ~= nil and not self.other and ns.On() and ns.db.window
 end
 
 -- A rect that fits the screen, with its title in reach.

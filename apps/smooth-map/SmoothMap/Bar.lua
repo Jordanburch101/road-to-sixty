@@ -59,19 +59,19 @@ local function Button(name, size, title, says, onClick)
     local glow = Fill(button, "HIGHLIGHT", 1, 0.82, 0.3, 0.13)
     glow:SetAllPoints()
     button:SetScript("OnClick", function()
-        GameTooltip:Hide()
+        ns.Tip():Hide()
         onClick()
     end)
     button:SetScript("OnEnter", function(self)
         self.icon:SetVertexColor(unpack(LIT))
-        GameTooltip:SetOwner(self, "ANCHOR_TOP", 0, 6)
-        GameTooltip:SetText(title)
-        GameTooltip:AddLine(says, 1, 1, 1, true)
-        GameTooltip:Show()
+        ns.Tip():SetOwner(self, "ANCHOR_TOP", 0, 6)
+        ns.Tip():SetText(title)
+        ns.Tip():AddLine(says, 1, 1, 1, true)
+        ns.Tip():Show()
     end)
     button:SetScript("OnLeave", function(self)
         self.icon:SetVertexColor(unpack(GOLD))
-        GameTooltip:Hide()
+        ns.Tip():Hide()
     end)
     return button
 end
@@ -85,7 +85,7 @@ end
 
 -- To where the pointer is on the strip, by five minutes.
 local function Point(strip)
-    local across = GetCursorPosition() / strip:GetEffectiveScale() - strip:GetLeft()
+    local across = ns.Cursor() / strip:GetEffectiveScale() - strip:GetLeft()
     local hour = math.floor(math.max(0, math.min(1, across / STRIP)) * 24 * 12 + 0.5) / 12
     if hour ~= ns.db.hour or ns.db.time ~= "hour" then Choose(math.min(hour, 23.9)) end
 end
@@ -126,6 +126,7 @@ local function CreateDay(parent)
     strip:SetSize(STRIP, 16)
     strip:SetPoint("TOP", 0, -27)
     strip:EnableMouse(true)
+    strip.PadPress = Point              -- (Pad.lua)
     -- (as it is pressed and let go too: a click may be over within a frame, and a drag goes on after the last one)
     strip:SetScript("OnMouseDown", function(self, button)
         if button ~= "LeftButton" then return end

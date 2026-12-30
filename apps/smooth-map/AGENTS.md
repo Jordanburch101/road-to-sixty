@@ -41,6 +41,7 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
 | Markers.lua | what the game and other addons put on the map (Questie, HandyNotes, guides), moved to its place on the picture |
 | Trays.lua | what other addons have in layers over the map (OneMoreQuest, Polestar, EllesmereUI and most others): its header has every way that was found, from 53 addons for Forever read on 2026-12-29. Each thing is hung on the picture by its own place, looked through as often as the time that takes allows, as its owner may place it past any hook; points are set past the owner's own `SetPoint` too, or OneMoreQuest would put all of them back with each drawing. Marks keep their size; what hangs by a corner, or is an area (a frame with a picture, no mouse and the map's own scale), grows with its ground, as wide as that and so a fifth too tall, as a frame has one scale. A layer with nothing in it yet is left until it has. Marks and lines under the painted map's level are lifted over it, a layer with large pictures is another flat map and isn't, and one at the level of the flat map's explored land is put out of sight |
 | Pointing.lua | what goes by where the pointer is, which the game and other addons ask the flat map: map pins (Ctrl and a click, or the pin button; a hook on `C_Map.SetUserWaypoint` puts right those set by a click on another pin), the tooltip of quest areas, and clicks handed on to other addons, for which the flat map is slid to where its answer is right (seen only with the test bed made to behave as the game; where it doesn't move nothing changes). `SmoothMapAPI`, for other addons, is here too: API.md, for their authors |
+| Pad.lua | the map with a controller, as the game's Gamepad UI has it: its cursor and sticks read, its A, X and stick press hooked, our icons, bar and windows pointed at and pressed (its header says what does what, and why nothing is bound or written to). Whether the painted map is to show is `ns.On()`, never `ns.db.on` alone (`SmoothMapDB.pad`) |
 | Map.lua | the picture in the map window: panning and zooming, names, the character and the group, clicks, and which zone the game's map shows beneath |
 | Window.lua | the map's window: moved by its title, sized by its sides and lower corners, no black round it when maximised; left alone where another addon does that (Leatrix Maps) |
 | Settings.lua | the settings, a window of the game's own kind in the middle of the map, in pages: `PAGES` is the list of them, a new setting is a row there and a default in `Core.lua`. The game's frame parts have levels of their own that lie under the map's, so `PARTS` lifts them, and the window is in the layer `HIGH`, over every mark on the map and under dialogs; it is made when first asked for, by itself, so that a fault in it costs nobody the map; its art is asked for by atlas, with a plain colour where a patch takes one away |
@@ -55,6 +56,12 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   taints it, and it then fails in combat. The map is changed with
   `C_Map.OpenWorldMap` (refused in combat), placing is watched with
   `hooksecurefunc`. Handing on a click with a key held is the one exception.
+- The pointer is `ns.Cursor()` and `ns.Over(frame)`, never `GetCursorPosition`
+  or `IsMouseOver`: with a controller it is the game's cursor. A tooltip of ours
+  is `ns.Tip()`, never `GameTooltip`: that, used from an addon, makes the
+  Gamepad UI's own code fail (OpenMap's author saw it, with B no longer closing
+  the map). What takes a click by `OnMouseDown` alone needs a `PadPress`, and a
+  window beside the map `ns.Pad:Has`.
 - Our picture lies on the flat map's canvas, as the pins do. As a sibling of
   that canvas it covered them; so did it Questie's icons until their layer
   was raised over it.
@@ -239,7 +246,9 @@ its mouth, on the hill over it, in Ironforge and in the Undercity; whether
 three masks on one texture work, and mask textures moved each step; repeating textures under
 a mask (DXT5), a picture faded into its next without a flicker (the sea,
 the Maelstrom's 2048 px ones above all), speed with Questie's icons over a continent, opening the map and
-clicking pins in combat, whether anything is reported blocked, quest areas'
+clicking pins in combat, whether anything is reported blocked, with a
+controller whether B still closes the map after zooming, A, X and a fight, how
+fast the sticks feel, and whether the game's cross lines show, quest areas'
 place (`QuestBlobPinTemplate`), the group's dots, and what the
 speed work could break: a flash of sea or coarse land as a drag begins
 (`Ground:Rest`), the street lamps by night (frames and a mask of their own),

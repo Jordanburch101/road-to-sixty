@@ -70,6 +70,7 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her
 *   Have the map follow you, all the time or only once you leave it alone, and set how far you can walk before it moves, how quickly it does, and whether it zooms out as you mount up or fly.
 *   Dungeon and raid entrances are marked, Forever's new dungeons too. Point at one for its name and rough level.
 *   Docks and zeppelin towers are marked for your own faction.
+*   On a controller, with the game's Gamepad UI on, the sticks move and zoom the map, and the buttons go to zones, press icons and set your map pin.
 *   Drag to move the map and scroll to zoom. You can drag the window by its title and make it any size you like.
 
 ## With other addons

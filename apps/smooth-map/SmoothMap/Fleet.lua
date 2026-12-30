@@ -199,31 +199,31 @@ local function StopTip(self)
         end
     end
     if known then return ns.FerryTip:Place(self, self.place, ways) end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(self.place.name)
-    for _, way in ipairs(ways) do GameTooltip:AddLine(("%s to %s"):format(SAYS[way.route.kind], way.to), 1, 1, 1) end
-    GameTooltip:AddLine("Click to go to the other end", 0.6, 0.6, 0.6)
-    GameTooltip:Show()
+    ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
+    ns.Tip():SetText(self.place.name)
+    for _, way in ipairs(ways) do ns.Tip():AddLine(("%s to %s"):format(SAYS[way.route.kind], way.to), 1, 1, 1) end
+    ns.Tip():AddLine("Click to go to the other end", 0.6, 0.6, 0.6)
+    ns.Tip():Show()
 end
 
 local function ShipTip(self)
     local r = self.route
     if r.live then return ns.FerryTip:Ship(self, r) end
     local _, at, to = Whereabouts(r, Fleet.now)
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(SAYS[r.kind])
+    ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
+    ns.Tip():SetText(SAYS[r.kind])
     if at then
-        GameTooltip:AddLine(("At %s, next to %s"):format(r.names[at], r.names[to]), 1, 1, 1)
+        ns.Tip():AddLine(("At %s, next to %s"):format(r.names[at], r.names[to]), 1, 1, 1)
     else
-        GameTooltip:AddLine(("On its way to %s"):format(r.names[to]), 1, 1, 1)
+        ns.Tip():AddLine(("On its way to %s"):format(r.names[to]), 1, 1, 1)
     end
-    GameTooltip:AddLine("Its real course, but not its real place just now", 0.6, 0.6, 0.6)
-    GameTooltip:Show()
+    ns.Tip():AddLine("Its real course, but not its real place just now", 0.6, 0.6, 0.6)
+    ns.Tip():Show()
 end
 
 local function NoTip()
     ns.FerryTip:Hide()
-    GameTooltip:Hide()
+    ns.Tip():Hide()
 end
 
 -- The boats and zeppelins ----------------------------------------------------------

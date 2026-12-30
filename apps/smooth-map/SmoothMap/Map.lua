@@ -61,7 +61,7 @@ local function PerPixel()
 end
 
 local function Cursor()
-    local x, y = GetCursorPosition()
+    local x, y = ns.Cursor()
     local s = canvas:GetEffectiveScale()
     return x / s - (canvas:GetLeft() + canvas:GetWidth() / 2), canvas:GetTop() - canvas:GetHeight() / 2 - y / s
 end
@@ -217,6 +217,7 @@ local function Ask(mapID)
     if mapID == world:GetMapID() or InCombatLockdown() then return end
     asked = mapID
     C_Map.OpenWorldMap(mapID)
+    ns.Pad:Stay()
 end
 
 -- While panning the picture goes by whole pixels of the screen: names, icons and the arrow only ever lie on whole ones, and
@@ -263,7 +264,7 @@ local function Apply()
     content:SetScale(view.zoom)
     perPixel = PerPixel()
     offX, offY = 0, 0
-    if not (zoomTo or fly) then
+    if not (zoomTo or fly) and ns.Pad.tilt == 0 then
         offX, offY = math.floor(x1 / perPixel + 0.5) * perPixel - x1, math.floor(y1 / perPixel + 0.5) * perPixel - y1
         x1, y1 = x1 + offX, y1 + offY
     end
@@ -313,10 +314,10 @@ local function Dots()
                 dot.art:SetAllPoints()
                 dot.art:SetAtlas("WhiteCircle-RaidBlips")
                 dot:SetScript("OnEnter", function(self)
-                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    GameTooltip:SetText(GetUnitName(self.unit, true) or "")
+                    ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
+                    ns.Tip():SetText(GetUnitName(self.unit, true) or "")
                 end)
-                dot:SetScript("OnLeave", function() GameTooltip:Hide() end)
+                dot:SetScript("OnLeave", function() ns.Tip():Hide() end)
                 dots[n] = dot
             end
             dot.unit = unit
@@ -374,17 +375,18 @@ end
 local function Follow(elapsed, px, py)
     local db = ns.db
     if fly ~= cam.fly then cam.fly = nil end
-    local cx, cy = GetCursorPosition()
+    local cx, cy = ns.Cursor()
+    local pad = ns.Pad
     local pointer = math.abs(cx - (cam.cx or cx)) + math.abs(cy - (cam.cy or cy)) > STIR
     if pointer or not cam.cx then cam.cx, cam.cy = cx, cy end
     local always = db.follow == "always"
     -- (with them all the time the wheel only goes closer to them, and the pointer may look about)
-    local used = drag and (drag.far or not always) or glide or fly and not cam.fly or zoomTo and not (always and cam.on)
-        or not (always and cam.on) and pointer and canvas:IsMouseOver() or not always and ns.Settings:Open()
+    local used = drag and (drag.far or not always) or glide or fly and not cam.fly or (zoomTo or pad.tilt ~= 0) and not (always and cam.on)
+        or pad.goX ~= 0 or pad.goY ~= 0 or not (always and cam.on) and pointer and ns.Over(canvas) or not always and ns.Settings:Open()
     if view.x ~= cam.vx or view.y ~= cam.vy or view.zoom ~= cam.vzoom then cam.x, cam.y = view.x, view.y end
     local w, h = canvas:GetSize()
     now.elapsed, now.px, now.py, now.vx, now.vy, now.kind = elapsed, px, py, me.vx, me.vy, me.kind
-    now.x, now.y, now.zoom, now.w, now.h, now.used, now.busy = cam.x, cam.y, view.zoom, w, h, used, fly or zoomTo or drag
+    now.x, now.y, now.zoom, now.w, now.h, now.used, now.busy = cam.x, cam.y, view.zoom, w, h, used, fly or zoomTo or drag or pad.tilt ~= 0
     local with = cam.on
     local what, x, y, zoom = ns.Camera.Step(cam, db, now)
     local moved
@@ -434,7 +436,7 @@ end
 local strayed                   -- how long ago it went along, first since the land in the middle was looked up
 local function Point(elapsed, moved, along)
     local ux, uy = Under()
-    if ux and (not canvas:IsMouseOver() or ns.Settings:Over()) then ux, uy = nil, nil end
+    if ux and (not ns.Over(canvas) or ns.Settings:Over() or ns.Pad:Covers()) then ux, uy = nil, nil end
     if ux ~= askedX or uy ~= askedY then
         askedX, askedY = ux, uy
         local zone, at, land, light, own, _
@@ -465,10 +467,49 @@ local function Point(elapsed, moved, along)
     return ux, uy
 end
 
+-- What a zoom goes in on, by what is chosen for the wheel: from the middle of the window.
+local function Pivot()
+    local to = ns.db.wheel
+    -- (going along with them it doesn't leave them)
+    if ns.db.follow == "always" and cam.on then to = "me" end
+    if to == "pointer" then return Cursor() end
+    if to == "me" and me.x then
+        local x, y = (me.x - view.x) * view.zoom, (me.y - view.y) * view.zoom
+        if math.abs(x) < canvas:GetWidth() / 2 and math.abs(y) < canvas:GetHeight() / 2 then return x, y end
+    end
+    return 0, 0
+end
+
+-- A controller's sticks (Pad.lua): the one zooms, and the other pushes the map on. Gives true where the view was moved, and once more
+-- after a zoom, for it to come to rest on whole pixels.
+local STICK = 1.8               -- how fast it zooms, pushed all the way
+local tilted = false
+local function Sticks(elapsed)
+    local pad = ns.Pad
+    pad:Step(elapsed)
+    local moved = tilted
+    tilted = pad.tilt ~= 0
+    if tilted then
+        glide, zoomTo, fly = nil, nil, nil
+        local x, y = Pivot()
+        local old = view.zoom
+        view.zoom = Clamp(old * math.exp(STICK * pad.tilt * elapsed), MinZoom(), MAX_ZOOM)
+        view.x, view.y = view.x + x / old - x / view.zoom, view.y + y / old - y / view.zoom
+        moved = true
+    end
+    if pad.goX ~= 0 or pad.goY ~= 0 then
+        glide, zoomTo, fly = nil, nil, nil
+        local by = elapsed / canvas:GetEffectiveScale() / view.zoom
+        view.x, view.y, moved = view.x + pad.goX * by, view.y + pad.goY * by, true
+    end
+    return moved
+end
+
 -- Each frame. (Each of its parts by itself, ns.Part: one that fails doesn't take the others along.)
 local function Step(_, elapsed)
-    local Part, moved = ns.Part, nil
+    local Part = ns.Part
     Unscroll()
+    local moved = Part("the controller", Sticks, elapsed)
     if drag then
         local x, y = Cursor()
         local nx, ny = drag.vx - (x - drag.x) / view.zoom, drag.vy - (y - drag.y) / view.zoom
@@ -555,6 +596,7 @@ local function Step(_, elapsed)
     Part("cities and caves", ns.Places.Step, ns.Places, elapsed, on, near and me.place or nil, w, perPixel, ns.Ground.view)
     Part("the bar", ns.Bar.Step, ns.Bar, elapsed, pointed, pointedX, pointedY, ns.Living.hour)
     Part("names", ns.Names.Step, ns.Names)
+    ns.Pad:Stepped()
     Map:Stepped()
 end
 
@@ -608,6 +650,7 @@ end
 --@end-debug@
 
 function Map:Refresh()
+    if canvas then self:Switch() end
     if up then Apply() end
     ns.Window:Refresh()
 end
@@ -655,32 +698,42 @@ local function Others(button, x, y)
     return true
 end
 
+-- To the zone at a place, where that isn't looked at from close by already.
+local function Into(x, y)
+    local zone, _, _, land = ZoneAt(x, y)
+    zone = land or zone
+    local _, _, fit = Fit(zone)
+    if fit and view.zoom < fit * 0.8 then
+        Ask(zone)
+        FlyTo(zone)
+        return true
+    end
+end
+-- Out from it: to all of the continent, or of the world. shown: the map beneath.
+local function Outward(continent, shown)
+    local out = continent
+    if shown == continent or shown == AZEROTH or not continent then out = AZEROTH end
+    if out ~= AZEROTH then Ask(out) end
+    FlyTo(out)
+end
+
 local function Click(button)
     local x, y = Under()
     if not x then return end
     if ns.Pointing:Wants(button) then return ns.Pointing:Pin() end
     if Others(button, x, y) then return end
-    local zone, _, continent, land = ZoneAt(x, y)
-    zone = land or zone
     if button == "LeftButton" then
-        local _, _, fit = Fit(zone)
-        if fit and view.zoom < fit * 0.8 then
-            Ask(zone)
-            FlyTo(zone)
-        end
+        Into(x, y)
     elseif button == "RightButton" then
-        local shown = world:GetMapID()
-        local out = continent
-        if shown == continent or shown == AZEROTH or not continent then out = AZEROTH end
-        if out ~= AZEROTH then Ask(out) end
-        FlyTo(out)
+        local _, _, continent = ZoneAt(x, y)
+        Outward(continent, world:GetMapID())
     end
 end
 
 -- Whether to show, by the setting and by the map the game shows.
 local failed                    -- it could not be made (Open)
 local function Decide()
-    local want = not failed and ns.db.on and ns.Markers:Has(world:GetMapID())
+    local want = not failed and ns.On() and ns.Markers:Has(world:GetMapID())
     if want ~= up then
         up = want
         canvas:SetShown(up)
@@ -704,10 +757,17 @@ local function Decide()
 end
 function Map:Painted() return up end
 function Map:Switch()
-    if canvas then Decide() end
+    if canvas then
+        Decide()
+    elseif ns.On() and world and world:IsShown() then
+        self.Open()             -- (it was kept from being made until now: Pad.lua)
+    end
 end
 
+local missed                    -- it changed for a controller's button, and what comes of that wasn't known yet (Pad.lua)
 local function Changed()
+    missed = ns.Pad:Busy()
+    if missed then return end
     local id = world:GetMapID()
     local ours = id == asked
     asked, scrolled = nil, nil          -- (the game has scrolled this one anew)
@@ -716,13 +776,48 @@ local function Changed()
     if not ours then FlyTo(id) end
 end
 
+-- For a controller's buttons, by which the game has changed its map already (Pad.lua). shown: the one it was on.
+-- Back to that, and the view as it was. was: it has been told to go elsewhere.
+function Map:Back(shown, was)
+    if was then fly = nil end
+    if world:GetMapID() == shown then return end
+    Ask(shown)
+end
+-- The game's choice stands, as where ours was the same, or in a fight, where it isn't to be asked: with the markers for that map.
+function Map:Settle()
+    if not missed then return end
+    local to = fly
+    Changed()
+    fly = up and to or nil
+end
+-- To the zone under the pointer. Gives true where the view goes anywhere.
+function Map:Enter(shown)
+    local x, y = Under()
+    local went = x and Into(x, y)
+    if not went then self:Back(shown) end
+    return went
+end
+-- A step out.
+function Map:Leave(shown)
+    local x, y = Under()
+    if not x then x, y = view.x, view.y end
+    local _, _, continent = ZoneAt(x, y)
+    self:Back(shown, true)
+    Outward(continent, shown)
+end
+-- What the pointer is on, on the picture, and how close it is.
+function Map:Under()
+    local x, y = Under()
+    return x, y, view.zoom
+end
+
 local function Create()
     local container = world.ScrollContainer
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
-    canvas.glow, canvas.relief, canvas.wakes, canvas.settings = ns.Glow, ns.Relief, ns.Wakes, ns.Settings
+    canvas.glow, canvas.relief, canvas.wakes, canvas.settings, canvas.pad, canvas.news, canvas.markers = ns.Glow, ns.Relief, ns.Wakes, ns.Settings, ns.Pad, ns.WhatsNew, ns.Markers
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)
@@ -788,21 +883,14 @@ local function Create()
     end)
 
     canvas:SetScript("OnMouseWheel", function(_, delta)
-        local step, to = 1 + 0.0875 * ns.db.step, ns.db.wheel
+        ns.Pad:Mouse()
+        local step = 1 + 0.0875 * ns.db.step
         zoomTo = Clamp((zoomTo or fly and fly[3] or view.zoom) * (delta > 0 and step or 1 / step), MinZoom(), MAX_ZOOM)
         glide, fly = nil, nil
-        -- (going along with them it doesn't leave them)
-        if ns.db.follow == "always" and cam.on then to = "me" end
-        if to == "pointer" then
-            anchor = { Cursor() }
-        else
-            local x, y
-            if to == "me" and me.x then x, y = (me.x - view.x) * view.zoom, (me.y - view.y) * view.zoom end
-            local there = x and math.abs(x) < canvas:GetWidth() / 2 and math.abs(y) < canvas:GetHeight() / 2
-            anchor = there and { x, y } or { 0, 0 }
-        end
+        anchor = { Pivot() }
     end)
     canvas:SetScript("OnMouseDown", function(_, button)
+        ns.Pad:Mouse()
         local x, y = Cursor()
         if button == "LeftButton" then
             drag, glide, zoomTo, fly = { x = x, y = y, vx = view.x, vy = view.y }, nil, nil, nil
@@ -833,7 +921,15 @@ local function Create()
         wide = w > 0 and w or wide
     end)
     canvas:SetScript("OnUpdate", Step)
-    hooksecurefunc(world, "OnCanvasScaleChanged", function() if up then Apply() end end)
+    hooksecurefunc(world, "OnCanvasScaleChanged", function()
+        if not up then return end
+        -- (a controller's stick zooms the flat map too, frame by frame: ours is laid out once in each)
+        if ns.Pad.tilt == 0 then return Apply() end
+        Unscale()
+        resized = true
+    end)
+    -- (that and the map pushed on by one scroll it as well, after ours has been drawn up for the frame)
+    container:HookScript("OnUpdate", function() if up and ns.Pad:In() then Unscroll() end end)
     canvas:SetScript("OnHide", function()
         Map:Keep()
         ns.Glow:Stop()
@@ -846,6 +942,7 @@ local function Create()
 
     ns.Bar:Create(world, canvas, top)
     ns.Settings:Create(top)
+    ns.Pad:Create(world, canvas, { top, ns.Bar.frame }, { stops, layers.boats, layers.sky })
 
     hooksecurefunc(world, "OnMapChanged", Changed)
 end
@@ -917,6 +1014,8 @@ end
 local ready
 local function Open()
     if failed then return end
+    -- (nothing of ours is made, nor its pictures' table read, for who has the game's own map with a controller)
+    if not ready and ns.Pad:In() and not ns.db.pad then return end
     if not ready then
         -- (loaded when the map is first opened: its table is no use before)
         C_AddOns.LoadAddOn("SmoothMapAssets")
@@ -943,6 +1042,7 @@ local function Open()
         end
     end
     opened, caved = GetTime(), nil
+    ns.WhatsNew:Opened()
     ns.Camera.Begin(cam, false)
     me.x, me.y = nil, nil           -- (they have gone on since)
     located = 1
@@ -952,6 +1052,8 @@ local function Open()
     if not turned then ns.Markers:Changed() end
     if not Kept() and not turned then FlyTo(world:GetMapID()) end
 end
+
+Map.Open = Open
 
 function Map:Start()
     world = WorldMapFrame

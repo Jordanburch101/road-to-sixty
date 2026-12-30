@@ -27,6 +27,8 @@ local PAGES = {
         { slider = "close", "How close to me", "How much closer than your whole zone it opens, where it opens on you.", 0, 8, 1, Closer, off = function() return ns.db.opens ~= "me" end },
         { head = "Under the ground" },
         { check = "inside", "In a cave, close up on it", "Opened while you are in a cave, the map shows that cave from close by, whatever is chosen above." },
+        { head = "With a controller" },
+        { check = "pad", "The painted map with the Gamepad UI too", "The sticks and buttons work this map as they do the game's own. Untick it to have the game's own whenever its Gamepad UI is on." },
     },
     { "Following me", icon = 132328,
         { head = "While the map is open" },
@@ -93,20 +95,20 @@ end
 -- What a row does, beside the panel while the pointer is on it.
 local function Says(frame, title, says)
     frame:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(panel, "ANCHOR_NONE")
+        ns.Tip():SetOwner(panel, "ANCHOR_NONE")
         -- (to its right where there is no room at its left)
         local size = GameTooltip:GetEffectiveScale()
         local down = math.min(0, (self:GetTop() * self:GetEffectiveScale() - panel:GetTop() * panel:GetEffectiveScale()) / size)
         if panel:GetLeft() * panel:GetEffectiveScale() / size > 260 then
-            GameTooltip:SetPoint("TOPRIGHT", panel, "TOPLEFT", -4, down)
+            ns.Tip():SetPoint("TOPRIGHT", panel, "TOPLEFT", -4, down)
         else
-            GameTooltip:SetPoint("TOPLEFT", panel, "TOPRIGHT", 4, down)
+            ns.Tip():SetPoint("TOPLEFT", panel, "TOPRIGHT", 4, down)
         end
-        GameTooltip:SetText(title, 1, 1, 1)
-        GameTooltip:AddLine(says, nil, nil, nil, true)
-        GameTooltip:Show()
+        ns.Tip():SetText(title, 1, 1, 1)
+        ns.Tip():AddLine(says, nil, nil, nil, true)
+        ns.Tip():Show()
     end)
-    frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    frame:HookScript("OnLeave", function() ns.Tip():Hide() end)
 end
 
 -- Art of the game's own by its name, or a plain colour where a patch has taken it away.
@@ -389,7 +391,7 @@ function Settings:Open()
 end
 
 function Settings:Over()
-    return self:Open() and panel:IsMouseOver()
+    return self:Open() and ns.Over(panel)
 end
 
 function Settings:Close()

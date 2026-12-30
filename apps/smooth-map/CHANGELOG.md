@@ -16,6 +16,10 @@ release (AGENTS.md, Release).
   out as you mount up or fly.
 - The mouse wheel can zoom on what you point at, on you, or on the middle of the map. How far each turn goes, how long the map
   glides after a drag, and how close Find me takes you are yours to set too.
+- The map works with a controller, with the game's Gamepad UI on. The left stick moves the cursor and pushes the map along at its
+  edges, the right stick zooms, A goes to a zone or presses what you point at, X goes back out, and pressing the left stick sets
+  or removes your map pin. A mouse still works alongside. If you would rather have the game's own map with a controller, untick it
+  under "Opening the map" in the settings.
 - The settings are a window of their own now, sorted into pages, and pointing at one says what it does.
 - After a bigger update a window tells you what is new, once. The settings and `/sm changes` open it again.
 - Blackrock Mountain opens with every room outside its dungeons, twice as sharp as before. It needs Smooth Map Assets 1.2.0.

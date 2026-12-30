@@ -7,6 +7,8 @@ local _, ns = ...
 -- SmoothMapDB (account):
 --   on         the painted map shows; off is the game's own (/sm off)
 --   theirs     it is off for OpenMap's map (OpenMap.lua)
+--   pad        it shows with the game's Gamepad UI on too, for a controller
+--              (Pad.lua)
 --   time       "server", or "hour": the hour below, all the time, or
 --              "cycle": a whole day every CYCLE seconds (Living.lua)
 --   hour       0 to 24
@@ -48,7 +50,7 @@ local _, ns = ...
 
 local LOOK = 2
 local DEFAULTS = {
-    on = true,
+    on = true, pad = true,
     time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "me",
     close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4,
 }
@@ -106,7 +108,11 @@ SlashCmdList.SMOOTHMAP = function(text)
     if command == "" then
         ns.Map:Toggle()
     elseif command == "on" or command == "off" then
-        if ns.OpenMap:Has() then return ns.OpenMap:Choose(command == "on") end
+        if command == "on" then ns.db.pad = true end
+        if ns.OpenMap:Has() then
+            ns.OpenMap:Choose(command == "on")
+            return ns.Map:Switch()
+        end
         ns.db.on, ns.db.theirs = command == "on", nil
         ns.Map:Switch()
         ns.Window:Refresh()

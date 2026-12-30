@@ -45,8 +45,31 @@ function Pointing:Pin()
     C_SuperTrack.SetSuperTrackedUserWaypoint(false)
 end
 
+-- A controller's stick pressed: the game puts its pin by the flat map, or takes one away that is close by there. Which of the two it
+-- is to be goes by where the pin was on ours, and where the cursor is.
+local CLOSE = 24
+local function Stick()
+    local was = ns.Pad.pin
+    local x, y, zoom = ns.Map:Under()
+    local px, py
+    if was then px, py = ns.Markers:Spot(was.uiMapID, was.position.x, was.position.y) end
+    ours = true
+    if x and px and (math.abs(px - x) + math.abs(py - y)) * zoom < CLOSE then
+        C_Map.ClearUserWaypoint()
+        ns.Pad.pin = nil
+    else
+        local zone, at = Place()
+        local to = zone and C_Map.CanSetUserWaypointOnMap(zone) and UiMapPoint.CreateFromCoordinates(zone, at.x, at.y) or was
+        if to then C_Map.SetUserWaypoint(to) else C_Map.ClearUserWaypoint() end
+        ns.Pad.pin = to
+    end
+    ours = false
+end
+local function Pressed() return not ours and ns.Map:Painted() and ns.Pad:Holds() and ns.Pad.asked end
+
 local function Set(point)
-    if ours or not ns.Map:Painted() or not canvas:IsMouseOver() or type(point) ~= "table" or point.uiMapID ~= map:GetMapID() then return end
+    if Pressed() then return Stick() end
+    if ours or not ns.Map:Painted() or not ns.Over(canvas) or type(point) ~= "table" or point.uiMapID ~= map:GetMapID() then return end
     local x, y = map:GetNormalizedCursorPosition()
     if not (x and point.position) or math.abs(point.position.x - x) + math.abs(point.position.y - y) > 0.0005 then return end
     local zone, at = Place()
@@ -56,29 +79,58 @@ local function Set(point)
     ours = false
 end
 
--- Does something with the flat map slid so that the pointer is at x, y of it (0 to 1). It is back before anything is drawn. Which
--- way it goes, and how far, is tried first; where it doesn't move, all is as without this.
-function Pointing:As(x, y, act)
+-- Slides the flat map so that sx, sy on the screen is at x, y of it (0 to 1). Gives what puts it back.
+local function Slide(x, y, sx, sy)
     local scroll = map.ScrollContainer
-    local was, across, down = { scroll:GetHorizontalScroll(), scroll:GetVerticalScroll() }, nil, nil
-    local function At() return map:GetNormalizedCursorPosition() end
+    local h, v = scroll:GetHorizontalScroll(), scroll:GetVerticalScroll()
     local flat, s = map:GetCanvas(), map:GetEffectiveScale()
-    local cx, cy = GetCursorPosition()
     local scale = map:GetCanvasScale() or 1
     -- (not by its own answer, which stops at the map's edges)
     local function Left() return flat:GetLeft() or 0 end
+    local function Back()
+        scroll:SetHorizontalScroll(h)
+        scroll:SetVerticalScroll(v)
+    end
     local function Top() return flat:GetTop() or 0 end
     local left, top = Left(), Top()
-    scroll:SetHorizontalScroll(was[1] + 10)
-    scroll:SetVerticalScroll(was[2] + 10)
-    across, down = (Left() - left) / 10, (Top() - top) / 10
-    if across ~= 0 and down ~= 0 then
-        scroll:SetHorizontalScroll(was[1] + (cx / s / scale - x * flat:GetWidth() - left) / across)
-        scroll:SetVerticalScroll(was[2] + (cy / s / scale + y * flat:GetHeight() - top) / down)
+    scroll:SetHorizontalScroll(h + 10)
+    scroll:SetVerticalScroll(v + 10)
+    local across, down = (Left() - left) / 10, (Top() - top) / 10
+    -- (where it doesn't move, all is as without this)
+    if across == 0 or down == 0 then
+        Back()
+    else
+        scroll:SetHorizontalScroll(h + (sx / s / scale - x * flat:GetWidth() - left) / across)
+        scroll:SetVerticalScroll(v + (sy / s / scale + y * flat:GetHeight() - top) / down)
     end
-    local ok, why = pcall(act, At())
-    scroll:SetHorizontalScroll(was[1])
-    scroll:SetVerticalScroll(was[2])
+    return Back
+end
+
+-- The flat map is slid for a controller's button, whose cursor is at sx, sy: to the place that is there on ours. stays: or to one that
+-- leads to no other map, as it does where the shown one hasn't the place. Gives what puts it back.
+local NOWHERE = { { 0.5, 0.5 }, { 0.001, 0.001 }, { 0.999, 0.001 }, { 0.001, 0.999 }, { 0.999, 0.999 } }
+function Pointing:Aim(sx, sy, stays)
+    local shown, at = map:GetMapID(), nil
+    if not stays then
+        local _, spot = Place(shown)
+        at = spot and { spot.x, spot.y }
+    end
+    for _, spot in ipairs(at and {} or NOWHERE) do
+        local info = C_Map.GetMapInfoAtPosition(shown, spot[1], spot[2])
+        if not info or info.mapID == shown then
+            at = spot
+            break
+        end
+    end
+    if at then return Slide(at[1], at[2], sx, sy) end
+end
+
+-- Does something with the flat map slid so that the pointer is at x, y of it (0 to 1). It is back before anything is drawn. Which
+-- way it goes, and how far, is tried first; where it doesn't move, all is as without this.
+function Pointing:As(x, y, act)
+    local undo = Slide(x, y, GetCursorPosition())
+    local ok, why = pcall(act, map:GetNormalizedCursorPosition())
+    undo()
     if not ok then geterrorhandler()(why) end
 end
 
@@ -86,7 +138,7 @@ end
 SmoothMapAPI = { version = 1 }
 function SmoothMapAPI.IsPainted() return map ~= nil and ns.Map:Painted() == true end
 function SmoothMapAPI.PlaceAtPointer(mapID)
-    if not SmoothMapAPI.IsPainted() or not canvas:IsMouseOver() then return end
+    if not SmoothMapAPI.IsPainted() or not ns.Over(canvas) then return end
     local on, at = Place(mapID)
     if on then return on, at.x, at.y end
 end
@@ -94,14 +146,15 @@ end
 -- Quest areas: the frame the game draws them in knows which is at a place.
 local blob, tip, since = nil, nil, 0
 local function Hide()
-    if tip and GameTooltip:GetOwner() == canvas then GameTooltip:Hide() end
+    if tip and ns.Tip():GetOwner() == canvas then ns.Tip():Hide() end
     tip = nil
 end
 function Pointing:Found(pin)
     if blob or not (pin.UpdateMouseOverTooltip and pin.UpdateTooltip) then return end
     blob = pin
     hooksecurefunc(pin, "UpdateTooltip", function()
-        if ns.Map:Painted() and GameTooltip:GetOwner() == pin and not pin:IsMouseMotionEnabled() then GameTooltip:Hide() end
+        -- (with a controller the game's tooltip is left to the game)
+        if ns.Map:Painted() and not ns.Pad:In() and GameTooltip:GetOwner() == pin and not pin:IsMouseMotionEnabled() then GameTooltip:Hide() end
     end)
 end
 
@@ -109,8 +162,9 @@ function Pointing:Step(elapsed)
     since = since + elapsed
     if since < 0.1 then return end
     since = 0
-    if not (blob and blob:IsVisible() and canvas:IsMouseMotionFocus()) then return Hide() end
-    local owner = GameTooltip:IsShown() and GameTooltip:GetOwner()
+    if not (blob and blob:IsVisible() and (canvas:IsMouseMotionFocus() or ns.Pad:Free())) then return Hide() end
+    local shows = ns.Tip()
+    local owner = shows:IsShown() and shows:GetOwner()
     if owner and owner ~= canvas and owner ~= blob then return end
     if owner == canvas and not tip then return end          -- (a boat's, or some other of ours)
     local zone, at = Place(map:GetMapID())
@@ -120,8 +174,13 @@ function Pointing:Step(elapsed)
     if not index then return Hide() end
     if tip == quest then return end
     tip = quest
-    GameTooltip:SetOwner(canvas, "ANCHOR_CURSOR_RIGHT", 5, 2)
-    GameTooltip:SetText(C_QuestLog.GetTitleForQuestID(quest) or "")
+    if ns.Pad:Holds() then
+        shows:SetOwner(canvas, "ANCHOR_NONE")
+        shows:SetPoint("BOTTOMLEFT", ns.Pad.pointer, "TOPRIGHT", -4, -4)
+    else
+        shows:SetOwner(canvas, "ANCHOR_CURSOR_RIGHT", 5, 2)
+    end
+    shows:SetText(C_QuestLog.GetTitleForQuestID(quest) or "")
     local all = GetNumQuestLeaderBoards(index)
     for i = 1, all do
         local text, finished, _
@@ -130,12 +189,13 @@ function Pointing:Step(elapsed)
         else
             text, _, finished = GetQuestLogLeaderBoard(i, index)
         end
-        if text and not finished then GameTooltip:AddLine(QUEST_DASH .. text, 1, 1, 1, true) end
+        if text and not finished then shows:AddLine(QUEST_DASH .. text, 1, 1, 1, true) end
     end
-    GameTooltip:Show()
+    shows:Show()
 end
 
 function Pointing:Create(worldMap, painted, place)
     map, canvas, Place = worldMap, painted, place
     hooksecurefunc(C_Map, "SetUserWaypoint", Set)
+    hooksecurefunc(C_Map, "ClearUserWaypoint", function() if Pressed() then Stick() end end)
 end

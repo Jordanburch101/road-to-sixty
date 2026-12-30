@@ -143,6 +143,30 @@ local function Place(frame, point, x, y, dx, dy)
     frame:SetPoint("CENTER", own.anchor, "CENTER", dx or 0, dy or 0)
 end
 
+-- Pins as they are on the map, not those as large as it.
+function Markers:Small(pin) return placed[pin] ~= nil and placed[pin].anchor ~= nil and not placed[pin].away end
+
+-- Pins under something of ours a controller's cursor is on are out of its reach meanwhile: the game would click them too (Pad.lua).
+local dodged = {}
+function Markers:Dodge(pins)
+    if not pins then
+        if next(dodged) then
+            for own in pairs(dodged) do if own.x then Lay(own.anchor, own.map, own.x, own.y) end end
+            wipe(dodged)
+        end
+        return
+    end
+    for _, pin in ipairs(pins) do
+        -- (one put away already is among these again where the game has placed it anew)
+        if self:Small(pin) then
+            local own = placed[pin]
+            dodged[own] = true
+            own.anchor:ClearAllPoints()
+            own.anchor:SetPoint("CENTER", canvas, "TOPLEFT", AWAY, 0)
+        end
+    end
+end
+
 -- The point of a frame that ties it to the flat map, if it has one.
 local function FlatPoint(frame)
     for i = 1, frame:GetNumPoints() do

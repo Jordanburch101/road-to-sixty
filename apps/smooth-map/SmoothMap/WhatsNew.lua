@@ -84,14 +84,14 @@ local function Credit(parent)
     button:SetSize(label:GetStringWidth() + 4, label:GetStringHeight() + 4)
     button:SetScript("OnEnter", function(self)
         label:SetTextColor(1, 1, 1)
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:SetText("Support Smooth Map")
-        GameTooltip:AddLine("Click to copy the Patreon link.", 1, 1, 1, true)
-        GameTooltip:Show()
+        ns.Tip():SetOwner(self, "ANCHOR_TOP")
+        ns.Tip():SetText("Support Smooth Map")
+        ns.Tip():AddLine("Click to copy the Patreon link.", 1, 1, 1, true)
+        ns.Tip():Show()
     end)
     button:SetScript("OnLeave", function()
         label:SetTextColor(unpack(GOLD))
-        GameTooltip:Hide()
+        ns.Tip():Hide()
     end)
     button:SetScript("OnClick", function()
         StaticPopupDialogs.SMOOTHMAP_LINK = StaticPopupDialogs.SMOOTHMAP_LINK or {
@@ -167,7 +167,9 @@ local function Create()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:Hide()
-    table.insert(UISpecialFrames, "SmoothMapWhatsNew")
+    -- (with a controller the game goes through that list itself to close things: Pad.lua)
+    if not ns.Pad:In() then table.insert(UISpecialFrames, "SmoothMapWhatsNew") end
+    ns.Pad:Has(frame)
     frame:SetTitle("What's new")
     frame:SetPortraitToAsset(236759)
     frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
@@ -262,6 +264,15 @@ function WhatsNew:Show(list)
     if not frame then Create() end
     Fill(list)
     frame:Show()
+    -- (a controller's cursor doesn't leave the map: all of it lies on that)
+    local map = ns.Pad:In() and ns.Pad:Room()
+    frame:SetScale(1)
+    if map then
+        local size = map:GetEffectiveScale() / frame:GetEffectiveScale()
+        frame:SetScale(math.min(1, (map:GetHeight() - 8) * size / TALL, (map:GetWidth() - 8) * size / WIDE))
+        frame:ClearAllPoints()
+        frame:SetPoint("CENTER", map)
+    end
 end
 
 -- The newest versions, whatever was seen: /sm changes, and the settings.
@@ -273,6 +284,19 @@ function WhatsNew:Open()
     self:Show(list)
 end
 
+-- For a controller (Pad.lua): whether it was there to be closed, and whether it was the notes that were to be read on in.
+function WhatsNew:Close()
+    local was = frame ~= nil and frame:IsVisible()
+    if was then frame:Hide() end
+    return was
+end
+local READS = 900               -- how fast, with the stick all the way
+function WhatsNew:Scroll(by)
+    if not (frame and frame:IsVisible() and ns.Over(frame)) then return false end
+    frame.scroll:SetVerticalScroll(math.max(0, math.min(frame.scroll:GetVerticalScrollRange(), frame.scroll:GetVerticalScroll() - by * READS)))
+    return true
+end
+
 -- At login -----------------------------------------------------------------------------
 
 local waiting                   -- { list, seen } until combat ends
@@ -282,17 +306,25 @@ local function Show(list, seen)
         waiting = { list, seen }
         return
     end
+    -- (a controller has nothing to close it with but the cursor on the map: Opened)
+    if ns.Pad:In() and ns.On() and not (WorldMapFrame and WorldMapFrame:IsShown()) then
+        waiting = { list, seen, map = true }
+        return
+    end
     waiting = nil
     ns.db.whatsNewSeen = seen   -- (now, so that a /reload before it has shown still shows it)
     WhatsNew:Show(list)
 end
+
+-- The map has just opened.
+function WhatsNew:Opened() if waiting and waiting.map then Show(waiting[1], waiting[2]) end end
 
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_ENABLED" then
-        if waiting then Show(waiting[1], waiting[2]) end
+        if waiting and not waiting.map then Show(waiting[1], waiting[2]) end
         return
     end
     local list, seen = WhatsNew.AtLogin(ns.WhatsNewData or {}, C_AddOns.GetAddOnMetadata(addonName, "Version"), ns.db.whatsNewSeen, ns.known)

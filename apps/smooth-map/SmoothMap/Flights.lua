@@ -136,18 +136,18 @@ end)
 
 local function Tip(self)
     local p = self.point
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(p.name)
+    ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
+    ns.Tip():SetText(p.name)
     if p.known then
-        GameTooltip:AddLine("Flight master", 1, 1, 1)
+        ns.Tip():AddLine("Flight master", 1, 1, 1)
     elseif p.known == false then
-        GameTooltip:AddLine("Flight master, not learned yet", 1, 1, 1)
+        ns.Tip():AddLine("Flight master, not learned yet", 1, 1, 1)
     else
-        GameTooltip:AddLine("Flight master", 1, 1, 1)
-        GameTooltip:AddLine("Speak to any flight master on this continent, and the map knows which you have learned", 0.6, 0.6, 0.6, true)
+        ns.Tip():AddLine("Flight master", 1, 1, 1)
+        ns.Tip():AddLine("Speak to any flight master on this continent, and the map knows which you have learned", 0.6, 0.6, 0.6, true)
     end
-    GameTooltip:AddLine("Click to look closer", 0.6, 0.6, 0.6)
-    GameTooltip:Show()
+    ns.Tip():AddLine("Click to look closer", 0.6, 0.6, 0.6)
+    ns.Tip():Show()
 end
 
 local function Button(p)
@@ -162,9 +162,9 @@ local function Button(p)
     over:SetBlendMode("ADD")
     over:SetAlpha(0.35)
     button:SetScript("OnEnter", Tip)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:SetScript("OnLeave", function() ns.Tip():Hide() end)
     button:SetScript("OnClick", function()
-        GameTooltip:Hide()
+        ns.Tip():Hide()
         ns.Map:GoTo(p.x, p.y, 1.2)
     end)
     button:Hide()
