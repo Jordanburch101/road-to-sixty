@@ -1,4 +1,4 @@
-// Fog of war over the parts of each zone's map a journey hasn't uncovered (#fog, a prototype of five looks to pick
+// Fog of war over the parts of each zone's map a journey hasn't uncovered (#373, a prototype of five looks to pick
 // from). Its pictures are made by apps/web/scripts/relief/fog.py: fog.webp, the level each spot was uncovered at,
 // how much an exploration overlay covers it, and the level its zone was first entered at; and land.webp, the land's
 // slopes, how far a spot stands over the land about it, and its height. Drawn in the mists' own pass (mists.ts),
