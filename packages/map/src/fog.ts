@@ -68,10 +68,16 @@ export const FOG_DECL = `
       for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; deep += freshAt(p + vec2(cos(an), sin(an)) * .5); }
       deep = deep / 6.;
       vec3 Lp = landAt(p); float n0 = texture(drift, p * 2.2 + 4.).r;
-      float sea = 1. - texture(land, p / fogWorld).a, ridge = smoothstep(.13, .30, Lp.g - .5 + (n0 - .5) * .10) * (1. - .55 * deep);
+      float sea = 1. - texture(land, p / fogWorld).a, lift = .07 * (1. - smoothstep(110., 320., tile)), ridge = smoothstep(.08 + lift, .22 + lift, Lp.g - .5 + (n0 - .5) * .10);      // (from further off the small hills only came out as crumbs)
+      // and whole ranges stand out of it: how far a spot stands over the land in a wide ring round it (1.3 tiles)
+      // (of the land only: the sea round a coast made whole highlands stand out; and only on crests, not on plateaus)
+      float ring = 0., ringW = .001;
+      for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .3; vec4 r = texture(land, (p + vec2(cos(an), sin(an)) * 1.3) / fogWorld); ring += r.b * r.a; ringW += r.a; }
+      float range = smoothstep(120., 190., (Lp.b - ring / ringW) * 1020. + (n0 - .5) * 30.) * smoothstep(.05, .15, Lp.g - .5);
+      ridge = max(ridge, range) * (1. - .2 * deep);
       // how thick it lies: thicker the further in, swelling and drawing back as slow shapes pass through it
       float swell = texture(drift, p * .19 - vec2(t * .0009, t * .0005)).r;
-      float D = hs * (.50 + .50 * hw) * (1. + .30 * deep) * (.62 + .85 * swell) * (1. - .55 * sea) - ridge * 1.1;
+      float D = hs * (.50 + .50 * hw) * (1. + .30 * deep) * (.62 + .85 * swell) * (1. - .55 * sea) - ridge * .35;
       // the billows: broad banks and, closer, wisps on them; closer still a finer grain of them, so it is never a smear
       float n = billow(p * 1.25, fine), nl = billow((p - vec2(.05, .05)) * 1.25, fine);
       // close by, the tops of the billows: lumps on the banks that only catch the light, so it never looks a smear
@@ -91,6 +97,8 @@ export const FOG_DECL = `
       float Dw = (hs * .35 + hw * .65) * (.75 + .5 * swell) * (1. - .5 * sea), broadA = texture(drift, p * .32 - vec2(t * .0006, 0.)).r;      // (from far off its edge is softer, and wider)
       a = clamp(mix(a, smoothstep(.10, .78, Dw) * (.80 + .17 * smoothstep(.30, .70, broadA)), far), 0., .97);
       // its body: the banks lit from the north-west, warm on their sunny sides, cool and blue-grey in the hollows between
+      float out_ = smoothstep(.40, .70, ridge + (n - .5) * .30);
+      a *= 1. - out_;
       float lit = clamp((n - nl) * 2.6 + (lump - lumpl) * 3.2 * close, -1., 1.), body2 = smoothstep(.22, .78, n * (1. - .25 * close) + lump * .25 * close);
       vec3 hollow = vec3(.71, .77, .83), crest = vec3(.90, .92, .935);
       // (from far off, broad soft shapes in it instead, lit the same way, and it is thinner at its edge)
@@ -100,7 +108,7 @@ export const FOG_DECL = `
       lit = mix(lit, clamp((broad - broadl) * 3.5, -1., 1.) * .7, far * .7);
       vec3 col = mix(hollow, crest, shape) * (.92 + .08 * a) + lit * vec3(.10, .083, .06);
       // under the bank's top, its south face, and its shadow on the land beyond that
-      float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * 1.1) * (1. - a);
+      float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .35) * (1. - a) * (1. - out_);
       over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .22 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - ridge));
       over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
       over(c, day * col, a);
