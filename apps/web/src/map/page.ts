@@ -31,6 +31,7 @@ async function start() {
 
   // The fog of war's prototype looks (fog.ts): which, and the level whose exploring it shows.
   let fogFollows = true;
+  fog.mode = 2;
   const looks = [...document.querySelectorAll<HTMLButtonElement>(".fog-look")], fogBar = $<HTMLInputElement>("fog-level");
   function setFogLevel(n: number) { fog.level = n; fogBar.value = String(n); $("fog-level-n").textContent = String(n); fog.changed(); }
   function setLook(n: number) { fog.mode = n; looks.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); fog.changed(); }

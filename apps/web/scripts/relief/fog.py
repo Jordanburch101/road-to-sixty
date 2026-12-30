@@ -12,6 +12,8 @@ fog.webp on the leaning page, lossless:
   R  the level the spot was uncovered at, as level * 4 (255: never)
   G  how much an overlay covers it (its picture's alpha, softened a little)
   B  the level its zone was first entered at, as level * 4 (255: never), over the zone's own shape
+  A  the zone's own shape (255 within one): a zone never entered is hidden whole, overlays or not
+The land about each step on foot counts as uncovered too (FOG_GAME_ONLY=1 keeps to the game's rule alone).
 fog-flat.png: the same seen from above, for checking the places by eye."""
 import json, os, struct, sys
 from pathlib import Path
@@ -106,7 +108,7 @@ if __name__ == "__main__":
     k = lean["steps"] // STEPS; up = up[:up.shape[0] // k * k, :up.shape[1] // k * k].reshape(up.shape[0] // k, k, -1, k).mean((1, 3)); h, wide = up.shape
     saved = json.loads(Path(sys.argv[3]).read_text()); first = explored(saved)
     print("areas found:", len(first))
-    L = np.full((h, wide), NEVER, np.uint8); G = np.zeros((h, wide), np.float32); B = np.full((h, wide), NEVER, np.uint8)
+    L = np.full((h, wide), NEVER, np.uint8); G = np.zeros((h, wide), np.float32); B = np.full((h, wide), NEVER, np.uint8); Z = np.zeros((h, wide), np.uint8)
     art = {r["UiMapID"]: r["UiMapArtID"] for r in T.table("UiMapXMapArt") if r["PhaseID"] == "0"}
     layer = {r["UiMapArtStyleID"]: r for r in T.table("UiMapArtStyleLayer")}
     style = {r["ID"]: r["UiMapArtStyleID"] for r in T.table("UiMapArt")}
@@ -140,6 +142,7 @@ if __name__ == "__main__":
         if mask.exists():
             m = np.asarray(Image.open(mask).convert("RGBA").getchannel("A")).astype(np.float32) / 255
             shape = np.where(inside, m[np.clip((PAD + v * INNER).astype(int), 0, SIZE - 1), np.clip((PAD + u * INNER).astype(int), 0, SIZE - 1)], 0) > .5
+            Z[y0:y1, x0:x1] = np.where(shape, 255, Z[y0:y1, x0:x1])
             if zl < 99:
                 B[y0:y1, x0:x1] = np.where(shape, np.minimum(B[y0:y1, x0:x1], zl * 4), B[y0:y1, x0:x1])
         found = 0; total = 0
@@ -175,12 +178,26 @@ if __name__ == "__main__":
         print(f"  {r[0]}: {r[1]} of {r[2]} areas uncovered, entered at {r[3]}")
     if missing:
         print("overlays still to download:", missing)
-    # where an overlay covers only faintly, the spot counts as the level of what is near
+    # Beyond the game's own rule: the land about each step on foot is uncovered as it is walked, some 60 yards round it,
+    # or a road walked lies under the fog where the step was in an area other than the overlay's picture's own
+    if not os.environ.get("FOG_GAME_ONLY"):
+        cs = {int(k): v for k, v in w["continents"].items()}; xs, ys, ls = [], [], []
+        for c, n, wst, level in journey_points(saved):
+            if c in cs:
+                xs.append(((32 - wst / T.YARDS) + cs[c]["dx"]) * STEPS); ys.append(((32 - n / T.YARDS) + cs[c]["dy"]) * STEPS); ls.append(level * 4)
+        xs, ys, ls = np.array(xs).astype(int), np.array(ys).astype(int), np.array(ls, np.uint8)
+        r = 4
+        for oy in range(-r, r + 1):
+            for ox in range(-r, r + 1):
+                if ox * ox + oy * oy <= r * r:
+                    qx, qy = np.clip(xs + ox, 0, wide - 1), np.clip(ys + oy, 0, h - 1)
+                    np.minimum.at(L, (qy, qx), ls)
+                    np.minimum.at(B, (qy, qx), ls)
     folder = Path(sys.argv[4]); folder.mkdir(parents=True, exist_ok=True)
-    flat = np.stack([L, (np.clip(G, 0, 1) * 255).astype(np.uint8), B], -1)
+    flat = np.stack([L, (np.clip(G, 0, 1) * 255).astype(np.uint8), B, Z], -1)
     Image.fromarray(flat).save(folder / "fog-flat.png")
     # laid onto the leaning page from the north, as mists.py lays its own: the nearest sample, so levels are never mixed
-    tall = int(h * lean["cos"]) + 1; out = np.zeros((tall, wide, 3), np.uint8); out[..., 0] = NEVER; out[..., 2] = NEVER
+    tall = int(h * lean["cos"]) + 1; out = np.zeros((tall, wide, 4), np.uint8); out[..., 0] = NEVER; out[..., 2] = NEVER
     cols = np.arange(wide); there = np.zeros((tall, wide), bool); fine = 4; zed = np.zeros((tall, wide), np.float32)
     for r in range((h - 1) * fine):
         j, f = divmod(r, fine); f /= fine; zz = up[j] * (1 - f) + up[j + 1] * f
@@ -188,7 +205,7 @@ if __name__ == "__main__":
         out[vv, cols] = flat[src, cols]; zed[vv, cols] = zz; there[vv, cols] = True
     for r in range(1, tall):                          # a cliff's face is of what stands on top of it
         out[r] = np.where(there[r][:, None], out[r], out[r - 1]); zed[r] = np.where(there[r], zed[r], zed[r - 1])
-    Image.fromarray(out).save(folder / "fog.webp", lossless=True, method=6)
+    Image.fromarray(out).save(folder / "fog.webp", lossless=True, exact=True, method=6)      # (exact: what lies under alpha 0 is kept)
     # the land under the fog, for its shapes: R the slopes lit from the north-west, G how far a spot stands over the land
     # about it (128 level with it; ridges over, hollows under), B its height
     import look

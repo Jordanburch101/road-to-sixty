@@ -264,7 +264,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     });
     misty = true;
     changed();
-    loadFog();
+    if (fog.mode > 0) loadFog().catch(() => {});      // only a page that asks for the fog: it needs that journey's pictures
   }
   // The fog of war's two pictures (fog.ts), on units 6 and 7 of the mists' card: the levels exact, never filtered.
   let fogWorld: [number, number] = [1, 1], foggy = false;

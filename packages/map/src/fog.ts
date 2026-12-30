@@ -5,13 +5,14 @@
 // over them.
 
 // What the page sets: the look (0 none, 1 to 5), and the level the journey has reached.
-export const fog = { mode: 2, level: 60, changed: () => {} };
+export const fog = { mode: 0, level: 60, changed: () => {} };
 export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck"];
 
 export const FOG_DECL = `
   uniform sampler2D fogs, land; uniform vec2 fogWorld; uniform float fogMode, fogLevel;
   // hidden at one of the mask's samples: covered by an overlay not yet uncovered at this level
-  float hid(ivec2 p){ vec4 f = texelFetch(fogs, clamp(p, ivec2(0), textureSize(fogs, 0) - 1), 0); return f.g * step(fogLevel + .5, f.r * 63.75); }
+  // (or anywhere in a zone not yet entered)
+  float hid(ivec2 p){ vec4 f = texelFetch(fogs, clamp(p, ivec2(0), textureSize(fogs, 0) - 1), 0); return max(f.g * step(fogLevel + .5, f.r * 63.75), f.a * step(fogLevel + .5, f.b * 63.75)); }
   float fresh(ivec2 p){ vec4 f = texelFetch(fogs, clamp(p, ivec2(0), textureSize(fogs, 0) - 1), 0); return step(fogLevel + .5, f.b * 63.75); }
   // between the samples, as a picture is: so the edge is smooth, and levels are never mixed
   float hidden(vec2 g){
@@ -54,12 +55,12 @@ export const FOG_DECL = `
       if (body < .003) return;
       vec2 p = g + vec2(0., T);
       float deep = freshAt(p), n = billow(p * 1.6, fine), lit = clamp((n - billow(p * 1.6 - vec2(.05, .05), fine)) * 2.6, -1., 1.);
-      vec3 Lt = landAt(g); float ridge = smoothstep(.04, .22, Lt.g - .5) * .8 * (1. - deep * .5);
+      vec3 Lt = landAt(g); float ridge = smoothstep(.02, .30, Lt.g - .5) * .8 * (1. - deep * .5);
       float ta = smoothstep(.22, .55, top * (.55 + .65 * n + .2 * deep) - ridge * top);
       float ba = smoothstep(.25, .6, body * (.6 + .5 * n) - ridge * body * 1.2);
-      over(c, day * (vec3(.60, .65, .72) + (n - .5) * .12), ba * .92);
+      over(c, day * (vec3(.60, .65, .72) + (n - .5) * .12), ba * .70);
       float n2 = billow(p * 3.4 + 7., fine);
-      over(c, day * (vec3(.80, .84, .88) + (n - .5) * .30 + (n2 - .5) * .12 + lit * .20), ta * (.90 + .07 * n));
+      over(c, day * (vec3(.80, .84, .88) + (n - .5) * .30 + (n2 - .5) * .12 + lit * .20), ta * (.62 + .25 * n + .12 * deep));
       return;
     }
     if (m < 3.5) {
