@@ -17,11 +17,13 @@ function Icons.Size(perPixel, large, least)
     return math.max(large * (least or 0.42), math.min(large, large * (2.2 / perPixel) ^ 0.5))
 end
 
--- Whether icons that show by themselves from fromFar (picture units a screen pixel covers) on in show now.
-function Icons.Shown(fromFar, perPixel)
+-- Whether icons that show by themselves from fromFar (picture units a screen pixel covers) on in show now. closer: never further
+-- out than that, only further in (the townsfolk, of which there are thousands), as OpenMap has it.
+function Icons.Shown(fromFar, perPixel, closer)
     local from = ns.db.iconsFrom or 0
-    if from <= 0 then return perPixel < fromFar end
-    return ns.Map:Zoom() >= from * ns.Map:MinZoom() * 0.999
+    local chosen = from <= 0 or ns.Map:Zoom() >= from * ns.Map:MinZoom() * 0.999
+    if closer or from <= 0 then return perPixel < fromFar and chosen end
+    return chosen
 end
 
 -- A level's colour, by how far it is from the character's, as quests are coloured: grey, green, yellow, orange, red.

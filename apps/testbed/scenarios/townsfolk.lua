@@ -3,16 +3,19 @@
 -- Smooth Map's townsfolk (#374; --addon for it, its assets, QuestieDB and Questie): each kind is made from Questie's database
 -- once it is on, every icon lies where Questie puts that NPC (the land's own pictures say where that is, not Smooth Map), with
 -- its name on hover; with declutter none lies on another, nor on a dungeon's or flight master's; the size follows the setting.
--- --part 1 Goldshire, 2 Stormwind's Trade District, 3 Ironforge (on its floor: not compared with the land over it).
-local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 } }
+-- --part 1 Goldshire, 2 Stormwind's Trade District, 3 Ironforge (on its floor: not compared with the land over it), 4 Goldshire
+-- with QuestieDB alone (--addon for it, not Questie).
+local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 }, { 1429, 0.42, 0.65, 3 } }
 return function(Drive, World)
-    assert(SlashCmdList.SMOOTHMAP and QuestieLoader, "give Smooth Map, QuestieDB and Questie with --addon")
+    -- (--part 4: Goldshire with QuestieDB alone, without Questie: no mailboxes then)
+    local alone = Testbed.part == 4
+    assert(SlashCmdList.SMOOTHMAP and (QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow, db.mist, db.clouds = false, false, false, 0, 0
     for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "rare", "otherTrainer" }) do db["folk_" .. key] = true end
     db.declutter = false
     World.Stand(0, -9464, 62, 0.6)
-    Testbed.Land.Questie(Drive)
+    if not alone then Testbed.Land.Questie(Drive) end
     Drive.Slash("/sm")
     Drive.Wait(1)
     local canvas = SmoothMapCanvas
@@ -32,6 +35,11 @@ return function(Drive, World)
     local from = GetTime()
     while not (folk.made.vendor == true and folk.made.rare == true) and GetTime() - from < 60 do Drive.Wait(0.5) end
     assert(folk.made.vendor == true, "the vendors were never made")
+    if alone then
+        local boxes = 0
+        for _, cell in pairs(folk.entries.mailbox or {}) do boxes = boxes + #cell end
+        Testbed.Say("note", "QuestieDB alone: " .. boxes .. " mailboxes")
+    end
     local cost = folk.cost
     Testbed.Say("note", ("made in %.1f s: %d frames, the longest %.0f ms, %.0f ms in all"):format(GetTime() - from, cost.chunks, cost.most, cost.all))
     local n = 0
@@ -63,8 +71,9 @@ return function(Drive, World)
     end
     Testbed.Say("note", ("%d shown, %d compared, worst %.1f px (%s)"):format(#buttons, compared, worst, worstName))
     assert(worst < 3, ("%s is %.1f pixels from its place"):format(worstName, worst))
-    -- A tooltip with its name.
+    -- A tooltip with its name, and no clicks: those are the map's.
     local b = buttons[1]
+    assert(b:IsMouseMotionEnabled() and not b:IsMouseClickEnabled(), "a townsfolk icon takes clicks")
     b:GetScript("OnEnter")(b)
     assert(GameTooltip:IsVisible() and GameTooltip:NumLines() >= 2, "no tooltip")
     b:GetScript("OnLeave")(b)
@@ -108,15 +117,12 @@ return function(Drive, World)
     local vx, vy = map:Look()
     map:Look(vx, vy, 0.12)
     Drive.Wait(0.5)
-    local without = Cost()
+    Testbed.Say("note", ("from far off: %d shown, %.1f ms a layout"):format(folk.many, Cost()))
+    assert(folk.many == 0, "townsfolk from far off")
+    -- Icons from the whole world: never townsfolk further out than their own, as OpenMap.
     db.iconsFrom = 1
     Drive.Wait(0.3)
-    local with = Cost()
-    Testbed.Say("note", ("from far off: %d shown, %.1f ms a layout, %.1f ms without them"):format(folk.many, with, without))
-    db.declutter = false
-    Drive.Wait(0.3)
-    Testbed.Say("note", ("and not kept apart: %d shown, %.1f ms"):format(folk.many, Cost()))
-    db.declutter = true
+    assert(folk.many == 0, "townsfolk from far off with icons from the whole world")
     local n = 0
     for _, k in ipairs(folk.KINDS) do for _, cell in pairs(folk.entries[k.key] or {}) do n = n + #cell end end
     Testbed.Say("note", n .. " made in all")

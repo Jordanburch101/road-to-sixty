@@ -11,7 +11,7 @@ local _, ns = ...
 --                                                  (0 to 1 where left out)
 --   { pick = key of ns.db, list of { text, value, says } }
 --   { time = true }                                the hour
---   { ticks = true, { key, text, says }, ... }     ticks in two columns
+--   { ticks = true, { key, text, says, off = }, ... }       ticks in two columns
 --   { note = text }                                a line of plain words
 -- and off, a function: true while it changes nothing, by what else is chosen
 
@@ -29,7 +29,10 @@ local function NoFolk() return not ns.Townsfolk.Has() end
 local function Folk(group)
     local ticks = { ticks = true, off = NoFolk }
     for _, k in ipairs(ns.Townsfolk.KINDS) do
-        if k.group == group then ticks[#ticks + 1] = { "folk_" .. k.key, k.name, ("%s on the map, with their names when you point at them."):format(k.name) } end
+        if k.group == group then
+            ticks[#ticks + 1] = { "folk_" .. k.key, k.name, k.says or ("%s on the map, with their names when you point at them."):format(k.name),
+                off = k.mailbox and function() return not ns.Townsfolk.Mailboxes() end or nil }
+        end
     end
     return ticks
 end
@@ -280,7 +283,7 @@ local function Row(page, y, row)
                 tick:SetPoint("LEFT", page, "TOPLEFT", WIDE / 2 + 11 - 21 / 2, y - line * 21 - 11)
                 words:SetPoint("LEFT", page, "TOPLEFT", WIDE / 2 + 27, y - line * 21 - 11)
             end
-            Dims(row, function(alpha) tick:SetAlpha(alpha) words:SetAlpha(alpha) end)
+            Dims({ off = one.off or row.off }, function(alpha) tick:SetAlpha(alpha) words:SetAlpha(alpha) end)
             high = math.max(high, (line + 1) * 21)
         end
         return high + 2

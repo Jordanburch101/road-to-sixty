@@ -51,7 +51,7 @@ local KINDS = {
     { key = "repair", name = "Repair", flag = "REPAIR", far = 3.5, look = Look(TRACK.repair), group = "services" },
     { key = "innkeeper", name = "Innkeepers", flag = "INNKEEPER", far = 5, look = Look(TRACK.inn), group = "services" },
     { key = "banker", name = "Bankers", flag = "BANKER", far = 3.5, look = Look(TRACK.bank), group = "services" },
-    { key = "mailbox", name = "Mailboxes", mailbox = true, far = 3.5, look = Look(TRACK.mail), group = "services" },
+    { key = "mailbox", name = "Mailboxes", mailbox = true, says = "Mailboxes on the map. They need Questie itself: QuestieDB alone has no list of them.", far = 3.5, look = Look(TRACK.mail), group = "services" },
     { key = "auctioneer", name = "Auctioneers", flag = "AUCTIONEER", far = 3.5, look = Look(TRACK.auction), group = "services" },
     { key = "stable", name = "Stable masters", flag = "STABLEMASTER", far = 3.5, look = Look(TRACK.stable), group = "services" },
     { key = "classTrainer", name = "Class trainers", flag = "TRAINER", trainer = "class", far = 3.5, look = Look(TRACK.class), group = "trainers" },
@@ -213,6 +213,7 @@ local entries = {}              -- [key] = { [cell] = { { x, y, info, kind }, ..
 local made = {}                 -- [key] = true once made, "making" while it is
 local making                    -- a kind is being made
 local tries = 0
+local waiting                   -- the database is being waited for: tried again by a timer, not each frame
 local told                      -- said that there is no database
 
 local lands = {}                -- each game map's continent and the world at its corners, as Markers.lua keeps them
@@ -285,6 +286,11 @@ end
 local BY_KEY = {}
 for _, k in ipairs(KINDS) do BY_KEY[k.key] = k end
 
+-- Whether the mailboxes can be shown: they are objects, which only Questie itself lists, not QuestieDB alone.
+function Townsfolk.Mailboxes()
+    return _G.QuestieLoader ~= nil or C_AddOns.IsAddOnLoaded("Questie")
+end
+
 -- The mailboxes: objects, which Questie lists for each side.
 local function Mailboxes(source, faction)
     local folk = source.folk
@@ -341,7 +347,12 @@ local Make
 local function Again()
     making = nil
     tries = tries + 1
-    if tries <= TRIES then C_Timer.After(2, function() ns.Map:Refresh() end) end
+    if tries > TRIES or waiting then return end
+    waiting = true
+    C_Timer.After(2, function()
+        waiting = nil
+        ns.Map:Refresh()
+    end)
 end
 
 -- Makes the kinds wanted that aren't yet, then has the map laid out again.
@@ -441,12 +452,16 @@ end
 local function Button()
     local button = table.remove(free)
     if button then return button end
-    button = CreateFrame("Button", nil, holder)
+    -- (the pointer, but no clicks: a press on one is the map's, to drag it, go to a zone or set a pin, with a mouse or a controller)
+    button = CreateFrame("Frame", nil, holder)
     button:SetFrameLevel(holder:GetFrameLevel())
     button.art = button:CreateTexture(nil, "ARTWORK")
     button.art:SetPoint("CENTER")
     button:SetScript("OnEnter", Tip)
     button:SetScript("OnLeave", function() ns.Tip():Hide() end)
+    -- (after the scripts: setting OnEnter turns clicks on too)
+    button:SetMouseMotionEnabled(true)
+    button:SetMouseClickEnabled(false)
     pool[#pool + 1] = button
     return button
 end
@@ -514,7 +529,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
             want[k.key] = true
         end
     end
-    if want and not making then
+    if want and not making and not waiting and tries <= TRIES then
         if Townsfolk.Has() then
             Make(want)
         elseif not told then
@@ -556,7 +571,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
         end
     end
     for _, k in ipairs(ORDER) do
-        local all = made[k.key] == true and ns.db["folk_" .. k.key] and ns.Icons.Shown(k.far, perPixel) and entries[k.key]
+        local all = made[k.key] == true and ns.db["folk_" .. k.key] and ns.Icons.Shown(k.far, perPixel, true) and entries[k.key]
         if all and Look(all) then break end
     end
     -- (a button stays with what it shows for as long as that shows: nothing is set on it again)

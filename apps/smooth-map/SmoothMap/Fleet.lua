@@ -532,8 +532,8 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         if r.ship.wisps and r.size / perPixel <= 36 then ns.Wisps:Clear(r.ship) end
     end
     local size = ns.Doors.Size(perPixel, 32)
-    -- (the ships go by the distance of their own, the stops' icons by that chosen for all icons)
-    local docked = show and ns.Icons.Shown(FROM_FAR, perPixel)
+    -- (the ships go by the distance of their own, the stops' icons by that chosen for all icons, which may be further out)
+    local docked = ns.db.fleet and ns.Icons.Shown(FROM_FAR, perPixel)
     -- (where only the other side can board is of no use: those have no icon, though their ships are seen on their way)
     local other = ({ Alliance = "Horde", Horde = "Alliance" })[UnitFactionGroup("player")]
     for _, p in ipairs(places) do
