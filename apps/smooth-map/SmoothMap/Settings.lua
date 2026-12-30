@@ -183,7 +183,10 @@ end
 
 local function Percent(v) return v == 0 and "off" or ("%d%%"):format(v * 100 + 0.5) end
 local function Plain(v) return ("%d"):format(v) end
-local function Clock(v) return ("%02d:%02d"):format(math.floor(v), math.floor(v % 1 * 60 + 0.5)) end
+local function Clock(v)
+    local minutes = math.floor(v * 60 + 0.5)
+    return ("%02d:%02d"):format(math.floor(minutes / 60), minutes % 60)
+end
 
 -- What else is to be done as one is chosen.
 local THEN = { follow = function() ns.Map:Follow() end }

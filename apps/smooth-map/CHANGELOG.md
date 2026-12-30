@@ -40,6 +40,8 @@ release (AGENTS.md, Release).
 - The wake behind a boat bends with the way it came, and the foam stays where it was made as the boat sails on. Before, it was one
   stiff picture that swung round with the boat.
 - The map no longer zooms a little as you let go of the window's edge after resizing it.
+- A click on a zone from far off takes you to it, as on the game's own map. Before, it did nothing.
+- The strip with the hours takes quick clicks, and ends where you let go of it.
 
 ## 1.1.3
 

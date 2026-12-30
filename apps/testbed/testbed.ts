@@ -10,6 +10,7 @@
 //   --size 1920x1080   the picture's or the window's
 //   --out <file.png>   where the picture goes
 //   --lane <name>      a folder of its own for the run, so that several can go at once
+//   --part <n>         for a scenario in parts (everywhere), or one that makes up what it does (monkey: the seed)
 //
 // The simulator (github.com/Osso/wow-ui-sim, GPL-3.0) is a program of its own, fetched and checked, never part of this
 // repo; nor is anything it takes from the game. TESTBED_HOME says where they are kept, and TESTBED_SIM names a folder
@@ -80,7 +81,7 @@ async function addons(scenario: string): Promise<{ folder: string; names: string
   await cp(join(HERE, "scenarios", `${scenario}.lua`), join(own, "Scenario.lua"));
   const text = await Bun.file(join(own, "Scenario.lua")).text();
   await writeFile(join(own, "Scenario.lua"), text.replace(/^return function/m, "Testbed.Scenario = function"));
-  await writeFile(join(own, "Mode.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.byHand = ${command === "open"}\nTestbed.unstopped = ${/^-- unstopped/m.test(text)}\n`);
+  await writeFile(join(own, "Mode.lua"), `Testbed.addon = ${JSON.stringify(names[0])}\nTestbed.byHand = ${command === "open"}\nTestbed.unstopped = ${/^-- unstopped/m.test(text)}\nTestbed.part = ${Number(options.part?.[0] ?? 1)}\n`);
   await writeFile(join(own, "Run.lua"), `Testbed.World.Stand(0, -8914, -133, 0)\nTestbed.Drive.Start(${JSON.stringify(scenario)}, Testbed.Scenario)\n`);
   await writeFile(join(own, "Enums.lua"), await enums());
   await writeFile(join(own, "!Testbed.toc"), `## Interface: 16001\n## Title: Test bed\n\n${["Testbed", "Mode", "Enums", "Maps", "World", "Rules", "Drive", "Land", "Scenario", "Run"].map((f) => `${f}.lua`).join("\n")}\n`);

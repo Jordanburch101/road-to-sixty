@@ -84,11 +84,14 @@ local function Choose(hour)
 end
 
 -- To where the pointer is on the strip, by five minutes.
-local function Drag(strip)
-    if not IsMouseButtonDown("LeftButton") then return strip:SetScript("OnUpdate", nil) end
+local function Point(strip)
     local across = GetCursorPosition() / strip:GetEffectiveScale() - strip:GetLeft()
     local hour = math.floor(math.max(0, math.min(1, across / STRIP)) * 24 * 12 + 0.5) / 12
     if hour ~= ns.db.hour or ns.db.time ~= "hour" then Choose(math.min(hour, 23.9)) end
+end
+local function Drag(strip)
+    if not IsMouseButtonDown("LeftButton") then return strip:SetScript("OnUpdate", nil) end
+    Point(strip)
 end
 
 local function Word(parent, text, colour, onClick)
@@ -121,7 +124,17 @@ local function CreateDay(parent)
     strip:SetSize(STRIP, 16)
     strip:SetPoint("TOP", 0, -27)
     strip:EnableMouse(true)
-    strip:SetScript("OnMouseDown", function(self) self:SetScript("OnUpdate", Drag) end)
+    -- (as it is pressed and let go too: a click may be over within a frame, and a drag goes on after the last one)
+    strip:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" then return end
+        Point(self)
+        self:SetScript("OnUpdate", Drag)
+    end)
+    strip:SetScript("OnMouseUp", function(self, button)
+        if button ~= "LeftButton" then return end
+        Point(self)
+        self:SetScript("OnUpdate", nil)
+    end)
     strip:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
     for i = 1, #SKY - 1 do
         local from, to = SKY[i], SKY[i + 1]

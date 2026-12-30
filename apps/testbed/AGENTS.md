@@ -55,6 +55,10 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
   bright. (A picture's format in `headless.rs`; right in our own build.)
 - `--lane <name>` gives a run a folder of its own, so two or three can go at
   once. (`last.log` is then in `lanes/<name>`.)
+- `--part <n>` is for scenarios too long for one run (`everywhere` 1 to 8, `clicks` 1 to 3, `chosen` 1 and 2) and is the seed of
+  `monkey`, which does everything at random: run it with a few before a release.
+- The simulator loses a local declared shortly before a field of a frame is set, and now and then others: a value that is
+  gone for no reason goes into a table or is set by a function of its own.
 - With Questie loaded there is always one error of the simulator's own,
   "string at argument 2 is not valid UTF-8", with or without our addons, so
   such a run ends in FAILED: read what it said.

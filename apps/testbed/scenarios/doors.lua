@@ -1,4 +1,5 @@
 -- seconds: 40
+-- unstopped
 -- The entrances of the dungeons and raids on Smooth Map (with --addon for it and for Smooth Map Assets): all of them, none over
 -- another however far off, those in Blackrock Mountain apart from close by, and small from far off, as the boats' stops are.
 return function(Drive, World)

@@ -103,8 +103,11 @@ local function ZoneAt(px, py)
             if math.abs(high - off) >= 1 then
                 -- By a cliff it goes to and fro between its foot and its top: the ground that is seen is the first one met
                 -- on the way down from above.
-                local step = (top + 20 - low) / 40
-                for h = top + 20, low, -step do
+                -- (from over all of it: a crag may stand higher than any of the ground looked at so far)
+                local from = top + 20
+                while from < 5000 and ns.Relief:Height(c, North(from), wy) >= from do from = from + 20 end
+                local step = (from - low) / 40
+                for h = from, low, -step do
                     if ns.Relief:Height(c, North(h), wy) >= h then
                         local a, b = h, h + step
                         for _ = 1, 8 do
@@ -660,7 +663,7 @@ local function Click(button)
     local zone, _, continent, land = ZoneAt(x, y)
     zone = land or zone
     if button == "LeftButton" then
-        local _, _, fit = zone and Fit(zone)
+        local _, _, fit = Fit(zone)
         if fit and view.zoom < fit * 0.8 then
             Ask(zone)
             FlyTo(zone)
