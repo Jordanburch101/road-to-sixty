@@ -54,6 +54,45 @@ export const FOG_DECL = `
     vec2 n = vec2(textureSize(s, 0)), x = uv * n - .5, i = floor(x), f = x - i;
     return textureLod(s, (i + f * f * (3. - 2. * f) + .5) / n, 0.);
   }
+  // smooth noise of the shader's own (a picture's noise tiles, and showed as a pattern), and heaps of cloud made of it
+  float fhash(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 19.19); return fract(p.x * p.y); }
+  float vnoise(vec2 p){
+    vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.);
+    return mix(mix(fhash(i), fhash(i + vec2(1., 0.)), f.x), mix(fhash(i + vec2(0., 1.)), fhash(i + vec2(1., 1.)), f.x), f.y);
+  }
+  float puffs(vec2 p, int octaves){
+    float s = 0., a = .5, w = 0.;
+    for (int i = 0; i < 6; i++) { if (i >= octaves) break; s += a * vnoise(p); w += a; p = mat2(.8, .6, -.6, .8) * p * 2.03 + 13.7; a *= .5; }
+    return s / w;
+  }
+  // cloud tops as domes heaped on domes: each cell of a jittered grid a rounded dome (a cap of a ball), the tallest of
+  // those around a spot its height, at three sizes, the larger carrying the smaller: cauliflower, as cumulus is from above
+  float domes(vec2 p){
+    vec2 i = floor(p), f = fract(p); float h = 0.;      // (the domes melt into each other: a hard max left a line between them)
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+      vec2 o = vec2(float(x), float(y)), c = i + o, r = o + vec2(fhash(c), fhash(c + 17.3)) * .9 + .05 - f;
+      float rad = .45 + .65 * fhash(c + 41.9), d2 = dot(r, r) / (rad * rad);
+      h += exp(9. * sqrt(max(0., 1. - d2)) * (.45 + .55 * fhash(c + 7.7)) * rad);
+    }
+    return log(h) / 9. - .1;
+  }
+  // (each size drifts at its own speed before the wind, so the heaps slide over each other as cloud does)
+  float heaps(vec2 p, int sizes, vec2 wind){
+    // (the grid bent, or its rows showed; and the big domes gathered into masses, with lower cloud between them)
+    vec2 q = p - wind;
+    q += (vec2(vnoise(q * .31), vnoise(q * .31 + 7.3)) - .5) * 1.6;
+    float mass = smoothstep(.25, .8, puffs(q * .17 + 3.1, 2));
+    float h = domes(q) * .58 * (.45 + .75 * mass);
+    if (sizes > 1) h += domes(mat2(.8, .6, -.6, .8) * (p - wind * 1.35) * 2.3 + 5.1) * .28;
+    if (sizes > 2) h += domes(mat2(.6, -.8, .8, .6) * (p - wind * 1.7) * 5.3 + 9.7) * .14;
+    return h;
+  }
+  // heaps carried along a flow, in two layers that take turns, each layer's spread kept so the blend never pulses
+  float carriedPuffs(vec2 q, vec2 flow, int octaves){
+    float a = fract(t * .035), b = fract(t * .035 + .5), w = 1. - abs(2. * a - 1.);
+    float m = mix(puffs(q - flow * (b - .5) * 1.2 + 31.7, octaves), puffs(q - flow * (a - .5) * 1.2, octaves), w);
+    return (m - .5) * inversesqrt(w * w + (1. - w) * (1. - w)) + .5;
+  }
   // billows carried along a flow, in two layers that take turns (as islefog.js's): so they run on for ever without
   // stretching, and without the blend between the two showing as a pulse (each layer's spread is kept)
   float carried(vec2 q, vec2 flow, float fine){
@@ -109,132 +148,99 @@ export const FOG_DECL = `
       return;
     }
     if (m < 2.5) {
-      // 2 Fog bank: Zephras Isle's fog (islefog.js), its colour, its light and its torn edge, lying in a bank on the land
-      // not seen. Its top stands a little above the land, so its south face shows in its own shade and it throws a soft
-      // shadow south-east of it; ridges stand out of it; over the sea it thins to a sea mist, so the coast still reads
-      float T = .09;
-      vec2 p = g + vec2(0., T);
+      // 2 Fog bank: a sea of cloud lying on the land not seen, as from high above. Its top is heaps of cloud (puffs, smooth
+      // noise of the shader's own: a picture's noise tiled and streaked), lit by a sun in the north-west, warm white where
+      // it falls and cool blue in shade; its edge follows the heaps, so it is a cloud's edge, never a see-through fade;
+      // peaks stand out of it, clean, and throw their shadows on it; it drifts, its heaps carried out of the hidden land
+      // towards its edges and down the slopes, and past its edge loose puffs drift off it and melt away
+      vec2 p = g + vec2(0., .06);
       // a reveal under way here: the fog burns off along a front, lit at its edge and rising off the land as it goes
       float front = frontAt(p), after = afterAt(g);
       front = max(front, (frontAt(p + vec2(.07, .04)) + frontAt(p - vec2(.07, .04))) * .5);
       p.y += front * .06;
-      float hs = softly(p, .13), hw = softly(p, .55), body = softly(g + vec2(0., T * .35), .15), shadow = softly(g + vec2(-.13, -.07 + T), .3);
-      if (hs < .003 && body < .003 && shadow < .003 && after < .003) return;
+      vec2 uvp = p / fogWorld;
+      float hs = softly(p, .12), hw = softly(p, .5), nearby = textureLod(veil, uvp, 5.).r;
+      if (hs < .003 && nearby < .02 && after < .003) return;
+      float far = 1. - smoothstep(22., 70., tile), close = smoothstep(150., 600., tile);
       // a zone never entered lies deeper under it: taken broadly, as the zones' shapes are coarse
       float deep = 0.;
       for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; deep += freshAt(p + vec2(cos(an), sin(an)) * .5); }
       deep = deep / 6.;
-      vec3 Lp = landAt(p); float n0 = texture(drift, p * 2.2 + 4.).r;
-      float sea = 1. - smoothly(land, p / fogWorld).a, lift = .07 * (1. - smoothstep(110., 320., tile));
-      // how far the land stands out here, taken over a little round (some 40 yards): so a lone bump never comes out by
-      // itself, only ground that rises as a whole
+      // where the land stands out of it: how far it rises over the land round it, taken over two small rings (so a lone
+      // bump never comes out alone), and whole ranges over a wide ring of the land (not the sea) round them
+      vec3 Lp = landAt(p); float n0 = texture(drift, p * 2.2 + 4.).r, lift = .07 * (1. - smoothstep(110., 320., tile));
       float stand = Lp.g * 2.;
       for (int k = 0; k < 6; k++) {
         float an = float(k) * 1.0472 + .5; vec2 d = vec2(cos(an), sin(an));
         stand += smoothly(land, (p + d * .07) / fogWorld).g + smoothly(land, (p + d.yx * vec2(-1., 1.) * .14) / fogWorld).g * .75;
       }
       stand = stand / 12.5 - .5;
-      float ridge = smoothstep(.08 + lift, .22 + lift, stand + (n0 - .5) * .10);      // (from further off the small hills only came out as crumbs)
-      // and whole ranges stand out of it: how far a spot stands over the land in a wide ring round it (1.3 tiles)
-      // (of the land only: the sea round a coast made whole highlands stand out; and only on crests, not on plateaus)
+      float ridge = smoothstep(.08 + lift, .22 + lift, stand + (n0 - .5) * .10);
       float ring = 0., ringW = .001;
-      for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .3; vec4 r = texture(land, (p + vec2(cos(an), sin(an)) * 1.3) / fogWorld); ring += r.b * r.a; ringW += r.a; }
-      float range = smoothstep(120., 190., (Lp.b - ring / ringW) * 1020. + (n0 - .5) * 30.) * smoothstep(.05, .15, stand);
-      ridge = max(ridge, range) * (1. - .2 * deep);
-      // how thick it lies: thicker the further in, swelling and drawing back as slow shapes pass through it
-      // the whole sea of cloud drifts slowly east and a little south, its billows changing as they go (the noise's own
-      // motion), and its reach swells and draws back
-      vec2 fl = vec2(t * .034, t * .012), pc = p - fl;
-      // The way it runs here: out of the hidden land towards its edges (down the slope of the mask taken broadly, its
-      // mipmaps), down the land's slopes into the valleys, and a little before the wind. Its billows are carried along it,
-      // and past its edge it spills out along it into the land seen
-      vec2 uvp = p / fogWorld, tx = 12. / vec2(textureSize(veil, 0));
+      for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .3; vec4 r = smoothly(land, (p + vec2(cos(an), sin(an)) * 1.3) / fogWorld); ring += r.b * r.a; ringW += r.a; }
+      ridge = max(ridge, smoothstep(120., 190., (Lp.b - ring / ringW) * 1020. + (n0 - .5) * 30.) * smoothstep(.05, .15, stand)) * (1. - .2 * deep);
+      float out_ = smoothstep(.25, .85, ridge + (texture(drift, p * .9 + 7.).r - .5) * .22);
+      // the way it runs: out of the hidden land towards its edges (the mask's slope, taken broadly from its mipmaps), down
+      // the land's slopes, and a little before the wind
+      vec2 tx = 12. / vec2(textureSize(veil, 0));
       vec2 gH = vec2(textureLod(veil, uvp + vec2(tx.x, 0.), 4.).r - textureLod(veil, uvp - vec2(tx.x, 0.), 4.).r,
                      textureLod(veil, uvp + vec2(0., tx.y), 4.).r - textureLod(veil, uvp - vec2(0., tx.y), 4.).r);
       vec2 gL = vec2(smoothly(land, (p + vec2(.25, 0.)) / fogWorld).b - smoothly(land, (p - vec2(.25, 0.)) / fogWorld).b,
                      smoothly(land, (p + vec2(0., .25)) / fogWorld).b - smoothly(land, (p - vec2(0., .25)) / fogWorld).b);
-      vec2 flow = -gH / (length(gH) + .08) * .75 - gL / (length(gL) + .02) * .35 + vec2(.30, .11);
-      float swell = texture(drift, p * .19 - vec2(t * .004, t * .002)).r;
-      float D = hs * (.50 + .50 * hw) * (1. + .30 * deep) * (.62 + .85 * swell) * (1. - .55 * sea);      // (peaks clear it only by out_, below: thinned here as well, the torn edge cut them sharp)
-      // the billows: broad banks and, closer, wisps on them; closer still a finer grain of them, so it is never a smear
-      float n = carried(p, flow, fine), nl = carried(p - vec2(.05, .05), flow, fine);
-      // close by, the tops of the billows: lumps on the banks that only catch the light, so it never looks a smear
-      float close = smoothstep(160., 600., tile), lump = 0., lumpl = 0.;
-      if (close > 0.) {
-        vec2 q = pc * 2.7 + vec2(t * .0025, t * .0009), q2 = pc * 6.2 + vec2(t * .004, 0.);
-        lump = texture(drift, q).r * .65 + texture(drift, q2).r * .35;
-        lumpl = texture(drift, q - vec2(.035, .035) * 2.7).r * .65 + texture(drift, q2 - vec2(.035, .035) * 6.2).r * .35;
-      }
-      // the thinner it lies, the more of a billow it takes to show at all: so its edge parts into wisps
-      float thin = 1. - smoothstep(.05, .95, D), torn = clamp((n - .34 - .08 * thin) / (.32 + .06 * thin), 0., 1.);
-      torn = torn * torn * (3. - 2. * torn) * .5 + .5;
-      float full = clamp((D - .30) / .55, 0., 1.);
-      float a = pow(clamp(D, 0., 1.), .6) * mix(torn, .80 + .20 * torn, full) * smoothstep(0., .16, D) * 1.15;
-      // from far off the wisps are only busy: a plain soft bank, that swells a little here and there
-      float far = 1. - smoothstep(22., 70., tile);
-      float Dw = (hs * .35 + hw * .65) * (.75 + .5 * swell) * (1. - .5 * sea), broadA = texture(drift, p * .32 - vec2(t * .0006, 0.)).r;      // (from far off its edge is softer, and wider)
-      a = clamp(mix(a, smoothstep(.10, .78, Dw) * (.80 + .17 * smoothstep(.30, .70, broadA)), far), 0., .97);
-      // its body: the banks lit from the north-west, warm on their sunny sides, cool and blue-grey in the hollows between
-      // where the land comes out of it: never a hard edge, the fog thinning over a wide band of how far the land stands
-      // out. (Widened by fwidth it went in steps of two pixels, as the card works that out for each square of four)
-      float e = ridge + (texture(drift, p * .9 + 7.).r - .5) * .22,      // (by a broad noise: the fine wisps scattered crumbs of land)
-        soft = .32, out_ = smoothstep(.55 - soft, .55 + soft, e);
-      a *= 1. - out_;
-      float lit = clamp((n - nl) * 2.6 + (lump - lumpl) * 3.2 * close, -1., 1.), body2 = smoothstep(.22, .78, n * (1. - .25 * close) + lump * .25 * close);
-      vec3 hollow = vec3(.71, .77, .83), crest = vec3(.90, .92, .935);
-      // (from far off, broad soft shapes in it instead, lit the same way, and it is thinner at its edge)
-      float broad = texture(drift, pc * .22).r, broadl = texture(drift, (pc - vec2(.22, .22)) * .22).r;
-      float shape = mix(.62, body2, fine * (1. - far));
-      shape = mix(shape, .45 + .4 * smoothstep(.30, .70, broad), far * .7);
-      lit = mix(lit, clamp((broad - broadl) * 3.5, -1., 1.) * .7, far * .7);
-      vec3 col = mix(hollow, crest, shape) * (.92 + .08 * a) + lit * vec3(.10, .083, .06);
-      // Its top as a sea of cloud seen from above: heaps at three sizes, lit by a sun in the north-west, warm white on the
-      // sides it falls on and cool in their shade, darker in the crevices between them. The broad domes carry it from far
-      // off, the billows at the zone's size, and close by the small heaps on them
-      float wB = mix(.45, .8, far), wS = .20 * close, wM = 1. - wB - wS * .5;
-      vec2 dB = vec2(t * .0005, t * .0002), dS = vec2(t * .002, t * .0006);
-      float ee = mix(.10, .04, close), kk = mix(.45, .26, close);
-      vec3 hh = vec3(0.);      // its height here, a little east, a little south
+      vec2 flow = -gH / (length(gH) + .08) * .6 - gL / (length(gL) + .02) * .25 + vec2(.30, .11);
+      // its top: big heaps carried along the flow, smaller ones on them going before the wind, the finest only close by
+      int sizes = 1 + int(2.5 * smoothstep(50., 450., tile)), oct = 2 + int(3.5 * smoothstep(40., 700., tile));
+      vec2 wind = vec2(t * .03, t * .011);
+      float e = mix(.05, .015, close);
+      vec3 H = vec3(0.);      // its height here, a little east, a little south
       for (int k = 0; k < 3; k++) {
-        vec2 q = pc + (k == 1 ? vec2(ee, 0.) : k == 2 ? vec2(0., ee) : vec2(0.));
-        // (the small heaps in two layers, turned and bent apart, or the noise's own tiling showed as a pattern)
-        vec2 wq = q * 2.3 + (texture(drift, q * .7 + 3.).r - .5) * .8;
-        float small = texture(drift, mat2(.8, .6, -.6, .8) * wq + dS).r * .55 + texture(drift, mat2(.6, -.8, .8, .6) * wq * 1.9 - dS + 5.).r * .45;
-        hh[k] = texture(drift, q * .30 - dB).r * wB + (k == 0 ? n : carried(q + fl, flow, fine)) * wM + small * wS;
+        vec2 q = p + (k == 1 ? vec2(e, 0.) : k == 2 ? vec2(0., e) : vec2(0.));
+        H[k] = heaps(q * 2.2, sizes, wind * 2.2) * .85 + puffs((q - wind) * 3. + 9.1, 2) * .15;
       }
-      vec3 nrm = normalize(vec3(-(hh.y - hh.x) / ee * kk, -(hh.z - hh.x) / ee * kk, 1.)), sun = normalize(vec3(-.55, -.65, .6));
-      float sunny = clamp(dot(nrm, sun) * 1.25 - .05, 0., 1.), crevice = smoothstep(.22, .62, hh.x);
-      vec3 heaped = mix(vec3(.69, .74, .83), vec3(1., .975, .94), sunny) * mix(.83, 1., crevice);
-      col = mix(col, heaped, .78 * (1. - far * .45));
-      // under the bank's top, its south face, and its shadow on the land beyond that
-      float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .2) * (1. - a) * (1. - out_);
-      over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .13 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - smoothstep(.3, .7, hs)));      // (only on the land seen, beside it: never on the peaks out of it)
-      over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
-      // spilling past its edge into the land seen: streaks of mist running out along the flow, more into the low ground,
-      // thinning as they go
-      float nearby = max(textureLod(veil, uvp, 4.5).r, textureLod(veil, uvp, 5.5).r * .8), spill = smoothstep(.12, .6, nearby) * (1. - smoothstep(.12, .55, hs)) * (1. - .6 * sea) * (1. - .7 * far);
-      if (spill > .01) {
-        float st = streaks(p, normalize(flow)), low = clamp(.5 - stand * 3., 0., 1.);
-        over(c, day * (vec3(.86, .89, .92) + (st - .5) * .10), smoothstep(.42, .66, st) * spill * (.45 + .55 * low) * .62);
+      vec3 nrm = normalize(vec3(-(H.y - H.x) / e * .13, -(H.z - H.x) / e * .13, 1.)), sun = normalize(vec3(-.5, -.62, .62));
+      float sunny = smoothstep(.0, 1., dot(nrm, sun) * .9 + .2), crease = smoothstep(.08, .5, H.x);
+      // (from far off the domes are only a speckle: there the top is smooth, lit by its broad swell alone)
+      float calm = smoothstep(.0, 1., far + (1. - smoothstep(40., 110., tile)) * .6);
+      if (calm > .01) {
+        // broad soft swells instead, lit the same way: so from far off it is still a sea of cloud, not a flat white
+        vec2 bq = (p - wind * .5) * .55; float bE = .25;
+        float b0 = puffs(bq, 3), bx = puffs(bq + vec2(bE * .55, 0.), 3), by = puffs(bq + vec2(0., bE * .55), 3);
+        vec3 bn = normalize(vec3(-(bx - b0) / bE * 1.6, -(by - b0) / bE * 1.6, 1.));
+        sunny = mix(sunny, smoothstep(.0, 1., dot(bn, sun) * .9 + .22), calm * .9);
+        crease = mix(crease, mix(.82, 1., smoothstep(.3, .7, b0)), calm * .9);
       }
+      // how thick it lies: thicker the further in, swelling and drawing back slowly; and its edge where the heaps fall
+      // below that, so it is scalloped as a cloud's is
+      float swell = puffs(p * .35 - vec2(t * .006, t * .003), 2);
+      float D = hs * (.55 + .45 * hw) * (1. + .3 * deep) * (.78 + .44 * swell) * (1. - out_);
+      // (and close by, the finest puffs fray it into wisps)
+      float fray = close > 0. ? (puffs((p - wind * 1.6) * 11. + 3.3, 3) - .5) * .30 * close : 0.;
+      float edgeAt = D + (H.x - .45) * mix(.7, .25, far) + fray;
+      float a = smoothstep(.20, .54, edgeAt) * .98;
+      // and just past its scalloped edge it thins out over a little way, a bright haze, never a grey veil
+      float halo = smoothstep(.04, .30, edgeAt) * (1. - smoothstep(.20, .54, edgeAt)) * .32;
+      // its colour: the heaps in sun and shade, darker in the creases; thin at its edge it lets the light through, whiter;
+      // and the shadows of the peaks standing out of it fall on it, south-east of them
+      vec3 col = mix(vec3(.71, .76, .86), vec3(1., .985, .96), sunny) * mix(.80, 1., crease);
+      col += (1. - smoothstep(.22, .55, edgeAt)) * .06;
+      float peakShade = smoothstep(.10, .26, smoothly(land, (p + vec2(-.11, -.09)) / fogWorld).g - .5) * (1. - out_);
+      col *= 1. - .09 * peakShade;
       // the reveal: the fog's edge lit like the sunny side of a cloud as the front reaches it, thicker for a moment as it
       // banks up; and behind the front the land warm with the light that broke through, cooling as the reveal ends
-      col = mix(col, vec3(1., .96, .86) + lit * .06, smoothstep(.0, .7, front) * .75);
-      a = min(.97, a + front * .25 * (1. - a));
-      over(c, day * col, a);
-      float warm = after * (1. - a) * (.75 + .5 * n);
-      c.rgb += vec3(1., .78, .44) * warm * .42;
-      c.a = max(c.a, warm * .16);
-      // high above the bank, thin wisps going their own faster way, and their shadows on it, south-east of them: so it
-      // has depth, and moves as weather does
-      vec2 up = p + vec2(0., .22), wv = vec2(t * .030, t * .010);
-      float over_ = smoothstep(.10, .55, hw) * (1. - far * .6);
-      if (over_ > .003) {
-        float wisp = smoothstep(.60, .84, texture(drift, up * .42 + wv).r * .7 + texture(drift, up * 1.3 + wv * 1.6).r * .3);
-        float wshade = smoothstep(.60, .84, texture(drift, (up - vec2(.16, .10)) * .42 + wv).r * .7 + texture(drift, (up - vec2(.16, .10)) * 1.3 + wv * 1.6).r * .3);
-        c.rgb *= 1. - wshade * .10 * a * over_;
-        over(c, day * vec3(.97, .975, .985), wisp * .30 * over_);
+      col = mix(col, vec3(1., .96, .86), smoothstep(.0, .7, front) * .75);
+      a = min(.98, a + front * .25 * (1. - a));
+      // past its edge, loose puffs drifting off it along the flow, melting away as they go
+      float loose = smoothstep(.05, .5, nearby) * (1. - smoothstep(.15, .5, hs)) * (1. - .7 * far);
+      if (loose > .01) {
+        float lp = carriedPuffs(p * 3.2 + 4.4, flow * 3.2, 3);
+        float dryHere = smoothly(land, p / fogWorld).a;      // (over the dark sea they only showed as grey smudges)
+        over(c, day * mix(vec3(.86, .89, .94), vec3(.98, .98, .985), lp), smoothstep(.56, .80, lp) * loose * .5 * dryHere);
       }
+      over(c, day * vec3(.95, .96, .975), halo * (1. - a));
+      over(c, day * col, a);
+      float warm = after * (1. - a);
+      c.rgb += vec3(1., .86, .62) * warm * .24;
+      c.a = max(c.a, warm * .09);
       return;
     }
     if (m < 3.5) {
