@@ -147,12 +147,32 @@ export const FOG_DECL = `
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.;
   }
   // an ink line where v crosses a whole number, w pixels wide, kept sharp at every zoom
+  // close by, the print read on a smooth curve (straight between its pixels, they showed as diamonds) and sharpened
+  // against its own next size down, for the detail it holds at 128 pixels a tile to carry farther in
+  // (the B-spline's weights)
+  vec4 cubicW(float v){ vec4 n = vec4(1., 2., 3., 4.) - v, s = n * n * n; float x = s.x, y = s.y - 4. * s.x, z = s.z - 4. * s.y + 6. * s.x; return vec4(x, y, z, 6. - x - y - z) / 6.; }
+  // a picture read on a cubic B-spline, in four of its own linear reads: smooth with no flat patch at each pixel, as
+  // smoothly() leaves (close by, those showed as squares)
+  vec4 bicubic(sampler2D s, vec2 uv){
+    vec2 n = vec2(textureSize(s, 0)), x = uv * n - .5, f = fract(x); x -= f;
+    vec4 xc = cubicW(f.x), yc = cubicW(f.y), c = x.xxyy + vec2(-.5, 1.5).xyxy, sm = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
+    vec4 o = (c + vec4(xc.yw, yc.yw) / sm) / n.xxyy;
+    vec4 a = textureLod(s, o.xz, 0.), b = textureLod(s, o.yz, 0.), d = textureLod(s, o.xw, 0.), e = textureLod(s, o.yw, 0.);
+    float sx = sm.x / (sm.x + sm.y), sy = sm.z / (sm.z + sm.w);
+    return mix(mix(e, d, sx), mix(b, a, sx), sy);
+  }
+  vec4 printOf(sampler2D s, vec2 uv){
+    if (tile <= 160.) return texture(s, uv);
+    vec4 c = bicubic(s, uv), soft = textureLod(s, uv, 1.3);
+    // (the sharpening only part way in: closer, the print's own pixels are all it would bring out)
+    c.rgb = clamp(c.rgb + (c.rgb - soft.rgb) * .5 * smoothstep(160., 300., tile) * (1. - smoothstep(380., 700., tile)), 0., 1.);
+    return c;
+  }
   // 12, the sepia print (parchfx.py), in its two pieces: its alpha is the paper, clear over the open sea
   vec4 printAt(vec2 g){
     vec2 a = (g - drawnAt.xy) / (drawnAt.zw - drawnAt.xy), b = (g - drawnEastAt.xy) / (drawnEastAt.zw - drawnEastAt.xy);
-    bool near = tile > 160.;      // (close by, read on a smooth curve: straight between its pixels, they showed as diamonds)
-    if (all(greaterThanEqual(a, vec2(0.))) && all(lessThanEqual(a, vec2(1.)))) return near ? smoothly(printWest, a) : texture(printWest, a);
-    if (all(greaterThanEqual(b, vec2(0.))) && all(lessThanEqual(b, vec2(1.)))) return near ? smoothly(printEast, b) : texture(printEast, b);
+    if (all(greaterThanEqual(a, vec2(0.))) && all(lessThanEqual(a, vec2(1.)))) return printOf(printWest, a);
+    if (all(greaterThanEqual(b, vec2(0.))) && all(lessThanEqual(b, vec2(1.)))) return printOf(printEast, b);
     return vec4(0.);
   }
   float inkLine(float v, float w){ float d = abs(fract(v + .5) - .5) / max(fwidth(v), 1e-5); return 1. - smoothstep(w * .5, w * .5 + 1., d); }

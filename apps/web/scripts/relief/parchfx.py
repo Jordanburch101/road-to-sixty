@@ -96,7 +96,9 @@ def print_look(folder, level, box, seed=1):
         x0, y0 = box[0], box[1]
         ys = np.clip(((y0 + (np.arange(H) + .5) / px) * 32).astype(int), 0, dry.shape[0] - 1)
         xs = np.clip(((x0 + (np.arange(W) + .5) / px) * 32).astype(int), 0, dry.shape[1] - 1)
-        wet = look.blur(1 - dry[np.ix_(ys, xs)], 2 * u) > .6
+        low = Image.fromarray(np.where(dry < .5, 255, 0).astype(np.uint8)).convert("L"); ImageDraw.floodfill(low, (0, 0), 128)
+        opened = (np.asarray(low) == 128).astype(np.float32)      # (the open sea only: low land walled in is land)
+        wet = look.blur(opened[np.ix_(ys, xs)], 2 * u) > .6
         sea |= wet & (b_ >= r_ * .98)
     sea = look.blur(sea.astype(np.float32), 2 * u) > .5
     del img, r_, g_, b_
