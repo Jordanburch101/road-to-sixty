@@ -179,7 +179,8 @@ export const FOG_DECL = `
       float ring = 0., ringW = .001;
       for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .3; vec4 r = smoothly(land, (p + vec2(cos(an), sin(an)) * 1.3) / fogWorld); ring += r.b * r.a; ringW += r.a; }
       ridge = max(ridge, smoothstep(120., 190., (Lp.b - ring / ringW) * 1020. + (n0 - .5) * 30.) * smoothstep(.05, .15, stand)) * (1. - .2 * deep);
-      float out_ = smoothstep(.25, .85, ridge + (texture(drift, p * .9 + 7.).r - .5) * .22);
+      // (solid till a peak does break out: thinned by every hill under it, a ring of them showed through as a grey ring)
+      float out_ = smoothstep(.36, .86, ridge + (texture(drift, p * .9 + 7.).r - .5) * .22);
       // the way it runs: out of the hidden land towards its edges (the mask's slope, taken broadly from its mipmaps), down
       // the land's slopes, and a little before the wind
       vec2 tx = 12. / vec2(textureSize(veil, 0));
@@ -223,7 +224,8 @@ export const FOG_DECL = `
       // and the shadows of the peaks standing out of it fall on it, south-east of them
       vec3 col = mix(vec3(.71, .76, .86), vec3(1., .985, .96), sunny) * mix(.80, 1., crease);
       col += (1. - smoothstep(.22, .55, edgeAt)) * .06;
-      float peakShade = smoothstep(.10, .26, smoothly(land, (p + vec2(-.11, -.09)) / fogWorld).g - .5) * (1. - out_);
+      // (only from peaks that do stand out of it: a ring of hills under it showed as a grey ring)
+      float peakShade = smoothstep(.25, .85, smoothstep(.08 + lift, .22 + lift, smoothly(land, (p + vec2(-.11, -.09)) / fogWorld).g - .5)) * (1. - out_);
       col *= 1. - .09 * peakShade;
       // the reveal: the fog's edge lit like the sunny side of a cloud as the front reaches it, thicker for a moment as it
       // banks up; and behind the front the land warm with the light that broke through, cooling as the reveal ends
