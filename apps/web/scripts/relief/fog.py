@@ -253,6 +253,6 @@ if __name__ == "__main__":
     stand = np.clip(128 + look.blur(z - np.maximum(look.blur(z, 10), look.blur(z, 30)), 1.8) * .9, 0, 255)
     dry = np.clip(look.blur((~sea).astype(np.float32), 1.0), 0, 1)
     land = np.stack([shade * 255, stand, np.clip(z / 4, 0, 255), dry * 255], -1).astype(np.uint8)
-    Image.fromarray(land).save(folder / "fog-land.webp", quality=90, alpha_quality=90, method=6)
+    Image.fromarray(land).save(folder / "fog-land.webp", lossless=True, exact=True, method=6)      # (lossless: the fog's edge round the peaks followed the blocks of a lossy one)
     print("fog:", (wide, tall), "px,", round((folder / "fog.webp").stat().st_size / 1e3), "kB;",
           "land", round((folder / "fog-land.webp").stat().st_size / 1e3), "kB")
