@@ -7,6 +7,7 @@
 // ground slopes, and water.py the light lava and fel throw.
 import { moonAt } from "./sky";
 import { MISTS } from "./mists";
+import { fog } from "./fog";
 
 // What each kind of light gives: its colour, how much it flickers, the size of
 // its flame in yards, and how it moves: 0 stands, 1 drifts, 2 flashes, 3 stands and
@@ -263,17 +264,41 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     });
     misty = true;
     changed();
+    loadFog();
+  }
+  // The fog of war's two pictures (fog.ts), on units 6 and 7 of the mists' card: the levels exact, never filtered.
+  let fogWorld: [number, number] = [1, 1], foggy = false;
+  async function loadFog() {
+    if (!air) return;
+    const images = await Promise.all(["explore/fog.webp", "explore/land.webp"].map(async (n) => {
+      const answer = await fetch(`${folder}/${n}`);
+      if (!answer.ok) throw new Error(`${n}: ${answer.status}`);
+      return createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    }));
+    fogWorld = [images[0].width / 32, images[0].height / 32];
+    const { gl } = air;
+    images.forEach((image, i) => {
+      gl.activeTexture(gl.TEXTURE6 + i);
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      const f = i === 0 ? gl.NEAREST : gl.LINEAR;
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.activeTexture(gl.TEXTURE0);
+    });
+    foggy = true;
+    fog.changed = () => { airOf = ""; changed(); };
+    changed();
   }
   // Mist goes a pixel or two a second: while nothing else changes, ten pictures of it a second look as smooth as thirty.
   const SLOW = 95;
   let airOf = "", airAt = 0;
   function drawAir(v: NightView) {
     if (!air) return;
-    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.dawn, ...v.sky, v.clouds, v.mists, misty].join(), now = performance.now();
+    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.dawn, ...v.sky, v.clouds, v.mists, misty, fog.mode, fog.level].join(), now = performance.now();
     if (of === airOf && now - airAt < SLOW) return;
     airOf = of;
     airAt = now;
-    const { gl, canvas } = air, on = misty && (v.mists || (v.clouds && v.tile / v.dpr < 300));
+    const { gl, canvas } = air, on = misty && (v.mists || (v.clouds && v.tile / v.dpr < 300) || (foggy && fog.mode > 0));
     canvas.style.display = on ? "block" : "none";
     if (!on) return;
     sized(canvas, Math.max(1, Math.round((v.w / 2) * v.fine)), Math.max(1, Math.round((v.h / 2) * v.fine)));
@@ -283,6 +308,11 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.uniform1i(u("lies"), 4);
     gl.uniform1i(u("drift"), 5);
     gl.uniform2f(u("world"), ...world);
+    gl.uniform1i(u("fogs"), 6);
+    gl.uniform1i(u("land"), 7);
+    gl.uniform2f(u("fogWorld"), ...fogWorld);
+    gl.uniform1f(u("fogMode"), foggy ? fog.mode : 0);
+    gl.uniform1f(u("fogLevel"), fog.level);
     gl.uniform4f(u("view"), v.left, v.top, v.w / v.tile, v.h / v.tile);
     gl.uniform3f(u("sky"), v.sky[0], v.sky[1], v.sky[2]);
     for (const [name, n] of [["t", v.seconds], ["tile", v.tile / v.dpr], ["dawn", v.dawn + 0.5 * v.sky[3]], ["clouds", v.clouds ? 1 : 0], ["mists", v.mists ? 1 : 0]] as const) gl.uniform1f(u(name), n);

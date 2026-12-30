@@ -1,0 +1,203 @@
+"""Fog of war for the map (packages/map/src/fog.ts): which parts of each zone's map one journey uncovered, and when.
+
+    python fog.py HEIGHTS_PNG RELIEF_JSON JOURNEY_JSON FOLDER        (RELIEF_CACHE as for the renders)
+
+The game's zone maps are drawn bare where the character has not been, and each explored area's picture (an overlay,
+WorldMapOverlay) is laid over it once they enter one of its areas (AreaID_0..3). So here: the overlays' own shapes (their
+pictures' alpha), placed where each zone's map lies in the world (UiMapAssignment), and for each the level at which the
+journey first stood in one of its areas, read from the game's own area under each step (the ADT chunk's area ID). Flights
+uncover nothing, as in the game. Land no overlay covers, and zones without any, the game shows as they are: so do we.
+
+fog.webp on the leaning page, lossless:
+  R  the level the spot was uncovered at, as level * 4 (255: never)
+  G  how much an overlay covers it (its picture's alpha, softened a little)
+  B  the level its zone was first entered at, as level * 4 (255: never), over the zone's own shape
+fog-flat.png: the same seen from above, for checking the places by eye."""
+import json, os, struct, sys
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from lights import heights
+import adt
+T = adt.tiles
+
+STEPS = 32                                     # samples a game tile (16.7 yards), the heights' own
+NEVER = 255
+MASKS = Path(__file__).resolve().parents[4] / "apps/addon/RoadToSixty/ZoneMasks"
+SIZE, INNER, PAD = 64, 48, 8                   # the zone masks, as scripts/zone-overlays.py saves them
+CACHES = [Path(T.CACHE), Path(__file__).resolve().parents[2] / ".map-cache"]
+
+
+def piece(file_id):
+    """An overlay's 256 x 256 piece from whichever cache has it (or fetched)."""
+    for c in CACHES:
+        f = c / f"{T.BUILD}-{file_id}"
+        if f.exists():
+            return Image.open(f).convert("RGBA")
+    if os.environ.get("FOG_FETCH"):
+        import io
+        return Image.open(io.BytesIO(T.casc(file_id))).convert("RGBA")
+    raise FileNotFoundError(file_id)
+
+
+_areas = {}
+def area_at(c, north, west):
+    """The game's area ID where a world spot is: its map chunk's (MCNK header, 0x34)."""
+    fx, fy = 32 - west / T.YARDS, 32 - north / T.YARDS
+    col, row = int(fx), int(fy)
+    key = (c, col, row)
+    if key not in _areas:
+        folder = T.CONTINENTS[c][0]
+        ids = _wdt(folder).get((col, row))
+        grid = None
+        if ids:
+            data = T.casc(ids[0]); grid = np.zeros((16, 16), np.int64)
+            for tag, at, size in adt.chunks(data):
+                if tag == "MCNK":
+                    ix, iy = struct.unpack_from("<2I", data, at + 4)
+                    grid[iy, ix] = struct.unpack_from("<I", data, at + 0x34)[0]
+        _areas[key] = grid
+    grid = _areas[key]
+    if grid is None:
+        return 0
+    return int(grid[min(15, int((fy - row) * 16)), min(15, int((fx - col) * 16))])
+
+
+_wdts = {}
+def _wdt(folder):
+    if folder not in _wdts:
+        _wdts[folder] = adt.wdt_ids(folder)
+    return _wdts[folder]
+
+
+def journey_points(saved):
+    """(continent, north, west, level) for each step on foot (or as a ghost, or on a boat): flights uncover nothing."""
+    ups = [e for e in saved["events"] if e["k"] == "lvl" and e.get("level")]
+    up, level = 0, max(1, ups[0]["level"] - 1) if ups else saved["level"]
+    for s in saved["segments"]:
+        t, n, w = s["t"], s["x"], s["y"]
+        steps = [(0, 0, 0)] + [tuple(map(float, x.split(","))) for x in (s["d"].split(";") if s["d"] else []) if x.count(",") == 2]
+        for dt, dx, dy in steps:
+            t += dt; n += dx; w += dy
+            while up < len(ups) and ups[up]["t"] <= t:
+                level = ups[up]["level"]; up += 1
+            if s["m"] != "t":
+                yield s["c"], n, w, level
+
+
+def explored(saved):
+    """Each area's first level (and its parents': a subzone's zone is entered with it)."""
+    parent = {int(r["ID"]): int(r["ParentAreaID"] or 0) for r in T.table("AreaTable")}
+    first, last = {}, None
+    for c, n, w, level in journey_points(saved):
+        if c not in T.CONTINENTS:
+            continue
+        a = area_at(c, n, w)
+        if a == last:
+            continue
+        last = a
+        while a and first.get(a, 99) > level:
+            first[a] = level; a = parent.get(a, 0)
+    return first
+
+
+if __name__ == "__main__":
+    w = json.loads(Path(sys.argv[2]).read_text()); lean = w["lean"]; up = heights(sys.argv[1], lean)
+    k = lean["steps"] // STEPS; up = up[:up.shape[0] // k * k, :up.shape[1] // k * k].reshape(up.shape[0] // k, k, -1, k).mean((1, 3)); h, wide = up.shape
+    saved = json.loads(Path(sys.argv[3]).read_text()); first = explored(saved)
+    print("areas found:", len(first))
+    L = np.full((h, wide), NEVER, np.uint8); G = np.zeros((h, wide), np.float32); B = np.full((h, wide), NEVER, np.uint8)
+    art = {r["UiMapID"]: r["UiMapArtID"] for r in T.table("UiMapXMapArt") if r["PhaseID"] == "0"}
+    layer = {r["UiMapArtStyleID"]: r for r in T.table("UiMapArtStyleLayer")}
+    style = {r["ID"]: r["UiMapArtStyleID"] for r in T.table("UiMapArt")}
+    overlays = T.table("WorldMapOverlay"); pieces = T.table("WorldMapOverlayTile")
+    assign = {(a["UiMapID"], a["MapID"]): a for a in T.table("UiMapAssignment") if a["OrderIndex"] == "0"}
+    gy, gx = np.mgrid[0:h, 0:wide]; gx = (gx + .5) / STEPS; gy = (gy + .5) / STEPS
+    missing = 0; report = []
+    for z in w["zones"]:
+        zid, c = str(z["id"]), z["c"]; a = assign.get((zid, str(c)))
+        if a is None or art.get(zid) is None:
+            continue
+        dx, dy = w["continents"][str(c)]["dx"], w["continents"][str(c)]["dy"]
+        u0, v0, u1, v1 = (float(a[x]) for x in ("UiMin_0", "UiMin_1", "UiMax_0", "UiMax_1"))
+        south, east, north, west = (float(a[f"Region_{i}"]) for i in (0, 1, 3, 4))
+        # the zone's rectangle on the grid, and its map's 0 to 1 over it
+        x0, x1 = int(((32 - west / T.YARDS) + dx) * STEPS) - 1, int(((32 - east / T.YARDS) + dx) * STEPS) + 2
+        y0, y1 = int(((32 - north / T.YARDS) + dy) * STEPS) - 1, int(((32 - south / T.YARDS) + dy) * STEPS) + 2
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, wide), min(y1, h)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        sx, sy = gx[y0:y1, x0:x1], gy[y0:y1, x0:x1]
+        wy_ = (32 - (sx - dx)) * T.YARDS; nx_ = (32 - (sy - dy)) * T.YARDS
+        u = u0 + (west - wy_) / (west - east) * (u1 - u0); v = v0 + (north - nx_) / (north - south) * (v1 - v0)
+        lay = layer.get(style.get(art[zid]), {"LayerWidth": "1002", "LayerHeight": "668"})
+        W, H = float(lay["LayerWidth"]), float(lay["LayerHeight"])
+        px, py = u * W, v * H
+        inside = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
+        # the zone's own shape, for when it was first entered
+        mask = MASKS / f"{zid}.tga"; zone_area = int(a["AreaID"] or 0)
+        zl = min([first.get(zone_area, 99)] + [first.get(int(o[f"AreaID_{i}"]), 99) for o in overlays if o["UiMapArtID"] == art[zid] for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")])
+        if mask.exists():
+            m = np.asarray(Image.open(mask).convert("RGBA").getchannel("A")).astype(np.float32) / 255
+            shape = np.where(inside, m[np.clip((PAD + v * INNER).astype(int), 0, SIZE - 1), np.clip((PAD + u * INNER).astype(int), 0, SIZE - 1)], 0) > .5
+            if zl < 99:
+                B[y0:y1, x0:x1] = np.where(shape, np.minimum(B[y0:y1, x0:x1], zl * 4), B[y0:y1, x0:x1])
+        found = 0; total = 0
+        for o in overlays:
+            if o["UiMapArtID"] != art[zid] or o["TextureWidth"] in ("", "0"):
+                continue
+            ow, oh, ox, oy = (int(o[x]) for x in ("TextureWidth", "TextureHeight", "OffsetX", "OffsetY"))
+            mine = [p for p in pieces if p["WorldMapOverlayID"] == o["ID"] and p["LayerIndex"] == "0"]
+            if not mine:
+                continue
+            pic = Image.new("RGBA", ((max(int(p["ColIndex"]) for p in mine) + 1) * 256, (max(int(p["RowIndex"]) for p in mine) + 1) * 256))
+            try:
+                for p in mine:
+                    pic.paste(piece(p["FileDataID"]), (int(p["ColIndex"]) * 256, int(p["RowIndex"]) * 256))
+            except Exception as e:
+                missing += 1; continue
+            alpha = np.asarray(pic.getchannel("A")).astype(np.float32)[:oh, :ow] / 255
+            # each grid sample takes the overlay's alpha averaged over the art pixels it covers (some 3 by 3)
+            from PIL import ImageFilter
+            alpha = np.asarray(Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.BoxBlur(1))).astype(np.float32) / 255
+            lx, ly = (px - ox).astype(int), (py - oy).astype(int)
+            on = inside & (lx >= 0) & (ly >= 0) & (lx < alpha.shape[1]) & (ly < alpha.shape[0])
+            if not on.any():
+                continue
+            al = np.where(on, alpha[np.clip(ly, 0, alpha.shape[0] - 1), np.clip(lx, 0, alpha.shape[1] - 1)], 0)
+            lv = min([first.get(int(o[f"AreaID_{i}"]), 99) for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")] or [99])
+            total += 1; found += lv < 99
+            G[y0:y1, x0:x1] = np.maximum(G[y0:y1, x0:x1], al)
+            cell = L[y0:y1, x0:x1]
+            L[y0:y1, x0:x1] = np.where(al > .5, np.minimum(cell, NEVER if lv == 99 else lv * 4), cell)
+        report.append((z["name"], found, total, None if zl == 99 else zl))
+    for r in report:
+        print(f"  {r[0]}: {r[1]} of {r[2]} areas uncovered, entered at {r[3]}")
+    if missing:
+        print("overlays still to download:", missing)
+    # where an overlay covers only faintly, the spot counts as the level of what is near
+    folder = Path(sys.argv[4]); folder.mkdir(parents=True, exist_ok=True)
+    flat = np.stack([L, (np.clip(G, 0, 1) * 255).astype(np.uint8), B], -1)
+    Image.fromarray(flat).save(folder / "fog-flat.png")
+    # laid onto the leaning page from the north, as mists.py lays its own: the nearest sample, so levels are never mixed
+    tall = int(h * lean["cos"]) + 1; out = np.zeros((tall, wide, 3), np.uint8); out[..., 0] = NEVER; out[..., 2] = NEVER
+    cols = np.arange(wide); there = np.zeros((tall, wide), bool); fine = 4; zed = np.zeros((tall, wide), np.float32)
+    for r in range((h - 1) * fine):
+        j, f = divmod(r, fine); f /= fine; zz = up[j] * (1 - f) + up[j + 1] * f
+        vv = np.clip((j + f - zz * lean["rise"] * STEPS) * lean["cos"], 0, tall - 1.001).astype(int); src = j if f < .5 else j + 1
+        out[vv, cols] = flat[src, cols]; zed[vv, cols] = zz; there[vv, cols] = True
+    for r in range(1, tall):                          # a cliff's face is of what stands on top of it
+        out[r] = np.where(there[r][:, None], out[r], out[r - 1]); zed[r] = np.where(there[r], zed[r], zed[r - 1])
+    Image.fromarray(out).save(folder / "fog.webp", lossless=True, method=6)
+    # the land under the fog, for its shapes: R the slopes lit from the north-west, G how far a spot stands over the land
+    # about it (128 level with it; ridges over, hollows under), B its height
+    import look
+    sea = zed <= 0; z = np.maximum(zed, 0)
+    gyz, gxz = np.gradient(look.blur(z, 1.2)); yards = T.YARDS / STEPS
+    nx, ny = -gxz / yards * 2.2, -gyz / yards * 2.2 / lean["cos"]; lit = (nx * -.6 + ny * -.6 + 1) / np.sqrt(nx * nx + ny * ny + 1)
+    shade = np.clip(.5 + (lit - .85) * 1.6, 0, 1); shade[sea] = .55
+    stand = np.clip(128 + (z - np.maximum(look.blur(z, 10), look.blur(z, 30))) * .9, 0, 255)
+    land = np.stack([shade * 255, stand, np.clip(z / 4, 0, 255)], -1).astype(np.uint8)
+    Image.fromarray(land).save(folder / "fog-land.webp", quality=90, method=6)
+    print("fog:", (wide, tall), "px,", round((folder / "fog.webp").stat().st_size / 1e3), "kB;",
+          "land", round((folder / "fog-land.webp").stat().st_size / 1e3), "kB")
