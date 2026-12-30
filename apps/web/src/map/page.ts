@@ -32,7 +32,7 @@ async function start() {
   // The fog of war's prototype looks (fog.ts): which, and the moment of the journey whose exploring it shows: the
   // replay's (so the fog lifts as each place is found), or the end of a level picked on the slider.
   let fogFollows = true;
-  fog.mode = 11;
+  fog.mode = 12;
   const looks = [...document.querySelectorAll<HTMLButtonElement>(".fog-look")], fogBar = $<HTMLInputElement>("fog-level");
   const levelEnds = (n: number) => journey.levels.find((l) => l.level > n)?.t ?? Infinity;
   function setFogTime(t: number) { if (fog.time !== t) { fog.time = t; fog.changed(); } }
@@ -41,7 +41,7 @@ async function start() {
   looks.forEach((b, i) => b.addEventListener("click", () => setLook(i)));
   fogBar.addEventListener("input", () => { fogFollows = false; $("fog-follow").setAttribute("aria-pressed", "false"); setFogLevel(Number(fogBar.value)); });
   $("fog-follow").addEventListener("click", () => { fogFollows = !fogFollows; $("fog-follow").setAttribute("aria-pressed", String(fogFollows)); show(); });
-  addEventListener("keydown", (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key >= "0" && e.key <= "9") setLook(Number(e.key)); else if (e.key === "p") setLook(10); else if (e.key === "i") setLook(11); });
+  addEventListener("keydown", (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key >= "0" && e.key <= "9") setLook(Number(e.key)); else if (e.key === "p") setLook(10); else if (e.key === "i") setLook(11); else if (e.key === "s") setLook(12); });
   const view = createView(canvas, world, journey, ART, () => {
     $("follow").setAttribute("aria-pressed", String(view.follow));
     hideTip();

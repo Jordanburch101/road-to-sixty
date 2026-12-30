@@ -9,7 +9,7 @@
 // What the page sets: the look (0 none, 1 to 9), and the moment of the journey shown (Unix seconds; Infinity: its end).
 export const fog = { mode: 0, time: Infinity, changed: () => {} };
 export const REVEAL = 4.6;
-export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V", "Parchment", "Inked map"];
+export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V", "Parchment", "Inked map", "Sepia print"];
 
 // The mask at its own size, worked out again when the journey's moment moves on and at every frame of a reveal: for
 // each sample, how hidden it is, how much is being revealed there, and whether its zone is still unentered. (Worked out
@@ -44,7 +44,7 @@ export const MASK_F = `#version 300 es
   }`;
 
 export const FOG_DECL = `
-  uniform sampler2D veil, land, parch, ink, drawn, drawnEast; uniform vec2 fogWorld; uniform float fogMode;
+  uniform sampler2D veil, land, parch, ink, drawn, drawnEast, printWest, printEast; uniform vec2 fogWorld; uniform float fogMode;
   // the inked map in two pieces, each over its own grid tiles (x0, y0, x1, y1): Kalimdor's side and the Eastern Kingdoms'
   uniform vec4 drawnAt, drawnEastAt;
   // how hidden a spot is (veil.r), the lit front of a reveal running through it (g), whether its zone is still unentered
@@ -174,7 +174,9 @@ export const FOG_DECL = `
       if (inked) {
         vec2 a = (g - drawnAt.xy) / (drawnAt.zw - drawnAt.xy), b = (g - drawnEastAt.xy) / (drawnEastAt.zw - drawnEastAt.xy);
         bool inA = all(greaterThanEqual(a, vec2(0.))) && all(lessThanEqual(a, vec2(1.)));
-        col = inA ? texture(drawn, a).rgb : texture(drawnEast, clamp(b, 0., 1.)).rgb;
+        // (12, the sepia print: the real map's picture toned as an old print by filters, parchfx.py; same two pieces)
+        if (fogMode > 11.5) col = inA ? texture(printWest, a).rgb : texture(printEast, clamp(b, 0., 1.)).rgb;
+        else col = inA ? texture(drawn, a).rgb : texture(drawnEast, clamp(b, 0., 1.)).rgb;
       } else col = smoothly(parch, uv).rgb;
       // fine paper grain close by: fibres, fixed to the land
       float grain = puffs(g * 90. + 1.3, 2) - .5, fib = puffs(vec2(g.x * 160., g.y * 40.) + 5.1, 2) - .5;
