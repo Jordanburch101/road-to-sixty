@@ -90,6 +90,8 @@ function real:SetTexture(file) self.file = file if not self.soft and type(file) 
 function real:CreateFontString() return New("FontString", self) end
 function real:CreateLine() return New("Line", self) end
 function real:AddMaskTexture(m) self.mask = m end
+function real:GetNumRegions() return 0 end
+function real:GetNumChildren() return 0 end
 function real:GetHorizontalScroll() return 0 end
 function real:GetVerticalScroll() return 0 end
 function real:IsMaximized() return false end
@@ -132,26 +134,35 @@ local function Counted(name, fn)
     end
 end
 
+C_Texture = { GetAtlasInfo = function() return {} end }
+function SetItemButtonTexture() end
+local walked = 0                -- how far the character has gone west, in yards
 local screen = New("Frame")
 screen.scale, screen.w, screen.h = SCALE, 2000, 1200
-function CreateFrame(_, _, parent)
+-- (what the game's templates bring along, as far as the settings ask for it)
+local PARTS = { PortraitFrameTemplate = { "NineSlice", "PortraitContainer", "TitleContainer", "CloseButton" }, MinimalSliderWithSteppersTemplate = { "Slider" } }
+function CreateFrame(_, _, parent, template)
     local f = New("Frame", parent or screen)
+    for _, part in ipairs(PARTS[template] or {}) do f[part] = New("Frame", f) end
     if parent then parent.children[#parent.children + 1] = f end
     f.w, f.h = WIDE, HIGH
     return f
 end
 GetTime = function() return now end
-CreateColor = function(...) return { ... } end
+CreateColor = function(...) return { SetRGBA = function() end, ... } end
 GetLocale, UnitGUID = function() return "enUS" end, function() return "Player-1-1" end
 GetServerTime = function() return math.floor(1766620800 + now) end
 local clock = 12 * 60
 GetGameTime = Counted("GetGameTime", function() local m = clock + math.floor((now - 1000) / 60) return math.floor(m / 60) % 24, m % 60 end)
 GetPhysicalScreenSize = function() return SCREEN * 16 / 9, SCREEN end
 GetCursorPosition = Counted("GetCursorPosition", function() return cursor[1], cursor[2] end)
+-- (the character model asks for the weapon in hand)
+GetInventoryItemID = function() end
 GetPlayerFacing = function() return 1 end
 GetRealZoneText = function() return "" end
 UnitFactionGroup = function() return "Alliance" end
 UnitOnTaxi = function() return false end
+IsMounted = function() return false end
 InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
 IsInRaid = function() return false end
@@ -199,7 +210,7 @@ C_Map = {
         return { mapID = id }
     end),
     GetBestMapForUnit = Counted("C_Map", function() return 1415 end),
-    GetPlayerMapPosition = Counted("C_Map", function() return { x = (62 - 18171) / (-22569 - 18171), y = (-9464 - 11176) / (-15973 - 11176) } end),
+    GetPlayerMapPosition = Counted("C_Map", function() return { x = (62 + walked - 18171) / (-22569 - 18171), y = (-9464 - 11176) / (-15973 - 11176) } end),
     GetMapRectOnMap = function() end,
     OpenWorldMap = function(id) shownMap = id end,
 }
@@ -210,6 +221,7 @@ WorldMapFrame.ScrollContainer = canvas
 WorldMapFrame.BorderFrame, WorldMapFrame.QuestLog, WorldMapFrame.SidePanelToggle, WorldMapFrame.BlackoutFrame = New("Frame", WorldMapFrame), false, false, false
 rawset(WorldMapFrame, "GetCanvas", function() return canvas end)
 rawset(WorldMapFrame, "GetMapID", function() return shownMap end)
+rawset(WorldMapFrame, "GetPinFrameLevelsManager", function() return { GetValidFrameLevel = function() return 2000 end } end)
 SmoothMapDB = nil
 
 -- The addon ------------------------------------------------------------------------------------------------------------
@@ -222,10 +234,18 @@ end
 local ns = {}
 for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
-    if file and file ~= "Core.lua" and file ~= "Bench.lua" then Load(OWN .. file, "SmoothMap", ns) end
+    if file and file ~= "Core.lua" and file ~= "Bench.lua" and not file:find("^WhatsNew") then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, inside = true, window = true, rects = {} }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, opens = "me", close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, rects = {} }
 ns.defaults, ns.Print = {}, print
+-- (as Core.lua has it, but here an error is one)
+ns.broken = {}
+local function Broke(why) return debug.traceback(why, 2) end
+function ns.Part(_, work, ...)
+    local ok, a, b, c = xpcall(work, Broke, ...)
+    if not ok then error(a, 0) end
+    return a, b, c
+end
 ns.Map:Start()
 local from = Clock()
 WorldMapFrame.scripts.OnShow()
@@ -371,9 +391,28 @@ end
 local function Wheel(i, of)
     if i > 0 and i % 12 == 0 then ours.scripts.OnMouseWheel(ours, i <= of / 2 and -1 or 1) end
 end
+-- The map goes along with the character, who runs, or flies.
+local function Along(speed)
+    return function(i)
+        walked = walked + speed / 60
+        if i == 1 then
+            ns.db.follow, ns.db.leash, walked = "always", 0, 0
+            ns.Map:Follow()
+        elseif i == 0 then
+            ns.db.follow, ns.db.leash, walked = "off", 15, 0
+        end
+    end
+end
 Scene("rest, noon", 12, elwynn[1], elwynn[2], 0.6)
 Scene("rest, night", 23, elwynn[1], elwynn[2], 0.6)
 Scene("rest, evening", 19, elwynn[1], elwynn[2], 0.6)
+-- (a made-up zone given a real one's shape: it lights up, settles, goes out and comes again; and then as it stays)
+local function Lit(i)
+    if i == 0 then ns.GlowShapes[ns.Map:Zone(elwynn[1], elwynn[2])] = nil return end
+    ns.GlowShapes[ns.Map:Zone(elwynn[1], elwynn[2])] = ns.GlowShapes[1429]
+    if i % 150 == 1 then cursor[1] = cursor[1] + 4000 elseif i % 150 == 20 then cursor[1] = WIDE / 2 * SCALE end
+end
+Scene("zone lights up, night", 23, elwynn[1], elwynn[2], 0.3, Lit)
 Scene("birds, noon", 12, 38500, 16690, 0.45)                    -- (all of them)
 Scene("close, noon", 12, stormwind[1], stormwind[2], 1.8)
 Scene("close, night", 23, stormwind[1], stormwind[2], 1.8)
@@ -393,6 +432,8 @@ Scene("whole, night", 23, 23296, 11953, 0.03)
 Scene("drag, noon", 12, elwynn[1], elwynn[2], 0.6, Drag)
 Scene("drag, night", 23, elwynn[1], elwynn[2], 0.6, Drag)
 Scene("drag far, noon", 12, 36000, 15000, 0.08, Drag)
+Scene("along on foot, noon", 12, elwynn[1], elwynn[2], 0.4, Along(7))
+Scene("along on a flight, noon", 12, elwynn[1], elwynn[2], 0.4, Along(30))
 Scene("wheel, noon", 12, elwynn[1], elwynn[2], 0.6, Wheel)
 Scene("wheel, night", 23, elwynn[1], elwynn[2], 0.6, Wheel)
 for region, file in pairs(hard) do

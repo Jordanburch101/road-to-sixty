@@ -36,5 +36,7 @@ return function(Drive, World)
     Fits("on again")
     Drive.Click(SmoothMapCanvas.bar.cog)
     Drive.Wait(0.5)
-    assert(Drive.Find("Leatrix Maps moves the window") or true)
+    frame.settings.panel.Turn(3)
+    Drive.Wait(0.2)
+    assert(Drive.Find("Leatrix Maps moves the window"), "the settings don't say so")
 end

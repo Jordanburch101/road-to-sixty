@@ -24,6 +24,7 @@ local SKY = {
     { 17, 0.50, 0.68, 0.86 }, { 19.2, 0.86, 0.42, 0.26 }, { 21, 0.16, 0.14, 0.32 }, { 24, 0.07, 0.09, 0.22 },
 }
 
+local more = 0                  -- how wide the button to OpenMap is, where there is one
 local world, bar, day, you, youIcon, pointer, pointerIcon, clock
 local ground                    -- what is under it, with Leatrix Maps' bar lower still
 local own                       -- the game's line of coordinates; false: not found
@@ -58,19 +59,19 @@ local function Button(name, size, title, says, onClick)
     local glow = Fill(button, "HIGHLIGHT", 1, 0.82, 0.3, 0.13)
     glow:SetAllPoints()
     button:SetScript("OnClick", function()
-        GameTooltip:Hide()
+        ns.Tip():Hide()
         onClick()
     end)
     button:SetScript("OnEnter", function(self)
         self.icon:SetVertexColor(unpack(LIT))
-        GameTooltip:SetOwner(self, "ANCHOR_TOP", 0, 6)
-        GameTooltip:SetText(title)
-        GameTooltip:AddLine(says, 1, 1, 1, true)
-        GameTooltip:Show()
+        ns.Tip():SetOwner(self, "ANCHOR_TOP", 0, 6)
+        ns.Tip():SetText(title)
+        ns.Tip():AddLine(says, 1, 1, 1, true)
+        ns.Tip():Show()
     end)
     button:SetScript("OnLeave", function(self)
         self.icon:SetVertexColor(unpack(GOLD))
-        GameTooltip:Hide()
+        ns.Tip():Hide()
     end)
     return button
 end
@@ -83,11 +84,14 @@ local function Choose(hour)
 end
 
 -- To where the pointer is on the strip, by five minutes.
-local function Drag(strip)
-    if not IsMouseButtonDown("LeftButton") then return strip:SetScript("OnUpdate", nil) end
-    local across = GetCursorPosition() / strip:GetEffectiveScale() - strip:GetLeft()
+local function Point(strip)
+    local across = ns.Cursor() / strip:GetEffectiveScale() - strip:GetLeft()
     local hour = math.floor(math.max(0, math.min(1, across / STRIP)) * 24 * 12 + 0.5) / 12
     if hour ~= ns.db.hour or ns.db.time ~= "hour" then Choose(math.min(hour, 23.9)) end
+end
+local function Drag(strip)
+    if not IsMouseButtonDown("LeftButton") then return strip:SetScript("OnUpdate", nil) end
+    Point(strip)
 end
 
 local function Word(parent, text, colour, onClick)
@@ -103,10 +107,10 @@ local function Word(parent, text, colour, onClick)
 end
 
 local function CreateDay(parent)
-    day = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
+    day = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
     day:SetSize(STRIP + 28, 74)
-    day:SetPoint("BOTTOMRIGHT", -8, 8)
-    day:SetFrameLevel(parent:GetFrameLevel() + 30)
+    day:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 8)
+    ns.Window.Float(day, parent)
     day:EnableMouse(true)
     day:Hide()
     day.title = Text(day, "GameFontNormalSmall", GOLD)
@@ -120,7 +124,18 @@ local function CreateDay(parent)
     strip:SetSize(STRIP, 16)
     strip:SetPoint("TOP", 0, -27)
     strip:EnableMouse(true)
-    strip:SetScript("OnMouseDown", function(self) self:SetScript("OnUpdate", Drag) end)
+    strip.PadPress = Point              -- (Pad.lua)
+    -- (as it is pressed and let go too: a click may be over within a frame, and a drag goes on after the last one)
+    strip:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" then return end
+        Point(self)
+        self:SetScript("OnUpdate", Drag)
+    end)
+    strip:SetScript("OnMouseUp", function(self, button)
+        if button ~= "LeftButton" then return end
+        Point(self)
+        self:SetScript("OnUpdate", nil)
+    end)
     strip:SetScript("OnHide", function(self) self:SetScript("OnUpdate", nil) end)
     for i = 1, #SKY - 1 do
         local from, to = SKY[i], SKY[i + 1]
@@ -201,9 +216,12 @@ function Bar:Create(worldMap, map, over)
         day:SetShown(not day:IsShown())
     end)
     find:SetPoint("RIGHT", cog, "LEFT")
+    local other = ns.OpenMap:Button(bar)
+    if other then other:SetPoint("RIGHT", find, "LEFT", -4, 0) end
+    more = other and 26 or 0
     local line = Fill(bar, "ARTWORK", 0.72, 0.58, 0.3, 0.45)
     line:SetSize(1, 14)
-    line:SetPoint("RIGHT", find, "LEFT", -4, 0)
+    line:SetPoint("RIGHT", other or find, "LEFT", -4, 0)
     time:SetPoint("RIGHT", line, "LEFT", -2, 0)
     time:SetWidth(64)
     time.icon:ClearAllPoints()
@@ -211,7 +229,7 @@ function Bar:Create(worldMap, map, over)
     clock = Text(time, "GameFontHighlightSmall", PALE)
     clock:SetPoint("LEFT", time.icon, "RIGHT", 5, 0)
     CreateDay(over)
-    self.frame, self.cog, self.find, self.time, self.you, self.pointer, self.clock = bar, cog, find, time, you, pointer, clock
+    self.frame, self.cog, self.find, self.time, self.you, self.pointer, self.clock, self.other = bar, cog, find, time, you, pointer, clock, other
 
     canvas:HookScript("OnShow", function() self:Show(true) end)
     canvas:HookScript("OnHide", function() self:Show(false) end)
@@ -221,6 +239,7 @@ function Bar:Show(on)
     if on then Fit() end
     bar:SetShown(on)
     ground:SetShown(on)
+    if not on then day:Hide() end
     if own == nil then
         own = false
         for _, frame in ipairs({ world:GetChildren() }) do
@@ -230,27 +249,52 @@ function Bar:Show(on)
     if own then own:SetAlpha(on and 0 or 1) end
 end
 
--- What stands in its right corner: the game's button for the quest log, and beside that sometimes one of RestedXP's.
+-- The button for the quest log in the window's corner: the game's, or, where the window is maximised, one of OpenMap's own, made
+-- from the same template (it stands there on the painted map too; by the game's alone the cog lay under it).
+local logs, children = {}, 0
+local function LogButton()
+    if world:GetNumChildren() ~= children then
+        children = world:GetNumChildren()
+        wipe(logs)
+        for _, frame in ipairs({ world:GetChildren() }) do
+            if frame ~= world.SidePanelToggle and frame.OpenButton and frame.CloseButton and frame.Refresh then logs[#logs + 1] = frame end
+        end
+    end
+    local toggle = world.SidePanelToggle
+    if toggle and toggle:IsShown() then return toggle end
+    for _, frame in ipairs(logs) do
+        if frame:IsVisible() then return frame end
+    end
+end
+
+-- What stands in its right corner: that button, and beside it sometimes one of RestedXP's.
 local beside
 local function Corner()
-    local toggle = world.SidePanelToggle
-    if not (toggle and toggle:IsShown()) then return LEFT end
+    local toggle = LogButton()
+    if not toggle then return LEFT end
     if not beside and QuestMapFrame and C_AddOns.IsAddOnLoaded("RXPGuides") then
         for _, frame in ipairs({ QuestMapFrame:GetChildren() }) do
             if frame:IsObjectType("Button") and select(2, frame:GetPoint(1)) == toggle then beside = frame end
         end
     end
-    return 40 + (beside and beside:IsVisible() and beside:GetWidth() + 4 or 0)
+    -- (how far it reaches in goes by its own scale and place, not by ours)
+    local reaches = 40
+    local edge, left, scale = bar:GetRight(), toggle:GetLeft(), bar:GetEffectiveScale()
+    if edge and left and not (issecretvalue and (issecretvalue(edge) or issecretvalue(left))) then
+        reaches = math.min(80, math.max(reaches, edge - left * toggle:GetEffectiveScale() / scale + 6))
+    end
+    return reaches + (beside and beside:IsVisible() and beside:GetWidth() + 4 or 0)
 end
 
 -- A place's name and coordinates, or only those.
 local function Say(name, x, y, short)
+    if not x then return name end
     return ("%s|cffffffff%.1f, %.1f|r"):format(short and "" or name .. "  ", x * 100, y * 100)
 end
 
 local wait, corner, told, how = 0, nil, nil, nil
 local was = {}                  -- what the pointer's was worked out from
--- Each frame. name, x, y: the zone under the pointer and where in it, 0 to 1, if any.
+-- Each frame. name, x, y: the zone under the pointer and where in it, 0 to 1, if any (no x on land past its map's edge).
 function Bar:Step(elapsed, name, x, y, hour)
     Fit()
     wait = wait - elapsed
@@ -278,7 +322,7 @@ function Bar:Step(elapsed, name, x, y, hour)
         if name then
             -- (its middle is the bar's, or it stands beside the character's where that is long)
             local from = math.max(wide / 2 - 100, LEFT + 40 + you:GetStringWidth())
-            local room = wide - corner - 142 - from - 17
+            local room = wide - corner - 142 - more - from - 17
             pointerIcon:SetPoint("LEFT", from, 0)
             pointer:SetText(Say(name, x, y))
             if pointer:GetStringWidth() > room then pointer:SetText(Say(name, x, y, true)) end

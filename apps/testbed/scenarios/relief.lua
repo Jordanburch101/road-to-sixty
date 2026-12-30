@@ -1,4 +1,5 @@
 -- seconds: 16
+-- unstopped
 -- The journey map on the relief (with --addon for Road to Sixty and for Smooth Map Assets): a made-up 1-30, opened, a level clicked in History, then the wheel and a drag there.
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)       -- Goldshire

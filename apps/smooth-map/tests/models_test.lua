@@ -152,10 +152,42 @@ stage:Hide("r")
 seats = false
 for _ = 1, 8 do far = Settled("player") end
 assert(far.rider.alpha == 0 and far.alpha > 0)
+-- Loaded, the game says, and nothing to be seen of it, before it has shown any (two players had neither themselves nor the arrow):
+-- the arrow, though they are drawn; on a mount too.
+known, seats, empty, now = true, true, true, 700
+local none = Models.Stage({}, 5)
+for _ = 1, 40 do
+    now = now + 0.1
+    assert(none:Stand("player", 0, 0, 30, 0, 0, 1) == nil and not none.unsure, "nobody there, and no arrow")
+    assert(none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77) == true and none.unsure, "a mount nobody sees, and no arrow")
+end
+assert(none.actors.player.alpha == 1)
+-- A creature that is there and never seen, where others were: its picture; and the next one is looked at anew.
+empty = false
+none:Place("a", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1)
+now = now + 1
+assert(none:Place("a", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) and none:There("a"))
+empty = true
+none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1)
+assert(not none:There("b") and not none:There("c"), "the arrow gives way to what nobody has seen")
+-- (closed and opened again: the time in between doesn't count)
+now = now + 100
+assert(none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1))
+for _ = 1, 40 do now = now + 0.05 none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) end
+-- (and a mount, now that others are known to have a box: they are shown on foot, not beside it)
+none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77)
+now = now + 2
+assert(none:Stand("party1", 0, 0, 30, 0, 0, 1, false, 77) == nil and not none.unsure)
+assert(none:Place("b", "bat", 0, 0, 50, 0, 0, 1, 1, 1, 1) == false and not none:There("b") and none.actors.b.alpha == 0, "a flyer nobody sees")
+empty = false
+assert(none:Place("b", "gryphon", 0, 0, 50, 0, 0, 1, 1, 1, 1))
+now = now + 1
+assert(none:Place("b", "gryphon", 0, 0, 50, 0, 0, 1, 1, 1, 1) and none:There("b"))
+empty = true
 -- On their own feet: these at the place, looking the way they look; they run once they do, and are looked at anew in other clothes.
 known, now = true, 900
 local own = Models.Stage({}, 5)
-loads = false
+loads, empty = false, false
 assert(own:Stand("player", 0, 0, 30, 0, 0, 1) == nil, "the arrow gives way too soon")
 loads = true
 assert(own:Stand("player", 300, -150, 30, math.pi / 2, 0, 1))
@@ -184,9 +216,6 @@ for n = 1, 4 do
 end
 loads = true
 assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4))
--- No box for any so far: that says nothing, and they stay.
-now = 911
-assert(own:Stand("player", 300, -150, 30, 0, 5, 1.4) and own:Report():find("never given") and own:Report():find("box none"))
 -- It gives them, in either of two ways, and then none, though it says the model is loaded: the arrow, after a moment. The model is
 -- put in its place all the same, should it be there.
 for _, way in ipairs({ true, false }) do

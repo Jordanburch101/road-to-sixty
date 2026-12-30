@@ -1,4 +1,5 @@
--- seconds: 26
+-- seconds: 45
+-- unstopped
 -- The relief map's cities open under the pointer (with --addon for Road to Sixty and for Smooth Map Assets): the
 -- Undercity, then Ironforge, which the picture shows. Both are held to having opened, and the first to having shut.
 return function(Drive, World)

@@ -87,6 +87,7 @@ end
 -- A map's box on the picture: left, top, right, bottom, or nil. Its ground
 -- is taken as flat, as high as its middle.
 function Markers:Box(mapID)
+    if not mapID then return end
     if mapID == AZEROTH then return 0, 0, ns.Relief.width, ns.Relief.height end
     local c, a = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(0, 0))
     local _, b = C_Map.GetWorldPosFromMapPos(mapID, CreateVector2D(1, 1))
@@ -140,6 +141,30 @@ local function Place(frame, point, x, y, dx, dy)
     Lay(own.anchor, shown, x, y)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", own.anchor, "CENTER", dx or 0, dy or 0)
+end
+
+-- Pins as they are on the map, not those as large as it.
+function Markers:Small(pin) return placed[pin] ~= nil and placed[pin].anchor ~= nil and not placed[pin].away end
+
+-- Pins under something of ours a controller's cursor is on are out of its reach meanwhile: the game would click them too (Pad.lua).
+local dodged = {}
+function Markers:Dodge(pins)
+    if not pins then
+        if next(dodged) then
+            for own in pairs(dodged) do if own.x then Lay(own.anchor, own.map, own.x, own.y) end end
+            wipe(dodged)
+        end
+        return
+    end
+    for _, pin in ipairs(pins) do
+        -- (one put away already is among these again where the game has placed it anew)
+        if self:Small(pin) then
+            local own = placed[pin]
+            dodged[own] = true
+            own.anchor:ClearAllPoints()
+            own.anchor:SetPoint("CENTER", canvas, "TOPLEFT", AWAY, 0)
+        end
+    end
 end
 
 -- The point of a frame that ties it to the flat map, if it has one.
@@ -303,11 +328,22 @@ local function TakeRoute(view)
     Route(view)
 end
 
+-- One frame that can't be handled (the game keeps some to itself, or their places) is left alone from then on, and the rest go on.
+-- Not where the game stops us for taking too long: that would be told of every frame then.
+local lost = {}
+local function Try(what, frame, ...)
+    if lost[frame] then return end
+    local ok, got = pcall(what, frame, ...)
+    if ok then return got end
+    if tostring(got):find("ran too long", 1, true) then error(got, 0) end
+    lost[frame] = true
+end
+
 local function Watch(frame)
     if not known[frame] then
         known[frame] = true
         hooksecurefunc(frame, "SetPoint", function(self)
-            if on and fits then Take(self) end
+            if on and fits then Try(Take, self) end
         end)
     end
     Take(frame)
@@ -316,7 +352,32 @@ end
 -- Looks for frames not met yet, or takes all there are again.
 local counts = {}
 local empty = {}                -- [frame] = true: with no place and nothing in it yet; it may turn out to be a layer (Trays.lua)
-local function Scan(all)
+local Scan
+-- One child of the map, or of a layer over it. True where it is a layer itself, not met before: all is looked through anew then.
+local function See(child, layer, all)
+    if child.pinTemplate then
+        if FLAT[child.pinTemplate] or AREAS[child.pinTemplate] then
+            if all or not placed[child] then TakePin(child) end
+        elseif Large(child) then
+            if layer == canvas and child:GetNumRegions() > 0 then ns.Trays:Add(child, true) end
+            if not layers[child] and child:GetNumChildren() > 0 then
+                layers[child] = true
+                return true
+            end
+        elseif all and child.normalizedX then
+            TakePin(child, child.normalizedX, child.normalizedY)
+        end
+    elseif child.waypointRuns then
+        if all or not routes[child] then TakeRoute(child) end
+    elseif layer == canvas and not known[child] and not child.layerIndex and ns.Trays:Is(child, canvas) then
+        ns.Trays:Add(child)
+    elseif (all or not known[child]) and not child.layerIndex and not routes[child] and FlatPoint(child) then     -- (layerIndex: the map's own art)
+        Watch(child)
+    elseif layer == canvas and not known[child] and child:GetNumPoints() == 0 and child:GetNumChildren() == 0 and child:GetNumRegions() == 0 then
+        if child ~= ns.Trays.bare then empty[child] = true end
+    end
+end
+function Scan(all)
     for frame in pairs(empty) do
         if frame:GetNumChildren() > 0 or frame:GetNumPoints() > 0 or frame:GetNumRegions() > 0 then
             empty[frame], counts[canvas] = nil, nil
@@ -332,28 +393,7 @@ local function Scan(all)
         if all or counts[layer] ~= n then
             counts[layer] = n
             for _, child in ipairs({ layer:GetChildren() }) do
-                if child.pinTemplate then
-                    if FLAT[child.pinTemplate] or AREAS[child.pinTemplate] then
-                        if all or not placed[child] then TakePin(child) end
-                    elseif Large(child) then
-                        if layer == canvas and child:GetNumRegions() > 0 then ns.Trays:Add(child, true) end
-                        if not layers[child] and child:GetNumChildren() > 0 then
-                            layers[child] = true
-                            Scan(all)
-                            return
-                        end
-                    elseif all and child.normalizedX then
-                        TakePin(child, child.normalizedX, child.normalizedY)
-                    end
-                elseif child.waypointRuns then
-                    if all or not routes[child] then TakeRoute(child) end
-                elseif layer == canvas and not known[child] and not child.layerIndex and ns.Trays:Is(child, canvas) then
-                    ns.Trays:Add(child)
-                elseif (all or not known[child]) and not child.layerIndex and not routes[child] and FlatPoint(child) then     -- (layerIndex: the map's own art)
-                    Watch(child)
-                elseif layer == canvas and not known[child] and child:GetNumPoints() == 0 and child:GetNumChildren() == 0 and child:GetNumRegions() == 0 then
-                    if child ~= ns.Trays.bare then empty[child] = true end
-                end
+                if Try(See, child, layer, all) then return Scan(all) end
             end
         end
     end
@@ -419,21 +459,22 @@ function Markers:Report()
 end
 
 -- Back to the flat map: what still hangs on an anchor of ours gets the point it had.
-local function Restore()
-    for frame, own in pairs(placed) do
-        local _, to = frame:GetPoint(1)
-        if to and (to == own.anchor or to == area or own.away) then
-            frame:ClearAllPoints()
-            frame:SetPoint(unpack(own.point))
-            if own.level and frame:GetFrameLevel() == lines:GetFrameLevel() then frame:SetFrameLevel(own.level) end
-            own.level = nil
-            for _, kept in ipairs(own.lines or {}) do
-                local e = kept.ends
-                kept.line:SetStartPoint("TOPLEFT", frame, e[1], e[2])
-                kept.line:SetEndPoint("TOPLEFT", frame, e[3], e[4])
-            end
-        end
+local function PutBack(frame, own)
+    local _, to = frame:GetPoint(1)
+    if not (to and (to == own.anchor or to == area or own.away)) then return end
+    frame:ClearAllPoints()
+    frame:SetPoint(unpack(own.point))
+    if own.level and frame:GetFrameLevel() == lines:GetFrameLevel() then frame:SetFrameLevel(own.level) end
+    own.level = nil
+    for _, kept in ipairs(own.lines or {}) do
+        local e = kept.ends
+        kept.line:SetStartPoint("TOPLEFT", frame, e[1], e[2])
+        kept.line:SetEndPoint("TOPLEFT", frame, e[3], e[4])
     end
+end
+local function Restore()
+    -- (each by itself: one that can't be put back would else leave the flat map without its own arrow)
+    for frame, own in pairs(placed) do pcall(PutBack, frame, own) end
     ns.Trays:Restore()
     for _, route in pairs(routes) do Unroute(route) end
     for layer, level in pairs(layers) do
@@ -481,6 +522,7 @@ function Markers:Set(state)
     else
         on = false
         Restore()
+        wipe(lost)              -- (pins are used again: what couldn't be read once may be another by now)
         DockWatchPins(false)
     end
 end
@@ -545,6 +587,6 @@ function Markers:Create(worldMap, viewport, picture)
     hooksecurefunc(map, "ApplyPinPosition", function(_, pin, x, y, inset)
         if not on or inset then return end
         Look()
-        if fits then TakePin(pin, x, y) end
+        if fits then Try(TakePin, pin, x, y) end
     end)
 end

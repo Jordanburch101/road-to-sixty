@@ -4,6 +4,7 @@
 -- middle of that, so after 30 seconds it goes to their zone, and arrives. And one sent past the picture's edge arrives there.
 return function(Drive, World)
     World.Stand(0, -9464, 62, 0.6)
+    SmoothMapDB.follow = "idle"
     Drive.Slash("/sm")
     Drive.Wait(1)
     local canvas = assert(SmoothMapCanvas, "the map did not open")

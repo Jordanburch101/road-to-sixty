@@ -3,6 +3,51 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.2.0
+
+### New
+
+- Point at a zone and it lights up like golden torchlight, spreading over the land from your pointer. It fades as you move on.
+- The levels a zone is for show under its name while you point at it, and beside its name on the bar under the map. (Moonglade has
+  none, nor has Shen'dralas yet: nobody agrees on them.)
+- Choose where the map opens: on you (and how close), on you at the zoom you last had, on your whole zone, or where you left it.
+- The map can follow you while it is open: all the time, or only once you leave it alone. You choose how soon it comes back to
+  you, how far you can walk before it moves, how quickly it moves, whether it shows more of what lies ahead, and whether it zooms
+  out as you mount up or fly.
+- The mouse wheel can zoom on what you point at, on you, or on the middle of the map. How far each turn goes, how long the map
+  glides after a drag, and how close Find me takes you are yours to set too.
+- The map works with a controller, with the game's Gamepad UI on. The left stick moves the cursor and pushes the map along at its
+  edges, the right stick zooms, A goes to a zone or presses what you point at, X goes back out, and pressing the left stick sets
+  or removes your map pin. A mouse still works alongside. If you would rather have the game's own map with a controller, untick it
+  under "Opening the map" in the settings.
+- The settings are a window of their own now, sorted into pages, and pointing at one says what it does.
+- After a bigger update a window tells you what is new, once. The settings and `/sm changes` open it again.
+- Blackrock Mountain opens with every room outside its dungeons, twice as sharp as before. It needs Smooth Map Assets 1.2.0.
+- Smooth Map and OpenMap work together. A button on the bar under the map brings up OpenMap, and one in the upper right corner of
+  OpenMap's map (or its menu) brings Smooth Map back, at the same place and just as close. With both on you
+  start with Smooth Map; after that, whichever you had last is kept, and the
+  window keeps the size and place OpenMap gives it. You can't change over in the middle of a fight.
+
+### Changed
+
+- The map opens on you now, close enough to see your zone. Before, it opened where you left it if you had only just closed it. To
+  have that back, choose "Where I left it, then on me" under "Opening the map" in the settings.
+- An open map stays where you put it. Before, it went back to you after half a minute untouched. To have that back, choose "When I
+  leave it alone" under "Following me" in the settings.
+- New players start with the game's arrow on the map. To see your own character there, running, riding and fighting as you do, tick
+  "My character, not an arrow" in the settings. If you had the addon before, it stays as you have it.
+
+### Fixed
+
+- Sometimes you were not on the map at all, or there was a light with nobody in it. The arrow is there now when the
+  game shows no character, and a fault in one part of the map no longer stops the rest.
+- The wake behind a boat bends with the way it came, and the foam stays where it was made as the boat sails on. Before, it was one
+  stiff picture that swung round with the boat.
+- On a flight over mountains, what you ride no longer tips up and down under you while you sit upright.
+- The map no longer zooms a little as you let go of the window's edge after resizing it.
+- A click on a zone from far off takes you to it, as on the game's own map. Before, it did nothing.
+- The strip with the hours takes quick clicks, and ends where you let go of it.
+
 ## 1.1.3
 
 ### Fixed

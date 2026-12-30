@@ -3,6 +3,7 @@ build/
 dist/
 # The in-game changelog's notes, written from CHANGELOG.md by the release build
 apps/addon/RoadToSixty/WhatsNewData.lua
+apps/smooth-map/SmoothMap/WhatsNewData.lua
 
 # Bun and Turborepo
 node_modules/

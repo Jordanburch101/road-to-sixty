@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ADDON, BUILD, DIST = ROOT / "SmoothMap", ROOT / "build" / "SmoothMap", ROOT / "dist"
+NOTES = "WhatsNewData.lua"            # written here, never committed
 
 
 def stop(why):
@@ -37,6 +38,17 @@ def strip(text, mark, name):
     return "\n".join(kept) + "\n"
 
 
+def notes(version):
+    """The window's notes (WhatsNew.lua), from CHANGELOG.md, by Road to Sixty's own script: a full release must have a section."""
+    out = ROOT / "build" / NOTES
+    out.parent.mkdir(exist_ok=True)
+    if subprocess.run(["luajit", str(ROOT.parent / "addon/scripts/whatsnew-data.lua"), str(ROOT / "CHANGELOG.md"), str(out), version]).returncode:
+        stop(f"{NOTES} could not be written from CHANGELOG.md")
+    text = out.read_text("utf-8")
+    out.unlink()
+    return text
+
+
 def main():
     if len(sys.argv) != 2 or not re.fullmatch(r"\d+\.\d+\.\d+(-(alpha|beta)\d*)?", sys.argv[1]):
         stop("give a version, such as 1.0.0 or 1.0.0-beta1")
@@ -47,10 +59,15 @@ def main():
     build = {"SmoothMap.toc": toc.replace("@project-version@", version)}
     listed = [line.strip() for line in toc.splitlines() if line.strip() and not line.startswith("#")]
     for name in listed:
+        if name == NOTES:
+            build[name] = notes(version)
+            continue
         if not (ADDON / name).is_file():
             stop(f"{name} is in the toc but isn't there")
         build[name] = strip((ADDON / name).read_text("utf-8"), "--", name)
     pictures = sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Bar").glob("*.tga"))
+    pictures += ["Fleet/wake.blp", "Bar/banner.blp"]
+    pictures += sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Glow").glob("*.*") if f.suffix in (".tga", ".blp"))
     for f in ADDON.rglob("*"):
         if f.is_file() and f.suffix not in (".lua", ".toc") and f.relative_to(ADDON).as_posix() not in pictures:
             stop(f"{f} doesn't belong in a release, or this script should know of it")

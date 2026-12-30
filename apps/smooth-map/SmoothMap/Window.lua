@@ -41,8 +41,22 @@ local function Mode() return world:IsMaximized() and "large" or "small" end
 local function Beside() return not world:IsMaximized() and world.QuestLog and world.QuestLog:IsShown() and LOG or 0 end
 local function Free() return not (InCombatLockdown() and world:IsProtected()) end
 
+-- A frame of ours that is to lie over the map with all its markers: a window by itself, only standing on the map. As a part of the
+-- map it lay under other addons' icons in the game, in a layer over theirs and at a higher level too: the game draws its map window
+-- as one picture. (Under what is new, a dialog as well, which is opened from the settings.)
+-- on: the frame it stands on, whose units its own are times `scale`, which Window.Size sets.
+function Window.Float(frame, on)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameLevel(30)
+    ns.Pad:Has(frame)
+    frame:HookScript("OnShow", function() Window.Size(frame, on) end)
+end
+function Window.Size(frame, on, scale)
+    frame:SetScale(on:GetEffectiveScale() / UIParent:GetEffectiveScale() * (scale or 1))
+end
+
 function Window:Active()
-    return world ~= nil and not self.other and ns.db.on and ns.db.window
+    return world ~= nil and not self.other and ns.On() and ns.db.window
 end
 
 -- A rect that fits the screen, with its title in reach.
@@ -138,8 +152,8 @@ local function Drop(hidden)
     if not drag then return end
     if hidden ~= true and Window:Active() and Free() then Set() end     -- (as far as it was dragged since the last frame)
     drag = nil
-    -- (the map is told of its last size after this)
-    C_Timer.After(0, function() Window.sizing = drag ~= nil and drag.how ~= "move" end)
+    -- (the map is told of its last size after this, a frame or two on)
+    C_Timer.After(0.15, function() Window.sizing = drag ~= nil and drag.how ~= "move" end)
     for _, h in ipairs(handles) do
         h:SetScript("OnUpdate", nil)
         if h.light then h.light:SetShown(h:IsMouseOver()) end
@@ -250,6 +264,8 @@ function Window:Start(frame)
     for addon, name in pairs(OTHERS) do
         if C_AddOns.IsAddOnLoaded(addon) then self.other = name end
     end
+    -- (that keeps its window in both maps, so that it stays where it is as one gives way to the other)
+    if ns.OpenMap:Has() then self.other = "OpenMap" end
     if self.other then return end
     world = frame
     CreateHandles()

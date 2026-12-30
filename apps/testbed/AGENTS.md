@@ -72,12 +72,20 @@ testing anything, as old faults of its own cost hours. (`checks`, `run` and
   bright. (A picture's format in `headless.rs`; right in our own build.)
 - `--lane <name>` gives a run a folder of its own, so two or three can go at
   once. (`last.log` is then in `lanes/<name>`.)
+- `--part <n>` is for scenarios too long for one run (`everywhere` 1 to 8, `clicks` 1 to 3, `chosen` 1 and 2) and is the seed of
+  `monkey`, which does everything at random: run it with a few before a release.
+- The simulator loses a local declared shortly before a field of a frame is set, and now and then others: a value that is
+  gone for no reason goes into a table or is set by a function of its own.
 - With Questie loaded there is always one error of the simulator's own,
   "string at argument 2 is not valid UTF-8" (it takes no addon message with
   bytes that aren't text), with or without our addons, so
   such a run ends in FAILED: read what it said.
 - It goes by the first three masks of a texture, where the game multiplies
   them all.
+- The game's Gamepad UI: `SetCVar("GamePadEnable", "1")` and `A_Admin.SetUsingGamepad(true)` at the top of a scenario, or in the
+  middle of it; the sticks are `WorldMapFrame:GamepadZoom(0, 1)` and its like, `SoftCursor:SetSpeed(x, y)`,
+  and the buttons `GamepadMapClick()` (A), `GamepadMapUp()` (X) and `GamepadTryPlaceWaypoint()` (`gamepad`, `gamepad2`). No real
+  controller is read, and what taint would block isn't.
 - `IsMouseOver` goes by the simulator's own mouse, not by `Drive`'s: a
   scenario that points at something answers it itself (`caves`).
 - `open` is for using the addon by hand: the scenario plays, then the mouse

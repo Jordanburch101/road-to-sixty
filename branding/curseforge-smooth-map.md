@@ -62,17 +62,21 @@ Gryphons, wyverns, hippogryphs and bats fly the flight paths, Onyxia circles her
 
 ## Finding your way
 
-*   You are on the map yourself: your own character, in the gear you wear. They run when you run, sit on your mount when you ride, and swing their weapon when you fight. If you like the arrow better, there is a setting for that.
+*   You can be on the map yourself: tick "My character, not an arrow" in the settings, and your own character stands there in the gear you wear. They run when you run, sit on your mount when you ride, and swing their weapon when you fight.
+*   Point at a zone and it lights up as if by torchlight, with the levels it is for under its name.
 *   On a flight you ride the gryphon, wyvern, hippogryph or bat across the map. Your group is on it too.
 *   Flight masters are marked, gold where you know the flight path and grey where you don't.
-*   Leave the map alone for half a minute and it goes back to you.
+*   Choose where the map opens: on you, on your whole zone, or where you left it.
+*   Have the map follow you, all the time or only once you leave it alone, and set how far you can walk before it moves, how quickly it does, and whether it zooms out as you mount up or fly.
 *   Dungeon and raid entrances are marked, Forever's new dungeons too. Point at one for its name and rough level.
 *   Docks and zeppelin towers are marked for your own faction.
+*   On a controller, with the game's Gamepad UI on, the sticks move and zoom the map, and the buttons go to zones, press icons and set your map pin.
 *   Drag to move the map and scroll to zoom. You can drag the window by its title and make it any size you like.
 
 ## With other addons
 
 *   **Questie and HandyNotes:** their pins sit where they should.
+*   **OpenMap:** you can have both. A button on each map takes you to the other, at the same place.
 *   **DockWatch:** its times show when you point at a boat or a dock. Its own icons are hidden on this map.
 *   **Leatrix Maps:** works alongside it. Leatrix keeps charge of the window, and if you have its dungeon icons on, Smooth Map hides its own.
 
@@ -93,6 +97,7 @@ Most of the moving pictures on this page were filmed on the map's web version. T
 | Command | What it does |
 | --- | --- |
 | `/sm` | Opens the map |
+| `/sm changes` | What is new in the latest versions |
 | `/sm off` and `/sm on` | Goes back to the game's own map, and to this one again |
 | `/sm time 12` | Keeps it at one hour, here noon. Any hour from 0 to 24 works |
 | `/sm time cycle` | A whole day in a minute and a half |

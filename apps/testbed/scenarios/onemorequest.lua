@@ -1,4 +1,4 @@
--- seconds: 75
+-- seconds: 85
 -- unstopped
 -- Smooth Map with OneMoreQuest (each --addon: Smooth Map, its assets, QuestieDB and OneMoreQuest, the real ones). It hangs its marks,
 -- areas and lines in layers of its own over the map, two and three deep. Each has to lie on the land where the flat map has it, near and
@@ -154,7 +154,7 @@ return function(Drive, World)
         local _, n = Seen()
         if n.giver then break end
     end
-    Drive.Wait(1.5)
+    Drive.Wait(4)
     Shot("Elwynn", 1429)
     Drive.Slash("/sm report")
     Drive.Move(SmoothMapCanvas, 0.5, 0.5)
@@ -170,7 +170,7 @@ return function(Drive, World)
     Drive.Wait(2.5)
     Shot("Dun Morogh", 1426)
     Testbed.Land.Go(Drive, 1415)
-    Drive.Wait(3.5)
+    Drive.Wait(7)               -- (it draws a little with each frame, and the first sea in sight has the boats' wakes made, which is slow here)
     Shot("the continent", 1415)
     Testbed.Land.Go(Drive, 1429)
     Drive.Wait(1)

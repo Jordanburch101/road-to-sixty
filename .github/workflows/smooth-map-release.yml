@@ -51,10 +51,7 @@ jobs:
           VERSION: ${{ steps.about.outputs.version }}
         run: |
           sudo apt-get update && sudo apt-get install -y luajit
-          luajit tests/sky_test.lua
-          luajit tests/places_test.lua
-          luajit tests/timetable_test.lua
-          luajit tests/models_test.lua
+          for t in tests/*_test.lua; do luajit "$t"; done
           python3 scripts/package.py "$VERSION"
 
       # (never the repo's "latest": that is Road to Sixty's)

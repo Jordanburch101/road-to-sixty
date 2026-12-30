@@ -25,6 +25,7 @@ local FLY, SOAR, MOUNTED = 135, 234, 91         -- the game's animations
 local PATIENCE = 4                              -- seconds one may take to load before the pictures stand in
 local GONE = 1                                  -- seconds the character may be gone, as they change clothes, before the arrow is back
 local COMES = 0.3                               -- seconds one takes to come in, once it is there
+local EMPTY = 1.5                               -- and how long it may be there with nothing to be seen of it
 local MOUNT = "mount"                           -- the key of the one the character rides on the ground
 local ASKS, TRIES = 2, 20                       -- seconds between two looks for a rider the client doesn't know yet, and how often one is tried in the saddle
 -- The creature's look in the game, its animation, how wide its model is from wing to wing, and
@@ -76,7 +77,7 @@ function Stage:Take(key)
     if key then self.actors[key] = actor end
     return actor
 end
-local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "seen", "gone" }
+local STATE = { "coat", "asked", "came", "on", "scale", "alpha", "rider", "seated", "who", "again", "tries", "needs", "dressed", "does", "pace", "armed", "seen", "gone", "blank", "boxed", "looked" }
 function Stage:Release(key)
     local actor = self.actors[key]
     if not actor then return end
@@ -133,7 +134,7 @@ local function Put(self, actor, dx, dy, scale, mid, yaw)
 end
 
 -- Whether there is anything to be seen of one that is loaded: the game may say so of a model and show nothing, and has no box for it
--- then. That it gives none counts only once it has given one for any of them, as the arrow for everybody would be worse.
+-- then (its own ModelSceneActorMixin says so). boxes: it has given one for any of them.
 local boxes = false
 local function Boxed(actor)
     local ok, there = pcall(function()
@@ -143,7 +144,7 @@ local function Boxed(actor)
     end)
     if not ok then return true end
     boxes = boxes or there
-    return there or not boxes
+    return there
 end
 
 local function Lit(self, r, g, b)
@@ -164,16 +165,18 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     actor = actor or self:Take(key)
     -- (one that lands flies on as the creature of its next flight)
     if actor.coat ~= coat then
-        actor.coat, actor.asked, actor.came = coat, now, nil
+        actor.coat, actor.asked, actor.came, actor.blank, actor.boxed, actor.looked = coat, now, nil, nil, nil, nil
         actor:SetModelByCreatureDisplayID(look[1])
     end
     if not actor.on then
         actor.on, actor.asked = true, now
         actor:Show()
     end
+    if actor.blank then return false end
     local unit = self:Measure()
     if not unit or not actor:IsLoaded() then
         actor:SetAlpha(0)
+        actor.came, actor.boxed = nil, nil
         return now - actor.asked < PATIENCE
     end
     if not actor.came then
@@ -184,7 +187,16 @@ local function Place(self, key, coat, dx, dy, wide, yaw, climb, there, r, g, b, 
     actor:SetPitch(-atan(climb) * 0.6)
     actor.alpha = there * min(1, (now - actor.came) / COMES)
     actor:SetAlpha(actor.alpha)
-    if not boxes and actor.alpha > 0 then Boxed(actor) end
+    if actor.alpha > 0 and not actor.boxed then
+        actor.boxed = Boxed(actor)
+        actor.looked = (actor.looked or 0) + 1
+        -- (there for a while now, and still nothing to be seen of it, unlike of others: its picture)
+        if not actor.boxed and boxes and now - actor.came > EMPTY and actor.looked > 20 then
+            actor.blank = true
+            actor:SetAlpha(0)
+            return false
+        end
+    end
     Lit(self, r, g, b)
     return true
 end
@@ -245,6 +257,12 @@ local function Seat(self, key, actor, unit)
     rider:SetAlpha(actor.alpha)
 end
 
+-- Whether there is a creature to be seen for that name.
+function Stage:There(key)
+    local actor = self.actors[key]
+    return actor ~= nil and actor.on == true and actor.came ~= nil and actor.boxed == true
+end
+
 -- Puts a unit on the creature it rides, once that is there: after each Place.
 function Stage:Seat(key, unit)
     local actor = self.actors[key]
@@ -303,8 +321,20 @@ local function Stand(self, unit, dx, dy, yard, yaw, does, pace, armed, mount)
         actor.alpha = 1
         actor:SetAlpha(1)
         Lit(self, 1, 1, 1)
-        -- (only now: there may be no box of one that is still seen through. It is drawn whatever that says)
-        there = mount ~= nil or Boxed(actor)
+        -- (only now: there may be no box of one that is still seen through. It is drawn whatever that says, and the arrow with it
+        -- where there is none: better both than neither, as two players had it)
+        there = Boxed(actor)
+        -- (of a mount: where no model has ever had a box, it is taken to be there, with the arrow over it; where others have, it
+        -- isn't, and they are shown on foot)
+        self.unsure = mount ~= nil and not there and not boxes
+        if mount and not there then
+            if boxes then
+                actor.alpha = 0
+                actor:SetAlpha(0)
+            else
+                there = true
+            end
+        end
     end
     if there then
         actor.seen, actor.gone = now, nil
@@ -356,11 +386,20 @@ function Stage:Report()
 end
 
 --@debug@
+-- Who sits on one tilted as it is for that climb: to be tried in the game.
+function Stage:Tip(key, climb)
+    local rider = self.actors[key] and self.actors[key].rider
+    if rider and rider.seated then rider:SetPitch(-atan(climb) * 0.6) end
+end
+-- /sm models 1, 2, 3   how flights are, by the rows of `ride`: 3 is what a release has
+Models.way = 3
 -- /sm models       the models or our pictures, in turn, to compare them
 -- /sm models go    looks at the next of those that go round one place, from close by
--- /sm models ride  the character on each of the four, large and turning, over the map; again to put them away
+-- /sm models ride  the character on each of the four, turning and tipping up and down, over the map, in three rows: only the creature
+--                  tilts; both do; neither does. Again to put them away
 local seen = 0
 local show
+local ROWS = { "1: only the creature tilts, as it was", "2: both tilt", "3: both stay level" }
 local function Ride()
     if show then return show:SetShown(not show:IsShown()) end
     local canvas, kinds = SmoothMapCanvas, { "gryphon", "wyvern", "hippogryph", "bat" }
@@ -368,16 +407,26 @@ local function Ride()
     show:SetAllPoints()
     show:SetFrameLevel(8100)
     local stage, told = Models.Stage(show, 8101), GetTime() + 4
+    for row, text in ipairs(ROWS) do
+        local s = show:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        s:SetPoint("LEFT", show, "TOPLEFT", 16, -canvas:GetHeight() * (row - 0.88) / 3)
+        s:SetText(text)
+    end
     show:SetScript("OnUpdate", function()
         local w = canvas:GetWidth()
-        for i, kind in ipairs(kinds) do
-            stage:Place(kind, kind, (i - 2.5) * w / 4, 0, w * 0.24, GetTime() * 0.5 + i, 0, 1, 1, 1, 1, i * 0.3)
-            stage:Seat(kind, "player")
+        local h, climb = canvas:GetHeight(), 1.6 * sin(GetTime() * 1.2)
+        for row = 1, 3 do
+            for i, kind in ipairs(kinds) do
+                local key = kind .. row
+                stage:Place(key, kind, (i - 2.5) * w / 4, h * (2 - row) / 3, math.min(w * 0.2, h * 0.3), GetTime() * 0.4 + i, row < 3 and climb or 0, 1, 1, 1, 1, i * 0.3)
+                stage:Seat(key, "player")
+                if row == 2 then stage:Tip(key, climb) end
+            end
         end
         if told and GetTime() > told then
             told = nil
             for _, kind in ipairs(kinds) do
-                local actor = stage.actors[kind]
+                local actor = stage.actors[kind .. 1]
                 local rider = actor and actor.rider
                 ns.Print(("%s: %s"):format(kind, rider and (rider.seated and "in the saddle" or rider.who and "there, but not in the saddle" or "no look to be had") or "no rider"))
             end
@@ -393,6 +442,10 @@ function Models:Command(rest)
         return
     end
     if rest == "ride" then return SmoothMapCanvas and Ride() end
+    if ROWS[tonumber(rest)] then
+        self.way = tonumber(rest)
+        return ns.Print("On flights, " .. ROWS[self.way])
+    end
     self.off = not self.off
     for _, stage in ipairs(stages) do
         for key in pairs(stage.actors) do stage:Hide(key) end

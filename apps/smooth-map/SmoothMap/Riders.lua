@@ -202,6 +202,12 @@ function Riders:Look(unit, mark, c, wx, wy)
 end
 
 -- The group is another: what was known of its members' flights is another's.
+-- Whether what a unit rides is to be seen yet: it takes a moment to load.
+function Riders:Shown(unit)
+    local r = all[unit]
+    return r ~= nil and r.on and (r.pictured or stage:There(r)) or false
+end
+
 function Riders:Forget()
     for unit, r in pairs(all) do
         if unit ~= "player" and r.on then Show(r, false) end
@@ -235,13 +241,25 @@ local function Draw(r, elapsed, now)
     r.glow:SetSize(wide * LIGHT, wide * LIGHT * COS)
     r.glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy)
     if r.mark then r.mark:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
-    local pictured = not stage:Place(r, r.kind, cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, wide, yaw, r.climb, 1, 1, 1, 1)
+    -- (level, however it climbs: the game turns who sits on it with it, but doesn't tilt them, so over mountains it tipped up and down
+    -- under a rider who stayed upright. Our pictures have the rider in them and tilt whole)
+    local climb = 0
+    --@debug@
+    if ns.Models.way < 3 then climb = r.climb end       -- (/sm models 1 or 2)
+    --@end-debug@
+    local pictured = not stage:Place(r, r.kind, cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, wide, yaw, climb, 1, 1, 1, 1)
     if r.pictured ~= pictured then
         r.pictured = pictured
         r.art:SetShown(pictured)
         r.shadow:SetShown(pictured)
     end
-    if not pictured then return stage:Seat(r, r.unit) end
+    if not pictured then
+        stage:Seat(r, r.unit)
+        --@debug@
+        if ns.Models.way ~= 1 then stage:Tip(r, climb) end
+        --@end-debug@
+        return
+    end
 
     local Flyers = ns.Flyers
     local sheets = Flyers.data.sheets
