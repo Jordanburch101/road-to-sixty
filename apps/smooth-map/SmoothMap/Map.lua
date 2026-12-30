@@ -837,6 +837,7 @@ local function Create()
     canvas:SetScript("OnHide", function()
         Map:Keep()
         ns.Glow:Stop()
+        ns.Settings:Close()         -- (or they would be there again as the map is next opened)
         drag, glide, zoomTo, fly = nil, nil, nil, nil
     end)
     canvas:SetScript("OnEvent", Group)
