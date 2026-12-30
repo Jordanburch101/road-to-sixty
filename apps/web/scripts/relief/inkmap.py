@@ -22,6 +22,8 @@ WOODS = {
     1446: 0, 1447: .65, 1448: .9, 1449: .85, 1450: .65, 1451: 0, 1452: .4, 2482: .6, 2548: .3, 2652: 1.,
 }
 PINES = {1416, 1426, 1452, 1430, 1440, 2652}
+SAND = {1413: .5, 1418: .6, 1427: .3, 1441: .7, 1443: .4, 1446: 1., 1451: 1., 1419: .3, 1411: .5}      # stippled: desert and dry ground
+MARSH = {1445: 1., 1435: 1., 1437: .6}                                             # tufts of reed
 SS = 2                                  # drawn at twice the size
 SCALE = 1.                              # px a tile / 64: the ink's widths grow with it, so the lines keep their weight
 def LW(w):
@@ -91,31 +93,73 @@ def placed(score, spacing, rng, tries=1):
     return out
 
 
-def mountain(d, x, y, w, hgt, rng, paper):
-    """A drawn peak, its foot at (x, y): the lit west face in paper, the east face hatched, inked round."""
+def mountain(d, x, y, w, hgt, rng, paper, second=True):
+    """A drawn peak, its foot at (x, y): the lit west face in paper, the east face shaded and hatched with fine strokes
+    that run down the slope and taper, a few strokes on the lit face too, inked round; some with a lower peak behind."""
+    if second and rng.rand() < .35:      # a lower peak behind, to one side
+        sx = x + w * rng.choice([-.38, .38]); mountain(d, sx, y - hgt * .06, w * .72, hgt * .68, rng, paper, second=False)
     peak = (x + rng.uniform(-.12, .12) * w, y - hgt)
     l, r = (x - w / 2, y), (x + w / 2, y)
-    # a slightly broken outline: a shoulder on each side
     ls = (x - w * rng.uniform(.18, .3), y - hgt * rng.uniform(.35, .6))
     rs = (x + w * rng.uniform(.18, .3), y - hgt * rng.uniform(.30, .55))
     poly = [l, ls, peak, rs, r]
     d.polygon(poly, fill=paper)
-    # the east face: from the peak down a ridge line to the foot, hatched with strokes running down the slope
     ridge_foot = (x + w * rng.uniform(.0, .12), y)
     east = [peak, rs, r, ridge_foot]
-    shade = tuple(int(c * .84) for c in paper)
-    d.polygon(east, fill=shade)
-    n = max(3, int(w / (3.0 * SS * SCALE)))
+    d.polygon(east, fill=tuple(int(c * .86) for c in paper))
+    # the shaded face: strokes from the ridge out towards the outline, each a little curved and shorter towards the foot
+    n = max(5, int(w / (1.9 * SS * SCALE)))
     for k in range(1, n):
         t = k / n
-        a = (peak[0] + (rs[0] - peak[0]) * t * 1.0, peak[1] + (rs[1] - peak[1]) * t)
-        a = (peak[0] + (r[0] - peak[0]) * t, peak[1] + (r[1] - peak[1]) * t)
-        b = (ridge_foot[0] + (r[0] - ridge_foot[0]) * t, y)
-        m = (a[0] + (b[0] - a[0]) * .75, a[1] + (b[1] - a[1]) * .75)
-        d.line([a, m], fill=HATCH, width=LW(1))
-    lw = LW(1.6)
-    d.line(poly, fill=INK, width=lw, joint="curve")
-    d.line([peak, ridge_foot if rng.rand() < .5 else (ridge_foot[0], y - hgt * .15)], fill=INK, width=LW(1))
+        a = (peak[0] + (ridge_foot[0] - peak[0]) * t, peak[1] + (ridge_foot[1] - peak[1]) * t)
+        e = (peak[0] + (r[0] - peak[0]) * t * .98 + (rs[0] - peak[0]) * .0, peak[1] + (r[1] - peak[1]) * t)
+        e = (a[0] + (e[0] - a[0]) * rng.uniform(.65, .95), a[1] + (e[1] - a[1]) * rng.uniform(.65, .95) + hgt * .05)
+        mid = ((a[0] + e[0]) / 2, (a[1] + e[1]) / 2 + hgt * .03)
+        d.line([a, mid, e], fill=HATCH, width=LW(.75))
+    # a few short strokes on the lit face, under the shoulder
+    for k in range(rng.randint(1, 3)):
+        t = rng.uniform(.35, .8); a = (peak[0] + (l[0] - peak[0]) * t * .7, peak[1] + (l[1] - peak[1]) * t)
+        d.line([a, (a[0] + w * .05, a[1] + hgt * .14)], fill=HATCH, width=LW(.7))
+    if hgt > 0 and getattr(mountain, "snow", False):
+        snowcap(d, peak, ls, rs, .55, paper)
+    d.line(poly, fill=INK, width=LW(1.5), joint="curve")
+    d.line([peak, (ridge_foot[0], y - hgt * rng.uniform(.0, .2))], fill=INK, width=LW(1))
+
+
+def snowcap(d, peak, l, r, frac, paper):
+    """The top of a peak left white, its lower edge ragged."""
+    a = (peak[0] + (l[0] - peak[0]) * frac, peak[1] + (l[1] - peak[1]) * frac)
+    b = (peak[0] + (r[0] - peak[0]) * frac, peak[1] + (r[1] - peak[1]) * frac)
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (b[0] - a[0]) * .12)
+    d.polygon([peak, a, ((a[0] + mid[0]) / 2, (a[1] + mid[1]) / 2 + (b[0] - a[0]) * .1), mid, ((b[0] + mid[0]) / 2, (b[1] + mid[1]) / 2 + (b[0] - a[0]) * .08), b], fill=(236, 226, 204))
+    d.line([a, ((a[0] + mid[0]) / 2, (a[1] + mid[1]) / 2 + (b[0] - a[0]) * .1), mid], fill=HATCH, width=LW(.8))
+
+
+def tick(d, x, y, s, rng):
+    """A tuft of grass: two or three short strokes."""
+    for k in range(rng.randint(2, 4)):
+        a = x + (k - 1) * s * .35; d.line([(a, y), (a + rng.uniform(-.15, .25) * s, y - s * rng.uniform(.5, .9))], fill=(128, 94, 58), width=LW(.7))
+
+
+def reeds(d, x, y, s, rng):
+    """A tuft of reeds over a short line of water."""
+    d.line([(x - s * .7, y + s * .12), (x + s * .7, y + s * .12)], fill=HATCH, width=LW(.8))
+    for k in range(5):
+        a = x + (k - 2) * s * .22; d.line([(a, y), (a + (k - 2) * s * .08, y - s * rng.uniform(.6, 1.1))], fill=HATCH, width=LW(.7))
+
+
+def town(d, x, y, s, rng, paper, big):
+    """A little drawn settlement: a few houses with pitched roofs, a tower for the bigger ones, inked round."""
+    n = 3 if big else 2
+    for k in range(n):
+        hx = x + (k - (n - 1) / 2) * s * .55 + rng.uniform(-.08, .08) * s; hw = s * rng.uniform(.32, .42); hh = s * rng.uniform(.25, .35); hy = y + rng.uniform(-.1, .1) * s
+        body = [(hx - hw / 2, hy), (hx + hw / 2, hy), (hx + hw / 2, hy - hh), (hx - hw / 2, hy - hh)]
+        roof = [(hx - hw / 2 - hw * .1, hy - hh), (hx, hy - hh - hw * .55), (hx + hw / 2 + hw * .1, hy - hh)]
+        d.polygon(body, fill=paper, outline=INK, width=LW(.9)); d.polygon(roof, fill=(150, 92, 58), outline=INK, width=LW(.9))
+    if big:
+        tx = x + s * .1; tw = s * .2; th = s * .75
+        d.rectangle([tx - tw / 2, y - th, tx + tw / 2, y], fill=paper, outline=INK, width=LW(.9))
+        d.polygon([(tx - tw * .7, y - th), (tx, y - th - tw * 1.2), (tx + tw * .7, y - th)], fill=(150, 92, 58), outline=INK, width=LW(.9))
 
 
 def hill(d, x, y, w, rng, paper):
@@ -156,14 +200,16 @@ if __name__ == "__main__":
     near_ = zf - look.blur(zf, 6); wide_ = zf - look.blur(zf, 26)
     import playable
     h_, w_ = flat.shape; of = {z_["id"]: z_["c"] for z_ in w["zones"]}
-    wood_f = np.zeros_like(flat); pine_f = np.zeros_like(flat)
-    for zid, v in WOODS.items():
-        if v <= 0 or zid not in of: continue
+    wood_f = np.zeros_like(flat); pine_f = np.zeros_like(flat); sand_f = np.zeros_like(flat); marsh_f = np.zeros_like(flat)
+    fields = {}
+    for zid in set(WOODS) | set(SAND) | set(MARSH):
+        if zid not in of: continue
         f_ = playable.field(of[zid], -17, -6, -17 + w_ // steps, -6 + h_ // steps, steps, only=zid)      # (the maps' own grid, whose corner the picture's is: as mists.py)
-        f_ = np.pad(f_, ((0, max(0, h_ - f_.shape[0])), (0, max(0, w_ - f_.shape[1]))))[:h_, :w_]
-        wood_f = np.maximum(wood_f, f_ * v)
+        fields[zid] = np.pad(f_, ((0, max(0, h_ - f_.shape[0])), (0, max(0, w_ - f_.shape[1]))))[:h_, :w_]
+    for zid, f_ in fields.items():
+        wood_f = np.maximum(wood_f, f_ * WOODS.get(zid, 0)); sand_f = np.maximum(sand_f, f_ * SAND.get(zid, 0)); marsh_f = np.maximum(marsh_f, f_ * MARSH.get(zid, 0))
         if zid in PINES: pine_f = np.maximum(pine_f, f_)
-    zed, stand, broad, wood, pine = leaning(flat, lean, steps, look.blur(np.maximum(near_, 0), 1.5), look.blur(wide_, 4), look.blur(wood_f, 3), pine_f)
+    zed, stand, broad, wood, pine, sand, marsh = leaning(flat, lean, steps, look.blur(np.maximum(near_, 0), 1.5), look.blur(wide_, 4), look.blur(wood_f, 3), pine_f, look.blur(sand_f, 3), look.blur(marsh_f, 3))
     tall, wide = zed.shape
     gx0, gy0, gx1, gy1 = (int(a) for a in sys.argv[6:10]) if len(sys.argv) > 9 else (0, 0, int(math.ceil(wide / steps)), int(math.ceil(tall / steps)))
     k = px / steps
@@ -176,7 +222,7 @@ if __name__ == "__main__":
     low = zed <= 0
     lowim = Image.fromarray((low * 255).astype(np.uint8)).convert("L"); ImageDraw.floodfill(lowim, (0, 0), 128)      # (a copy: on the picture that shares the array's memory it filled nothing)
     low = np.asarray(lowim) == 128                                        # (low ground joined to the open sea, from the page's corner)
-    Z, ST, BR, WOOD, PINE, SEA = piece(z), piece(stand), piece(broad), piece(wood), piece(pine) > .5, piece(look.blur(low.astype(np.float32), 1.0)) > .5
+    Z, ST, BR, WOOD, PINE, SAND_, MARSH_, SEA = piece(z), piece(stand), piece(broad), piece(wood), piece(pine) > .5, piece(sand), piece(marsh), piece(look.blur(low.astype(np.float32), 1.0)) > .5
     H, W = Z.shape
     pic = world_picture(sys.argv[3], gx0, gy0, gx1, gy1)      # (relief-tiles)
     pic = np.asarray(Image.fromarray((pic * 255).astype(np.uint8)).resize((W, H), Image.BILINEAR)).astype(np.float32) / 255
@@ -193,19 +239,36 @@ if __name__ == "__main__":
                 d_ = np.minimum(d_, s_ + c)
         return d_
     unit = px / 64
-    seaf = SEA.astype(np.float32)
+    # lakes and rivers: the map's own water (its dark teal) inland, drawn as the sea is
+    pr, pg, pb = pic[..., 0], pic[..., 1], pic[..., 2]
+    wet = (pb > pr * 1.35) & (pb > .07) & (pg > pr * 1.1) & ~SEA
+    wet = look.blur(wet.astype(np.float32), .9 * unit) > .5
+    WATER = SEA | wet
+    # the land's shape in a light sepia wash, lit from the north-west as the map is: so the ground between the drawn marks
+    # still rises and falls
+    zz = look.blur(Z, 2.2 * unit); gy_, gx_ = np.gradient(zz); yards = 533.333 / px
+    nx, ny = -gx_ / yards * 2.2, -gy_ / yards * 2.2
+    litv = (nx * -.6 + ny * -.6 + 1) / np.sqrt(nx * nx + ny * ny + 1)
+    hshade = look.blur(np.clip((litv - .85) * 2.4, -1, 1), .8 * unit) * (~WATER)
+    seaf = WATER.astype(np.float32)
     def edge_at(sigma, level):
         """an ink line where the sea, softened over sigma pixels, crosses level: crisp and smooth however the coast runs"""
         m = look.blur(seaf, sigma); gy_, gx_ = np.gradient(m); gr = np.hypot(gx_, gy_) + 1e-6
         return np.clip(1.25 - np.abs(m - level) / gr / (.75 * unit), 0, 1)
     coast = edge_at(1.2 * unit, .5)
     ripple = np.maximum.reduce([edge_at(s_ * unit, lv) * a_ * SEA for s_, lv, a_ in ((3, .70, .9), (6, .78, .7), (10, .85, .45))])
+    ripple = np.maximum(ripple, edge_at(2.2 * unit, .70) * .6 * (WATER & ~SEA))      # (one ripple round a lake)
     near_sea = look.blur(seaf, 10 * unit)
-    col = np.where(SEA[..., None], sea, paper) * tone[..., None]
-    rim = np.clip(near_sea * 2.2, 0, 1) * (~SEA)                          # the land darker towards the coast, as inked maps are
+    col = np.where(WATER[..., None], sea, paper) * tone[..., None]
+    sh = np.clip(-hshade, 0, 1)[..., None]
+    col = col * (1 - .30 * sh) + np.array([120, 82, 46]) * .30 * sh + np.clip(hshade, 0, 1)[..., None] * 10
+    rim = np.clip(near_sea * 2.2, 0, 1) * (~WATER)                          # the land darker towards the coast, as inked maps are
     col = col * (1 - .20 * rim[..., None]) + np.array([140, 95, 52]) * .20 * rim[..., None]
     deep = 1 - np.clip(look.blur(1 - seaf, 30 * unit) * 3, 0, 1)
-    col = np.where(SEA[..., None], col * (1 - .08 * deep[..., None]), col)
+    col = np.where(WATER[..., None], col * (1 - .08 * deep[..., None]), col)
+    # the sea darker in a band along the coast, as an engraver's wash
+    band = np.clip(look.blur(1 - seaf, 6 * unit) * 2.4, 0, 1) * seaf
+    col = col * (1 - .14 * band[..., None])
     base = Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).resize((W * SS, H * SS), Image.BICUBIC)
     ink_a = np.clip(np.maximum(ripple * .7, coast), 0, 1)
     inkim = Image.fromarray((ink_a * 255).astype(np.uint8)).resize((W * SS, H * SS), Image.BICUBIC)
@@ -220,23 +283,56 @@ if __name__ == "__main__":
     # mountains: where the land stands well over the land round it, bigger the more it does
     tile = px                                                             # pixels a grid tile
     mscore = np.clip((ST - 22) / 60, 0, 1) * np.clip((BR - 20) / 80, 0, 1) * (~SEA)
-    msize = np.clip(.30 + BR / 380, .30, .85) * tile
+    msize = np.clip(.26 + BR / 300, .26, 1.0) * tile
     peaks = placed(mscore, msize * .48, rng)
     hscore = np.clip((ST - 8) / 20, 0, 1) * (mscore < .02) * (~SEA) * (~forest)
     humps = placed(hscore * (rng.rand(H, W) < .3), tile * .22, rng)
     treescore = forest.astype(np.float32) * (mscore < .2)
+    fw = look.blur(forest.astype(np.float32), 1.2 * unit)[..., None]      # (a light wash under the woods, so they read as a mass)
+    wash_ = np.asarray(base.resize((W, H), Image.BILINEAR)).astype(np.float32)
+    wash_ = wash_ * (1 - .12 * fw) + np.array([110, 96, 52]) * .12 * fw
+    base.paste(Image.fromarray(np.clip(wash_, 0, 255).astype(np.uint8)).resize(base.size, Image.BICUBIC)); d = ImageDraw.Draw(base)
+    col = np.asarray(Image.fromarray(np.clip(wash_, 0, 255).astype(np.uint8))).astype(np.float32)
     trees = placed(treescore, tile * .062, rng)
-    print("mountains", len(peaks), "hills", len(humps), "trees", len(trees))
-    things = [(y, "m", x) for x, y in peaks] + [(y, "h", x) for x, y in humps] + [(y, "t", x) for x, y in trees]
+    open_ = (~WATER) & (~forest) & (mscore < .02)
+    sandy = np.clip(SAND_, 0, 1) * open_
+    ticks = placed((open_ & (SAND_ < .3) & (MARSH_ < .3) & (rng.rand(H, W) < .004)).astype(np.float32), tile * .30, rng)
+    tufts = placed(((MARSH_ > .3) * open_ * (rng.rand(H, W) < .03)).astype(np.float32), tile * .22, rng)
+    # towns: the map's own (relief.json's places of kind town), on the leaning page by the land's height there
+    towns = []
+    for pl in w["places"]:
+        if pl.get("kind") != "town" or str(pl["c"]) not in w["continents"]: continue
+        d0 = w["continents"][str(pl["c"])]; gx = 32 - pl["y"] / 533.333 + d0["dx"]; gyf = 32 - pl["x"] / 533.333 + d0["dy"]
+        zf_ = float(flat[int(np.clip(gyf * steps, 0, h_ - 1)), int(np.clip(gx * steps, 0, w_ - 1))])
+        gy = (gyf - max(zf_, 0) * lean["rise"]) * lean["cos"]
+        X_, Y_ = (gx - gx0) * px, (gy - gy0) * px
+        if 0 <= X_ < W and 0 <= Y_ < H: towns.append((int(X_), int(Y_), pl["text"]))
+    print("mountains", len(peaks), "hills", len(humps), "trees", len(trees), "grass", len(ticks), "reeds", len(tufts), "towns", len(towns))
+    # the sand stippled: dots, denser where it is sandier
+    dots = (rng.rand(H, W) < .010 * sandy) & (look.blur(np.zeros_like(sandy), 1) == 0)
+    for y_, x_ in zip(*np.nonzero(dots)):
+        r0 = SS * SCALE * rng.uniform(.35, .6); d.ellipse([x_ * SS - r0, y_ * SS - r0, x_ * SS + r0, y_ * SS + r0], fill=HATCH)
+    clear = np.zeros((H, W), bool)                                       # (round each town the marks give way)
+    for x_, y_, _ in towns:
+        clear[max(0, y_ - int(tile * .36)):y_ + int(tile * .10), max(0, x_ - int(tile * .32)):x_ + int(tile * .32)] = True
+    things = [(y, "m", x) for x, y in peaks if not clear[y, x]] + [(y, "h", x) for x, y in humps if not clear[y, x]] + [(y, "t", x) for x, y in trees if not clear[y, x]]
+    things += [(y, "g", x) for x, y in ticks if not clear[y, x]] + [(y, "r", x) for x, y in tufts if not clear[y, x]] + [(y, "c", x) for x, y, _ in towns]
     things.sort()                                                         # from the north: what stands south overlaps
     for y, what, x in things:
         X, Y = x * SS, y * SS; pc = tuple(int(c) for c in col[y, x])
         if what == "m":
-            wd = msize[y, x] * SS * rng.uniform(.85, 1.15); mountain(d, X, Y + wd * .25, wd, wd * rng.uniform(.55, .8), rng, pc)
+            wd = msize[y, x] * SS * rng.uniform(.85, 1.15); mountain.snow = bool(Z[y, x] > 420 or (snow[y, x] and Z[y, x] > 150))
+            mountain(d, X, Y + wd * .25, wd, wd * rng.uniform(.5, .9), rng, pc)
         elif what == "h":
             hill(d, X, Y, tile * .17 * SS * rng.uniform(.8, 1.2), rng, pc)
-        else:
+        elif what == "t":
             tree(d, X, Y, tile * .085 * SS * rng.uniform(.8, 1.25), rng, "pine" if snow[y, x] or Z[y, x] > 250 else "round", pc)
+        elif what == "g":
+            tick(d, X, Y, tile * .045 * SS, rng)
+        elif what == "r":
+            reeds(d, X, Y, tile * .06 * SS, rng)
+        else:
+            town(d, X, Y, tile * .30 * SS, rng, pc, rng.rand() < .45)
     out = base.resize((W, H), Image.LANCZOS)
     # aged: foxing and a few stains over all of it, ink and all
     a = np.asarray(out).astype(np.float32)
