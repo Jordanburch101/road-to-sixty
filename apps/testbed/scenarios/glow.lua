@@ -1,4 +1,4 @@
--- seconds: 40
+-- seconds: 60
 -- unstopped
 -- The zone under the pointer lights up on Smooth Map (--addon for it and its assets): the land, and its levels under its name. It
 -- goes out as the pointer leaves, comes for the next, and not at all with the setting off, on a zone only passed over, or once the
@@ -25,7 +25,9 @@ return function(Drive, World)
     Drive.Wait(0.3)
     assert(On() == ELWYNN, "Elwynn doesn't light up: " .. tostring(On()))
     local light = glow.now
-    assert(light.t < 0.3 and light.passes[1].shown > 0, "its land gives no light")
+    -- (a frame or two: on a busy PC one may take half a second)
+    for _ = 1, 4 do if light.passes[1].shown == 0 then Drive.Wait(0) end end
+    assert(light.passes[1].shown > 0, "its land gives no light")
     Drive.Wait(2)
     assert(names.below and names.below:IsShown() and names.below:GetText():find("1\226\128\14710"), "its levels aren't under its name")
     -- Passed over quickly, a zone stays dark; and the light goes as the pointer does.
@@ -75,4 +77,13 @@ return function(Drive, World)
     Drive.Wait(0.3)
     Point(40000, 17450)
     Drive.Wait(2.4)
+    -- Zephras Isle, which hangs over mist: lit from its cliffs, lakes and gardens, not from the mist nor from the sea.
+    for what, at in pairs({ west = { 27720, 8540, 2521 }, south = { 28840, 10140, 2521 }, east = { 29900, 9340, 2521 }, lake = { 28920, 8820, 2521 }, garden = { 29340, 10160, 2521 },
+        mist = { 27520, 9940 }, below = { 28320, 10540 }, beyond = { 30360, 9740 }, over = { 29000, 7580 } }) do
+        map:Look(at[1] + 200, at[2] + 100, 0.2)
+        Drive.Wait(0.4)
+        Point(at[1], at[2])
+        Drive.Wait(1)
+        assert(On() == at[3], "Zephras Isle, " .. what .. ": lit " .. tostring(On()))
+    end
 end

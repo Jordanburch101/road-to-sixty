@@ -52,6 +52,8 @@ GIVEN = [
     (1, 1440, (None, 11140, 15250, None, 0), 1442),         # Stonetalon's west
 ]
 FLAT = {1456}                                   # Thunder Bluff: its mesas are Mulgore's, seen from here
+ISLE = (26900, 7000, 30600, 11200)              # the picture round Zephras Isle, and how warm its rock is at least (red less blue)
+WARM = -14
 SIDE = 256                                      # a mask's pixels
 SHORE, DRY, INLET = 30, 1.5, 6                  # yards of water beside the land, how far from the sea's height land is, and how wide an inlet is filled (16 yards each)
 
@@ -216,7 +218,12 @@ def shape(job):
     # (a steep slope's cells lie apart on the picture, and what a hill hides is still the zone's)
     m = np.asarray(Image.fromarray(m).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9)), np.float32) / 255
     m = np.clip((blur(m, EVEN) - 0.5) * 5 + 0.5, 0, 1)
-    soft = blur(m, 2)
+    write(ui, blur(m, 2))
+    return ui, (round(x1), round(y1), w * FINE, h * FINE)
+
+
+def write(ui, soft):
+    """A zone's mask, dark all along its rim."""
     soft[[0, -1]] = 0
     soft[:, [0, -1]] = 0
     mask = np.asarray(Image.fromarray((soft * 255).astype(np.uint8)).resize((SIDE, SIDE), Image.LANCZOS), np.float32) / 255
@@ -224,7 +231,43 @@ def shape(job):
     mask[:, [0, -1]] = 0
     rgba = np.dstack([np.full((SIDE, SIDE, 3), 255, np.float32), mask * 255])
     (GLOW / f"{ui}.blp").write_bytes(blp.encode_cover(rgba))
-    return ui, (round(x1), round(y1), w * FINE, h * FINE)
+
+
+def isle(data):
+    """Zephras Isle, from the picture itself: it hangs in the sky there, over mist, so what of its terrain is land says little (its
+    light ran out over the mist and lay in patches on the sea). Its rock and grass are warm, the mist and the sea are blue. Gives how
+    much of it is at each FINE of a box of the picture, and that box's corner."""
+    (left, top, right, bottom), level, side = ISLE, 7, 508
+    k = 2.0 ** (level - 8)
+    y, x = np.mgrid[int(top * k):int(bottom * k), int(left * k):int(right * k)]
+    im = np.zeros((*y.shape, 3), np.float32)
+    for i in range(x.min() // side, x.max() // side + 1):
+        for j in range(y.min() // side, y.max() // side + 1):
+            at = (x // side == i) & (y // side == j)
+            im[at] = np.asarray(Image.open(Path(data).parent / "Tiles" / str(level) / f"{i}_{j}.blp").convert("RGB"))[y[at] - j * side + 2, x[at] - i * side + 2]
+    warm = evened(im[..., 0] - im[..., 2], 1)
+    m = Image.fromarray((warm > WARM).astype(np.uint8) * 255)
+    m = np.asarray(m.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MinFilter(11)).filter(ImageFilter.MaxFilter(11))) > 0    # (without the chains, which would hold sky between them)
+    n = round(FINE * k)
+    m = m[:m.shape[0] // n * n, :m.shape[1] // n * n].reshape(m.shape[0] // n, n, -1, n).mean((1, 3)) > 0.5
+    out = np.zeros(m.shape, bool)
+    for part in pieces(m):
+        if len(part) > 60: out.flat[part] = True
+    # (its lakes are blue as well: what the open sea doesn't reach is the isle's)
+    sea = np.pad(~out, 1)
+    land = np.ones(sea.shape, bool)
+    land.flat[pieces(sea)[0]] = False
+    return land[1:-1, 1:-1], (left, top)
+
+
+def island(m, corner):
+    """Its box and mask: with a soft edge, as its cliffs go down into the mist."""
+    m, corner = np.pad(m, 8), (corner[0] - 8 * FINE, corner[1] - 8 * FINE)
+    r, c = np.nonzero(m)
+    r1, c1, h, w = int(r.min()) - 8, int(c.min()) - 8, int(np.ptp(r)) + 17, int(np.ptp(c)) + 17
+    soft = blur(m[r1:r1 + h, c1:c1 + w].astype(np.float32), 1.6)
+    write(2521, np.clip(soft * 1.9 - 0.9, 0, 1))
+    return 2521, (corner[0] + c1 * FINE, corner[1] + r1 * FINE, w * FINE, h * FINE)
 
 
 def pictures():
@@ -261,7 +304,7 @@ def main():
         return 0
     up = lands(data)
     GLOW.mkdir(exist_ok=True)
-    jobs, grids = [], {}
+    jobs, grids, done = [], {}, []
     names = {int(r["ID"]): r["AreaName_lang"] for r in rows("AreaTable")}
     for m in FOLDERS:
         t = areas(m)
@@ -295,6 +338,13 @@ def main():
             for edge, way in ((right, x), (bottom, y)): at_ &= edge is None or way < edge
             few[at_ & (light >= bright)] = np.searchsorted(ids, to) + 1
         few = np.asarray(Image.fromarray(few.astype(np.uint8)).filter(ImageFilter.ModeFilter(9))) * shore
+        if m == 2991:
+            # (a spot is the isle's where that is seen: its box and mask are the picture's)
+            whole, corner = isle(data)
+            r, c = np.clip(((y - corner[1]) / FINE).astype(int), 0, whole.shape[0] - 1), np.clip(((x - corner[0]) / FINE).astype(int), 0, whole.shape[1] - 1)
+            grids[m] = (ids, whole[r, c].astype(np.uint8))
+            done.append(island(whole, corner))
+            continue
         grids[m] = (ids, few)
         for i, ui in enumerate(ids, 1):
             r, c = np.nonzero(np.kron(few == i, np.ones((n, n), bool)) & dry)
@@ -311,7 +361,7 @@ def main():
                 xs.append(x[at])
                 ys.append(y[at] + np.sign(below[at] - y[at]) * far_ * FINE)
             jobs.append((int(ui), np.concatenate(xs), np.concatenate(ys)))
-    with ProcessPoolExecutor(5) as pool: done = sorted(pool.map(shape, jobs))
+    with ProcessPoolExecutor(5) as pool: done = sorted(done + list(pool.map(shape, jobs)))
     pictures()
     out = ["-- Generated by scripts/glow.py: do not edit. Each zone's box on the picture, by its map: { left, top, width, height },", "-- in picture units.", "local _, ns = ...", "ns.GlowShapes = {"]
     for ui, box in done: out.append(f"    [{ui}] = {{ {', '.join(map(str, box))} }},")

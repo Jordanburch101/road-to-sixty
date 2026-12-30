@@ -72,11 +72,18 @@ return function(Drive, World)
     local booty = Stop("Booty Bay")
     assert(booty.button:IsVisible(), "no icon at Booty Bay")
     Drive.Click(booty.button)
-    Drive.Wait(2)
+    -- (until it is there: on a busy PC a frame may take a second)
+    for _ = 1, 20 do
+        Drive.Wait(0.3)
+        if select(4, SmoothMapCanvas.map:Look()) then break end
+    end
+    -- (what stands on the land may come up to three frames after it)
+    for _ = 1, 5 do Drive.Wait(0) end
     local ratchet = Stop("Ratchet").button
     local x, y = ratchet:GetCenter()
     local mx, my = SmoothMapCanvas:GetCenter()
     local s, ms = ratchet:GetEffectiveScale(), SmoothMapCanvas:GetEffectiveScale()
+    Testbed.Say("note", ("Ratchet is %.1f, %.1f off the middle"):format(x * s - mx * ms, y * s - my * ms))
     assert(math.abs(x * s - mx * ms) + math.abs(y * s - my * ms) < 6, "the click did not lead to Ratchet")
     Drive.Click(ratchet)
     Drive.Wait(2)

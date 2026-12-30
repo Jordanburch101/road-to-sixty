@@ -627,6 +627,9 @@ function Map:Zone(x, y)
     return land or zone
 end
 
+-- And the one that lights up there (for the test).
+function Map:Lit(x, y) return (select(5, ZoneAt(x, y))) end
+
 -- Frame units a picture unit.
 function Map:Zoom() return view.zoom end
 
