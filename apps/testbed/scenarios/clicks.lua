@@ -13,7 +13,7 @@ return function(Drive, World)
     local map, relief, world, glow = canvas.map, canvas.relief, WorldMapFrame, canvas.glow
     Set("IsMouseOver", function() return true end)
     local ZONES, wrong = {}, {}
-    for id, m in pairs(Testbed.Maps) do if m.type == 3 then ZONES[#ZONES + 1] = id end end
+    for id, m in pairs(Testbed.Maps) do if m.type == 3 and id ~= 2665 then ZONES[#ZONES + 1] = id end end      -- (2665 is the isle once more)
     table.sort(ZONES)
     local CITY = { [1453] = true, [1454] = true, [1455] = true, [1456] = true, [1457] = true, [1458] = true }
     local function Wrong(...) wrong[#wrong + 1] = (...):format(select(2, ...)) end
