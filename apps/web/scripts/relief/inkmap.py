@@ -93,37 +93,65 @@ def placed(score, spacing, rng, tries=1):
     return out
 
 
+def jagged(a, b, rough, rng, depth=4):
+    """A line from a to b broken into rock: midpoint displacement, each step half as rough."""
+    pts = [a, b]
+    for k in range(depth):
+        out = [pts[0]]
+        for p, q in zip(pts, pts[1:]):
+            L = math.hypot(q[0] - p[0], q[1] - p[1]); nx, ny = -(q[1] - p[1]) / (L + 1e-6), (q[0] - p[0]) / (L + 1e-6)
+            o = rng.uniform(-1, 1) * rough * L * .5 ** k
+            out += [((p[0] + q[0]) / 2 + nx * o, (p[1] + q[1]) / 2 + ny * o), q]
+        pts = out
+    return pts
+
+
+def along(pts, t):
+    """The point a fraction t of the way along a polyline."""
+    seg = [math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(pts, pts[1:])]; tot = sum(seg) or 1; want = t * tot
+    for (p, q), L in zip(zip(pts, pts[1:]), seg):
+        if want <= L:
+            f = want / (L or 1); return (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f)
+        want -= L
+    return pts[-1]
+
+
 def mountain(d, x, y, w, hgt, rng, paper, second=True):
-    """A drawn peak, its foot at (x, y): the lit west face in paper, the east face shaded and hatched with fine strokes
-    that run down the slope and taper, a few strokes on the lit face too, inked round; some with a lower peak behind."""
-    if second and rng.rand() < .35:      # a lower peak behind, to one side
-        sx = x + w * rng.choice([-.38, .38]); mountain(d, sx, y - hgt * .06, w * .72, hgt * .68, rng, paper, second=False)
-    peak = (x + rng.uniform(-.12, .12) * w, y - hgt)
-    l, r = (x - w / 2, y), (x + w / 2, y)
-    ls = (x - w * rng.uniform(.18, .3), y - hgt * rng.uniform(.35, .6))
-    rs = (x + w * rng.uniform(.18, .3), y - hgt * rng.uniform(.30, .55))
-    poly = [l, ls, peak, rs, r]
-    d.polygon(poly, fill=paper)
-    ridge_foot = (x + w * rng.uniform(.0, .12), y)
-    east = [peak, rs, r, ridge_foot]
-    d.polygon(east, fill=tuple(int(c * .86) for c in paper))
-    # the shaded face: strokes from the ridge out towards the outline, each a little curved and shorter towards the foot
-    n = max(5, int(w / (1.9 * SS * SCALE)))
+    """A peak as an engraver draws one: a rocky outline, open at its foot; a main ridge down from the summit and spurs off
+    it; the face turned from the light (east) shaded with close fine strokes running down the slope, broken here and
+    there; a few strokes on the lit face; thin ink throughout. Some have a lower peak behind."""
+    if second and rng.rand() < .4:
+        sx = x + w * rng.choice([-.36, .36]); mountain(d, sx, y - hgt * .05, w * rng.uniform(.6, .78), hgt * rng.uniform(.55, .75), rng, paper, second=False)
+    top = (x + rng.uniform(-.14, .14) * w, y - hgt)
+    l, r = (x - w / 2 * rng.uniform(.85, 1.05), y), (x + w / 2 * rng.uniform(.85, 1.05), y)
+    # each side bulges out at a shoulder, so the peak is a mass of rock and not a spike
+    ls = (x - w * rng.uniform(.24, .34), y - hgt * rng.uniform(.38, .55)); rs = (x + w * rng.uniform(.22, .32), y - hgt * rng.uniform(.34, .5))
+    left = jagged(top, ls, .14, rng, 3) + jagged(ls, l, .14, rng, 3)[1:]; right = jagged(top, rs, .14, rng, 3) + jagged(rs, r, .14, rng, 3)[1:]
+    d.polygon(left[::-1] + right[1:], fill=paper)
+    # the main ridge, from the summit down to a little east of the middle of the foot; the shaded face east of it
+    foot = (x + w * rng.uniform(.02, .16), y)
+    ridge = jagged(top, foot, .12, rng, 3)
+    d.polygon(ridge + right[::-1], fill=tuple(int(c * .9) for c in paper))
+    n = max(6, int(w / (1.25 * SS * SCALE)))
     for k in range(1, n):
         t = k / n
-        a = (peak[0] + (ridge_foot[0] - peak[0]) * t, peak[1] + (ridge_foot[1] - peak[1]) * t)
-        e = (peak[0] + (r[0] - peak[0]) * t * .98 + (rs[0] - peak[0]) * .0, peak[1] + (r[1] - peak[1]) * t)
-        e = (a[0] + (e[0] - a[0]) * rng.uniform(.65, .95), a[1] + (e[1] - a[1]) * rng.uniform(.65, .95) + hgt * .05)
-        mid = ((a[0] + e[0]) / 2, (a[1] + e[1]) / 2 + hgt * .03)
-        d.line([a, mid, e], fill=HATCH, width=LW(.75))
-    # a few short strokes on the lit face, under the shoulder
+        if rng.rand() < .12: continue                                   # (a stroke left out here and there)
+        a_ = along(ridge, t); e_ = along(right, min(1, t * rng.uniform(.92, 1.04)))
+        f = rng.uniform(.7, 1.0); e2 = (a_[0] + (e_[0] - a_[0]) * f, a_[1] + (e_[1] - a_[1]) * f)
+        mid = ((a_[0] + e2[0]) / 2 + rng.uniform(-.01, .01) * w, (a_[1] + e2[1]) / 2 + hgt * .02)
+        d.line([a_, mid, e2], fill=(82, 56, 34), width=LW(.6))
+    # spurs off the ridge on the lit face, each with a short run of shading under it
     for k in range(rng.randint(1, 3)):
-        t = rng.uniform(.35, .8); a = (peak[0] + (l[0] - peak[0]) * t * .7, peak[1] + (l[1] - peak[1]) * t)
-        d.line([a, (a[0] + w * .05, a[1] + hgt * .14)], fill=HATCH, width=LW(.7))
-    if hgt > 0 and getattr(mountain, "snow", False):
-        snowcap(d, peak, ls, rs, .55, paper)
-    d.line(poly, fill=INK, width=LW(1.5), joint="curve")
-    d.line([peak, (ridge_foot[0], y - hgt * rng.uniform(.0, .2))], fill=INK, width=LW(1))
+        t = rng.uniform(.25, .65); s0 = along(left, t); s1 = (s0[0] + w * rng.uniform(.08, .16), s0[1] + hgt * rng.uniform(.25, .45))
+        sp = jagged(s0, s1, .15, rng, 2); d.line(sp, fill=INK, width=LW(.6))
+        for j in range(3):
+            q = along(sp, (j + 1) / 4); d.line([q, (q[0] + w * .05, q[1] + hgt * .03)], fill=HATCH, width=LW(.5))
+    if getattr(mountain, "snow", False) and second:
+        snowcap(d, top, along(left, .3), along(right, .3), 1., paper)
+    d.line(left, fill=INK, width=LW(1.25)); d.line(right, fill=INK, width=LW(1.25)); d.line(ridge, fill=INK, width=LW(.85))
+    # the foot: a few broken strokes, not a closed line
+    for k in range(rng.randint(2, 4)):
+        fx = x + rng.uniform(-.45, .35) * w; d.line([(fx, y + hgt * .01), (fx + w * rng.uniform(.06, .14), y + hgt * .02)], fill=HATCH, width=LW(.55))
 
 
 def snowcap(d, peak, l, r, frac, paper):
@@ -163,13 +191,16 @@ def town(d, x, y, s, rng, paper, big):
 
 
 def hill(d, x, y, w, rng, paper):
-    """A low hump: an arc inked over, its east side touched with two strokes."""
-    hgt = w * rng.uniform(.28, .38)
-    box = [x - w / 2, y - hgt, x + w / 2, y + hgt]
-    d.chord(box, 180, 360, fill=paper)
-    d.arc(box, 190, 350, fill=INK, width=LW(1.1))
-    for k in range(2):
-        a = x + w * (.12 + .14 * k); d.line([(a, y - hgt * (.55 - .2 * k)), (a + w * .06, y - hgt * .05)], fill=INK, width=LW(1))
+    """A low rounded rise in the engraver's way: an uneven outline open at its foot, its east side shaded with a few
+    fine strokes."""
+    hgt = w * rng.uniform(.22, .32); pts = []
+    for k in range(13):
+        t = k / 12; a = math.pi * (1 - t)
+        pts.append((x + math.cos(a) * w / 2, y - math.sin(a) ** .8 * hgt * rng.uniform(.9, 1.08)))
+    d.polygon(pts, fill=paper)
+    for k in range(4):
+        t = .55 + k * .1; p_ = pts[int(t * 12)]; d.line([p_, (p_[0] - w * .04, p_[1] + hgt * .45)], fill=(82, 56, 34), width=LW(.55))
+    d.line(pts[1:-1], fill=INK, width=LW(.9))
 
 
 def tree(d, x, y, s, rng, kind, paper):
@@ -283,7 +314,7 @@ if __name__ == "__main__":
     # mountains: where the land stands well over the land round it, bigger the more it does
     tile = px                                                             # pixels a grid tile
     mscore = np.clip((ST - 22) / 60, 0, 1) * np.clip((BR - 20) / 80, 0, 1) * (~SEA)
-    msize = np.clip(.26 + BR / 300, .26, 1.0) * tile
+    msize = np.clip(.32 + BR / 260, .32, 1.15) * tile
     peaks = placed(mscore, msize * .48, rng)
     hscore = np.clip((ST - 8) / 20, 0, 1) * (mscore < .02) * (~SEA) * (~forest)
     humps = placed(hscore * (rng.rand(H, W) < .3), tile * .22, rng)
@@ -322,7 +353,7 @@ if __name__ == "__main__":
         X, Y = x * SS, y * SS; pc = tuple(int(c) for c in col[y, x])
         if what == "m":
             wd = msize[y, x] * SS * rng.uniform(.85, 1.15); mountain.snow = bool(Z[y, x] > 420 or (snow[y, x] and Z[y, x] > 150))
-            mountain(d, X, Y + wd * .25, wd, wd * rng.uniform(.5, .9), rng, pc)
+            mountain(d, X, Y + wd * .22, wd, wd * rng.uniform(.42, .62), rng, pc)
         elif what == "h":
             hill(d, X, Y, tile * .17 * SS * rng.uniform(.8, 1.2), rng, pc)
         elif what == "t":
