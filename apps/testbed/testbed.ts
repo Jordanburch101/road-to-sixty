@@ -1,6 +1,7 @@
 // Runs our addons out of the game, in a simulated Forever client, and says
 // what went wrong. Usage, from apps/testbed:
 //
+//   bun testbed.ts latest                   is the simulator the newest there is? Before any larger piece of work
 //   bun testbed.ts setup                    the simulator and the game's own interface code, once and after a patch
 //   bun testbed.ts checks                   does the simulated client do what the real one was seen to do?
 //   bun testbed.ts run <scenario>           a scenario (scenarios/) from start to end, and a picture of how it ended
@@ -13,14 +14,14 @@
 //
 // The simulator (github.com/Osso/wow-ui-sim, GPL-3.0) is a program of its own, fetched and checked, never part of this
 // repo; nor is anything it takes from the game. TESTBED_HOME says where they are kept, and TESTBED_SIM names a folder
-// with a wow-sim.exe built by hand, to try a fix in it. It needs the game installed.
+// with a wow-sim.exe built by hand, to try a fix in it (its version.txt says from which version). It needs the game installed.
 import { cp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
 const SIM = {
-  version: "v0.1.42",
-  file: "wow-ui-sim-v0.1.42-forever-windows-x86_64",
-  sha256: "bdda9873ea41eb2117bf5a30cd86a92b58a150e137e128c08b634494ce30b5bf",
+  version: "v0.1.43",
+  file: "wow-ui-sim-v0.1.43-forever-windows-x86_64",
+  sha256: "158b08532045dda339aa6d839f0c6ccb246d864aab6d745cb051fd427bf41e64",
 };
 const HERE = import.meta.dir;
 const HOME = process.env.TESTBED_HOME ?? join(process.env.LOCALAPPDATA ?? join(process.env.HOME ?? ".", ".cache"), "road-to-sixty-testbed");
@@ -34,6 +35,32 @@ for (let i = 2; i < Bun.argv.length; i++) {
 }
 const [command, name] = words;
 const RUN = options.lane ? join(HOME, "lanes", basename(options.lane[0]!)) : HOME;
+
+// The version in use, and the newest released. That is asked for once a day at most, unless `now`, and nothing waits long
+// for it or fails by it: without an answer it is undefined.
+async function versions(now = false): Promise<{ used: string; newest?: string }> {
+  const own = Bun.file(join(BIN, "version.txt")), kept = Bun.file(join(HOME, "newest.json"));
+  const used = process.env.TESTBED_SIM ? ((await own.exists()) ? (await own.text()).trim() : "unknown") : SIM.version;
+  const last = await kept.json().catch(() => undefined) as { asked: number; newest: string } | undefined;
+  if (!now && last && Date.now() - last.asked < 24 * 3600_000) return { used, newest: last.newest };
+  try {
+    const answer = await fetch("https://api.github.com/repos/Osso/wow-ui-sim/releases/latest", { signal: AbortSignal.timeout(now ? 20_000 : 3_000) });
+    const newest = answer.ok ? ((await answer.json()) as { tag_name?: string }).tag_name : undefined;
+    if (newest) await Bun.write(kept, JSON.stringify({ asked: Date.now(), newest }));
+    return { used, newest };
+  } catch {
+    return { used };
+  }
+}
+
+async function latest(): Promise<boolean> {
+  const { used, newest } = await versions(true);
+  if (!newest) throw new Error("the newest version of the simulator could not be asked for: try again, or look at github.com/Osso/wow-ui-sim/releases");
+  const good = used === newest && SIM.version === newest;
+  console.log(`In use: ${used}${process.env.TESTBED_SIM ? `, our own build in ${BIN}` : ""}. Named in testbed.ts: ${SIM.version}. Newest: ${newest}.`);
+  console.log(good ? "The simulator is the newest." : "BEHIND: bring it up to date first (AGENTS.md, \"A new version of the simulator\").");
+  return good;
+}
 
 async function setup() {
   await mkdir(join(HOME, "sim"), { recursive: true });
@@ -156,7 +183,12 @@ async function run(scenario: string): Promise<boolean> {
 }
 
 try {
-  if (command === "setup") await setup();
+  if (command === "checks" || command === "run" || command === "open") {
+    const { used, newest } = await versions();
+    if (newest && used !== newest) console.log(`note: the simulator is ${used}, and ${newest} is out (bun testbed.ts latest)`);
+  }
+  if (command === "latest") process.exitCode = (await latest()) ? 0 : 1;
+  else if (command === "setup") await setup();
   else if (!(await Bun.file(join(BIN, "wow-sim.exe")).exists())) throw new Error("run `bun testbed.ts setup` first");
   else if (command === "checks") process.exitCode = (await checks()) ? 0 : 1;
   else if (command === "run" && name) process.exitCode = (await run(name)) ? 0 : 1;
@@ -165,7 +197,7 @@ try {
     console.log("Starting: the window takes about half a minute to be ready. It is yours once the scenario has played; close it to end.");
     const r = await sim(name ?? "map", options.size ? ["--window-size", options.size[0]!] : []);
     for (const { message, count } of r.errors) console.log(`error (${count}): ${message}`);
-  } else throw new Error("say what to do: setup, checks, run <scenario> or open [scenario]");
+  } else throw new Error("say what to do: latest, setup, checks, run <scenario> or open [scenario]");
 } catch (e) {
   console.error((e as Error).message);
   process.exitCode = 1;
