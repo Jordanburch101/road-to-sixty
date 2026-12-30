@@ -107,12 +107,10 @@ local function Word(parent, text, colour, onClick)
 end
 
 local function CreateDay(parent)
-    day = CreateFrame("Frame", nil, parent, "TooltipBackdropTemplate")
+    day = CreateFrame("Frame", nil, UIParent, "TooltipBackdropTemplate")
     day:SetSize(STRIP + 28, 74)
-    day:SetPoint("BOTTOMRIGHT", -8, 8)
-    day:SetFrameLevel(parent:GetFrameLevel() + 30)
-    day:SetFrameStrata("HIGH")          -- (over every mark on the map, whatever its level)
-    day:SetFixedFrameStrata(true)
+    day:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -8, 8)
+    ns.Window.Float(day, parent)
     day:EnableMouse(true)
     day:Hide()
     day.title = Text(day, "GameFontNormalSmall", GOLD)
@@ -241,6 +239,7 @@ function Bar:Show(on)
     if on then Fit() end
     bar:SetShown(on)
     ground:SetShown(on)
+    if not on then day:Hide() end
     if own == nil then
         own = false
         for _, frame in ipairs({ world:GetChildren() }) do

@@ -298,21 +298,17 @@ end
 -- The frame's own parts have levels meant for a window that stands by itself, which lie under the map's: in their order, over it.
 local PARTS = { "PortraitContainer", "NineSlice", "TitleContainer", "CloseButton" }
 
--- parent: what it goes on, over the pins. (Made when it is first asked for, by itself: a fault in it, as where a patch changes one of
+-- parent: what it stands on. (Made when it is first asked for, by itself: a fault in it, as where a patch changes one of
 -- the game's templates, isn't to cost anybody the map.)
 local parent
-function Settings:Create(frame) parent = frame end
+function Settings:Create(frame) parent, self.on = frame, frame end
 
 local function Make()
-    panel = CreateFrame("Frame", nil, parent, "PortraitFrameTemplate")
+    panel = CreateFrame("Frame", nil, UIParent, "PortraitFrameTemplate")
     panel:SetSize(LIST + WIDE + 48, TALL)
     panel:SetPoint("CENTER", parent)
-    -- (over all that is on the map: other addons' marks may be higher than anything of ours there, and the game's own buttons in its
-    -- corners are in a layer over it. Under dialogs, though: what is new is one, and is opened from here)
-    panel:SetFrameStrata("HIGH")
-    panel:SetFixedFrameStrata(true)         -- (the game sets the map's own anew as it opens)
-    local level = parent:GetFrameLevel() + 30
-    panel:SetFrameLevel(level)
+    ns.Window.Float(panel, parent)
+    local level = panel:GetFrameLevel()
     for i, name in ipairs(PARTS) do if panel[name] then panel[name]:SetFrameLevel(level + 20 + i * 2) end end
     panel:SetTitle("Smooth Map")
     panel:SetPortraitToAsset(236759)
@@ -363,7 +359,9 @@ local function Make()
     panel:EnableMouseWheel(true)
     panel:SetScript("OnMouseWheel", function() end)
     -- (no larger than the map: the window may be made smaller than it)
-    local function Fit() panel:SetScale(math.max(0.5, math.min(1, (parent:GetHeight() - 12) / panel:GetHeight(), (parent:GetWidth() - 12) / panel:GetWidth()))) end
+    local function Fit()
+        ns.Window.Size(panel, parent, math.max(0.5, math.min(1, (parent:GetHeight() - 12) / panel:GetHeight(), (parent:GetWidth() - 12) / panel:GetWidth())))
+    end
     panel:HookScript("OnShow", Fit)
     parent:HookScript("OnSizeChanged", Fit)
     panel:Hide()

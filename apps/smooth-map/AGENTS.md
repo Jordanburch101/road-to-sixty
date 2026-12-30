@@ -56,6 +56,10 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   taints it, and it then fails in combat. The map is changed with
   `C_Map.OpenWorldMap` (refused in combat), placing is watched with
   `hooksecurefunc`. Handing on a click with a key held is the one exception.
+- A window of ours over the map (the settings, the hours) is one by itself on
+  `UIParent`, made with `ns.Window.Float`, never a child of the map's: as one
+  it lay under Questie's and RestedXP's icons in the game, in a higher layer
+  and at a higher level than theirs. The test bed drew it over them.
 - The pointer is `ns.Cursor()` and `ns.Over(frame)`, never `GetCursorPosition`
   or `IsMouseOver`: with a controller it is the game's cursor. A tooltip of ours
   is `ns.Tip()`, never `GameTooltip`: that, used from an addon, makes the

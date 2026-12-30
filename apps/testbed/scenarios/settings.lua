@@ -40,6 +40,12 @@ return function(Drive, World)
             end
         end
     end
+    -- (as a part of the map's window it lay under other addons' icons in the game, whatever its layer: a window by itself)
+    local within = panel
+    while within do
+        assert(within ~= WorldMapFrame, "it is a part of the map's window")
+        within = within:GetParent()
+    end
     local high = Over(WorldMapFrame, panel)
     assert(not high, "over it is " .. (high and high:GetDebugName() or ""))
     local seen = { ticks = 0, sliders = 0 }
@@ -78,14 +84,18 @@ return function(Drive, World)
     Drive.Wait(0.1)
     assert(not panel:IsShown(), "its cross doesn't close it")
     settings:Toggle()
-    local over = panel:GetParent()
-    assert(panel:GetHeight() * panel:GetScale() <= over:GetHeight() and panel:GetWidth() * panel:GetScale() <= over:GetWidth(), "it is larger than the map")
+    local over = settings.on
+    local function Fits(w, h)
+        local s = panel:GetEffectiveScale() / over:GetEffectiveScale()
+        return panel:GetHeight() * s <= h and panel:GetWidth() * s <= w
+    end
+    assert(Fits(over:GetSize()), "it is larger than the map")
     -- (the lowest the window can be made)
     over:ClearAllPoints()
     over:SetPoint("TOPLEFT", SmoothMapCanvas)
     over:SetSize(500, 270)
     Drive.Wait(0.2)
-    assert(panel:GetHeight() * panel:GetScale() <= 270 and panel:GetWidth() * panel:GetScale() <= 500, "in the smallest window it is cut off")
+    assert(Fits(500, 270), "in the smallest window it is cut off")
     over:SetAllPoints(SmoothMapCanvas)
     panel.Turn(2)
 end

@@ -41,6 +41,20 @@ local function Mode() return world:IsMaximized() and "large" or "small" end
 local function Beside() return not world:IsMaximized() and world.QuestLog and world.QuestLog:IsShown() and LOG or 0 end
 local function Free() return not (InCombatLockdown() and world:IsProtected()) end
 
+-- A frame of ours that is to lie over the map with all its markers: a window by itself, only standing on the map. As a part of the
+-- map it lay under other addons' icons in the game, in a layer over theirs and at a higher level too: the game draws its map window
+-- as one picture. (Under what is new, a dialog as well, which is opened from the settings.)
+-- on: the frame it stands on, whose units its own are times `scale`, which Window.Size sets.
+function Window.Float(frame, on)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetFrameLevel(30)
+    ns.Pad:Has(frame)
+    frame:HookScript("OnShow", function() Window.Size(frame, on) end)
+end
+function Window.Size(frame, on, scale)
+    frame:SetScale(on:GetEffectiveScale() / UIParent:GetEffectiveScale() * (scale or 1))
+end
+
 function Window:Active()
     return world ~= nil and not self.other and ns.On() and ns.db.window
 end
