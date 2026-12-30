@@ -91,7 +91,8 @@ return function(Drive, World)
         return still
     end
     -- What there is of the character: at their place, by the map's own reckoning of where that is on the screen.
-    local function You()
+    local You
+    function You(again)
         if not canvas:IsVisible() or World.inside or World.flying or db.hero then return end
         local at = { relief:ToPicture(World.c, World.x, World.y) }
         if not at[1] or not map.arrow:IsShown() then
@@ -103,6 +104,11 @@ return function(Drive, World)
         local x, y = map:OnScreen(at[1], at[2])
         local _, _, zoom = map:Look()
         -- (in a cave or on a bridge they stand elsewhere than on the land: as far as those go)
+        -- (looked up ten times a second: on a busy computer that may not have been yet)
+        if not again and (math.abs(ax * s - x) > 3 + 60 * zoom or math.abs(ay * s - y) > 3 + 250 * zoom) then
+            Drive.Wait(0.5)
+            return You(true)
+        end
         if math.abs(ax * s - x) > 3 + 60 * zoom or math.abs(ay * s - y) > 3 + 250 * zoom then Say(("the arrow is %.0f, %.0f from its place at %.2f"):format(ax * s - x, ay * s - y, zoom)) end
     end
     local from, counts = GetTime(), {}
