@@ -113,10 +113,17 @@ const SHADE_F = `${HEAD}in vec2 uv; out vec4 o;
 // The flame itself with its halo, then the sparks going up from a fire. Round a flame the air glows too, faintly, in its own
 // colour: what it does to the ground is mostly the ground's colour, and Duskwood's sick lamps looked like any other.
 const SPARKS = 7, AIR = 4.5;
-const FLAME_V = `${HEAD}${LIGHT_IN}
+// The fog of war (fog.ts) hides the lamps and smoke of the land not yet seen, or they would show through it.
+const FOG_AT = `uniform sampler2D fogs; uniform vec2 fogWorld; uniform float fogLevel, fogOn;
+  float fogHid(vec2 p){
+    if (fogOn < .5) return 0.;
+    ivec2 n = textureSize(fogs, 0), s = clamp(ivec2(p / fogWorld * vec2(n)), ivec2(0), n - 1); vec4 f = texelFetch(fogs, s, 0);
+    return max(f.g * step(fogLevel + .5, f.r * 63.75), f.a * step(fogLevel + .5, f.b * 63.75));
+  }`;
+const FLAME_V = `${HEAD}${LIGHT_IN}${FOG_AT}
   layout(location=4) in float flame; out vec2 q; out vec3 c; flat out float wide, bare;
   void main(){
-    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); wide = k == 0 ? ${AIR.toFixed(1)} : 1.; bare = step(2.5, ways.y); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share; vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
+    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); wide = k == 0 ? ${AIR.toFixed(1)} : 1.; bare = step(2.5, ways.y); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share * (1. - fogHid(at)); vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
     float yard = view.z / ${YARDS.toFixed(3)}, r;
     if (k == 0) { r = flame * yard; float grown = max(1., 1.5 / r); c = tint.rgb * on * .85 / pow(grown, .62); r *= grown; }
     else {
@@ -130,12 +137,12 @@ const FLAME_V = `${HEAD}${LIGHT_IN}
 const FLAME_F = `${HEAD}in vec2 q; in vec3 c; flat in float wide, bare; out vec4 o; void main(){ float f = length(q), d = max(0., 1. - f * wide), a = wide > 1. ? max(0., 1. - f) : 0.; o = vec4(c * ((d * d * .55 + pow(d, 6.) * .9) * (1. - bare) + a * a * .2), 0.); }`;
 
 const PUFFS = 14;
-const SMOKE_V = `${HEAD}${LIGHT_IN}
+const SMOKE_V = `${HEAD}${LIGHT_IN}${FOG_AT}
   out vec2 q; out float a; flat out float turn;
   void main(){
     int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, life = fract(t * .055 + float(k) / ${PUFFS}. + seed), yard = view.z / ${YARDS.toFixed(3)};
     vec2 p = (at - view.xy) * view.z + vec2(life * life * 15. + sin(life * 6. + seed * 30.) * 1.1 * life, -life * 17.) * yard;
-    a = smoothstep(0., .1, life) * (1. - life) * (1. - life) * smoothstep(.12, .35, yard) * .5; turn = seed * 9. + float(k);
+    a = smoothstep(0., .1, life) * (1. - life) * (1. - life) * smoothstep(.12, .35, yard) * .5 * (1. - fogHid(at)); turn = seed * 9. + float(k);
     gl_Position = place(p + q * (1.1 + life * 5.) * yard * (a > 0. ? 1. : 0.));
   }`;
 const SMOKE_F = `${HEAD}in vec2 q; in float a; flat in float turn; uniform vec3 sky; out vec4 o;
@@ -277,6 +284,14 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     }));
     fogWorld = [images[0].width / 32, images[0].height / 32];
     const { gl } = air;
+    if (over) {
+      const o = over.gl;
+      o.activeTexture(o.TEXTURE6);
+      o.bindTexture(o.TEXTURE_2D, o.createTexture());
+      for (const [k, v] of [[o.TEXTURE_MIN_FILTER, o.NEAREST], [o.TEXTURE_MAG_FILTER, o.NEAREST], [o.TEXTURE_WRAP_S, o.CLAMP_TO_EDGE], [o.TEXTURE_WRAP_T, o.CLAMP_TO_EDGE]]) o.texParameteri(o.TEXTURE_2D, k, v);
+      o.texImage2D(o.TEXTURE_2D, 0, o.RGBA, o.RGBA, o.UNSIGNED_BYTE, images[0]);
+      o.activeTexture(o.TEXTURE0);
+    }
     images.forEach((image, i) => {
       gl.activeTexture(gl.TEXTURE6 + i);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -452,13 +467,21 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const fogged = (p: typeof flame) => {
+      gl.useProgram(p.p);
+      gl.uniform1i(p.u("fogs"), 6);
+      gl.uniform2f(p.u("fogWorld"), ...fogWorld);
+      gl.uniform1f(p.u("fogLevel"), fog.level);
+      gl.uniform1f(p.u("fogOn"), foggy && fog.mode > 0 ? 1 : 0);
+    };
     if (smoky && smokes) {
-      gl.useProgram(smoke.p);
+      fogged(smoke);
       gl.uniform3f(smoke.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
       lights(gl, smoke, smokes, v, v.w, v.h, 1, 6 * PUFFS);
     }
     if (dark === 0) return;
     const corners = full.tile > 300 ? 6 * (1 + SPARKS) : 6;
+    fogged(flame);
     lights(gl, flame, all!.flames, v, v.w, v.h, dark, corners);
     for (const o of v.open) if (inside.has(o.name)) lights(gl, flame, inside.get(o.name)!.flames, v, v.w, v.h, dark * o.share, corners);
     for (const [name, one] of gone) if (left(v, name) > 0) lights(gl, flame, one.flames, v, v.w, v.h, dark * left(v, name), corners);

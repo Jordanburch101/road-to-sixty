@@ -207,14 +207,16 @@ if __name__ == "__main__":
         out[r] = np.where(there[r][:, None], out[r], out[r - 1]); zed[r] = np.where(there[r], zed[r], zed[r - 1])
     Image.fromarray(out).save(folder / "fog.webp", lossless=True, exact=True, method=6)      # (exact: what lies under alpha 0 is kept)
     # the land under the fog, for its shapes: R the slopes lit from the north-west, G how far a spot stands over the land
-    # about it (128 level with it; ridges over, hollows under), B its height
+    # about it (128 level with it; ridges over, hollows under), B its height, A land (255) or water (0)
     import look
     sea = zed <= 0; z = np.maximum(zed, 0)
     gyz, gxz = np.gradient(look.blur(z, 1.2)); yards = T.YARDS / STEPS
     nx, ny = -gxz / yards * 2.2, -gyz / yards * 2.2 / lean["cos"]; lit = (nx * -.6 + ny * -.6 + 1) / np.sqrt(nx * nx + ny * ny + 1)
     shade = np.clip(.5 + (lit - .85) * 1.6, 0, 1); shade[sea] = .55
-    stand = np.clip(128 + (z - np.maximum(look.blur(z, 10), look.blur(z, 30))) * .9, 0, 255)
-    land = np.stack([shade * 255, stand, np.clip(z / 4, 0, 255)], -1).astype(np.uint8)
-    Image.fromarray(land).save(folder / "fog-land.webp", quality=90, method=6)
+    # (softened: on the leaning page a cliff's face copies what stands on top of it, a step the fog's edge showed)
+    stand = np.clip(128 + look.blur(z - np.maximum(look.blur(z, 10), look.blur(z, 30)), 1.8) * .9, 0, 255)
+    dry = np.clip(look.blur((~sea).astype(np.float32), 1.0), 0, 1)
+    land = np.stack([shade * 255, stand, np.clip(z / 4, 0, 255), dry * 255], -1).astype(np.uint8)
+    Image.fromarray(land).save(folder / "fog-land.webp", quality=90, alpha_quality=90, method=6)
     print("fog:", (wide, tall), "px,", round((folder / "fog.webp").stat().st_size / 1e3), "kB;",
           "land", round((folder / "fog-land.webp").stat().st_size / 1e3), "kB")
