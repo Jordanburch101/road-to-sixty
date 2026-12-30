@@ -27,6 +27,8 @@ return function(Drive, World)
     Drive.Find("What's new"):Click()
     Drive.Wait(0.5)
     assert(w:IsVisible(), "the settings don't open it")
+    local ORDER = { MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+    assert(ORDER[w:GetFrameStrata()] > ORDER[SmoothMapCanvas.settings.panel:GetFrameStrata()], "it lies under the settings")
     Drive.Find("Close"):Click()
     Drive.Wait(0.3)
     assert(not w:IsVisible(), "it doesn't close")
