@@ -8,8 +8,8 @@
 
 // What the page sets: the look (0 none, 1 to 9), and the moment of the journey shown (Unix seconds; Infinity: its end).
 export const fog = { mode: 0, time: Infinity, changed: () => {} };
-export const REVEAL = 3.4;
-export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V"];
+export const REVEAL = 4.6;
+export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V", "Parchment"];
 
 // The mask at its own size, worked out again when the journey's moment moves on and at every frame of a reveal: for
 // each sample, how hidden it is, how much is being revealed there, and whether its zone is still unentered. (Worked out
@@ -44,7 +44,7 @@ export const MASK_F = `#version 300 es
   }`;
 
 export const FOG_DECL = `
-  uniform sampler2D veil, land; uniform vec2 fogWorld; uniform float fogMode;
+  uniform sampler2D veil, land, parch, ink; uniform vec2 fogWorld; uniform float fogMode;
   // how hidden a spot is (veil.r), the lit front of a reveal running through it (g), whether its zone is still unentered
   // (b), and the warm light on land just revealed (a): worked out at the mask's own size by MASK_F (night.ts), filtered
   // as a picture between its samples
@@ -132,8 +132,81 @@ export const FOG_DECL = `
     return s * vec2(1.73205 * r.x + .86603 * r.y, 1.5 * r.y);
   }
   float hexHid(vec2 p, float s){ return step(.5, hidden(hexOf(p, s))); }
+  // the land's height in yards from ink.webp, its two bytes put together at each sample before they are mixed
+  float inkHeight(vec2 g){
+    vec2 n = vec2(textureSize(ink, 0)), x = g / fogWorld * n - .5, i = floor(x), f = x - i;      // (straight between samples: on a smooth curve its slope was nil at each, and the lines broke into dots there)
+    vec4 a = texelFetch(ink, ivec2(i), 0), b = texelFetch(ink, ivec2(i) + ivec2(1, 0), 0), c = texelFetch(ink, ivec2(i) + ivec2(0, 1), 0), d = texelFetch(ink, ivec2(i) + ivec2(1, 1), 0);
+    vec4 hh = vec4(a.r * 256. + a.g, b.r * 256. + b.g, c.r * 256. + c.g, d.r * 256. + d.g) * 255. / 65535.;
+    return mix(mix(hh.x, hh.y, f.x), mix(hh.z, hh.w, f.x), f.y) * 2000. - 500.;
+  }
+  float inkCoast(vec2 g){
+    vec2 n = vec2(textureSize(ink, 0)), x = g / fogWorld * n - .5, i = floor(x), f = x - i;
+    float a = texelFetch(ink, ivec2(i), 0).b, b = texelFetch(ink, ivec2(i) + ivec2(1, 0), 0).b, c = texelFetch(ink, ivec2(i) + ivec2(0, 1), 0).b, d = texelFetch(ink, ivec2(i) + ivec2(1, 1), 0).b;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.;
+  }
+  // an ink line where v crosses a whole number, w pixels wide, kept sharp at every zoom
+  float inkLine(float v, float w){ float d = abs(fract(v + .5) - .5) / max(fwidth(v), 1e-5); return 1. - smoothstep(w * .5, w * .5 + 1., d); }
+  // 10 Parchment: an old map of the land under it, on aged paper (parchment.py), burned away where the journey has
+  // been: its edge ragged and charred, and while a reveal runs an ember line eats along it, throwing sparks
+  void parchment(inout vec4 c, vec2 g, vec3 day){
+    float hid = softly(g, .10);
+    float front = frontAt(g);
+    if (hid < .002 && front < .002) return;
+    // the burnt edge: where the hidden mask, roughened at two sizes fixed to the land (so it never swims), crosses a half
+    // (the finer sizes only once they are bigger than a pixel, or from far off they flickered)
+    float fineN = smoothstep(30., 120., tile), finest = smoothstep(120., 400., tile);
+    float n = puffs(g * 2.2 + 3.1, 3) * .5 + mix(.5, puffs(g * 9. + 7.7, 3), fineN) * .32 + mix(.5, puffs(g * 40. + 1.9, 2), finest) * .18;
+    float e = hid + (n - .5) * 1.25, aa = max(fwidth(e), 1e-4), px = (e - .5) / aa;      // px: pixels into the paper
+    float paperA = smoothstep(-1., 1., px);
+    // the paper's lifted edge throws a soft shadow on the land just past it, south-east
+    vec2 sg = g + vec2(-.025, -.018);
+    float es = softly(sg, .10) + (puffs(sg * 2.2 + 3.1, 3) * .5 + mix(.5, puffs(sg * 9. + 7.7, 3), fineN) * .32 + mix(.5, puffs(sg * 40. + 1.9, 2), finest) * .18 - .5) * 1.25;
+    float shadow = smoothstep(.40, .55, es) * (1. - paperA);
+    over(c, vec3(.06, .04, .02) * day, shadow * .38);
+    if (paperA > .001) {
+      vec2 uv = g / fogWorld;
+      vec3 col = smoothly(parch, uv).rgb;
+      // fine paper grain close by: fibres, fixed to the land
+      float grain = puffs(g * 90. + 1.3, 2) - .5, fib = puffs(vec2(g.x * 160., g.y * 40.) + 5.1, 2) - .5;
+      col *= 1. + (grain * .06 + fib * .04) * smoothstep(120., 500., tile);
+      // the ink: the coast, engraved ripple lines off it, contours on the land (every 50 yards, every fifth heavier),
+      // fading where they would crowd, and hatching on the shadowed slopes
+      float coastD = (inkCoast(g) - 128.) / 4.;      // samples from the coast, out to sea positive
+      float H = inkHeight(g), sea = step(0., coastD);
+      vec3 inkC = vec3(.28, .18, .10);
+      float ink_ = inkLine(coastD * .5, 1.6) * (1. - smoothstep(1.5, 2.5, abs(coastD)));
+      float rip = sea * inkLine(coastD / 2.6, .9) * smoothstep(1., 2.5, coastD) * (1. - smoothstep(4., 14., coastD)) * .55;
+      float k = H / 50., crowd = 1. - smoothstep(.12, .35, fwidth(k));
+      float cont = (1. - sea) * inkLine(k, .8) * crowd * .40 * smoothstep(5., 30., H);
+      float k5 = H / 250., cont5 = (1. - sea) * inkLine(k5, 1.3) * (1. - smoothstep(.12, .35, fwidth(k5))) * .55 * smoothstep(5., 30., H);
+      float lum = dot(col, vec3(.3, .5, .2)), shadowy = smoothstep(.62, .48, lum) * (1. - sea);
+      vec2 hd = mat2(.8, -.6, .6, .8) * gl_FragCoord.xy;
+      float hatch = (1. - smoothstep(.14, .26, abs(fract(hd.x / 4.6) - .5))) * smoothstep(.56, .44, lum) * (1. - sea) * .22 * smoothstep(80., 220., tile);
+      col = mix(col, inkC, clamp(ink_ + rip + cont + cont5 + hatch, 0., .9));
+      // charred towards the burnt edge: brown, then nearly black right at it
+      // the scorch, measured in the paper (how far in from the burnt line, by the mask, so wide where it burned slowly):
+      // toasted yellow-brown far in, brown, then nearly black right at the edge
+      float into = (e - .5), charW = 4. + 8. * smoothstep(100., 600., tile);
+      float toast = 1. - smoothstep(.0, .22, into), sc = 1. - smoothstep(0., charW * 2.2, px), sc2 = 1. - smoothstep(0., charW * .6, px);
+      col = mix(col, col * vec3(.86, .72, .52), toast * .55);
+      col = mix(col, vec3(.40, .24, .11), sc * .60);
+      col = mix(col, vec3(.09, .05, .02), sc2 * .90);
+      over(c, day * col, paperA);
+    }
+    // while a reveal burns here: an ember line along the edge, flickering, its glow on the land beside it, and sparks
+    if (front > .002) {
+      float flick = .7 + .3 * vnoise(g * 40. + vec2(t * 4., -t * 3.));
+      float ember = exp(-px * px / 6.) * front * flick, glow = exp(-px * px / 400.) * front;
+      c.rgb += vec3(1., .55, .15) * ember * 1.2 + vec3(1., .45, .12) * glow * .18 * (1. - paperA);
+      c.a = max(c.a, max(ember, glow * .2));
+      vec2 sp = g * 60. + vec2(0., t * 2.5); vec2 si = floor(sp), sf = fract(sp) - .5;
+      float spark = step(.985, fhash(si + floor(t * 3.))) * (1. - smoothstep(.05, .15, length(sf))) * exp(-px * px / 900.) * front;
+      c.rgb += vec3(1., .7, .3) * spark; c.a = max(c.a, spark);
+    }
+  }
   void fogOver(inout vec4 c, vec2 g, vec3 day, float fine){
     if (fogMode < .5) return;
+    if (fogMode > 9.5) { parchment(c, g, day); return; }
     float m = fogMode;
     vec3 L = landAt(g); float shade = L.r, stand = (L.g - .5) * 2., high = L.b;
     if (m < 1.5) {
