@@ -18,7 +18,10 @@ export const FOG_DECL = `
     vec2 s = g / fogWorld * vec2(textureSize(fogs, 0)) - .5; ivec2 i = ivec2(floor(s)); vec2 f = fract(s);
     return mix(mix(hid(i), hid(i + ivec2(1, 0)), f.x), mix(hid(i + ivec2(0, 1)), hid(i + ivec2(1, 1)), f.x), f.y);
   }
-  float freshAt(vec2 g){ vec2 s = g / fogWorld * vec2(textureSize(fogs, 0)); return fresh(ivec2(s)); }
+  float freshAt(vec2 g){
+    vec2 s = g / fogWorld * vec2(textureSize(fogs, 0)) - .5; ivec2 i = ivec2(floor(s)); vec2 f = smoothstep(0., 1., fract(s));
+    return mix(mix(fresh(i), fresh(i + ivec2(1, 0)), f.x), mix(fresh(i + ivec2(0, 1)), fresh(i + ivec2(1, 1)), f.x), f.y);
+  }
   // softened over r tiles: thirteen samples in two rings
   float softly(vec2 g, float r){
     // its edge wanders a little, a hundred yards at most, so an overlay's square corners read as fog's
@@ -36,7 +39,7 @@ export const FOG_DECL = `
       // 1 Unpainted: the land as the bare zone map shows it, a model in parchment, its slopes gently lit, inked at its edge
       float h = softly(g, .05), e = softly(g, .16);
       if (h < .003 && e < .003) return;
-      float grain = texture(drift, g * 2.3).r - .5, sh = (shade - .5) * .5 + clamp(stand, -.3, .3) * .35;
+      float grain = texture(drift, g * 2.3).r - .5, sh = ((shade - .5) * .5 + clamp(stand, -.3, .3) * .35) * (1. - .7 * smoothstep(140., 420., tile));      // (close by, the slopes' samples showed as steps)
       vec3 paper = vec3(.80, .71, .55) * (.88 + sh) + grain * .05;
       over(c, day * paper, h * .95);
       float ink = smoothstep(.12, .5, e) * (1. - smoothstep(.5, .88, e));
