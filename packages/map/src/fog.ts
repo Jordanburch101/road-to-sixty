@@ -9,7 +9,7 @@
 // What the page sets: the look (0 none, 1 to 9), and the moment of the journey shown (Unix seconds; Infinity: its end).
 export const fog = { mode: 0, time: Infinity, changed: () => {} };
 export const REVEAL = 4.6;
-export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V", "Parchment"];
+export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V", "Parchment", "Inked map"];
 
 // The mask at its own size, worked out again when the journey's moment moves on and at every frame of a reveal: for
 // each sample, how hidden it is, how much is being revealed there, and whether its zone is still unentered. (Worked out
@@ -44,7 +44,9 @@ export const MASK_F = `#version 300 es
   }`;
 
 export const FOG_DECL = `
-  uniform sampler2D veil, land, parch, ink; uniform vec2 fogWorld; uniform float fogMode;
+  uniform sampler2D veil, land, parch, ink, drawn, drawnEast; uniform vec2 fogWorld; uniform float fogMode;
+  // the inked map in two pieces, each over its own grid tiles (x0, y0, x1, y1): Kalimdor's side and the Eastern Kingdoms'
+  uniform vec4 drawnAt, drawnEastAt;
   // how hidden a spot is (veil.r), the lit front of a reveal running through it (g), whether its zone is still unentered
   // (b), and the warm light on land just revealed (a): worked out at the mask's own size by MASK_F (night.ts), filtered
   // as a picture between its samples
@@ -165,10 +167,19 @@ export const FOG_DECL = `
     over(c, vec3(.06, .04, .02) * day, shadow * .38);
     if (paperA > .001) {
       vec2 uv = g / fogWorld;
-      vec3 col = smoothly(parch, uv).rgb;
+      // 11, the inked map: the land drawn as a hand-inked fantasy map (inkmap.py), its ink its own; 10 the plain
+      // parchment with the ink drawn here
+      bool inked = fogMode > 10.5;
+      vec3 col;
+      if (inked) {
+        vec2 a = (g - drawnAt.xy) / (drawnAt.zw - drawnAt.xy), b = (g - drawnEastAt.xy) / (drawnEastAt.zw - drawnEastAt.xy);
+        bool inA = all(greaterThanEqual(a, vec2(0.))) && all(lessThanEqual(a, vec2(1.)));
+        col = inA ? texture(drawn, a).rgb : texture(drawnEast, clamp(b, 0., 1.)).rgb;
+      } else col = smoothly(parch, uv).rgb;
       // fine paper grain close by: fibres, fixed to the land
       float grain = puffs(g * 90. + 1.3, 2) - .5, fib = puffs(vec2(g.x * 160., g.y * 40.) + 5.1, 2) - .5;
       col *= 1. + (grain * .06 + fib * .04) * smoothstep(120., 500., tile);
+      if (!inked) {
       // the ink: the coast, engraved ripple lines off it, contours on the land (every 50 yards, every fifth heavier),
       // fading where they would crowd, and hatching on the shadowed slopes
       float coastD = (inkCoast(g) - 128.) / 4.;      // samples from the coast, out to sea positive
@@ -183,6 +194,7 @@ export const FOG_DECL = `
       vec2 hd = mat2(.8, -.6, .6, .8) * gl_FragCoord.xy;
       float hatch = (1. - smoothstep(.14, .26, abs(fract(hd.x / 4.6) - .5))) * smoothstep(.56, .44, lum) * (1. - sea) * .22 * smoothstep(80., 220., tile);
       col = mix(col, inkC, clamp(ink_ + rip + cont + cont5 + hatch, 0., .9));
+      }
       // charred towards the burnt edge: brown, then nearly black right at it
       // the scorch, measured in the paper (how far in from the burnt line, by the mask, so wide where it burned slowly):
       // toasted yellow-brown far in, brown, then nearly black right at the edge

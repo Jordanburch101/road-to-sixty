@@ -2331,6 +2331,7 @@ if S.get("parchment"):
         if ob.type != "MESH": continue
         nm = ob.name.lower()
         if nm.startswith(("flame", "halo", "glow", "smoke")): ob.hide_render = True; continue
+        if not PP.get("water", 1) and nm.startswith(("water", "pool", "lake")): ob.hide_render = True; continue      # (no water: its beds drawn as land)
         if PP.get("bare", 1) and ob is not ground and not nm.startswith(("water", "far")): ob.hide_render = True; continue      # (no buildings: the map's own show what is there once found)
         m_ = ground_m if ob is ground else water_m if nm.startswith("water") else paper_m
         ob.data.materials.clear(); ob.data.materials.append(m_)

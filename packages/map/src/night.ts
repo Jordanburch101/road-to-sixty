@@ -324,7 +324,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   const revealing = () => { const at = nowSeconds() - REVEAL; return revealAt.some((t) => t > at && t < 1e8); };
   async function loadFog() {
     if (!air) return;
-    const [images, events] = await Promise.all([Promise.all(["explore/fog.webp", "explore/land.webp", "explore/parchment.webp", "explore/ink.webp"].map(async (n) => {
+    const [images, events] = await Promise.all([Promise.all(["explore/fog.webp", "explore/land.webp", "explore/parchment.webp", "explore/ink.webp", "explore/inkmap-west.webp", "explore/inkmap-east.webp"].map(async (n) => {
       const answer = await fetch(`${folder}/${n}`);
       if (!answer.ok) throw new Error(`${n}: ${answer.status}`);
       return createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
@@ -363,11 +363,12 @@ export function createNight(folder: string, changed: () => void, { under, over, 
       o.activeTexture(o.TEXTURE0);
     }
     images.forEach((image, i) => {
-      gl.activeTexture(i < 2 ? gl.TEXTURE6 + i : gl.TEXTURE10 + i - 2);      // (the parchment and its ink on 10 and 11)
+      gl.activeTexture(i < 2 ? gl.TEXTURE6 + i : gl.TEXTURE10 + i - 2);      // (the parchment and its ink on 10 and 11, the inked map's two pieces on 12 and 13)
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      const f = i === 0 || i === 3 ? gl.NEAREST : gl.LINEAR;
+      const f = i === 0 || i === 3 ? gl.NEAREST : i >= 4 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR;
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      if (i >= 4) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.generateMipmap(gl.TEXTURE_2D); }      // (its fine ink, from far off, by its mipmaps: or it shimmered)
       gl.activeTexture(gl.TEXTURE0);
     });
     foggy = true;
@@ -406,6 +407,10 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.uniform1i(u("veil"), 9);
     gl.uniform1i(u("parch"), 10);
     gl.uniform1i(u("ink"), 11);
+    gl.uniform1i(u("drawn"), 12);
+    gl.uniform1i(u("drawnEast"), 13);
+    gl.uniform4f(u("drawnAt"), 24, 8, 60, 46);      // (as inkmap.py drew them: grid tiles x0, y0, x1, y1)
+    gl.uniform4f(u("drawnEastAt"), 70, 12, 90, 44);
     gl.uniform4f(u("view"), v.left, v.top, v.w / v.tile, v.h / v.tile);
     gl.uniform3f(u("sky"), v.sky[0], v.sky[1], v.sky[2]);
     for (const [name, n] of [["t", v.seconds], ["tile", v.tile / v.dpr], ["dawn", v.dawn + 0.5 * v.sky[3]], ["clouds", v.clouds ? 1 : 0], ["mists", v.mists ? 1 : 0]] as const) gl.uniform1f(u(name), n);
