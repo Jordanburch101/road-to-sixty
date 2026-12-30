@@ -4,6 +4,7 @@
 -- every page of the settings, the window's edges and what is new: pointed at it does so, and afterwards nothing stays. And the
 -- pages, the hours and the link of what is new clicked by hand.
 local P = {}
+local function Bad(frame) frame.GetWidth = function() error("its owner has it otherwise") end end
 return function(Drive, World)
     World.Stand(0, -8850, 640, 1.6)
     Drive.Slash("/sm") Drive.Slash("/sm time 12")
@@ -91,6 +92,21 @@ return function(Drive, World)
     Drive.Wait(0.2)
     assert(dialog:GetFrameStrata() == "DIALOG", "the game's box is left as it isn't")
     w:Hide()
+    -- What /sm report says of a mark that can't be placed: whose it is.
+    map:Look(38900, 14700, 0.3)
+    local mark = CreateFrame("Frame", "SomebodysMark", WorldMapFrame:GetCanvas())
+    Bad(mark)
+    mark:SetFrameLevel(3000)
+    mark:SetSize(12, 12)
+    mark:CreateTexture():SetTexture("Interface\\AddOns\\Somebody\\mark")
+    mark:SetPoint("CENTER", WorldMapFrame:GetCanvas(), "TOPLEFT", 200, -200)
+    Drive.Wait(1)
+    P.said = ""
+    hooksecurefunc(DEFAULT_CHAT_FRAME, "AddMessage", function(_, text) P.said = P.said .. text .. " " end)
+    Drive.Slash("/sm report")
+    assert(P.said:find("SomebodysMark", 1, true), "the report doesn't name it: " .. P.said)
+    Testbed.Say("note", P.said:match("Left where.*"))
+    mark:Hide()
     Testbed.Say("note", n, "pointed at,", tips, "tips")
     for _, what in ipairs(wrong) do Testbed.Say("off", what) end
     assert(#wrong == 0, #wrong .. " wrong")
