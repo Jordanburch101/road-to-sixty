@@ -87,7 +87,18 @@ def print_look(folder, level, box, seed=1):
     img, px = picture(folder, level, *box); u = px / 64; H, W = img.shape[:2]
     lum = img @ np.array([.3, .55, .15], np.float32); del_ = None
     r_, g_, b_ = img[..., 0], img[..., 1], img[..., 2]
-    sea = look.blur(((b_ > r_ * 1.25) & (b_ > g_ * .95) & (lum < .35)).astype(np.float32), 2 * u) > .5
+    sea = ((b_ > r_ * 1.25) & (b_ > g_ * .95) & (lum < .35))
+    # (and the pale still fog painted on the sea round Zephras Isle: bluish white where the land's heights say open
+    # sea, the fog's own land.webp beside the tiles; a beach is yellow, and stays land)
+    lw = Path(folder).parent / "relief-live" / "explore" / "land.webp"
+    if lw.exists():
+        dry = np.asarray(Image.open(lw))[..., 3].astype(np.float32) / 255
+        x0, y0 = box[0], box[1]
+        ys = np.clip(((y0 + (np.arange(H) + .5) / px) * 32).astype(int), 0, dry.shape[0] - 1)
+        xs = np.clip(((x0 + (np.arange(W) + .5) / px) * 32).astype(int), 0, dry.shape[1] - 1)
+        wet = look.blur(1 - dry[np.ix_(ys, xs)], 2 * u) > .6
+        sea |= wet & (b_ >= r_ * .98)
+    sea = look.blur(sea.astype(np.float32), 2 * u) > .5
     del img, r_, g_, b_
     seaf = sea.astype(np.float32); landw = 1 - seaf
     pap = paper((H, W), u, seed, fine=False)
@@ -98,7 +109,8 @@ def print_look(folder, level, box, seed=1):
     m = look.blur(lum * landw, r) / wsum
     sd = np.sqrt(np.maximum(look.blur((lum - m) ** 2 * landw, r) / wsum, 1e-5))
     L1 = np.clip(.5 + (lum - m) / (sd * 4.0), 0, 1); del m, sd, wsum
-    v = L1 * .7 + eq * .3; del L1, eq
+    v = L1 * .7 + np.minimum(eq, .7) * .3; del L1, eq                  # (the snow and the sand's own brightness capped,
+    v = v - .12 * np.clip((v - .62) / .38, 0, 1) ** 2                  # and the palest tones eased: they bleached flat)
     col = gradient_map(np.clip(.22 + v * .73, 0, 1), PAPER) * pap[..., None]
     rim = np.clip(look.blur(seaf, 6 * u) * 2.2, 0, 1) * landw
     col = col * (1 - .35 * rim[..., None]) + np.array([.42, .27, .14], np.float32) * .35 * rim[..., None]
