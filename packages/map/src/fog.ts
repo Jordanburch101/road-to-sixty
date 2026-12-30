@@ -19,11 +19,17 @@ export const MASK_F = `#version 300 es
   uniform sampler2D fogs, reveals, drift; uniform float now;
   // how far a discovery's reveal has gone: 0 hidden, 1 long since found
   float revealed(int id){ return clamp((now - texelFetch(reveals, ivec2(id, 0), 0).r) / ${REVEAL.toFixed(2)}, 0., 1.); }
-  // the fog lifts off a spot found in billows: each sample at its own moment of the reveal, by a broad noise of its place
-  float lifted(float r, vec2 p, float seed){
-    if (r <= 0. || r >= 1.) return r;
-    float n = texture(drift, p / 53. + seed).r * .8 + texture(drift, p / 13. + seed).r * .2;
-    return smoothstep(n - .08, n + .08, r * 1.4 - .25);
+  // The fog burns off a spot found along a front that runs through it in billows: each sample has its own moment, by a
+  // broad noise of its place. Before the front comes the sample's fog is lit, as cloud is at its sunny edge (front);
+  // once it has passed, the land there is warm with the light that broke through, cooling as the reveal ends (after)
+  vec3 burn(float r, vec2 p, float seed){
+    if (r <= 0.) return vec3(0.);
+    if (r >= 1.) return vec3(1., 0., 0.);
+    float n = texture(drift, p / 57. + seed).r * .75 + texture(drift, p / 15. + seed).r * .25, at = r * 1.45 - .3;
+    float gone = smoothstep(n - .05, n + .05, at);
+    float front = smoothstep(n - .22, n - .02, at) * (1. - gone);
+    float after = gone * (1. - smoothstep(.0, .55, at - n)) * (1. - smoothstep(.7, 1., r));
+    return vec3(gone, front, after);
   }
   void main(){
     ivec2 p = ivec2(gl_FragCoord.xy);
@@ -32,20 +38,20 @@ export const MASK_F = `#version 300 es
     float cover = float(g / 4) / 63., zone = step(128., f.a);
     float found = revealed(int(f.r) + (g - (g / 4) * 4) * 256), entered = zid >= 255 ? 0. : revealed(1024 + zid);
     vec2 q = gl_FragCoord.xy;
-    float hid = max(cover * (1. - lifted(found, q, 0.)), zone * (1. - lifted(entered, q, .5)));
-    // the light breaking through, strongest early in the reveal
-    float b = max(cover * found, zone * entered * .6), k = max(found, entered);
-    float burst = b > 0. && k < 1. ? smoothstep(0., .18, k) * (1. - smoothstep(.30, 1., k)) * min(1., b * 1.4) : 0.;
-    o = vec4(hid, burst, zone * (1. - entered), 1.);
+    vec3 a = burn(found, q, 0.), b = burn(entered, q, .5);
+    float hid = max(cover * (1. - a.x), zone * (1. - b.x));
+    o = vec4(hid, max(cover * a.y, zone * b.y), zone * (1. - entered), max(cover * a.z, zone * b.z));
   }`;
 
 export const FOG_DECL = `
   uniform sampler2D veil, land; uniform vec2 fogWorld; uniform float fogMode;
-  // how hidden a spot is (veil.r), how much is being revealed there just now (g), whether its zone is still unentered
-  // (b): worked out at the mask's own size by MASK_F (night.ts), filtered as a picture between its samples
+  // how hidden a spot is (veil.r), the lit front of a reveal running through it (g), whether its zone is still unentered
+  // (b), and the warm light on land just revealed (a): worked out at the mask's own size by MASK_F (night.ts), filtered
+  // as a picture between its samples
   float hidden(vec2 g){ return texture(veil, g / fogWorld).r; }
   float freshAt(vec2 g){ return texture(veil, g / fogWorld).b; }
-  float burstAt(vec2 g){ return texture(veil, g / fogWorld).g; }
+  float frontAt(vec2 g){ return texture(veil, g / fogWorld).g; }
+  float afterAt(vec2 g){ return texture(veil, g / fogWorld).a; }
   // softened over r tiles: thirteen samples in two rings
   float softly(vec2 g, float r){
     // its edge wanders a little, a hundred yards at most, so an overlay's square corners read as fog's
@@ -84,12 +90,12 @@ export const FOG_DECL = `
       // shadow south-east of it; ridges stand out of it; over the sea it thins to a sea mist, so the coast still reads
       float T = .09;
       vec2 p = g + vec2(0., T);
-      // a reveal under way here: the fog thins in billows (hid), rising off the land as it goes, and light breaks through
-      float burst = burstAt(p), wideBurst = burstAt(p + vec2(.18, .1)) + burstAt(p - vec2(.18, .1)) + burstAt(p + vec2(-.1, .18)) + burstAt(p + vec2(.1, -.18));
-      wideBurst = max(burst, wideBurst * .25);
-      p.y += wideBurst * .05;
+      // a reveal under way here: the fog burns off along a front, lit at its edge and rising off the land as it goes
+      float front = frontAt(p), after = afterAt(g);
+      front = max(front, (frontAt(p + vec2(.07, .04)) + frontAt(p - vec2(.07, .04))) * .5);
+      p.y += front * .06;
       float hs = softly(p, .13), hw = softly(p, .55), body = softly(g + vec2(0., T * .35), .15), shadow = softly(g + vec2(-.13, -.07 + T), .3);
-      if (hs < .003 && body < .003 && shadow < .003 && wideBurst < .003) return;
+      if (hs < .003 && body < .003 && shadow < .003 && after < .003) return;
       // a zone never entered lies deeper under it: taken broadly, as the zones' shapes are coarse
       float deep = 0.;
       for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; deep += freshAt(p + vec2(cos(an), sin(an)) * .5); }
@@ -146,16 +152,46 @@ export const FOG_DECL = `
       shape = mix(shape, .45 + .4 * smoothstep(.30, .70, broad), far * .7);
       lit = mix(lit, clamp((broad - broadl) * 3.5, -1., 1.) * .7, far * .7);
       vec3 col = mix(hollow, crest, shape) * (.92 + .08 * a) + lit * vec3(.10, .083, .06);
+      // Its top as a sea of cloud seen from above: heaps at three sizes, lit by a sun in the north-west, warm white on the
+      // sides it falls on and cool in their shade, darker in the crevices between them. The broad domes carry it from far
+      // off, the billows at the zone's size, and close by the small heaps on them
+      float wB = mix(.45, .8, far), wS = .20 * close, wM = 1. - wB - wS * .5;
+      vec2 dB = vec2(t * .0005, t * .0002), dS = vec2(t * .002, t * .0006);
+      float ee = mix(.10, .04, close), kk = mix(.45, .26, close);
+      vec3 hh = vec3(0.);      // its height here, a little east, a little south
+      for (int k = 0; k < 3; k++) {
+        vec2 q = p + (k == 1 ? vec2(ee, 0.) : k == 2 ? vec2(0., ee) : vec2(0.));
+        // (the small heaps in two layers, turned and bent apart, or the noise's own tiling showed as a pattern)
+        vec2 wq = q * 2.3 + (texture(drift, q * .7 + 3.).r - .5) * .8;
+        float small = texture(drift, mat2(.8, .6, -.6, .8) * wq + dS).r * .55 + texture(drift, mat2(.6, -.8, .8, .6) * wq * 1.9 - dS + 5.).r * .45;
+        hh[k] = texture(drift, q * .30 - dB).r * wB + (k == 0 ? n : billow(q * 1.25, fine)) * wM + small * wS;
+      }
+      vec3 nrm = normalize(vec3(-(hh.y - hh.x) / ee * kk, -(hh.z - hh.x) / ee * kk, 1.)), sun = normalize(vec3(-.55, -.65, .6));
+      float sunny = clamp(dot(nrm, sun) * 1.25 - .05, 0., 1.), crevice = smoothstep(.22, .62, hh.x);
+      vec3 heaped = mix(vec3(.69, .74, .83), vec3(1., .975, .94), sunny) * mix(.83, 1., crevice);
+      col = mix(col, heaped, .78 * (1. - far * .45));
       // under the bank's top, its south face, and its shadow on the land beyond that
       float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .35) * (1. - a) * (1. - out_);
-      over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .22 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - smoothstep(.3, .7, hs)));      // (only on the land seen, beside it: never on the peaks out of it)
+      over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .13 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - smoothstep(.3, .7, hs)));      // (only on the land seen, beside it: never on the peaks out of it)
       over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
-      // the reveal: the fog's edge lit gold as it lifts, and the land found washed in warm light that fades as it settles
-      col = mix(col, vec3(1., .91, .74), smoothstep(.0, .6, wideBurst) * .55 * (1. - far * .5));
+      // the reveal: the fog's edge lit like the sunny side of a cloud as the front reaches it, thicker for a moment as it
+      // banks up; and behind the front the land warm with the light that broke through, cooling as the reveal ends
+      col = mix(col, vec3(1., .96, .86) + lit * .06, smoothstep(.0, .7, front) * .75);
+      a = min(.97, a + front * .25 * (1. - a));
       over(c, day * col, a);
-      float warm = wideBurst * (1. - a);
-      c.rgb += vec3(1., .80, .48) * warm * .30 * mix(1., 1.6, dawn * 0.);
-      c.a = max(c.a, warm * .14);
+      float warm = after * (1. - a) * (.75 + .5 * n);
+      c.rgb += vec3(1., .78, .44) * warm * .42;
+      c.a = max(c.a, warm * .16);
+      // high above the bank, thin wisps going their own faster way, and their shadows on it, south-east of them: so it
+      // has depth, and moves as weather does
+      vec2 up = p + vec2(0., .22), wv = vec2(t * .009, t * .0028);
+      float over_ = smoothstep(.10, .55, hw) * (1. - far * .6);
+      if (over_ > .003) {
+        float wisp = smoothstep(.60, .84, texture(drift, up * .42 + wv).r * .7 + texture(drift, up * 1.3 + wv * 1.6).r * .3);
+        float wshade = smoothstep(.60, .84, texture(drift, (up - vec2(.16, .10)) * .42 + wv).r * .7 + texture(drift, (up - vec2(.16, .10)) * 1.3 + wv * 1.6).r * .3);
+        c.rgb *= 1. - wshade * .10 * a * over_;
+        over(c, day * vec3(.97, .975, .985), wisp * .30 * over_);
+      }
       return;
     }
     if (m < 3.5) {
