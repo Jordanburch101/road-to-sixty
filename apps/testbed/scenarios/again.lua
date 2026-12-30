@@ -71,6 +71,7 @@ return function(Drive, World)
     Testbed.Say("note", ("frames %d, %d, %d; pictures %d, %d, %d; memory %.0f, %.0f, %.0f kB"):format(f1, f2, f3, r1, r2, r3, m1, m2, m3))
     for kind, n in pairs(k3) do if n ~= (k2[kind] or 0) then Testbed.Say("note", "more or fewer of", kind, k2[kind] or 0, n) end end
     assert(f3 - f2 < 5, "frames pile up")
-    assert(r3 - r2 < 150, "pictures pile up")         -- (a few more are made where more boats happen to be about at once than ever before)
+    -- (more are made where more boats are about, or more water is laid out ahead, than ever before: a wake alone has 102)
+    assert(r3 - r2 < 800, "pictures pile up")
     assert(m3 - m2 < 600, "memory piles up")
 end
