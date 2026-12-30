@@ -6,7 +6,7 @@
 
 // What the page sets: the look (0 none, 1 to 5), and the level the journey has reached.
 export const fog = { mode: 0, level: 60, changed: () => {} };
-export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck"];
+export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V"];
 
 export const FOG_DECL = `
   uniform sampler2D fogs, land; uniform vec2 fogWorld; uniform float fogMode, fogLevel;
@@ -32,6 +32,14 @@ export const FOG_DECL = `
     return a / 14.;
   }
   vec3 landAt(vec2 g){ return texture(land, g / fogWorld).rgb; }
+  // the centre of the hex a spot is in: pointy-topped, s tiles across its flats... near enough, on the page
+  vec2 hexOf(vec2 p, float s){
+    vec2 q = vec2((.57735 * p.x - p.y / 3.) / s, (.66667 * p.y) / s);
+    vec3 cu = vec3(q.x, q.y, -q.x - q.y), r = floor(cu + .5), d = abs(r - cu);
+    if (d.x > d.y && d.x > d.z) r.x = -r.y - r.z; else if (d.y > d.z) r.y = -r.x - r.z;
+    return s * vec2(1.73205 * r.x + .86603 * r.y, 1.5 * r.y);
+  }
+  float hexHid(vec2 p, float s){ return step(.5, hidden(hexOf(p, s))); }
   void fogOver(inout vec4 c, vec2 g, vec3 day, float fine){
     if (fogMode < .5) return;
     float m = fogMode;
@@ -86,6 +94,7 @@ export const FOG_DECL = `
     }
     // 5 Cloud deck: a slab of cloud floating over the land not seen, its shadow cast on the land beside it, its south
     // face seen in shade under its lit top
+    if (m < 5.5) {
     float lo = .22, hi = .46, top = softly(g + vec2(0., hi), .18), body = top;
     for (int k = 0; k < 3; k++) body = max(body, softly(g + vec2(0., lo + (hi - lo) * float(k) / 3.), .18));
     float shadow = softly(g - vec2(.34, .06), .3);
@@ -97,5 +106,65 @@ export const FOG_DECL = `
     over(c, day * (vec3(.62, .66, .74) + (n - .5) * .1), ba * .95);
     float n2 = billow(p * 3.4 + 7., fine);
     over(c, day * (vec3(.84, .87, .91) + (n - .5) * .30 + (n2 - .5) * .12 + lit * .20), ta * .97);
+    return;
+    }
+    if (m < 6.5) {
+      // 6 After Civilization V: soft painted clouds over the unknown, its edge stepping along a grid of hexes
+      float s = .22, e = s * .28, H = hexHid(g, s) * 2.;
+      for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472 + .5236; H += hexHid(g + vec2(cos(an), sin(an)) * e, s); }
+      H /= 8.;
+      if (H < .003) return;
+      vec2 q = g + vec2(t * .002, 0.), q2 = q - vec2(.04, .04);
+      float n = billow(g * 1.1, fine), puff = texture(drift, q * .8).r, lump = texture(drift, q * 1.9 + 2.).r, body = n * .45 + puff * .35 + lump * .2;
+      float lit = clamp((body - (billow((g - vec2(.05, .05)) * 1.1, fine) * .45 + texture(drift, q2 * .8).r * .35 + texture(drift, q2 * 1.9 + 2.).r * .2)) * 4.5, -1., 1.);
+      float a = smoothstep(.30, .62, H + (body - .5) * .55);
+      float tone = clamp(.42 + lit * .75 + (body - .5) * 1.1, 0., 1.);
+      vec3 col = mix(vec3(.44, .52, .66), vec3(.97, .97, .98), tone * tone * (3. - 2. * tone));
+      over(c, day * col, a * .96);
+      return;
+    }
+    if (m < 7.5) {
+      // 7 After Civilization VI: the unknown as an old map drawn in sepia on stained parchment, its heights in contour lines,
+      // its shaded slopes hatched, the sea in a blue-grey wash with ripples, its edge melting into burnt paper
+      float h = softly(g, .10);
+      if (h < .003) return;
+      float n = billow(g * 2., fine), a = smoothstep(.35, .62, h + (n - .5) * .45);
+      float burn = smoothstep(.0, .25, a) * (1. - smoothstep(.25, .75, a));
+      float z = L.b * 1020.; bool sea = false;
+      float stain = smoothstep(.45, .75, texture(drift, g * .42 + 9.).r);
+      vec3 paper = vec3(.87, .79, .62) + (texture(drift, g * .55).r - .5) * vec3(.22, .18, .10) + (texture(drift, g * 2.1 + 3.).r - .5) * .05 - stain * vec3(.10, .13, .16);
+      vec3 col = sea ? mix(paper, vec3(.60, .68, .67), .55) : paper, ink = vec3(.30, .20, .12);
+      float zs = texture(land, g / fogWorld + vec2(.0004, 0.)).b * 1020. * .5 + z * .5;      // (a little smoothed: the heights come in steps of 4 yards)
+      float k = zs / 100., f = abs(fract(k + .5) - .5) / (fwidth(k) + 1e-4), line = (1. - smoothstep(.6, 1.6, f)) * smoothstep(20., 60., zs);
+      float k5 = zs / 500., f5 = abs(fract(k5 + .5) - .5) / (fwidth(k5) + 1e-4), line5 = 1. - smoothstep(.9, 2.2, f5);
+      float stroke = abs(fract((gl_FragCoord.x * .7 + gl_FragCoord.y) / 4.5) - .5);
+      float hatch = (1. - smoothstep(.12, .24, stroke)) * smoothstep(.40, .22, shade) * (.6 + .4 * texture(drift, g * 3.).r);
+      float ck = L.b * 255., coast = 1. - smoothstep(.5, 1.8, abs(ck - .5) / (fwidth(ck) + 1e-4));
+      float ripple = sea ? step(.88, fract(g.y * 22. + (texture(drift, g * .8).r - .5) * 3.)) * .35 : 0.;
+      col = mix(col, ink, clamp(line * .26 + line5 * .38 + hatch * .34, 0., .85));
+      col = mix(col, vec3(.36, .22, .12), burn * .55);
+      over(c, col * mix(vec3(1.), day, .6), a * .97);
+      return;
+    }
+    if (m < 8.5) {
+      // 8 After Heroes of Might and Magic III: a black shroud on a grid of squares, its edge ragged, with a dithered fringe
+      float s = .16; vec2 cg = g / s - .5, i = floor(cg), f = fract(cg);
+      float h00 = step(.5, hidden((i + .5) * s)), h10 = step(.5, hidden((i + vec2(1.5, .5)) * s)), h01 = step(.5, hidden((i + vec2(.5, 1.5)) * s)), h11 = step(.5, hidden((i + 1.5) * s));
+      float F = mix(mix(h00, h10, f.x), mix(h01, h11, f.x), f.y);
+      if (F < .003) return;
+      float jag = hash(floor(g / s * 7.)) - .5, a = step(.5 + jag * .55, F);
+      float fringe = step(.22 + jag * .3, F) * (1. - a) * step(.5, fract(dot(floor(gl_FragCoord.xy), vec2(.5))));
+      over(c, vec3(0.), max(a, fringe * .85));
+      return;
+    }
+    // 9 After Heroes of Might and Magic V: a dark smoke over the unknown, slowly rolling, lit faintly at its edge
+    float h = softly(g, .2);
+    if (h < .003) return;
+    vec2 p = g + vec2(t * .004, t * .0015);
+    float n = billow(p * 1.8, fine), w = texture(drift, p * 4.5 - vec2(t * .006, 0.)).r;
+    float a = smoothstep(.22, .58, h + (n - .5) * .5 + (w - .5) * .15);
+    vec3 col = vec3(.035, .04, .06) + vec3(.10, .11, .15) * smoothstep(.45, .8, n) + vec3(.05, .05, .07) * (w - .5);
+    float edge = smoothstep(.0, .4, a) * (1. - smoothstep(.4, .9, a));
+    over(c, col + vec3(.18, .20, .27) * edge * n, a * .97);
   }
 `;
