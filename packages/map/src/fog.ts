@@ -52,7 +52,24 @@ export const FOG_DECL = `
   // diamonds close by
   vec4 smoothly(sampler2D s, vec2 uv){
     vec2 n = vec2(textureSize(s, 0)), x = uv * n - .5, i = floor(x), f = x - i;
-    return texture(s, (i + f * f * (3. - 2. * f) + .5) / n);
+    return textureLod(s, (i + f * f * (3. - 2. * f) + .5) / n, 0.);
+  }
+  // billows carried along a flow, in two layers that take turns (as islefog.js's): so they run on for ever without
+  // stretching, and without the blend between the two showing as a pulse (each layer's spread is kept)
+  float carried(vec2 q, vec2 flow, float fine){
+    float a = fract(t * .04), b = fract(t * .04 + .5), w = 1. - abs(2. * a - 1.);
+    float m = mix(billow((q - flow * (b - .5) * 1.1) * 1.25 + 23.7, fine), billow((q - flow * (a - .5) * 1.1) * 1.25, fine), w);
+    return (m - .5) * inversesqrt(w * w + (1. - w) * (1. - w)) + .5;
+  }
+  // streaks of mist along a flow: the noise gathered up the line it runs (so the streaks lie along it however it bends),
+  // carried out along it in two layers that take turns
+  float streaks(vec2 q, vec2 d){
+    float a = fract(t * .06), b = fract(t * .06 + .5), w = 1. - abs(2. * a - 1.), sa = 0., sb = 0.;
+    for (int k = 0; k < 6; k++) {
+      float s = float(k) * .055;
+      sa += texture(drift, (q - d * (s + a * .9)) * 1.7).r; sb += texture(drift, (q - d * (s + b * .9)) * 1.7 + .37).r;
+    }
+    return mix(sb, sa, w) / 6.;
   }
   float hidden(vec2 g){ return smoothly(veil, g / fogWorld).r; }
   float freshAt(vec2 g){ return smoothly(veil, g / fogWorld).b; }
@@ -128,10 +145,19 @@ export const FOG_DECL = `
       // the whole sea of cloud drifts slowly east and a little south, its billows changing as they go (the noise's own
       // motion), and its reach swells and draws back
       vec2 fl = vec2(t * .034, t * .012), pc = p - fl;
+      // The way it runs here: out of the hidden land towards its edges (down the slope of the mask taken broadly, its
+      // mipmaps), down the land's slopes into the valleys, and a little before the wind. Its billows are carried along it,
+      // and past its edge it spills out along it into the land seen
+      vec2 uvp = p / fogWorld, tx = 12. / vec2(textureSize(veil, 0));
+      vec2 gH = vec2(textureLod(veil, uvp + vec2(tx.x, 0.), 4.).r - textureLod(veil, uvp - vec2(tx.x, 0.), 4.).r,
+                     textureLod(veil, uvp + vec2(0., tx.y), 4.).r - textureLod(veil, uvp - vec2(0., tx.y), 4.).r);
+      vec2 gL = vec2(smoothly(land, (p + vec2(.25, 0.)) / fogWorld).b - smoothly(land, (p - vec2(.25, 0.)) / fogWorld).b,
+                     smoothly(land, (p + vec2(0., .25)) / fogWorld).b - smoothly(land, (p - vec2(0., .25)) / fogWorld).b);
+      vec2 flow = -gH / (length(gH) + .08) * .75 - gL / (length(gL) + .02) * .35 + vec2(.30, .11);
       float swell = texture(drift, p * .19 - vec2(t * .004, t * .002)).r;
       float D = hs * (.50 + .50 * hw) * (1. + .30 * deep) * (.62 + .85 * swell) * (1. - .55 * sea);      // (peaks clear it only by out_, below: thinned here as well, the torn edge cut them sharp)
       // the billows: broad banks and, closer, wisps on them; closer still a finer grain of them, so it is never a smear
-      float n = billow(pc * 1.25, fine), nl = billow((pc - vec2(.05, .05)) * 1.25, fine);
+      float n = carried(p, flow, fine), nl = carried(p - vec2(.05, .05), flow, fine);
       // close by, the tops of the billows: lumps on the banks that only catch the light, so it never looks a smear
       float close = smoothstep(160., 600., tile), lump = 0., lumpl = 0.;
       if (close > 0.) {
@@ -174,7 +200,7 @@ export const FOG_DECL = `
         // (the small heaps in two layers, turned and bent apart, or the noise's own tiling showed as a pattern)
         vec2 wq = q * 2.3 + (texture(drift, q * .7 + 3.).r - .5) * .8;
         float small = texture(drift, mat2(.8, .6, -.6, .8) * wq + dS).r * .55 + texture(drift, mat2(.6, -.8, .8, .6) * wq * 1.9 - dS + 5.).r * .45;
-        hh[k] = texture(drift, q * .30 - dB).r * wB + (k == 0 ? n : billow(q * 1.25, fine)) * wM + small * wS;
+        hh[k] = texture(drift, q * .30 - dB).r * wB + (k == 0 ? n : carried(q + fl, flow, fine)) * wM + small * wS;
       }
       vec3 nrm = normalize(vec3(-(hh.y - hh.x) / ee * kk, -(hh.z - hh.x) / ee * kk, 1.)), sun = normalize(vec3(-.55, -.65, .6));
       float sunny = clamp(dot(nrm, sun) * 1.25 - .05, 0., 1.), crevice = smoothstep(.22, .62, hh.x);
@@ -184,6 +210,13 @@ export const FOG_DECL = `
       float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .2) * (1. - a) * (1. - out_);
       over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .13 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - smoothstep(.3, .7, hs)));      // (only on the land seen, beside it: never on the peaks out of it)
       over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
+      // spilling past its edge into the land seen: streaks of mist running out along the flow, more into the low ground,
+      // thinning as they go
+      float nearby = max(textureLod(veil, uvp, 4.5).r, textureLod(veil, uvp, 5.5).r * .8), spill = smoothstep(.0, .45, nearby) * (1. - smoothstep(.12, .55, hs)) * (1. - .6 * sea) * (1. - .7 * far);
+      if (spill > .01) {
+        float st = streaks(p, normalize(flow)), low = clamp(.5 - stand * 3., 0., 1.);
+        over(c, day * (vec3(.86, .89, .92) + (st - .5) * .10), smoothstep(.40, .64, st) * spill * (.45 + .55 * low) * .80);
+      }
       // the reveal: the fog's edge lit like the sunny side of a cloud as the front reaches it, thicker for a moment as it
       // banks up; and behind the front the land warm with the light that broke through, cooling as the reveal ends
       col = mix(col, vec3(1., .96, .86) + lit * .06, smoothstep(.0, .7, front) * .75);
