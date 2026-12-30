@@ -182,6 +182,7 @@ cargo run --bin rts-sync -- status  # installs and characters found; also link, 
 bunx tauri dev                      # the app with its window, using this PC's real link and data
 
 # From apps/testbed (Windows, with the game installed)
+bun testbed.ts latest               # is the simulator the newest? Run it before any larger piece of work, and update first if not
 bun testbed.ts setup                # once, and after a game patch
 bun testbed.ts checks               # the simulated client against what the real one was seen to do
 bun testbed.ts run map              # a scenario to its end, with a picture; --addon <folder> for other addons

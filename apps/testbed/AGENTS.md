@@ -4,6 +4,25 @@ Runs our addons out of the game: the real Lua, Blizzard's own interface
 code and the addon, in a simulated Forever client, with input by script
 and a picture of how it ended. `testbed.ts` has the commands in its header.
 
+## Before any larger piece of work
+
+Run `bun testbed.ts latest`. It says whether the simulator is the newest one
+released, and ends in 1 when it isn't: then bring it up to date before
+testing anything, as old faults of its own cost hours. (`checks`, `run` and
+`open` look too, once a day, and say so in a line.)
+
+### A new version of the simulator
+
+1. Read what changed (its releases and commits), and put the new version,
+   file and sum in `testbed.ts`. The release page has the sum.
+2. `setup`, then `checks`, without `TESTBED_SIM`: all must be ok. A rule in
+   `Rules.lua` the simulator now has by itself can go.
+3. With a build of our own (`TESTBED_SIM`), put its fixes on the new version,
+   leave out those it has now, and build it into a folder of its own, with
+   the version in its `version.txt`. Never swap it while runs are going.
+4. Run a few scenarios with the old and the new one and look at both
+   pictures. Then go through the faults named below: some may be mended.
+
 ## What it is made of
 
 - **The simulator** is wow-ui-sim (github.com/Osso/wow-ui-sim), a program
@@ -30,14 +49,12 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
 - A rule goes into `Rules.lua` only when it was seen in game, and gets a
   row in `Checks.lua` and `client.json`. `checks` must pass before a
   scenario's result means anything.
-- The simulator's 0.1.42 draws a `Line` without its frame's scale or
-  clipping, so the journey's path lies in the wrong place in its pictures
-  (`run lines` shows it: six lines, the third to fifth cut short). With a
-  build that has it right, set `TESTBED_SIM` to its folder.
-- In its window (`open`) 0.1.42 also draws all artwork too dark, though not
+- The simulator's faults, last gone through at 0.1.43. For those in its
+  drawing we have a build of our own: set `TESTBED_SIM` to its folder.
+- In its window (`open`) it draws all artwork too dark, though not
   lines or text: its shader (`modulate_texture` in `quad.wgsl`) leaves the
   art in linear light when the window doesn't encode it. Its pictures are right.
-- 0.1.42 also draws a texture turned by eight `SetTexCoord` corners wrongly
+- It draws a texture turned by eight `SetTexCoord` corners wrongly
   where a mask or a clipping frame cuts it: it seems to grow as it turns
   (Smooth Map's Maelstrom).
 - It is made for one build of the game. The installed game's own enums are
@@ -50,16 +67,17 @@ and a picture of how it ended. `testbed.ts` has the commands in its header.
   next to nothing in the client, so a scenario for an addon that sets many
   has `-- unstopped` on a line: nothing of it is stopped, and what took over
   200 ms is said. Never make an addon show things late to please this limit.
-- Its pictures (0.1.42) blend in linear light, where the client and its own
+- Its pictures blend in linear light, where the client and its own
   window blend the plain values: see-through white over dark comes out far too
   bright. (A picture's format in `headless.rs`; right in our own build.)
 - `--lane <name>` gives a run a folder of its own, so two or three can go at
   once. (`last.log` is then in `lanes/<name>`.)
 - With Questie loaded there is always one error of the simulator's own,
-  "string at argument 2 is not valid UTF-8", with or without our addons, so
+  "string at argument 2 is not valid UTF-8" (it takes no addon message with
+  bytes that aren't text), with or without our addons, so
   such a run ends in FAILED: read what it said.
-- It goes by the first mask of a texture only, where the game multiplies them
-  all: put the one that matters at rest first.
+- It goes by the first three masks of a texture, where the game multiplies
+  them all.
 - `IsMouseOver` goes by the simulator's own mouse, not by `Drive`'s: a
   scenario that points at something answers it itself (`caves`).
 - `open` is for using the addon by hand: the scenario plays, then the mouse
