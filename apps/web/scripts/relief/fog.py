@@ -8,10 +8,14 @@ pictures' alpha), placed where each zone's map lies in the world (UiMapAssignmen
 journey first stood in one of its areas, read from the game's own area under each step (the ADT chunk's area ID). Flights
 uncover nothing, as in the game. Land no overlay covers, and zones without any, the game shows as they are: so do we.
 
-fog.webp on the leaning page, lossless:
-  R  the level the spot was uncovered at, as level * 4 (255: never)
-  G  how much an overlay covers it (its picture's alpha, softened a little)
-  B  the level its zone was first entered at, as level * 4 (255: never), over the zone's own shape
+Each spot belongs to a discovery: the overlay (or the stretch of road walked) that uncovers it, and its zone, entered
+before it is uncovered. fog-events.json has each discovery's time (Unix seconds, -1 for never): the page notes the
+moment the replay passes each one, and the fog lifts there with an animation (packages/map/src/fog.ts).
+
+fog.webp on the leaning page, lossless, read sample by sample (never filtered):
+  R  the low 8 bits of the spot's discovery (an index into fog-events.json's "found"; 1023: never)
+  G  how much an overlay covers it, 0 to 63, times 4, plus the discovery's top 2 bits
+  B  its zone's discovery (an index into "zones"; 255: none)
   A  the zone's own shape (255 within one): a zone never entered is hidden whole, overlays or not
 The land about each step on foot counts as uncovered too (FOG_GAME_ONLY=1 keeps to the game's rule alone).
 fog-flat.png: the same seen from above, for checking the places by eye."""
@@ -23,6 +27,9 @@ from lights import heights
 import adt
 T = adt.tiles
 
+INF = float("inf")
+NEVER_FOUND = 1023
+WALK_BUCKET = 2400                             # seconds of a walk's road uncovered as one discovery
 STEPS = 32                                     # samples a game tile (16.7 yards), the heights' own
 NEVER = 255
 MASKS = Path(__file__).resolve().parents[4] / "apps/addon/RoadToSixty/ZoneMasks"
@@ -96,7 +103,7 @@ def grow(values, owned, allowed, steps):
 
 
 def journey_points(saved):
-    """(continent, north, west, level) for each step on foot (or as a ghost, or on a boat): flights uncover nothing."""
+    """(continent, north, west, level, time) for each step on foot (or as a ghost, or on a boat): flights uncover nothing."""
     ups = [e for e in saved["events"] if e["k"] == "lvl" and e.get("level")]
     up, level = 0, max(1, ups[0]["level"] - 1) if ups else saved["level"]
     for s in saved["segments"]:
@@ -107,22 +114,22 @@ def journey_points(saved):
             while up < len(ups) and ups[up]["t"] <= t:
                 level = ups[up]["level"]; up += 1
             if s["m"] != "t":
-                yield s["c"], n, w, level
+                yield s["c"], n, w, level, t
 
 
 def explored(saved):
-    """Each area's first level (and its parents': a subzone's zone is entered with it)."""
+    """Each area's first time (and its parents': a subzone's zone is entered with it)."""
     parent = {int(r["ID"]): int(r["ParentAreaID"] or 0) for r in T.table("AreaTable")}
     first, last = {}, None
-    for c, n, w, level in journey_points(saved):
+    for c, n, w, level, when in journey_points(saved):
         if c not in T.CONTINENTS:
             continue
         a = area_at(c, n, w)
         if a == last:
             continue
         last = a
-        while a and first.get(a, 99) > level:
-            first[a] = level; a = parent.get(a, 0)
+        while a and first.get(a, INF) > when:
+            first[a] = when; a = parent.get(a, 0)
     return first
 
 
@@ -131,7 +138,10 @@ if __name__ == "__main__":
     k = lean["steps"] // STEPS; up = up[:up.shape[0] // k * k, :up.shape[1] // k * k].reshape(up.shape[0] // k, k, -1, k).mean((1, 3)); h, wide = up.shape
     saved = json.loads(Path(sys.argv[3]).read_text()); first = explored(saved)
     print("areas found:", len(first))
-    L = np.full((h, wide), NEVER, np.uint8); G = np.zeros((h, wide), np.float32); B = np.full((h, wide), NEVER, np.uint8); Z = np.zeros((h, wide), np.uint8)
+    Lt = np.full((h, wide), INF); Lid = np.full((h, wide), NEVER_FOUND, np.int32)      # each spot's discovery: when, and which
+    Bt = np.full((h, wide), INF); Bid = np.full((h, wide), NEVER, np.int32)            # its zone's
+    G = np.zeros((h, wide), np.float32); Z = np.zeros((h, wide), np.uint8)
+    found_t, zone_t = [], []
     art = {r["UiMapID"]: r["UiMapArtID"] for r in T.table("UiMapXMapArt") if r["PhaseID"] == "0"}
     layer = {r["UiMapArtStyleID"]: r for r in T.table("UiMapArtStyleLayer")}
     style = {r["ID"]: r["UiMapArtStyleID"] for r in T.table("UiMapArt")}
@@ -161,14 +171,16 @@ if __name__ == "__main__":
         inside = (u >= 0) & (u <= 1) & (v >= 0) & (v <= 1)
         # the zone's own shape, for when it was first entered
         mask = MASKS / f"{zid}.tga"; zone_area = int(a["AreaID"] or 0); shape = np.zeros((y1 - y0, x1 - x0), bool)
-        zl = min([first.get(zone_area, 99)] + [first.get(int(o[f"AreaID_{i}"]), 99) for o in overlays if o["UiMapArtID"] == art[zid] for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")])
+        zl = min([first.get(zone_area, INF)] + [first.get(int(o[f"AreaID_{i}"]), INF) for o in overlays if o["UiMapArtID"] == art[zid] for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")])
+        zn = len(zone_t); zone_t.append(zl)
         if mask.exists():
             m = np.asarray(Image.open(mask).convert("RGBA").getchannel("A")).astype(np.float32) / 255
             shape = np.where(inside, m[np.clip((PAD + v * INNER).astype(int), 0, SIZE - 1), np.clip((PAD + u * INNER).astype(int), 0, SIZE - 1)], 0) > .5
             Z[y0:y1, x0:x1] = np.where(shape, 255, Z[y0:y1, x0:x1])
-            if zl < 99:
-                B[y0:y1, x0:x1] = np.where(shape, np.minimum(B[y0:y1, x0:x1], zl * 4), B[y0:y1, x0:x1])
-        found = 0; total = 0; Lz = np.full((y1 - y0, x1 - x0), NEVER, np.uint8); Gz = np.zeros((y1 - y0, x1 - x0), np.float32)
+            sooner = shape & (zl <= Bt[y0:y1, x0:x1]) & ((Bid[y0:y1, x0:x1] == NEVER) | (zl < Bt[y0:y1, x0:x1]))
+            Bt[y0:y1, x0:x1] = np.where(sooner, zl, Bt[y0:y1, x0:x1]); Bid[y0:y1, x0:x1] = np.where(sooner, zn, Bid[y0:y1, x0:x1])
+        found = 0; total = 0; Gz = np.zeros((y1 - y0, x1 - x0), np.float32)
+        Ltz = np.full((y1 - y0, x1 - x0), INF); Lidz = np.full((y1 - y0, x1 - x0), NEVER_FOUND, np.int32)
         for o in overlays:
             if o["UiMapArtID"] != art[zid] or o["TextureWidth"] in ("", "0"):
                 continue
@@ -191,25 +203,28 @@ if __name__ == "__main__":
             if not on.any():
                 continue
             al = np.where(on, alpha[np.clip(ly, 0, alpha.shape[0] - 1), np.clip(lx, 0, alpha.shape[1] - 1)], 0)
-            lv = min([first.get(int(o[f"AreaID_{i}"]), 99) for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")] or [99])
-            total += 1; found += lv < 99
+            ot = min([first.get(int(o[f"AreaID_{i}"]), INF) for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")] or [INF])
+            on_ = len(found_t); found_t.append(ot)
+            total += 1; found += ot < INF
             Gz = np.maximum(Gz, al)
-            Lz = np.where(al > .5, np.minimum(Lz, NEVER if lv == 99 else lv * 4), Lz)
+            take = (al > .5) & ((ot < Ltz) | ((Lidz == NEVER_FOUND)))
+            Ltz = np.where(take, ot, Ltz); Lidz = np.where(take, on_, Lidz)
         # The game leaves land no overlay covers drawn as it is, seen or not: here it is tied to the zone's nearest
         # overlay, and uncovered with it, so nothing of a zone shows before it is found
         if total:
             owned = Gz > .5
-            (Lz,), got = grow([Lz], owned, shape & ~owned, 400)
+            (Ltz, Lidz), got = grow([Ltz, Lidz], owned, shape & ~owned, 400)
             Gz = np.where(got & ~owned, 1., Gz)
         G[y0:y1, x0:x1] = np.maximum(G[y0:y1, x0:x1], Gz)
-        L[y0:y1, x0:x1] = np.where(Gz > .5, np.minimum(L[y0:y1, x0:x1], Lz), L[y0:y1, x0:x1])
-        report.append((z["name"], found, total, None if zl == 99 else zl))
+        take = (Gz > .5) & ((Ltz < Lt[y0:y1, x0:x1]) | (Lid[y0:y1, x0:x1] == NEVER_FOUND))
+        Lt[y0:y1, x0:x1] = np.where(take, Ltz, Lt[y0:y1, x0:x1]); Lid[y0:y1, x0:x1] = np.where(take, Lidz, Lid[y0:y1, x0:x1])
+        report.append((z["name"], found, total, zl < INF))
     for r in report:
-        print(f"  {r[0]}: {r[1]} of {r[2]} areas uncovered, entered at {r[3]}")
+        print(f"  {r[0]}: {r[1]} of {r[2]} areas uncovered{'' if r[3] else ', never entered'}")
     # Land outside every zone's shape (the coarse masks miss cliffs on the coast, and the unplayable land between zones
     # is no zone's at all) goes with the nearest zone's nearest overlay, as far as four tiles: so the fog has no holes
     dry = up > .5
-    (L, B), got = grow([L, B], G > .5, dry & (Z == 0) & (G <= .5), 4 * STEPS)
+    (Lt, Lid, Bt, Bid), got = grow([Lt, Lid, Bt, Bid], G > .5, dry & (Z == 0) & (G <= .5), 4 * STEPS)
     new = got & (G <= .5); G = np.where(new, 1., G); Z = np.where(new, 255, Z).astype(np.uint8)
     print("land tied to the nearest zone:", int(new.sum()), "samples")
     if missing:
@@ -217,23 +232,37 @@ if __name__ == "__main__":
     # Beyond the game's own rule: the land about each step on foot is uncovered as it is walked, some 60 yards round it,
     # or a road walked lies under the fog where the step was in an area other than the overlay's picture's own
     if not os.environ.get("FOG_GAME_ONLY"):
-        cs = {int(k): v for k, v in w["continents"].items()}; xs, ys, ls = [], [], []
-        for c, n, wst, level in journey_points(saved):
+        # (each stretch of WALK_BUCKET seconds is one discovery, uncovered at its first step)
+        cs = {int(k): v for k, v in w["continents"].items()}; xs, ys, ts = [], [], []
+        for c, n, wst, level, when in journey_points(saved):
             if c in cs:
-                xs.append(((32 - wst / T.YARDS) + cs[c]["dx"]) * STEPS); ys.append(((32 - n / T.YARDS) + cs[c]["dy"]) * STEPS); ls.append(level * 4)
-        xs, ys, ls = np.array(xs).astype(int), np.array(ys).astype(int), np.array(ls, np.uint8)
+                xs.append(((32 - wst / T.YARDS) + cs[c]["dx"]) * STEPS); ys.append(((32 - n / T.YARDS) + cs[c]["dy"]) * STEPS); ts.append(when)
+        xs, ys, ts = np.array(xs).astype(int), np.array(ys).astype(int), np.array(ts, np.float64)
+        bucket = ((ts - ts.min()) // WALK_BUCKET).astype(np.int64); keys, first_of = np.unique(bucket, return_index=True)
+        if len(found_t) + len(keys) >= NEVER_FOUND:
+            sys.exit(f"too many discoveries ({len(found_t)} + {len(keys)}): raise WALK_BUCKET")
+        ids = len(found_t) + np.searchsorted(keys, bucket); found_t += [float(ts[i]) for i in first_of]
+        bt = ts[first_of][np.searchsorted(keys, bucket)]
+        order = np.argsort(-bt)                       # the latest first, so the earliest stamped last wins
+        xs, ys, ids, bt = xs[order], ys[order], ids[order], bt[order]
         r = 4
         for oy in range(-r, r + 1):
             for ox in range(-r, r + 1):
                 if ox * ox + oy * oy <= r * r:
                     qx, qy = np.clip(xs + ox, 0, wide - 1), np.clip(ys + oy, 0, h - 1)
-                    np.minimum.at(L, (qy, qx), ls)
-                    np.minimum.at(B, (qy, qx), ls)
+                    sooner = bt < Lt[qy, qx]
+                    Lt[qy[sooner], qx[sooner]] = bt[sooner]; Lid[qy[sooner], qx[sooner]] = ids[sooner]
     folder = Path(sys.argv[4]); folder.mkdir(parents=True, exist_ok=True)
-    flat = np.stack([L, (np.clip(G, 0, 1) * 255).astype(np.uint8), B, Z], -1)
+    Lid = np.where(np.isinf(Lt), NEVER_FOUND, Lid); Bid = np.where(np.isinf(Bt), NEVER, Bid)
+    cover = (np.clip(G, 0, 1) * 63 + .5).astype(np.int32)
+    flat = np.stack([Lid & 255, (cover << 2) | (Lid >> 8), Bid, Z], -1).astype(np.uint8)
+    events = {"found": [t if t < INF else -1 for t in found_t], "zones": [t if t < INF else -1 for t in zone_t]}
+    (Path(sys.argv[4]) / "fog-events.json").parent.mkdir(parents=True, exist_ok=True)
+    (Path(sys.argv[4]) / "fog-events.json").write_text(json.dumps(events, separators=(",", ":")))
+    print("discoveries:", len(found_t), "found,", len(zone_t), "zones")
     Image.fromarray(flat).save(folder / "fog-flat.png")
     # laid onto the leaning page from the north, as mists.py lays its own: the nearest sample, so levels are never mixed
-    tall = int(h * lean["cos"]) + 1; out = np.zeros((tall, wide, 4), np.uint8); out[..., 0] = NEVER; out[..., 2] = NEVER
+    tall = int(h * lean["cos"]) + 1; out = np.zeros((tall, wide, 4), np.uint8); out[..., 0] = NEVER_FOUND & 255; out[..., 1] = NEVER_FOUND >> 8; out[..., 2] = NEVER
     cols = np.arange(wide); there = np.zeros((tall, wide), bool); fine = 4; zed = np.zeros((tall, wide), np.float32)
     for r in range((h - 1) * fine):
         j, f = divmod(r, fine); f /= fine; zz = up[j] * (1 - f) + up[j + 1] * f

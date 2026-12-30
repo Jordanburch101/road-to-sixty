@@ -29,11 +29,14 @@ async function start() {
 
   let playing = false, speed = 1, ticked = 0;
 
-  // The fog of war's prototype looks (fog.ts): which, and the level whose exploring it shows.
+  // The fog of war's prototype looks (fog.ts): which, and the moment of the journey whose exploring it shows: the
+  // replay's (so the fog lifts as each place is found), or the end of a level picked on the slider.
   let fogFollows = true;
   fog.mode = 2;
   const looks = [...document.querySelectorAll<HTMLButtonElement>(".fog-look")], fogBar = $<HTMLInputElement>("fog-level");
-  function setFogLevel(n: number) { fog.level = n; fogBar.value = String(n); $("fog-level-n").textContent = String(n); fog.changed(); }
+  const levelEnds = (n: number) => journey.levels.find((l) => l.level > n)?.t ?? Infinity;
+  function setFogTime(t: number) { if (fog.time !== t) { fog.time = t; fog.changed(); } }
+  function setFogLevel(n: number) { fogBar.value = String(n); $("fog-level-n").textContent = String(n); setFogTime(levelEnds(n)); }
   function setLook(n: number) { fog.mode = n; looks.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); fog.changed(); }
   looks.forEach((b, i) => b.addEventListener("click", () => setLook(i)));
   fogBar.addEventListener("input", () => { fogFollows = false; $("fog-follow").setAttribute("aria-pressed", "false"); setFogLevel(Number(fogBar.value)); });
@@ -55,7 +58,10 @@ async function start() {
     const level = journey.levels[Math.max(0, lastAt(levelsAt, at))].level;
     const when = day.format(journey.t[Math.max(0, lastAt(journey.clock, at))] * 1000);
     $("level").textContent = `Level ${level}`;
-    if (fogFollows && fog.level !== (view.at === null ? 60 : level)) setFogLevel(view.at === null ? 60 : level);
+    if (fogFollows) {
+      setFogTime(view.at === null ? Infinity : journey.t[Math.max(0, lastAt(journey.clock, at))]);
+      fogBar.value = String(level); $("fog-level-n").textContent = String(level);
+    }
     $("date").textContent = when;
     bar.value = String(at);
     bar.style.setProperty("--part", `${(at / end) * 100}%`);

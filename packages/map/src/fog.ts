@@ -1,28 +1,51 @@
-// Fog of war over the parts of each zone's map a journey hasn't uncovered (#373, a prototype of five looks to pick
-// from). Its pictures are made by apps/web/scripts/relief/fog.py: fog.webp, the level each spot was uncovered at,
-// how much an exploration overlay covers it, and the level its zone was first entered at; and land.webp, the land's
-// slopes, how far a spot stands over the land about it, and its height. Drawn in the mists' own pass (mists.ts),
-// over them.
+// Fog of war over the parts of each zone's map a journey hasn't uncovered (#373; Jordan's pick is look 2, the fog
+// bank, the others are the prototypes it was picked from). Its pictures are made by apps/web/scripts/relief/fog.py:
+// fog.webp, each spot's discovery (the overlay or the road walked that uncovers it) and its zone's, how much an
+// overlay covers it and the zone's shape; events.json, when each discovery was made; and land.webp, the land's
+// slopes, how far a spot stands over the land about it, its height and where water is. night.ts notes the moment the
+// journey's time passes each discovery (the reveals texture) and the fog lifts there, in billows, over REVEAL seconds.
+// Drawn in the mists' own pass (mists.ts), over them.
 
-// What the page sets: the look (0 none, 1 to 5), and the level the journey has reached.
-export const fog = { mode: 0, level: 60, changed: () => {} };
+// What the page sets: the look (0 none, 1 to 9), and the moment of the journey shown (Unix seconds; Infinity: its end).
+export const fog = { mode: 0, time: Infinity, changed: () => {} };
+export const REVEAL = 3.4;
 export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud deck", "After Civ V", "After Civ VI", "After Heroes III", "After Heroes V"];
 
+// The mask at its own size, worked out again when the journey's moment moves on and at every frame of a reveal: for
+// each sample, how hidden it is, how much is being revealed there, and whether its zone is still unentered. (Worked out
+// in the fog's own shader, at every one of its samples, it made a program the browser took for ever to build.)
+export const MASK_F = `#version 300 es
+  precision highp float; out vec4 o;
+  uniform sampler2D fogs, reveals, drift; uniform float now;
+  // how far a discovery's reveal has gone: 0 hidden, 1 long since found
+  float revealed(int id){ return clamp((now - texelFetch(reveals, ivec2(id, 0), 0).r) / ${REVEAL.toFixed(2)}, 0., 1.); }
+  // the fog lifts off a spot found in billows: each sample at its own moment of the reveal, by a broad noise of its place
+  float lifted(float r, vec2 p, float seed){
+    if (r <= 0. || r >= 1.) return r;
+    float n = texture(drift, p / 53. + seed).r * .8 + texture(drift, p / 13. + seed).r * .2;
+    return smoothstep(n - .08, n + .08, r * 1.4 - .25);
+  }
+  void main(){
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec4 f = floor(texelFetch(fogs, p, 0) * 255. + .5);
+    int g = int(f.g), zid = int(f.b);
+    float cover = float(g / 4) / 63., zone = step(128., f.a);
+    float found = revealed(int(f.r) + (g - (g / 4) * 4) * 256), entered = zid >= 255 ? 0. : revealed(1024 + zid);
+    vec2 q = gl_FragCoord.xy;
+    float hid = max(cover * (1. - lifted(found, q, 0.)), zone * (1. - lifted(entered, q, .5)));
+    // the light breaking through, strongest early in the reveal
+    float b = max(cover * found, zone * entered * .6), k = max(found, entered);
+    float burst = b > 0. && k < 1. ? smoothstep(0., .18, k) * (1. - smoothstep(.30, 1., k)) * min(1., b * 1.4) : 0.;
+    o = vec4(hid, burst, zone * (1. - entered), 1.);
+  }`;
+
 export const FOG_DECL = `
-  uniform sampler2D fogs, land; uniform vec2 fogWorld; uniform float fogMode, fogLevel;
-  // hidden at one of the mask's samples: covered by an overlay not yet uncovered at this level
-  // (or anywhere in a zone not yet entered)
-  float hid(ivec2 p){ vec4 f = texelFetch(fogs, clamp(p, ivec2(0), textureSize(fogs, 0) - 1), 0); return max(f.g * step(fogLevel + .5, f.r * 63.75), f.a * step(fogLevel + .5, f.b * 63.75)); }
-  float fresh(ivec2 p){ vec4 f = texelFetch(fogs, clamp(p, ivec2(0), textureSize(fogs, 0) - 1), 0); return step(fogLevel + .5, f.b * 63.75); }
-  // between the samples, as a picture is: so the edge is smooth, and levels are never mixed
-  float hidden(vec2 g){
-    vec2 s = g / fogWorld * vec2(textureSize(fogs, 0)) - .5; ivec2 i = ivec2(floor(s)); vec2 f = fract(s);
-    return mix(mix(hid(i), hid(i + ivec2(1, 0)), f.x), mix(hid(i + ivec2(0, 1)), hid(i + ivec2(1, 1)), f.x), f.y);
-  }
-  float freshAt(vec2 g){
-    vec2 s = g / fogWorld * vec2(textureSize(fogs, 0)) - .5; ivec2 i = ivec2(floor(s)); vec2 f = smoothstep(0., 1., fract(s));
-    return mix(mix(fresh(i), fresh(i + ivec2(1, 0)), f.x), mix(fresh(i + ivec2(0, 1)), fresh(i + ivec2(1, 1)), f.x), f.y);
-  }
+  uniform sampler2D veil, land; uniform vec2 fogWorld; uniform float fogMode;
+  // how hidden a spot is (veil.r), how much is being revealed there just now (g), whether its zone is still unentered
+  // (b): worked out at the mask's own size by MASK_F (night.ts), filtered as a picture between its samples
+  float hidden(vec2 g){ return texture(veil, g / fogWorld).r; }
+  float freshAt(vec2 g){ return texture(veil, g / fogWorld).b; }
+  float burstAt(vec2 g){ return texture(veil, g / fogWorld).g; }
   // softened over r tiles: thirteen samples in two rings
   float softly(vec2 g, float r){
     // its edge wanders a little, a hundred yards at most, so an overlay's square corners read as fog's
@@ -61,8 +84,12 @@ export const FOG_DECL = `
       // shadow south-east of it; ridges stand out of it; over the sea it thins to a sea mist, so the coast still reads
       float T = .09;
       vec2 p = g + vec2(0., T);
+      // a reveal under way here: the fog thins in billows (hid), rising off the land as it goes, and light breaks through
+      float burst = burstAt(p), wideBurst = burstAt(p + vec2(.18, .1)) + burstAt(p - vec2(.18, .1)) + burstAt(p + vec2(-.1, .18)) + burstAt(p + vec2(.1, -.18));
+      wideBurst = max(burst, wideBurst * .25);
+      p.y += wideBurst * .05;
       float hs = softly(p, .13), hw = softly(p, .55), body = softly(g + vec2(0., T * .35), .15), shadow = softly(g + vec2(-.13, -.07 + T), .3);
-      if (hs < .003 && body < .003 && shadow < .003) return;
+      if (hs < .003 && body < .003 && shadow < .003 && wideBurst < .003) return;
       // a zone never entered lies deeper under it: taken broadly, as the zones' shapes are coarse
       float deep = 0.;
       for (int k = 0; k < 6; k++) { float an = float(k) * 1.0472; deep += freshAt(p + vec2(cos(an), sin(an)) * .5); }
@@ -123,7 +150,12 @@ export const FOG_DECL = `
       float face = smoothstep(.20, .62, body * (.62 + .45 * n) * (1. - .55 * sea) - ridge * .35) * (1. - a) * (1. - out_);
       over(c, vec3(.03, .05, .08) * day, smoothstep(.1, .8, shadow) * (1. - .7 * sea) * .22 * (1. - face) * (1. - a) * (1. - far * .5) * (1. - smoothstep(.3, .7, hs)));      // (only on the land seen, beside it: never on the peaks out of it)
       over(c, day * (vec3(.60, .66, .73) + (n - .5) * .10), face * .80);
+      // the reveal: the fog's edge lit gold as it lifts, and the land found washed in warm light that fades as it settles
+      col = mix(col, vec3(1., .91, .74), smoothstep(.0, .6, wideBurst) * .55 * (1. - far * .5));
       over(c, day * col, a);
+      float warm = wideBurst * (1. - a);
+      c.rgb += vec3(1., .80, .48) * warm * .30 * mix(1., 1.6, dawn * 0.);
+      c.a = max(c.a, warm * .14);
       return;
     }
     if (m < 3.5) {
