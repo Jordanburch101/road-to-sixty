@@ -86,6 +86,17 @@ def shifted(a, dy, dx):
     return out
 
 
+def open_sea(up, level=.5):
+    """The samples of the open sea: ground under level joined to the picture's edge through more of it."""
+    low = Image.fromarray(np.where(up <= level, 255, 0).astype(np.uint8)).convert("L")
+    h, w = up.shape
+    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        if low.getpixel((x, y)) == 255:
+            from PIL import ImageDraw
+            ImageDraw.floodfill(low, (x, y), 128)
+    return np.asarray(low) == 128
+
+
 def grow(values, owned, allowed, steps):
     """Each spot allowed but not owned takes the values of the nearest owned one (by steps of a sample), so far."""
     owned = owned.copy(); values = [v.copy() for v in values]
@@ -222,11 +233,35 @@ if __name__ == "__main__":
     for r in report:
         print(f"  {r[0]}: {r[1]} of {r[2]} areas uncovered{'' if r[3] else ', never entered'}")
     # Land outside every zone's shape (the coarse masks miss cliffs on the coast, and the unplayable land between zones
-    # is no zone's at all) goes with the nearest zone's nearest overlay, as far as four tiles: so the fog has no holes
-    dry = up > .5
-    (Lt, Lid, Bt, Bid), got = grow([Lt, Lid, Bt, Bid], G > .5, dry & (Z == 0) & (G <= .5), 4 * STEPS)
+    # is no zone's at all) goes with the nearest zone's nearest overlay: so the fog has no holes
+    # (the sea is the low ground joined to the open ocean: low land walled in, Thousand Needles, Un'Goro's floor, the
+    # Barrens' sinks, is land, and was holes in the fog while it counted as water)
+    dry = ~open_sea(up)
+    (Lt, Lid, Bt, Bid), got = grow([Lt, Lid, Bt, Bid], G > .5, dry & (Z == 0) & (G <= .5), 80 * STEPS)
     new = got & (G <= .5); G = np.where(new, 1., G); Z = np.where(new, 255, Z).astype(np.uint8)
     print("land tied to the nearest zone:", int(new.sum()), "samples")
+    # (however far: the unplayable land south of Silithus and west of Silverpine too; and islets go with the nearest
+    # zone across the water, up to four tiles off: farther out, see below)
+    (Li, Lidi, Bi, Bidi), got = grow([Lt, Lid, Bt, Bid], G > .5, np.ones_like(dry), 4 * STEPS)
+    new = got & (G <= .5) & dry
+    Lt, Lid, Bt, Bid = (np.where(new, a_, b_) for a_, b_ in ((Li, Lt), (Lidi, Lid), (Bi, Bt), (Bidi, Bid)))
+    G = np.where(new, 1., G); Z = np.where(new, 255, Z).astype(np.uint8)
+    print("islets tied to the nearest zone:", int(new.sum()), "samples")
+    # an isle no zone's map covers, Zephras Isle (continent 2991, drawn in the sea), is hidden whole until the first
+    # step on it
+    rest = dry & (G <= .5) & (Z == 0)
+    zt = min((t for c, n, w_, lv, t in journey_points(saved) if c == 2991), default=INF)
+    Lt = np.where(rest, zt, Lt); Lid = np.where(rest, len(found_t), Lid); found_t.append(zt); G = np.where(rest, 1., G)
+    print("isles of their own:", int(rest.sum()), "samples", "never set foot on" if zt == INF else "")
+    # and the sea a tile out from a hidden coast is hidden with it, so the fog's ragged edge never eats into the shore
+    # (the looks that draw only on land keep the sea clear by their own picture)
+    held = (G > .5) | (Z > 0)
+    (Lt, Lid, Bt, Bid, Gs, Zs), got = grow([Lt, Lid, Bt, Bid, G, Z], held & dry, ~dry & ~held, STEPS)
+    new = got & ~held & ~dry; G = np.where(new, Gs, G); Z = np.where(new, Zs, Z).astype(np.uint8)
+    print("sea held by its coast:", int(new.sum()), "samples")
+    # a spot an overlay covers in part is hidden whole until found (by half, the fog's ragged edge broke into specks
+    # there, on Teldrassil's cliffs most): the fog's softness is the shader's own
+    G = np.where(G > .1, 1., G)
     if missing:
         print("overlays still to download:", missing)
     # Beyond the game's own rule: the land about each step on foot is uncovered as it is walked, some 60 yards round it,

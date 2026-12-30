@@ -7,7 +7,7 @@ Writes a.png ... e.png, one a treatment, and sheet.png beside each other. Level 
 import io, math, struct, sys
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 import look
 
 
@@ -34,15 +34,17 @@ def noise(shape, scale, seed, octaves=3):
     return np.clip((out - out.mean()) / (out.std() + 1e-6) * .17 + .5, 0, 1)
 
 
-def paper(shape, u, seed=1):
+def paper(shape, u, seed=1, fine=True):
     """Aged paper's unevenness: mottle at three sizes, fibres, foxing, a few broad stains (1 is plain paper)."""
     h, w = shape; rng = np.random.RandomState(seed)
-    t = 1 + (noise(shape, 70 * u, seed) - .5) * .20 + (noise(shape, 12 * u, seed + 1) - .5) * .10 + (noise(shape, 1.5, seed + 2, 2) - .5) * .07
-    fib = look.blur(rng.rand(h, w).astype(np.float32), .6); fib = np.asarray(Image.fromarray((fib * 255).astype(np.uint8)).resize((w, h)).filter(ImageFilter.GaussianBlur((4, 0)) if False else ImageFilter.BoxBlur(0))).astype(np.float32) / 255
-    t *= 1 + (fib - .5) * .05
+    t = 1 + (noise(shape, 70 * u, seed) - .5) * .20 + (noise(shape, 12 * u, seed + 1) - .5) * .10
+    if fine:      # (grain a pixel wide: left out of the print, whose pixels close by are the screen's several, the shader's own grain there)
+        t += (noise(shape, 1.5, seed + 2, 2) - .5) * .07
+        fib = look.blur(rng.rand(h, w).astype(np.float32), .6)
+        t *= 1 + (fib - .5) * .05
     stain = look.blur((noise(shape, 140 * u, seed + 3, 2) > .70).astype(np.float32), 22 * u)
     fox = look.blur((rng.rand(h, w) > .9994).astype(np.float32), 2.5 * u) * 40
-    return t * (1 - .12 * np.clip(stain, 0, 1)) * (1 - .14 * np.clip(fox, 0, 1))
+    return t * (1 - .12 * np.clip(stain, 0, 1)) * (1 - .07 * np.clip(fox, 0, 1))      # (foxing light: dark, it read as burnt holes)
 
 
 def gradient_map(v, stops):
@@ -81,14 +83,14 @@ def kuwahara(img, r):
 def print_look(folder, level, box, seed=1):
     """Treatment F, the one picked: the map's picture toned as an old sepia print, the zones' own brightness mostly taken
     out (each spot against the land round it), the coast's dark rim on the land, the sea a pale sage wash with a darker
-    band along the coast and an inked coastline, on aged paper."""
+    band along the coast and an inked coastline, on aged paper. RGBA: its alpha is the paper, clear over the open sea."""
     img, px = picture(folder, level, *box); u = px / 64; H, W = img.shape[:2]
     lum = img @ np.array([.3, .55, .15], np.float32); del_ = None
     r_, g_, b_ = img[..., 0], img[..., 1], img[..., 2]
     sea = look.blur(((b_ > r_ * 1.25) & (b_ > g_ * .95) & (lum < .35)).astype(np.float32), 2 * u) > .5
     del img, r_, g_, b_
     seaf = sea.astype(np.float32); landw = 1 - seaf
-    pap = paper((H, W), u, seed)
+    pap = paper((H, W), u, seed, fine=False)
     PAPER = [(0, (60, 38, 20)), (.28, (118, 82, 46)), (.55, (182, 140, 88)), (.8, (214, 180, 126)), (1, (232, 206, 158))]
     land_l = np.where(sea, np.median(lum[~sea]) if (~sea).any() else .4, lum)
     eq = np.clip((land_l - np.percentile(land_l, 3)) / (np.percentile(land_l, 99) - np.percentile(land_l, 3) + 1e-6), 0, 1)
@@ -105,13 +107,21 @@ def print_look(folder, level, box, seed=1):
     col = np.where(sea[..., None], sc, col)
     coast = np.clip(1 - np.abs(look.blur(seaf, 1.2 * u) - .5) * 5, 0, 1)
     col = col * (1 - .85 * coast[..., None]) + np.array([.22, .14, .08], np.float32) * .85 * coast[..., None]
-    return (np.clip(col, 0, 1) * 255).astype(np.uint8)
+    # the paper covers the land and its lakes; the open sea (the water joined to the picture's edge) is left clear, for
+    # the map's own sea to show round it, the inked coastline the sheet's edge
+    low = Image.fromarray(np.where(sea, 255, 0).astype(np.uint8)).convert("L")
+    for x, y in ((0, 0), (W - 1, 0), (0, H - 1), (W - 1, H - 1)):
+        if low.getpixel((x, y)) == 255: ImageDraw.floodfill(low, (x, y), 128)
+    opened = (np.asarray(low) == 128).astype(np.float32)
+    bo = look.blur(opened, 1.2 * u)
+    alpha = 1 - np.clip((bo - .70) / .15, 0, 1)
+    return (np.clip(np.concatenate([col, alpha[..., None]], -1), 0, 1) * 255).astype(np.uint8)
 
 
 if __name__ == "__main__" and len(sys.argv) > 2 and sys.argv[1] == "--print":
     # python parchfx.py --print RELIEF_TILES OUT.webp level x0 y0 x1 y1
     a = print_look(sys.argv[2], int(sys.argv[4]), tuple(float(v) for v in sys.argv[5:9]))
-    Image.fromarray(a).save(sys.argv[3], quality=88, method=6); print("wrote", sys.argv[3], a.shape[1], a.shape[0]); sys.exit()
+    Image.fromarray(a, "RGBA").save(sys.argv[3], quality=88, method=6, exact=True); print("wrote", sys.argv[3], a.shape[1], a.shape[0]); sys.exit()
 
 if __name__ == "__main__":
     folder, out = sys.argv[1], Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)

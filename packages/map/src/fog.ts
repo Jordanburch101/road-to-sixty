@@ -147,6 +147,14 @@ export const FOG_DECL = `
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.;
   }
   // an ink line where v crosses a whole number, w pixels wide, kept sharp at every zoom
+  // 12, the sepia print (parchfx.py), in its two pieces: its alpha is the paper, clear over the open sea
+  vec4 printAt(vec2 g){
+    vec2 a = (g - drawnAt.xy) / (drawnAt.zw - drawnAt.xy), b = (g - drawnEastAt.xy) / (drawnEastAt.zw - drawnEastAt.xy);
+    bool near = tile > 160.;      // (close by, read on a smooth curve: straight between its pixels, they showed as diamonds)
+    if (all(greaterThanEqual(a, vec2(0.))) && all(lessThanEqual(a, vec2(1.)))) return near ? smoothly(printWest, a) : texture(printWest, a);
+    if (all(greaterThanEqual(b, vec2(0.))) && all(lessThanEqual(b, vec2(1.)))) return near ? smoothly(printEast, b) : texture(printEast, b);
+    return vec4(0.);
+  }
   float inkLine(float v, float w){ float d = abs(fract(v + .5) - .5) / max(fwidth(v), 1e-5); return 1. - smoothstep(w * .5, w * .5 + 1., d); }
   // 10 Parchment: an old map of the land under it, on aged paper (parchment.py), burned away where the journey has
   // been: its edge ragged and charred, and while a reveal runs an ember line eats along it, throwing sparks
@@ -160,10 +168,14 @@ export const FOG_DECL = `
     float n = puffs(g * 2.2 + 3.1, 3) * .5 + mix(.5, puffs(g * 9. + 7.7, 3), fineN) * .32 + mix(.5, puffs(g * 40. + 1.9, 2), finest) * .18;
     float e = hid + (n - .5) * 1.25, aa = max(fwidth(e), 1e-4), px = (e - .5) / aa;      // px: pixels into the paper
     float paperA = smoothstep(-1., 1., px);
-    // the paper's lifted edge throws a soft shadow on the land just past it, south-east
+    bool printed = fogMode > 11.5;
+    vec4 pr = printed ? printAt(g) : vec4(0.);
+    if (printed) paperA *= pr.a;
+    // the paper's lifted edge throws a soft shadow on the land just past it, south-east (and the print's on the sea
+    // off its coast: the sheet lies over the map's own sea)
     vec2 sg = g + vec2(-.025, -.018);
     float es = softly(sg, .10) + (puffs(sg * 2.2 + 3.1, 3) * .5 + mix(.5, puffs(sg * 9. + 7.7, 3), fineN) * .32 + mix(.5, puffs(sg * 40. + 1.9, 2), finest) * .18 - .5) * 1.25;
-    float shadow = smoothstep(.40, .55, es) * (1. - paperA);
+    float shadow = smoothstep(.40, .55, es) * (printed ? printAt(g + vec2(-.05, -.036)).a : 1.) * (1. - paperA);
     over(c, vec3(.06, .04, .02) * day, shadow * .38);
     if (paperA > .001) {
       vec2 uv = g / fogWorld;
@@ -175,7 +187,7 @@ export const FOG_DECL = `
         vec2 a = (g - drawnAt.xy) / (drawnAt.zw - drawnAt.xy), b = (g - drawnEastAt.xy) / (drawnEastAt.zw - drawnEastAt.xy);
         bool inA = all(greaterThanEqual(a, vec2(0.))) && all(lessThanEqual(a, vec2(1.)));
         // (12, the sepia print: the real map's picture toned as an old print by filters, parchfx.py; same two pieces)
-        if (fogMode > 11.5) col = inA ? texture(printWest, a).rgb : texture(printEast, clamp(b, 0., 1.)).rgb;
+        if (printed) col = pr.rgb;
         else col = inA ? texture(drawn, a).rgb : texture(drawnEast, clamp(b, 0., 1.)).rgb;
       } else col = smoothly(parch, uv).rgb;
       // fine paper grain close by: fibres, fixed to the land
@@ -205,7 +217,9 @@ export const FOG_DECL = `
       col = mix(col, col * vec3(.86, .72, .52), toast * .55);
       col = mix(col, vec3(.40, .24, .11), sc * .60);
       col = mix(col, vec3(.09, .05, .02), sc2 * .90);
-      over(c, day * col, paperA);
+      // (by night the sheet keeps some of its own tone, as a map read by a candle: as dark as the land, the found and
+      // the unfound could not be told apart)
+      over(c, max(day, vec3(.46, .40, .33)) * col, paperA);
     }
     // while a reveal burns here: an ember line along the edge, flickering, its glow on the land beside it, and sparks
     if (front > .002) {
