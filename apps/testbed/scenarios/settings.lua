@@ -67,17 +67,18 @@ return function(Drive, World)
         end
         for _, child in ipairs({ frame:GetChildren() }) do Try(child) end
     end
-    for n = 1, 5 do
+    for n = 1, panel.pages do
         panel.Turn(n)
         Drive.Wait(0.1)
         Try(panel)
     end
     Testbed.Say("note", seen.ticks .. " ticks", seen.sliders .. " sliders")
-    assert(seen.ticks == 27 and seen.sliders == 16, "not all of them are there")
+    assert(seen.ticks == 56 and seen.sliders == 19, "not all of them are there")
     Drive.Wait(1)
     Drive.Find("Defaults"):Click()
     Drive.Wait(0.3)
-    for k, v in pairs({ opens = "me", follow = "off", pad = true, wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, close = 0, water = 1, time = "server", hero = false, glow = true }) do
+    for k, v in pairs({ opens = "me", follow = "off", pad = true, wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, close = 0, water = 1, time = "server", hero = false, glow = true,
+        iconSize = 1, arrowSize = 1, iconsFrom = 0, doorLevels = true, doorBosses = true, declutter = true, folkModern = false, folk_vendor = false, folk_rare = false }) do
         assert(db[k] == v, "Defaults leaves " .. k .. " at " .. tostring(db[k]))
     end
     panel.CloseButton:Click()

@@ -53,6 +53,8 @@ local DEFAULTS = {
     on = true, pad = true,
     time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "me",
     close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4,
+    iconSize = 1, arrowSize = 1, iconsFrom = 0, doorLevels = true, doorBosses = true, declutter = true, folkModern = false,
+    -- (and folk_<kind> = false for each kind of townsfolk: Townsfolk.lua adds them, from its list)
 }
 
 ns.defaults, ns.db = DEFAULTS, {}

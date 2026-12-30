@@ -12,6 +12,11 @@ local _, ns = ...
 --
 -- The game has pins for them too, but on Forever no journal to take them
 -- from. Leatrix Maps shows its own: with those on, ours stay away.
+--
+-- Under each, the levels it is for in the colour the quest log would give
+-- them (setting doorLevels), and on hover its bosses (doorBosses): both from
+-- DungeonFacts.lua, kept by the instance's map, so that they need no new
+-- Smooth Map Assets.
 
 local Doors = {}
 ns.Doors = Doors
@@ -22,21 +27,34 @@ local LOOK = 1.2                -- how close a click goes, in frame units a pict
 
 local parent, ToCanvas
 local doors, buttons = {}, {}
-local sized                     -- how much of the picture a pixel covered when they were last put together
+local sized                     -- how large they were when last put together, and with what: { perPixel, icon size, levels shown }
 
--- How large an icon is on the screen: small from far off, where it would cover the land it is on. least: how small, as a part
--- of large (the game's sign for a dungeon has much air round it).
-function Doors.Size(perPixel, large, least)
-    return math.max(large * (least or 0.42), math.min(large, large * (2.2 / perPixel) ^ 0.5))
+Doors.Size = ns.Icons.Size      -- (the boats' stops and the flight masters' are sized so too)
+
+local GOLD, PALE = { 1, 0.82, 0 }, { 0.9, 0.85, 0.75 }
+
+-- What it is and for whom: "Dungeon, levels 24-32", "Raid, 40 players, level 60".
+local function Says(d)
+    local range = d.low and ns.Icons.Range(d.low, d.high)
+    if d.raid then return ("Raid, %d players"):format(d.many) .. (range and (", level%s %s"):format(d.low == d.high and "" or "s", range) or "") end
+    if range then return ("Dungeon, level%s %s"):format(d.low == d.high and "" or "s", range) end
+    return ("Dungeon, from about level %d"):format(d.many)
 end
 
 local function Tip(self)
     ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
+    -- (the bosses of one alone: of all in Blackrock Mountain together they would be far too many)
+    local alone = #self.here == 1 and ns.db.doorBosses
     for i, d in ipairs(self.here) do
         if i == 1 then ns.Tip():SetText(d.name) else ns.Tip():AddLine(d.name) end
-        ns.Tip():AddLine(d.raid and ("Raid, %d players"):format(d.many) or ("Dungeon, from about level %d"):format(d.many), 1, 1, 1)
+        ns.Tip():AddLine(Says(d), 1, 1, 1)
+        if alone and d.bosses and #d.bosses > 0 then
+            ns.Tip():AddLine(" ")
+            ns.Tip():AddLine("Bosses", unpack(GOLD))
+            for n, boss in ipairs(d.bosses) do ns.Tip():AddLine(("%d. %s"):format(n, boss), unpack(PALE)) end
+        end
     end
-    ns.Tip():AddLine("Click to look closer", 0.6, 0.6, 0.6)
+    ns.Tip():AddLine((#self.here > 1 and ns.db.doorBosses) and "Click to look closer, and to see their bosses" or "Click to look closer", 0.6, 0.6, 0.6)
     ns.Tip():Show()
 end
 
@@ -50,6 +68,11 @@ local function Button(n)
     button.over:SetAllPoints()
     button.over:SetBlendMode("ADD")
     button.over:SetAlpha(0.35)
+    -- (under it, the levels it is for)
+    button.levels = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    button.levels:SetPoint("TOP", button, "BOTTOM", 0, 4)
+    button.levels:SetShadowColor(0, 0, 0, 1)
+    button.levels:SetShadowOffset(1, -1)
     button:SetScript("OnEnter", Tip)
     button:SetScript("OnLeave", function() ns.Tip():Hide() end)
     button:SetScript("OnClick", function(self)
@@ -69,9 +92,27 @@ function Doors:Create(over, toCanvas)
         -- (in the client's language, where it has one)
         local name = GetRealZoneText(d[1])
         if not name or name == "" or name == GetRealZoneText() then name = d[2] end
-        if x then doors[#doors + 1] = { name = name, raid = d[3] == "Raid", x = x, y = y, many = d[7] } end
+        local facts = ns.DUNGEON_FACTS[d[1]]
+        local low, high = facts and facts[1] > 0 and facts[1] or nil, facts and facts[2] or nil
+        if x then doors[#doors + 1] = { name = name, raid = d[3] == "Raid", x = x, y = y, many = d[7], low = low, high = high, bosses = facts and facts[3] } end
     end
     self.doors, self.buttons = doors, buttons       -- (for the test)
+end
+
+-- The levels under one: from the lowest of what is there to the highest, in the colour of their middle for the character.
+local function Levels(button, size)
+    local low, high
+    for _, d in ipairs(button.here) do
+        if d.low then low, high = math.min(low or 99, d.low), math.max(high or 0, d.high or d.low) end
+    end
+    local range = ns.db.doorLevels and ns.Icons.Range(low, high)
+    button.levels:SetText(range or "")
+    if range then
+        button.levels:SetTextColor(ns.Icons.Colour(math.floor((low + high) / 2 + 0.5), UnitLevel("player") or 1))
+        -- (as large as suits the icon, but never so small it can't be read)
+        local font, _, flags = button.levels:GetFont()
+        if font then button.levels:SetFont(font, math.max(9, math.min(13, size * 0.3)), flags) end
+    end
 end
 
 -- Puts together those that would lie on one another: each joins the first one near enough.
@@ -102,6 +143,7 @@ local function Join(size)
             button.art:SetAtlas(raid and "Raid" or "Dungeon")
             button.over:SetAtlas(raid and "Raid" or "Dungeon")
         end
+        Levels(button, size)
     end
     for i = n + 1, #buttons do buttons[i].seen = false buttons[i]:Hide() end
     buttons.n = n
@@ -122,10 +164,12 @@ function Doors:Icons(tell)
 end
 
 function Doors:Update(x1, y1, x2, y2, perPixel)
-    local show = ns.db.doors and perPixel < FROM_FAR and not Others()
-    -- (while zooming in steps too small to be seen)
-    if show and math.abs((sized or 0) / perPixel - 1) > 0.02 then
-        sized = perPixel
+    local show = ns.db.doors and ns.Icons.Shown(FROM_FAR, perPixel) and not Others()
+    -- (while zooming in steps too small to be seen; again whenever their size or the levels under them are chosen anew, or the
+    -- character's level changes their colour)
+    local how = ("%s %s %d"):format(ns.db.iconSize, tostring(ns.db.doorLevels), UnitLevel("player") or 0)
+    if show and (not sized or math.abs(sized[1] / perPixel - 1) > 0.02 or sized[2] ~= how) then
+        sized = { perPixel, how }
         Join(Doors.Size(perPixel, 40, 0.55))
     end
     for i = 1, buttons.n or 0 do

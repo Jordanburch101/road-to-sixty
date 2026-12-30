@@ -11,6 +11,8 @@ local _, ns = ...
 --                                                  (0 to 1 where left out)
 --   { pick = key of ns.db, list of { text, value, says } }
 --   { time = true }                                the hour
+--   { ticks = true, { key, text, says }, ... }     ticks in two columns
+--   { note = text }                                a line of plain words
 -- and off, a function: true while it changes nothing, by what else is chosen
 
 local Settings = {}
@@ -19,6 +21,19 @@ ns.Settings = Settings
 local function Closer(v) return v == 0 and "my zone" or ("%.1fx"):format(ns.Camera.Closer(v)) end
 local function Hundredths(v) return v == 0 and "off" or ("%d%%"):format(v) end
 local function Stays() return ns.db.follow == "off" end
+local function Times(v) return ("%d%%"):format(v * 100 + 0.5) end
+local function From(v) return v == 0 and "own" or ("%gx"):format(v) end
+local function NoFolk() return not ns.Townsfolk.Has() end
+
+-- The townsfolk's ticks of one group, as Townsfolk.lua lists them.
+local function Folk(group)
+    local ticks = { ticks = true, off = NoFolk }
+    for _, k in ipairs(ns.Townsfolk.KINDS) do
+        if k.group == group then ticks[#ticks + 1] = { "folk_" .. k.key, k.name, ("%s on the map, with their names when you point at them."):format(k.name) } end
+    end
+    return ticks
+end
+local NEEDS = "Townsfolk come from Questie's list of NPCs: install Questie to see them."
 
 local PAGES = {
     { "Opening the map", icon = 134269,
@@ -62,6 +77,32 @@ local PAGES = {
         { check = "glow", "Light up the zone I point at", "The zone under the pointer glows, and its name shows which levels it is for." },
         { check = "flyers", "Creatures and birds", "What flies over the land: gryphons, wind riders, birds, and the dragons." },
         { check = "hero", "My character, not an arrow", "Your character as they look, with their mount, where you are on the map." },
+    },
+    { "Icons", icon = 134442,
+        { head = "Size" },
+        { slider = "iconSize", "Icon size", "How large the icons of dungeons, flight masters, stops and townsfolk are. Other addons' marks keep their own size.", 0.6, 2, 0.05, Times },
+        { slider = "arrowSize", "Arrow size", "How large the arrow is where you are.", 0.6, 2, 0.05, Times },
+        { slider = "iconsFrom", "Icons from", "How far out the icons begin to show, as so many times closer than the whole world. At the left each kind shows from its own distance.", 0, 20, 0.5, From },
+        { head = "Dungeons and raids" },
+        { check = "doorLevels", "Level ranges", "The levels each is for, under its icon, in the colours quests have for you." },
+        { check = "doorBosses", "Bosses", "Its bosses, in their order, when you point at its icon." },
+        { head = "Overlapping icons" },
+        { check = "declutter", "Townsfolk never cover another icon", "One that would lie on another icon is left out until you are closer." },
+    },
+    { "Townsfolk", icon = 133785,
+        { head = "In towns" },
+        Folk("services"),
+        { head = "Out in the world" },
+        Folk("world"),
+        { note = NEEDS, off = function() return not NoFolk() end },
+    },
+    { "Trainers", icon = 133743,
+        { head = "Trainers" },
+        Folk("trainers"),
+        { head = "Professions" },
+        Folk("professions"),
+        { check = "folkModern", "Each profession's own icon", "Trainers show the icon of what they teach, in place of the game's one trainer icon.", off = NoFolk },
+        { note = NEEDS, off = function() return not NoFolk() end },
     },
     { "Light and weather", icon = 134376,
         { head = "Time of day" },
@@ -228,6 +269,28 @@ local function Row(page, y, row)
             ns.db[key] = value
             if THEN[key] then THEN[key]() end
         end) + 2
+    elseif row.ticks then
+        local half, high = math.ceil(#row / 2), 0
+        for i, one in ipairs(row) do
+            local key = one[1]
+            local column, line = i <= half and 0 or 1, i <= half and i - 1 or i - half - 1
+            local tick, words = Tick(page, y - line * 21, "MinimalCheckboxTemplate", 21, one[2], one[3], function() return ns.db[key] end, function(on) ns.db[key] = on end, WIDE / 2)
+            -- (the second column's ticks and words as far in as the first's are)
+            if column == 1 then
+                tick:SetPoint("LEFT", page, "TOPLEFT", WIDE / 2 + 11 - 21 / 2, y - line * 21 - 11)
+                words:SetPoint("LEFT", page, "TOPLEFT", WIDE / 2 + 27, y - line * 21 - 11)
+            end
+            Dims(row, function(alpha) tick:SetAlpha(alpha) words:SetAlpha(alpha) end)
+            high = math.max(high, (line + 1) * 21)
+        end
+        return high + 2
+    elseif row.note then
+        local note = Text(page, "GameFontHighlightSmall", row.note, PALE)
+        note:SetPoint("TOPLEFT", 2, y - 8)
+        note:SetWidth(WIDE - 4)
+        note:SetJustifyH("LEFT")
+        if row.off then parts[#parts + 1] = function() note:SetShown(not row.off()) end end
+        return 8 + note:GetStringHeight()
     elseif row.time then
         local high = Dots(page, y, TIMES, function() return ns.db.time end, function(value)
             if value == "cycle" then ns.Living:Cycle() end
@@ -352,7 +415,7 @@ local function Make()
     reset:SetPoint("BOTTOMLEFT", 8, 9)
     reset:SetScript("OnClick", Defaults)
     Says(reset, "Defaults", "All settings on all pages as they were at first, and the window back in its place and size.")
-    panel.Turn = Turn
+    panel.Turn, panel.pages = Turn, #PAGES
     Turn(1)
 
     -- (the wheel over it is not for the map)

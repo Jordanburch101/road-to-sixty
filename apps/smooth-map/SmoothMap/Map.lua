@@ -30,6 +30,7 @@ local REST, HOVER = 0.45, 0.5   -- seconds the view, and the pointer over anothe
 local AZEROTH = 947
 local ZONE = 0.2                -- about what a zone is looked at from
 local ARROW = "Interface\\WorldMap\\WorldMapArrow"
+local ARROW_SIZE = 30
 
 local world                     -- the game's window
 local canvas, content, overlay, top, arrow
@@ -263,6 +264,9 @@ local function Apply()
     local x1, y1 = view.x - halfW, view.y - halfH
     content:SetScale(view.zoom)
     perPixel = PerPixel()
+    -- (the arrow as large as chosen)
+    local arrowSize = ARROW_SIZE * (ns.db.arrowSize or 1)
+    if arrow and math.abs(arrow:GetWidth() - arrowSize) > 0.01 then arrow:SetSize(arrowSize, arrowSize) end
     offX, offY = 0, 0
     if not (zoomTo or fly) and ns.Pad.tilt == 0 then
         offX, offY = math.floor(x1 / perPixel + 0.5) * perPixel - x1, math.floor(y1 / perPixel + 0.5) * perPixel - y1
@@ -632,6 +636,7 @@ function Map:Lit(x, y) return (select(5, ZoneAt(x, y))) end
 
 -- Frame units a picture unit.
 function Map:Zoom() return view.zoom end
+function Map:MinZoom() return MinZoom() end
 
 -- The zone in the middle of the view, the place in it, and how close: for OpenMap.lua.
 function Map:Middle()
@@ -819,7 +824,7 @@ local function Create()
     -- (on the flat map's own frame, as the pins are, so that which of them is on top goes by their levels)
     canvas = CreateFrame("Frame", "SmoothMapCanvas", world:GetCanvas())
     canvas:Hide()
-    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
+    canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.folk, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Townsfolk, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
     canvas.glow, canvas.relief, canvas.wakes, canvas.settings, canvas.pad, canvas.news, canvas.markers = ns.Glow, ns.Relief, ns.Wakes, ns.Settings, ns.Pad, ns.WhatsNew, ns.Markers
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
@@ -850,7 +855,7 @@ local function Create()
     top:SetAllPoints()
     top:SetFrameLevel(8000)
     arrow = top:CreateTexture(nil, "OVERLAY")
-    arrow:SetSize(30, 30)
+    arrow:SetSize(ARROW_SIZE, ARROW_SIZE)
     Map.arrow = arrow           -- (for the test)
     arrow:SetTexture(ARROW)
     arrow:SetSnapToPixelGrid(false)
@@ -867,6 +872,7 @@ local function Create()
     ns.Lifts:Create(layers.boats)
     ns.Doors:Create(stops, ToCanvas)
     ns.Flights:Create(stops, ToCanvas)
+    ns.Townsfolk:Create(stops, ToCanvas)
     ns.Places:Forget()
     ns.Birds:Create(layers.boats)
     ns.Flyers:Create(layers.boats, canvas)

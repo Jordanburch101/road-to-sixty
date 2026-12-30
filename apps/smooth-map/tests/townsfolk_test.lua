@@ -1,0 +1,71 @@
+-- Which kinds of townsfolk an NPC is taken for, and the levels' colours and words: run from apps/smooth-map with
+-- `luajit tests/townsfolk_test.lua`.
+local failed = 0
+local function Check(ok, what) if not ok then failed = failed + 1 print(what) end end
+
+local ns = { defaults = {}, db = {} }
+assert(loadfile("SmoothMap/Icons.lua"))("SmoothMap", ns)
+assert(loadfile("SmoothMap/Townsfolk.lua"))("SmoothMap", ns)
+local Sort, Icons = ns.Townsfolk.Sort, ns.Icons
+
+-- Questie's flags, as its database names them.
+local FLAGS = { VENDOR = 128, TRAINER = 16, REPAIR = 4096, INNKEEPER = 65536, BANKER = 131072, AUCTIONEER = 2097152, STABLEMASTER = 4194304 }
+local function How(want, more)
+    local how = { want = {}, flags = FLAGS, faction = "A", class = "WARRIOR", trains = { [1103] = "cooking" }, sells = { ammo = { [5] = true } },
+        classes = { { "warrior", "WARRIOR" }, { "hunter", "HUNTER" }, { "mage", "MAGE" } }, words = { { "schneider", "tailoring" } } }
+    for _, key in ipairs(want) do how.want[key] = true end
+    for k, v in pairs(more or {}) do how[k] = v end
+    return how
+end
+local function Is(npc, want, expect, more)
+    local got = Sort(npc, How(want, more))
+    local text = got and table.concat(got, " ") or "none"
+    Check(text == expect, ("%s: %s, not %s"):format(npc.sub or npc.id, text, expect))
+end
+local ALL = {}
+for _, k in ipairs(ns.Townsfolk.KINDS) do ALL[#ALL + 1] = k.key end
+
+-- Services, by their flags, of one's own side only.
+Is({ id = 1, flags = 128 + 4096, friendly = "AH" }, ALL, "vendor repair")
+Is({ id = 2, flags = 65536, friendly = "H" }, ALL, "none")
+Is({ id = 2, flags = 65536, friendly = "H" }, ALL, "innkeeper", { faction = "H" })
+Is({ id = 3, flags = 128, friendly = "A" }, { "repair" }, "none")
+Is({ id = 5, flags = 128, friendly = "A" }, ALL, "vendor ammo")
+-- Trainers: one's own class only, pets, each profession by Questie's lists, its English words, or the client's.
+Is({ id = 10, flags = 16, friendly = "A", sub = "warrior trainer" }, ALL, "classTrainer")
+Is({ id = 11, flags = 16, friendly = "A", sub = "mage trainer" }, ALL, "none")
+Is({ id = 11, flags = 16, friendly = "A", sub = "mage trainer" }, ALL, "classTrainer", { class = "MAGE" })
+Is({ id = 12, flags = 16, friendly = "A", sub = "pet trainer" }, ALL, "petTrainer")
+Is({ id = 13, flags = 16, friendly = "A", sub = "journeyman blacksmith" }, ALL, "blacksmithing")
+Is({ id = 14, flags = 16, friendly = "A", sub = "weaponsmith trainer" }, ALL, "blacksmithing")
+Is({ id = 1103, flags = 16, friendly = "A", sub = "cuisinier" }, ALL, "cooking")
+Is({ id = 15, flags = 16, friendly = "A", sub = "schneidermeister" }, ALL, "tailoring")
+Is({ id = 16, flags = 16, friendly = "A", sub = "riding instructor" }, ALL, "otherTrainer")
+Is({ id = 17, flags = 16 + 128, friendly = "A", sub = "expert alchemist" }, { "alchemy", "vendor" }, "vendor alchemy")
+-- Spirit healers and rare mobs are anyone's.
+Is({ id = 6491, flags = 0, friendly = "" }, ALL, "spirit")
+Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "rare")
+Is({ id = 21, flags = 0, rank = 2 }, ALL, "rare")
+Is({ id = 22, flags = 0, rank = 1 }, ALL, "none")
+-- What isn't wanted is never found.
+Is({ id = 1, flags = 128 + 4096, friendly = "AH" }, {}, "none")
+
+-- Every kind has a look, a tick of its own off at first, and somewhere in the settings.
+for _, k in ipairs(ns.Townsfolk.KINDS) do
+    Check(k.look and k.look[1] and k.far and k.far > 0 and k.group, k.key .. " isn't whole")
+    Check(ns.defaults["folk_" .. k.key] == false, k.key .. " has no default, or it is on")
+    Check(not k.modern or k.trainer, k.key .. " has a trainer's look but isn't one")
+end
+
+-- Levels: their words and colours, as the quest log has them.
+Check(Icons.Range(24, 32) == "24-32" and Icons.Range(60, 60) == "60" and Icons.Range(0, 0) == nil and Icons.Range(nil) == nil, "level ranges read wrong")
+local function Colour(level, mine)
+    local r, g, b = Icons.Colour(level, mine)
+    return r == 1 and g < 0.2 and "red" or r == 1 and g < 0.6 and "orange" or r == 1 and "yellow" or g > r and "green" or "grey"
+end
+Check(Colour(30, 20) == "red" and Colour(23, 20) == "orange" and Colour(21, 20) == "yellow" and Colour(18, 20) == "yellow", "harder levels wrongly coloured")
+Check(Colour(15, 20) == "green" and Colour(13, 20) == "grey" and Colour(52, 60) == "green" and Colour(51, 60) == "grey", "easier levels wrongly coloured")
+Check(Colour(1, 5) == "green", "nothing is grey at level 5")
+
+print(failed == 0 and "Townsfolk test passed." or failed .. " wrong")
+os.exit(failed == 0 and 0 or 1)

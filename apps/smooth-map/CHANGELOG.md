@@ -3,6 +3,22 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.3.0
+
+### New
+
+- Townsfolk on the map, as OpenMap shows them: vendors, ammunition, repair, innkeepers, bankers, mailboxes, auctioneers, stable
+  masters, your class trainers, pet trainers, a trainer for each profession, other trainers, spirit healers and rare mobs. Each has
+  its own tick under "Townsfolk" and "Trainers" in the settings, and all start off. Point at one for its name. They come from
+  Questie's list of NPCs, so they need Questie.
+- Townsfolk never cover a dungeon, a flight master, a stop or each other: one that would waits until you zoom in. You can turn that
+  off.
+- Trainers can show the icon of what they teach in place of the one trainer icon.
+- Each dungeon's and raid's levels show under its icon, in the colours quests have for you, and pointing at it lists its bosses
+  in order. Both can be turned off.
+- Choose how large the icons are, how large your arrow is, and from how far out the icons begin to show, on the new "Icons" page
+  of the settings.
+
 ## 1.2.0
 
 ### New

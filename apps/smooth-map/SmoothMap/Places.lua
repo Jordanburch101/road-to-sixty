@@ -195,6 +195,12 @@ function Places:Under(continent, x, y, height)
     return best
 end
 
+-- Whether the game's map is that of a city that opens (Ironforge, Undercity): what is in it stands on its floors, not on the land
+-- over it.
+function Places:Town(uiMap)
+    return towns[uiMap] ~= nil
+end
+
 -- Lets go of all floors read so far: every entrance has asked for its own by the time the map is made.
 function Places:Forget()
     for _, p in ipairs(self.list) do p.known = nil end

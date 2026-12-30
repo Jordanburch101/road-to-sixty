@@ -720,6 +720,8 @@ function Living:Update(x1, y1, x2, y2, perPixel, late)
     ns.Lifts:Update(x1, y1, x2, y2, perPixel)
     ns.Doors:Update(x1, y1, x2, y2, perPixel)
     ns.Flights:Update(x1, y1, x2, y2, perPixel)
+    -- (after the dungeons, flight masters and stops, which it keeps out of the way of)
+    ns.Townsfolk:Update(x1, y1, x2, y2, perPixel)
     ns.Flyers:Update(x1, y1, x2, y2, perPixel)
     ns.Birds:Update(x1, y1, x2, y2, perPixel)
 end

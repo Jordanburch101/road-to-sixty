@@ -32,9 +32,12 @@ Whirl.lua
 Flames.lua
 Living.lua
 Wisps.lua
+Icons.lua
+DungeonFacts.lua
 Doors.lua
 FlightPoints.lua
 Flights.lua
+Townsfolk.lua
 Crossings.lua
 Timetable.lua
 FerryTip.lua

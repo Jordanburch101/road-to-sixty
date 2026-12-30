@@ -204,7 +204,7 @@ function Flights:Icons(tell)
 end
 
 function Flights:Update(x1, y1, x2, y2, perPixel)
-    local show = ns.db.flights and perPixel < FROM_FAR and not Others()
+    local show = ns.db.flights and ns.Icons.Shown(FROM_FAR, perPixel) and not Others()
     local size = ns.Doors.Size(perPixel, LARGE, 0.55)
     local side = UnitFactionGroup("player")
     for _, p in pairs(points) do
