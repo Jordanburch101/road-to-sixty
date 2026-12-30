@@ -2264,6 +2264,91 @@ for kind in ("OPTIX", "CUDA"):
             break
     except Exception as e:
         print("no", kind, e)
+# The parchment version (S["parchment"], for the fog of war's look): the same scene as an old map drawn on paper. Every
+# surface is the paper, lit by the same sun so the land stands in relief; contour lines in ink every 50 yards (every
+# fifth heavier), as wide on the picture however steep, and thinned out where they would crowd; hatching on the slopes
+# turned from the sun; the water a pale cool wash; outlines and the coast inked by Freestyle. No lamps, flames or glow.
+if S.get("parchment"):
+    PP = S["parchment"] if isinstance(S["parchment"], dict) else {}
+    ink_rgb = PP.get("ink", (0.20, 0.12, 0.06))
+    def paper_tree(m, ground=False, water=False):
+        m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N_ = t.nodes.new; L_ = t.links.new
+        out = N_("ShaderNodeOutputMaterial"); bs = N_("ShaderNodeBsdfDiffuse"); bs.inputs["Roughness"].default_value = 1.0
+        geo = N_("ShaderNodeNewGeometry"); sep = N_("ShaderNodeSeparateXYZ"); L_(geo.outputs["Position"], sep.inputs[0])
+        def math_(op, a, b=None, v=None):
+            n_ = N_("ShaderNodeMath"); n_.operation = op
+            for i_, x_ in enumerate((a, b)):
+                if x_ is None: continue
+                if isinstance(x_, (int, float)): n_.inputs[i_].default_value = x_
+                else: L_(x_, n_.inputs[i_])
+            return n_.outputs[0]
+        def noise_(scale, detail=4.0):
+            nz = N_("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = scale; nz.inputs["Detail"].default_value = detail
+            L_(geo.outputs["Position"], nz.inputs["Vector"]); return nz.outputs["Fac"]
+        # the paper: warm, mottled at three sizes (yards: some 400, 60 and 8), foxed in spots
+        tone = math_("ADD", math_("MULTIPLY", math_("SUBTRACT", noise_(1 / 400.), .5), .16), 1.0)
+        tone = math_("ADD", tone, math_("MULTIPLY", math_("SUBTRACT", noise_(1 / 60.), .5), .10))
+        tone = math_("ADD", tone, math_("MULTIPLY", math_("SUBTRACT", noise_(1 / 8., 2.), .5), .06))
+        base = PP.get("paper", (0.80, 0.70, 0.50)) if not water else PP.get("sea", (0.62, 0.64, 0.56))
+        rgb = N_("ShaderNodeRGB"); rgb.outputs[0].default_value = (*base, 1)
+        col = N_("ShaderNodeMix"); col.data_type = "RGBA"; col.blend_type = "MULTIPLY"; col.inputs["Factor"].default_value = 1.0
+        L_(rgb.outputs[0], col.inputs[6]); L_(tone, col.inputs[7]); colour = col.outputs[2]
+        if ground:
+            exag = float(S["exag"])
+            nrm = N_("ShaderNodeSeparateXYZ"); L_(geo.outputs["Normal"], nrm.inputs[0])
+            nzc = math_("MAXIMUM", nrm.outputs[2], .05)
+            tan_ = math_("DIVIDE", math_("SQRT", math_("SUBTRACT", 1.0, math_("MULTIPLY", nzc, nzc))), nzc)      # slope of the drawn (raised) land
+            h = math_("DIVIDE", sep.outputs[2], exag)                                                            # yards of height
+            def contour(every, wide, strength):
+                f = math_("FRACT", math_("DIVIDE", h, every))
+                d = math_("MULTIPLY", math_("MINIMUM", f, math_("SUBTRACT", 1.0, f)), every * exag)              # raised height off the line
+                ground_d = math_("DIVIDE", d, math_("MAXIMUM", tan_, .02))                                        # ground off the line, yards
+                line = math_("SUBTRACT", 1.0, math_("SMOOTH_MIN", math_("DIVIDE", ground_d, wide), 1.0, .3))
+                spacing = math_("DIVIDE", every * exag, math_("MAXIMUM", tan_, .02))
+                keep = math_("SMOOTH_MAX", math_("SUBTRACT", math_("DIVIDE", spacing, wide * 4.0), 1.0), 0.0, .2)      # crowded: gone
+                return math_("MULTIPLY", math_("MULTIPLY", math_("MAXIMUM", line, 0.0), math_("MINIMUM", keep, 1.0)), strength)
+            ink_amt = math_("MAXIMUM", contour(PP.get("every", 50.0), PP.get("line", 1.1), PP.get("minor", .45)), contour(PP.get("every", 50.0) * 5, PP.get("line", 1.1) * 1.8, PP.get("major", .70)))
+            # hatching: diagonal strokes on the slopes turned from the sun
+            sx, sy, sz = to_sun
+            facing = math_("ADD", math_("ADD", math_("MULTIPLY", nrm.outputs[0], sx), math_("MULTIPLY", nrm.outputs[1], sy)), math_("MULTIPLY", nrm.outputs[2], sz))
+            dark = math_("MINIMUM", math_("MAXIMUM", math_("DIVIDE", math_("SUBTRACT", PP.get("hatch_below", .40), facing), .30), 0.0), 1.0)
+            stroke = math_("FRACT", math_("DIVIDE", math_("ADD", sep.outputs[0], math_("MULTIPLY", sep.outputs[1], -1.0)), PP.get("hatch", 3.2)))
+            hatch = math_("MULTIPLY", math_("LESS_THAN", math_("ABSOLUTE", math_("SUBTRACT", stroke, .5)), math_("MULTIPLY", dark, .28)), .55)
+            ink_amt = math_("MINIMUM", math_("MAXIMUM", ink_amt, math_("MULTIPLY", hatch, PP.get("hatching", 0.0))), .9)
+            ink = N_("ShaderNodeRGB"); ink.outputs[0].default_value = (*ink_rgb, 1)
+            mx = N_("ShaderNodeMix"); mx.data_type = "RGBA"; L_(ink_amt, mx.inputs["Factor"]); L_(colour, mx.inputs[6]); L_(ink.outputs[0], mx.inputs[7]); colour = mx.outputs[2]
+        if not water:
+            ao_ = N_("ShaderNodeAmbientOcclusion"); ao_.inputs["Distance"].default_value = S.get("ao_reach", 30.0)
+            am = N_("ShaderNodeMix"); am.data_type = "RGBA"; am.blend_type = "MULTIPLY"; am.inputs["Factor"].default_value = .55
+            L_(colour, am.inputs[6]); L_(ao_.outputs["AO"], am.inputs[7]); colour = am.outputs[2]
+        L_(colour, bs.inputs["Color"]); L_(bs.outputs[0], out.inputs["Surface"])
+        return m
+    paper_m = paper_tree(bpy.data.materials.new("paper"))
+    ground_m = paper_tree(bpy.data.materials.new("paper_ground"), ground=True)
+    water_m = paper_tree(bpy.data.materials.new("paper_water"), water=True)
+    for ob in list(scene.objects):
+        if ob.type == "LIGHT" and ob is not sun: ob.hide_render = True
+        if ob.type != "MESH": continue
+        nm = ob.name.lower()
+        if nm.startswith(("flame", "halo", "glow", "smoke")): ob.hide_render = True; continue
+        if PP.get("bare", 1) and ob is not ground and not nm.startswith(("water", "far")): ob.hide_render = True; continue      # (no buildings: the map's own show what is there once found)
+        m_ = ground_m if ob is ground else water_m if nm.startswith("water") else paper_m
+        ob.data.materials.clear(); ob.data.materials.append(m_)
+        if len(ob.data.polygons): ob.data.polygons.foreach_set("material_index", np.zeros(len(ob.data.polygons), np.int32))
+    bg.inputs["Color"].default_value = (1.0, 0.97, 0.90, 1); bg.inputs["Strength"].default_value = PP.get("sky", 1.3)
+    if scene.world.node_tree.nodes.get("World Output") and bg.outputs[0].links:
+        scene.world.node_tree.links.new(bg.outputs[0], scene.world.node_tree.nodes["World Output"].inputs["Surface"])
+    sun.data.energy = PP.get("sun", 2.6)
+    if PP.get("freestyle", 1):
+        r_ = scene.render; r_.use_freestyle = True; r_.line_thickness_mode = "ABSOLUTE"; r_.line_thickness = PP.get("outline", 1.2)
+        fs = bpy.context.view_layer.freestyle_settings; fs.crease_angle = math.radians(PP.get("crease", 120))
+        ls = fs.linesets[0] if fs.linesets else fs.linesets.new("ink")
+        ls.select_by_visibility = True; ls.select_by_edge_types = True
+        ls.select_silhouette = True; ls.select_border = True; ls.select_crease = False; ls.select_contour = False
+        if ls.linestyle is None: ls.linestyle = bpy.data.linestyles.new("ink")
+        ls.linestyle.color = ink_rgb; ls.linestyle.alpha = .85; ls.linestyle.thickness = PP.get("outline", 1.2)
+    S["name"] = S.get("name", "render") + "_parchment"; scene.render.filepath = f"{folder}/" + S["name"] + ".png"
+    print("parchment: materials swapped;", sorted({(o.name.split(".")[0], o.data.materials[0].name if o.type == "MESH" and o.data.materials else "") for o in scene.objects if o.type == "MESH" and not o.hide_render and o.name[:1] not in "bm"}))
 mark("scene built, " + str(len(scene.objects)) + " objects")
 bpy.ops.render.render(write_still=True)
 print("wrote", r.filepath, r.resolution_x, r.resolution_y); mark("picture")
