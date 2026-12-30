@@ -388,9 +388,11 @@ end
 --@debug@
 -- /sm models       the models or our pictures, in turn, to compare them
 -- /sm models go    looks at the next of those that go round one place, from close by
--- /sm models ride  the character on each of the four, large and turning, over the map; again to put them away
+-- /sm models ride  the character on each of the four, turning and tipping up and down, over the map, in three rows: only the creature
+--                  tilts; both do; neither does. Again to put them away
 local seen = 0
 local show
+local ROWS = { "1: only the creature tilts, as it was", "2: both tilt", "3: both stay level, as on flights now" }
 local function Ride()
     if show then return show:SetShown(not show:IsShown()) end
     local canvas, kinds = SmoothMapCanvas, { "gryphon", "wyvern", "hippogryph", "bat" }
@@ -398,16 +400,27 @@ local function Ride()
     show:SetAllPoints()
     show:SetFrameLevel(8100)
     local stage, told = Models.Stage(show, 8101), GetTime() + 4
+    for row, text in ipairs(ROWS) do
+        local s = show:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+        s:SetPoint("LEFT", show, "TOPLEFT", 16, -canvas:GetHeight() * (row - 0.88) / 3)
+        s:SetText(text)
+    end
     show:SetScript("OnUpdate", function()
         local w = canvas:GetWidth()
-        for i, kind in ipairs(kinds) do
-            stage:Place(kind, kind, (i - 2.5) * w / 4, 0, w * 0.24, GetTime() * 0.5 + i, 0, 1, 1, 1, 1, i * 0.3)
-            stage:Seat(kind, "player")
+        local h, climb = canvas:GetHeight(), 1.6 * sin(GetTime() * 1.2)
+        for row = 1, 3 do
+            for i, kind in ipairs(kinds) do
+                local key = kind .. row
+                stage:Place(key, kind, (i - 2.5) * w / 4, h * (2 - row) / 3, math.min(w * 0.2, h * 0.3), GetTime() * 0.4 + i, row < 3 and climb or 0, 1, 1, 1, 1, i * 0.3)
+                stage:Seat(key, "player")
+                local rider = stage.actors[key] and stage.actors[key].rider
+                if row == 2 and rider and rider.seated then rider:SetPitch(-atan(climb) * 0.6) end
+            end
         end
         if told and GetTime() > told then
             told = nil
             for _, kind in ipairs(kinds) do
-                local actor = stage.actors[kind]
+                local actor = stage.actors[kind .. 1]
                 local rider = actor and actor.rider
                 ns.Print(("%s: %s"):format(kind, rider and (rider.seated and "in the saddle" or rider.who and "there, but not in the saddle" or "no look to be had") or "no rider"))
             end

@@ -43,6 +43,7 @@ release (AGENTS.md, Release).
   game shows no character, and a fault in one part of the map no longer stops the rest.
 - The wake behind a boat bends with the way it came, and the foam stays where it was made as the boat sails on. Before, it was one
   stiff picture that swung round with the boat.
+- On a flight over mountains, what you ride no longer tips up and down under you while you sit upright.
 - The map no longer zooms a little as you let go of the window's edge after resizing it.
 - A click on a zone from far off takes you to it, as on the game's own map. Before, it did nothing.
 - The strip with the hours takes quick clicks, and ends where you let go of it.

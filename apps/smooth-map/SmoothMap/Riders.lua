@@ -241,7 +241,9 @@ local function Draw(r, elapsed, now)
     r.glow:SetSize(wide * LIGHT, wide * LIGHT * COS)
     r.glow:SetPoint("CENTER", parent, "TOPLEFT", cx, cy)
     if r.mark then r.mark:SetPoint("CENTER", parent, "TOPLEFT", cx, cy) end
-    local pictured = not stage:Place(r, r.kind, cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, wide, yaw, r.climb, 1, 1, 1, 1)
+    -- (level, however it climbs: the game turns who sits on it with it, but doesn't tilt them, so over mountains it tipped up and down
+    -- under a rider who stayed upright. Our pictures have the rider in them and tilt whole)
+    local pictured = not stage:Place(r, r.kind, cx - parent:GetWidth() / 2, cy + parent:GetHeight() / 2, wide, yaw, 0, 1, 1, 1, 1)
     if r.pictured ~= pictured then
         r.pictured = pictured
         r.art:SetShown(pictured)
