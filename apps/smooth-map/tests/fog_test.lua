@@ -25,6 +25,7 @@ local function Region()
     function t:Hide() self.shown = false end
     function t:SetShown(on) self.shown = on and true or false end
     function t:IsShown() return self.shown end
+    function t:IsObjectLoaded() return not slow end
     function t:AddMaskTexture(m) self.masks[m] = true end
     function t:RemoveMaskTexture(m) self.masks[m] = nil end
     return t
@@ -80,7 +81,13 @@ end
 -- A first look, nothing uncovered: all that is in view shows, as one texture each, the isle being out of it; no edge is
 -- charred, as no neighbour is uncovered; nothing burns, as nothing was kept.
 Open()
-for _ = 1, 20 do Fog:Draw(0.01, 1, 1, 1) end         -- (its masks are read, a few a frame: none burns before)
+-- Its masks are read first, a few a frame: until the game says all are there no burn goes on.
+slow = true
+for _ = 1, 40 do Fog:Draw(0.01, 1, 1, 1) end
+Check(not Fog.ready, "ready before its masks are read")
+slow = false
+Fog:Draw(0.01, 1, 1, 1)
+Check(Fog.ready, "not ready with all of them read")
 Check(Count(Fog.shown) == 3, "nothing uncovered, pieces shown: " .. Count(Fog.shown))
 Check(Fog.pieces[1].tex.w == 400 and Fog.pieces[3].tex.w == 200, "a piece's size in picture units")
 Check(not Fog.pieces[1].skirt.shown, "charred with nothing uncovered")
@@ -101,8 +108,23 @@ Check(burn and burn.cells[1].masks[1].file:match("hole%d+$"), "a square has no s
 -- (what shows of the paper is the way from one step to the next: the next one whole, and what goes until then fading over it)
 do
     local c = burn.cells[1]
-    local step, going = tonumber(c.masks[3].file:match("paper(%d+)$")), tonumber(c.masks[4].file:match("going(%d+)$"))
-    Check(step and going and step == going + 1 and c.textures[3].alpha == 1 and c.textures[4].alpha < 1, "the paper doesn't pass from one step to the next")
+    local step, going
+    for i, tex in ipairs(c.textures) do
+        local kind, n = (c.masks[i].file or ""):match("(%a+)(%d+)$")
+        if tex.shown and kind == "paper" and tex.alpha == 1 then step = tonumber(n) end
+        if tex.shown and kind == "going" and tex.alpha > 0.01 then going = tonumber(n) end
+    end
+    Check(step and going and step == going + 1, "the paper doesn't pass from one step to the next")
+    -- No copy takes another mask while it is seen (it would flash while that is read), at any frame rate from 60 up.
+    local seen, was = 0, {}
+    for _ = 1, 90 do
+        for i, tex in ipairs(c.textures) do was[i] = { c.masks[i].file, tex.shown and tex.alpha or 0 } end
+        Fog:Draw(1 / 60, 1, 1, 1)
+        for i, tex in ipairs(c.textures) do
+            if c.masks[i].file ~= was[i][1] and tex.shown and tex.alpha > 0.01 then seen = seen + 1 end
+        end
+    end
+    Check(seen == 0, "masks changed while they are seen: " .. seen)
 end
 Check(burn and burn.cells[1].textures[1].w <= 1024, "a square's copy is larger than the square")
 Burn(3)

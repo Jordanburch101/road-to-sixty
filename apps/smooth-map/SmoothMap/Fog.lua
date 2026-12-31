@@ -55,17 +55,24 @@ local CANDLE = { 0.46, 0.40, 0.33 }     -- the least of its colour the paper kee
 local ISLE = { [2991] = 2521 }  -- an isle's map, by its continent
 local SKIRT = 26                -- picture units the charred edge reaches past the paper
 local CHAR = { 0.16, 0.085, 0.035, 0.9 }
-local STEPS, TILE = 64, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
+local STEPS, TILE = 96, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
 local BURNS = 3.5               -- seconds a burn takes (fog-masks.py says, as the website's threshold rises)
 local APART, ALL = 0.25, 2      -- seconds between the burns as the map opens, the nearest first, and the most they are spread over
 local EMBER = { 1, 0.66, 0.26 }
 local SCORCH = { 0.22, 0.10, 0.03 }
 
--- A burning square's six copies, from the lowest: the char, at two steps; the paper over it at the next step, and what of it
--- goes until then; the embers, at two steps. (The char was laid over the paper once, and passed from step to step by fading: it
--- lost a third of its strength between each two, and the burn throbbed.)
-local KINDS = { "hole", "hole", "paper", "going", "ember", "ember" }
-local LAYERS = { { "ARTWORK", 1 }, { "ARTWORK", 1 }, { "ARTWORK", 2 }, { "ARTWORK", 3 }, { "OVERLAY", 0 }, { "OVERLAY", 0 } }
+-- A burning square's copies of the piece, from the lowest: the char, at this step and the next; the paper over it at the next
+-- step, and what of it goes until then; the embers, at both. (The char was laid over the paper once, and passed from step to
+-- step by fading: it lost a third of its strength between each two, and the burn throbbed.) Each kind has a copy more than show,
+-- where one would have to take another mask while it is seen: that one takes the step after ahead of its time, all but unseen,
+-- so that a mask still on its way never shows as a flash. first: the step the first of them is at, from the one now.
+local ROLES = {
+    { file = "hole", first = 0, copies = 3, layer = "ARTWORK", sub = 1 },
+    { file = "paper", first = 1, copies = 2, layer = "ARTWORK", sub = 2 },
+    { file = "going", first = 0, copies = 2, layer = "ARTWORK", sub = 3 },
+    { file = "ember", first = 0, copies = 3, layer = "OVERLAY", sub = 0 },
+}
+local UNSEEN = 0.004            -- how much of a copy shows that is only to be ready
 local FILES = { "hole", "paper", "going", "ember" }
 
 local min, max, floor, sqrt = math.min, math.max, math.floor, math.sqrt
@@ -79,10 +86,12 @@ local burning = {}              -- [piece] = its burn: { t (negative while it wa
 local cells = {}                -- squares of the grid made for burns before, for the next: { textures, masks, step }
 local banked = {}               -- [piece] = true: its part is uncovered, but it hasn't been seen burning yet (it stays paper)
 local bankedKeys = {}           -- [part] = how many of its pieces are banked
--- The masks' files (256), each held by a texture of a pixel that is never seen, so that none is first read from the disk in the
--- middle of a burn: each step's would be, and the burn went in jerks (Jordan saw it choppy in the game). A few a frame once
--- the map is open.
-local held, AT_ONCE = 0, 16
+-- The masks' files (384), each held by a small texture, so that none is first read from the disk in the middle of a burn. The
+-- game reads a file only once it is drawn: held by textures that never were, each step's mask was a frame late the first time,
+-- and the whole piece flashed dark (seen in Jordan's recording; the second burn had none). So each is drawn, all but unseen,
+-- until the game says that it is there, and no burn goes on before all are, or WAITS seconds have passed.
+local held, AT_ONCE, WAITS = 0, 16, 3
+local reading, waited = {}, 0   -- those not there yet, and for how long
 local seen = {}                 -- the view the pieces were last laid out for
 local tint = { 1, 1, 1 }
 
@@ -258,14 +267,18 @@ local function Cell(p, x0, y0, x1, y1, cx, cy)
     local c = table.remove(cells)
     if not c then
         c = { textures = {}, masks = {}, step = {} }
-        for i, at in ipairs(LAYERS) do
-            local tex = ns.Soft(parent:CreateTexture(nil, at[1], nil, at[2]))
-            local m = ns.Soft(parent:CreateMaskTexture())
-            tex:AddMaskTexture(m)
-            if i >= 5 then tex:SetBlendMode("ADD") end
-            c.textures[i], c.masks[i] = tex, m
+        for _, role in ipairs(ROLES) do
+            for n = 0, role.copies - 1 do
+                local tex = ns.Soft(parent:CreateTexture(nil, role.layer, nil, role.sub))
+                local m = ns.Soft(parent:CreateMaskTexture())
+                tex:AddMaskTexture(m)
+                if role.file == "ember" then tex:SetBlendMode("ADD") end
+                tex.role, tex.n = role, n
+                c.textures[#c.textures + 1], c.masks[#c.masks + 1] = tex, m
+            end
         end
     end
+    c.x1, c.y1, c.x2, c.y2 = x0, y0, x1, y1
     local s, px = data.size, data.px
     local u0, v0 = p.u + (x0 - p.x) / px, p.v + (y0 - p.y) / px
     local u1, v1 = p.u + (x1 - p.x) / px, p.v + (y1 - p.y) / px
@@ -275,8 +288,9 @@ local function Cell(p, x0, y0, x1, y1, cx, cy)
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x0, -y0)
         tex:SetSize(x1 - x0, y1 - y0)
-        if i <= 2 then tex:SetVertexColor(SCORCH[1], SCORCH[2], SCORCH[3])
-        elseif i <= 4 then tex:SetVertexColor(tint[1], tint[2], tint[3])
+        local kind = tex.role.file
+        if kind == "hole" then tex:SetVertexColor(SCORCH[1], SCORCH[2], SCORCH[3])
+        elseif kind ~= "ember" then tex:SetVertexColor(tint[1], tint[2], tint[3])
         else tex:SetVertexColor(EMBER[1], EMBER[2], EMBER[3]) end
         tex:Hide()
         local m = c.masks[i]
@@ -396,20 +410,66 @@ function Fog:Update(x1, y1, x2, y2)
     end
 end
 
+-- Has the game read the masks, a few a frame. True once all are there.
+local function Read(elapsed)
+    local all = STEPS * #FILES
+    waited = waited + min(elapsed, 0.1)
+    for tex in pairs(reading) do
+        if not tex.IsObjectLoaded or tex:IsObjectLoaded() then
+            reading[tex] = nil
+            tex:Hide()
+        end
+    end
+    for _ = 1, AT_ONCE do
+        if held >= all then break end
+        local tex = parent:CreateTexture(nil, "BACKGROUND")
+        tex:SetTexture(OWN .. FILES[held % #FILES + 1] .. (floor(held / #FILES) + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+        -- (in view, or it isn't drawn: side by side, as so many on one spot would be seen)
+        local w, h = (seen.x2 - seen.x1) / 26, (seen.y2 - seen.y1) / 18
+        tex:SetSize(w / 8, w / 8)
+        tex:SetPoint("TOPLEFT", parent, "TOPLEFT", seen.x1 + w * (held % 24 + 1), -(seen.y1 + h * (floor(held / 24) + 1)))
+        tex:SetAlpha(UNSEEN)
+        reading[tex] = true
+        held = held + 1
+    end
+    return held >= all and (next(reading) == nil or waited > WAITS)
+end
+
+-- One square of a burn at step k, f of the way to the next. Only what is in view.
+local function Step(c, k, f, t)
+    -- (seen has nothing while the view is about to be laid out again)
+    local off = seen.x1 and (c.x2 < seen.x1 or c.x1 > seen.x2 or c.y2 < seen.y1 or c.y1 > seen.y2)
+    -- (the embers breathe a little, slowly: more of it was a flashing)
+    local glow = 0.95 + 0.05 * math.sin(t * 3.1)
+    for i, tex in ipairs(c.textures) do
+        local role = tex.role
+        local step = k + role.first
+        step = step + (tex.n - step) % role.copies
+        local ahead, alpha = step - k, nil
+        if off or step >= STEPS then
+            alpha = nil
+        elseif ahead == role.first + role.copies - 1 then
+            alpha = f > 0.4 and UNSEEN or nil           -- (the one to be ready)
+        elseif role.file == "ember" then
+            alpha = (ahead == 0 and 1 - f or f) * glow  -- (added, so shared between the two)
+        else
+            alpha = ahead == 0 and 1 - f or 1           -- (the next whole, and over it the last, or what goes of it)
+        end
+        if alpha then
+            if c.step[i] ~= step then
+                c.step[i] = step
+                c.masks[i]:SetTexture(OWN .. role.file .. (step + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+            end
+            tex:SetAlpha(alpha)
+        end
+        if tex:IsShown() ~= (alpha ~= nil) then tex:SetShown(alpha ~= nil) end
+    end
+end
+
 -- Every frame, once the view is laid out: the burns as the map opens, the paper's colour by the light, the burns going on.
 function Fog:Draw(elapsed, r, g, b)
     if not data then return end
-    if held < STEPS * #FILES and ns.db.fog then
-        for _ = 1, AT_ONCE do
-            if held >= STEPS * #FILES then break end
-            local tex = parent:CreateTexture(nil, "BACKGROUND")
-            tex:SetTexture(OWN .. FILES[held % #FILES + 1] .. (floor(held / #FILES) + 1))
-            tex:SetSize(1, 1)
-            tex:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-            tex:SetAlpha(0)
-            held = held + 1
-        end
-    end
+    if not self.ready and ns.db.fog and seen.x1 then self.ready = Read(elapsed) end
     if self.kindle and seen.x1 then
         self.kindle = nil
         self:Burn()
@@ -419,14 +479,15 @@ function Fog:Draw(elapsed, r, g, b)
         tint[1], tint[2], tint[3] = r, g, b
         for p, burn in pairs(burning) do
             for _, c in ipairs(burn.cells or {}) do
-                c.textures[3]:SetVertexColor(r, g, b)
-                c.textures[4]:SetVertexColor(r, g, b)
+                for _, tex in ipairs(c.textures) do
+                    if tex.role.file == "paper" or tex.role.file == "going" then tex:SetVertexColor(r, g, b) end
+                end
             end
         end
         for p in pairs(shown) do p.tex:SetVertexColor(r, g, b) end
     end
     -- (none goes on before the masks are read, and a frame that took long holds a burn up rather than skipping some of it)
-    local on = held < STEPS * #FILES and 0 or min(elapsed, 0.05)
+    local on = self.ready and min(elapsed, 0.05) or 0
     local laid = false
     for p, burn in pairs(burning) do
         burn.t = burn.t + on
@@ -441,30 +502,11 @@ function Fog:Draw(elapsed, r, g, b)
         elseif burn.plain then
             p.tex:SetAlpha(1 - max(0, u))
         elseif u > 0 then
-            if p.tex:IsShown() then p.tex:Hide() end
+            -- (the piece itself stays under its copies until they are there: nothing of it goes so early)
+            if burn.t > 0.15 and p.tex:IsShown() then p.tex:Hide() end
             local at = u * (STEPS - 1)
             local k = floor(at)
-            local f = at - k
-            local t = burn.t
-            -- (slow and soft: quick, it read as the burn stuttering)
-            local flicker = 0.86 + 0.14 * (0.6 * math.sin(t * 4.1) + 0.4 * math.sin(t * 6.7 + 1))
-            for _, c in ipairs(burn.cells) do
-                for i, tex in ipairs(c.textures) do
-                    -- (char and embers: even steps on the first of the two, odd on the second)
-                    local step
-                    if i == 3 then step = k + 1 elseif i == 4 then step = k else step = (k % 2 == 0) == (i % 2 == 1) and k or k + 1 end
-                    if c.step[i] ~= step then
-                        c.step[i] = step
-                        c.masks[i]:SetTexture(OWN .. KINDS[i] .. (step + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
-                        tex:Show()
-                    end
-                    local alpha
-                    if i <= 4 then alpha = step == k and 1 - f or 1          -- (the next whole, and over it the last, or what goes of it)
-                    else alpha = step == k and 1 - f or f end                 -- (the embers, which are added: shared between the two)
-                    if i >= 5 then alpha = alpha * flicker end
-                    tex:SetAlpha(alpha)
-                end
-            end
+            for _, c in ipairs(burn.cells) do Step(c, k, at - k, burn.t) end
         end
     end
 end

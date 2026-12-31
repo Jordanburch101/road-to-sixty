@@ -34,7 +34,7 @@ import blp                                      # noqa: E402
 
 SIDE = 256                      # pixels of a mask: a square of TILE picture units
 TILE = 1024                     # picture units the noise repeats over (two game tiles; Fog.lua has the same)
-STEPS = 64                      # steps of the threshold (Fog.lua has the same)
+STEPS = 96                      # steps of the threshold (Fog.lua has the same)
 REVEAL = 4.6                    # the website's seconds for its threshold to rise by 1.45
 SCALE = 1.                      # our pixels to its (ours are its at 128 screen pixels a game tile)
 OUT = HERE.parent / "SmoothMap" / "Fog"
