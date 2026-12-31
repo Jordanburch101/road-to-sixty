@@ -44,6 +44,9 @@ local _, ns = ...
 --   view       where the map was looked at when it was closed, until the
 --              next login or reload (Map.lua)
 --   taxi       where a flight was last taken (Riders.lua)
+--   dungeonMaps    inside a dungeon with a picture, the map shows it (DungeonView.lua)
+--   runs       for each character (by GUID), the dungeon they are in or were
+--              last, and which of its bosses they saw die there (Progress.lua)
 --   bench      developer only: what /sm bench last measured, as text
 --   whatsNewSeen   the newest version whose notes were shown (WhatsNew.lua)
 --   look       LOOK: which looks those strengths were chosen for
@@ -53,7 +56,7 @@ local DEFAULTS = {
     on = true, pad = true,
     time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "me",
     close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4,
-    iconSize = 1, arrowSize = 1, iconsFrom = 0, doorLevels = true, doorBosses = true, declutter = true, folkModern = false,
+    iconSize = 1, arrowSize = 1, iconsFrom = 0, doorLevels = true, doorBosses = true, dungeonMaps = true, declutter = true, folkModern = false,
     -- (and folk_<kind> = false for each kind of townsfolk: Townsfolk.lua adds them, from its list)
 }
 
@@ -101,6 +104,9 @@ loader:SetScript("OnEvent", function(self, _, name)
     if not ns.Camera.Is(ns.Camera.WHEELS, ns.db.wheel) then ns.db.wheel = DEFAULTS.wheel end
     if type(ns.db.rects) ~= "table" then ns.db.rects = {} end
     ns.Map:Start()
+    --@debug@
+    if ns.DungeonProbe then ns.DungeonProbe:Apply() end          -- (it goes on recording after a /reload)
+    --@end-debug@
 end)
 
 SLASH_SMOOTHMAP1, SLASH_SMOOTHMAP2 = "/sm", "/smoothmap"
@@ -143,6 +149,8 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Hero:Command(rest)
     elseif command == "models" then
         ns.Models:Command(rest)
+    elseif command == "dungeonprobe" then
+        ns.DungeonProbe:Toggle()
     --@end-debug@
     else
         ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5. /sm changes tells what is new. /sm report prints what to send along when something doesn't show")

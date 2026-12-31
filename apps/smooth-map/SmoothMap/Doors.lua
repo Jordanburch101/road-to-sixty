@@ -17,6 +17,9 @@ local _, ns = ...
 -- them (setting doorLevels), and on hover its bosses (doorBosses): both from
 -- DungeonFacts.lua, kept by the instance's map, so that they need no new
 -- Smooth Map Assets.
+-- Bosses seen dying in a copy the character is in, or left not long ago,
+-- are grey there (Runs.lua). A Shift-click opens it in Dungeon Journal or
+-- AtlasLoot, where one is there (BossPage.lua).
 
 local Doors = {}
 ns.Doors = Doors
@@ -31,7 +34,7 @@ local sized                     -- how large they were when last put together, a
 
 Doors.Size = ns.Icons.Size      -- (the boats' stops and the flight masters' are sized so too)
 
-local GOLD, PALE = { 1, 0.82, 0 }, { 0.9, 0.85, 0.75 }
+local GOLD, PALE, GREY = { 1, 0.82, 0 }, { 0.9, 0.85, 0.75 }, { 0.5, 0.5, 0.5 }
 
 -- What it is and for whom: "Dungeon, levels 24-32", "Raid, 40 players, level 60".
 local function Says(d)
@@ -49,12 +52,27 @@ local function Tip(self)
         if i == 1 then ns.Tip():SetText(d.name) else ns.Tip():AddLine(d.name) end
         ns.Tip():AddLine(Says(d), 1, 1, 1)
         if alone and d.bosses and #d.bosses > 0 then
+            -- (those this character saw die, in the copy they are in or left not long ago, grey and ticked: Runs.lua)
+            local run = ns.Runs:Of(d.map)
+            local down, of = ns.Progress:Count(run, ns.DUNGEON_FACTS[d.map])
             ns.Tip():AddLine(" ")
-            ns.Tip():AddLine("Bosses", unpack(GOLD))
-            for n, boss in ipairs(d.bosses) do ns.Tip():AddLine(("%d. %s"):format(n, boss), unpack(PALE)) end
+            ns.Tip():AddLine(run and down > 0 and ("Bosses (%d of %d down)"):format(down, of) or "Bosses", unpack(GOLD))
+            for n, boss in ipairs(d.bosses) do
+                if run and run.killed[d.eids[n]] then
+                    ns.Tip():AddLine(("|A:common-icon-checkmark:12:12|a %s"):format(boss), unpack(GREY))
+                else
+                    ns.Tip():AddLine(("%d. %s"):format(n, boss), unpack(PALE))
+                end
+            end
         end
     end
-    ns.Tip():AddLine((#self.here > 1 and ns.db.doorBosses) and "Click to look closer, and to see their bosses" or "Click to look closer", 0.6, 0.6, 0.6)
+    if not (#self.here == 1 and ns.DungeonView:Has(self.here[1].map)) then
+        ns.Tip():AddLine((#self.here > 1 and ns.db.doorBosses) and "Click to look closer, and to see their bosses" or "Click to look closer", 0.6, 0.6, 0.6)
+    end
+    local inside = #self.here == 1 and ns.DungeonView:Has(self.here[1].map)
+    if inside then ns.Tip():AddLine("Click to see inside", 0.6, 0.6, 0.6) end
+    local other = #self.here == 1 and ns.BossPage:Which()
+    if other then ns.Tip():AddLine(("Shift-click to open it in %s"):format(other), 0.6, 0.6, 0.6) end
     ns.Tip():Show()
 end
 
@@ -77,6 +95,9 @@ local function Button(n)
     button:SetScript("OnLeave", function() ns.Tip():Hide() end)
     button:SetScript("OnClick", function(self)
         ns.Tip():Hide()
+        local d = #self.here == 1 and self.here[1]
+        if d and IsShiftKeyDown() and ns.BossPage:Open(d.map, nil, { d.name, d.english }) then return end
+        if d and ns.DungeonView:Open(d.map) then return end
         ns.Map:GoTo(self.x, self.y, LOOK)
     end)
     buttons[n] = button
@@ -94,7 +115,7 @@ function Doors:Create(over, toCanvas)
         if not name or name == "" or name == GetRealZoneText() then name = d[2] end
         local facts = ns.DUNGEON_FACTS[d[1]]
         local low, high = facts and facts[1] > 0 and facts[1] or nil, facts and facts[2] or nil
-        if x then doors[#doors + 1] = { name = name, raid = d[3] == "Raid", x = x, y = y, many = d[7], low = low, high = high, bosses = facts and facts[3] } end
+        if x then doors[#doors + 1] = { name = name, raid = d[3] == "Raid", x = x, y = y, many = d[7], low = low, high = high, map = d[1], english = d[2], bosses = facts and facts[3], eids = facts and facts[4] } end
     end
     self.doors, self.buttons = doors, buttons       -- (for the test)
 end

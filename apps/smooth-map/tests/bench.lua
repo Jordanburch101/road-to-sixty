@@ -37,7 +37,10 @@ local real = {}
 local QUIET = { "RegisterEvent", "UnregisterAllEvents", "SetScript", "HookScript", "EnableMouse" }
 for _, name in ipairs(QUIET) do real[name] = function() end end
 function real:SetScript(name, fn) self.scripts[name] = fn end
-function real:HookScript(name, fn) self.scripts[name] = fn end
+function real:HookScript(name, fn)          -- (after what was there, as the game's)
+    local was = self.scripts[name]
+    self.scripts[name] = was and function(...) was(...) fn(...) end or fn
+end
 function real:GetWidth() return self.w end
 function real:GetHeight() return self.h end
 function real:GetSize() return self.w, self.h end
@@ -167,6 +170,8 @@ InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
 IsInRaid = function() return false end
 IsIndoors = function() return false end
+IsInInstance = function() return false, "none" end
+GetInstanceInfo = function() return "Eastern Kingdoms", "none", 0, "", 0, 0, false, 0, 0, nil end
 GetNumGroupMembers = function() return 0 end
 IsModifierKeyDown = function() return false end
 hooksecurefunc = function() end

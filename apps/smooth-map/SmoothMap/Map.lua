@@ -826,7 +826,7 @@ local function Create()
     canvas:Hide()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.folk, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Townsfolk, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
     canvas.glow, canvas.relief, canvas.wakes, canvas.settings, canvas.pad, canvas.news, canvas.markers = ns.Glow, ns.Relief, ns.Wakes, ns.Settings, ns.Pad, ns.WhatsNew, ns.Markers
-    canvas.models = ns.Models        -- (for the test bed, which looks at places)
+    canvas.models, canvas.bosspage, canvas.dungeon = ns.Models, ns.BossPage, ns.DungeonView     -- (for the test bed, which looks at places, and opens boss pages and dungeons)
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)
     canvas.mark = true
@@ -1070,6 +1070,7 @@ function Map:Start()
     world:HookScript("OnShow", Open)
     hooksecurefunc(world, "HandleUserActionOpenSelf", Told)
     hooksecurefunc(world, "HandleUserActionOpenQuestLog", Told)
+    ns.DungeonView:Create(world)        -- (after Open, which loads the pictures)
 end
 
 function Map:Toggle()

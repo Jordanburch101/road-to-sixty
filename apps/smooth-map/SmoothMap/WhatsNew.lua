@@ -121,37 +121,19 @@ local function Button(text, wide, onClick)
     return button
 end
 
--- What the notes lie on, dark leather in a warm light, and the rod between it and the banner: the game's own art, picked by Jordan.
--- Without it, as after a patch that takes it away, the window's own ground shows, and a gold line.
-local LEATHER, ROD = "legacy-rewards-tracker-background-c60", "bank-divider-c60"
+-- What the notes lie on, dark leather in a warm light, and the rod between it and the banner: the game's own art, picked by Jordan,
+-- and the look all our windows share (Look.lua). Without it, as after a patch that takes it away, a dark ground, and a gold line.
 local function Dress(banner)
     local wide = banner:GetWidth()
-    local function Lay(level, bright)
-        local art = frame:CreateTexture(nil, "BORDER", nil, level)
-        art:SetAtlas(LEATHER)
-        art:SetVertexColor(bright, bright, bright)
-        art:SetPoint("TOPLEFT", banner, "BOTTOMLEFT")
-        art:SetPoint("BOTTOMRIGHT", -5, 5)
-        return art
-    end
-    if C_Texture.GetAtlasInfo(LEATHER) then
-        Lay(4, 1)
-        Lay(5, 0.55):SetBlendMode("ADD")        -- (a little lighter than it is)
+    ns.Look.Leather(frame, "BORDER", 4, { "TOPLEFT", banner, "BOTTOMLEFT" }, { "BOTTOMRIGHT", -5, 5 })
+    if C_Texture.GetAtlasInfo(ns.Look.LEATHER) then
         local shade = frame:CreateTexture(nil, "BORDER", nil, 6)
         shade:SetColorTexture(1, 1, 1)
         shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, 0.75))
         shade:SetSize(wide, 16)
         shade:SetPoint("TOP", banner, "BOTTOM", 0, -2)
     end
-    local rod = frame:CreateTexture(nil, "OVERLAY")
-    rod:SetPoint("CENTER", banner, "BOTTOM")
-    if C_Texture.GetAtlasInfo(ROD) then
-        rod:SetAtlas(ROD)
-        rod:SetSize(wide + 6, 20)
-    else
-        rod:SetColorTexture(0.72, 0.55, 0.2)
-        rod:SetSize(wide, 2)
-    end
+    ns.Look.Rod(frame, wide):SetPoint("CENTER", banner, "BOTTOM")
 end
 
 local function Create()

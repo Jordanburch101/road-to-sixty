@@ -89,6 +89,10 @@ local PAGES = {
         { head = "Dungeons and raids" },
         { check = "doorLevels", "Level ranges", "The levels each is for, under its icon, in the colours quests have for you." },
         { check = "doorBosses", "Bosses", "Its bosses, in their order, when you point at its icon." },
+        --@debug@
+        -- (not for players until Smooth Map Assets has dungeons' pictures, which none of its releases has yet: #378)
+        { check = "dungeonMaps", "The dungeon's map inside", "In a dungeon, the map shows that dungeon and its bosses, ticked once you have killed them. Dungeon Journal's own map comes first where you have that on." },
+        --@end-debug@
         { head = "Overlapping icons" },
         { check = "declutter", "Townsfolk never cover another icon", "One that would lie on another icon is left out until you are closer." },
     },
@@ -388,9 +392,8 @@ local function Make()
     local inset = CreateFrame("Frame", nil, panel, "InsetFrameTemplate")
     inset:SetPoint("TOPLEFT", list, "TOPRIGHT", 4, 34)
     inset:SetPoint("BOTTOMRIGHT", -8, 8)
-    local ground = Art(inset, "BORDER", "QuestLog-main-background", 0.06, 0.05, 0.04, 1)
-    ground:SetPoint("TOPLEFT", 3, -3)
-    ground:SetPoint("BOTTOMRIGHT", -3, 3)
+    -- (the leather every window of ours has inside, Look.lua)
+    ns.Look.Leather(inset, "BORDER", 1, { "TOPLEFT", 3, -3 }, { "BOTTOMRIGHT", -3, 3 })
 
     local pages, entries = {}, {}
     local function Turn(n)

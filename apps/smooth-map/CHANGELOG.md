@@ -18,6 +18,9 @@ release (AGENTS.md, Release).
   in order. Both can be turned off.
 - Choose how large the icons are, how large your arrow is, and from how far out the icons begin to show, on the new "Icons" page
   of the settings.
+- Pointing at a dungeon's icon shows which of its bosses you have killed, ticked and greyed, with how many are down. It counts
+  the run you are in, or one you left less than half an hour ago, and starts afresh after that or when the dungeon is reset.
+- Shift-click a dungeon's icon to open it in Dungeon Journal, or in AtlasLoot if you have that instead.
 
 ## 1.2.0
 
