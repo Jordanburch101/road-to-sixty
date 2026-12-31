@@ -30,11 +30,6 @@ end
 
 -- How large its picture is drawn for that: fill, how much of its square it fills.
 function Icons.Size(perPixel, step, fill)
-    -- (the old form, a size and how small it may get, while Doors.lua still asks so: for a few minutes only, #374)
-    if type(step) == "number" then
-        local large = step * (ns.db.iconSize or 1)
-        return math.max(large * (fill or 0.42), math.min(large, large * (2.2 / perPixel) ^ 0.5))
-    end
     return Icons.Seen(perPixel, step) / (fill or 1)
 end
 

@@ -13,9 +13,9 @@ local _, ns = ...
 -- The game has pins for them too, but on Forever no journal to take them
 -- from. Leatrix Maps shows its own: with those on, ours stay away.
 --
--- Under each, the levels it is for in the colour the quest log would give
--- them (setting doorLevels), from DungeonFacts.lua, kept by the instance's
--- map, so that they need no new Smooth Map Assets. On hover, how many of its
+-- On hover, the levels it is for in the colour the quest log would give
+-- them (only there, not under the icon: Jordan's word), from DungeonFacts.lua,
+-- kept by the instance's map, so that they need no new Smooth Map Assets; how many of its
 -- bosses the character saw die in the copy they are in or left not long ago
 -- (Runs.lua; the bosses themselves are on its map, by Jordan's choice). A
 -- click opens its map where the assets have a picture of it (DungeonView.lua),
@@ -31,9 +31,11 @@ local LOOK = 1.2                -- how close a click goes, in frame units a pict
 
 local parent, ToCanvas
 local doors, buttons = {}, {}
-local sized                     -- how large they were when last put together, and with what: { perPixel, icon size, levels shown }
+local sized                     -- how large they were when last put together, and with what: { perPixel, icon size }
 
-Doors.Size = ns.Icons.Size      -- (the boats' stops and the flight masters' are sized so too)
+-- How much of its square the game's sign fills, by which: drawn larger by that, so that what is seen is as large as the flight
+-- masters' and the stops' (Icons.lua).
+local FILL = { dungeon = 0.68, raid = 0.72 }
 
 local GOLD = { 1, 0.82, 0 }
 
@@ -50,7 +52,10 @@ local function Tip(self)
     local alone = #self.here == 1 and self.here[1]
     for i, d in ipairs(self.here) do
         if i == 1 then ns.Tip():SetText(d.name) else ns.Tip():AddLine(d.name) end
-        ns.Tip():AddLine(Says(d), 1, 1, 1)
+        -- (in the colour of the middle of its levels for the character, as the quest log has them)
+        local r, g, b = 1, 1, 1
+        if d.low then r, g, b = ns.Icons.Colour(math.floor((d.low + (d.high or d.low)) / 2 + 0.5), UnitLevel("player") or 1) end
+        ns.Tip():AddLine(Says(d), r, g, b)
     end
     -- (how many bosses this character saw die, in the copy they are in or left not long ago: Runs.lua)
     local run = alone and ns.Runs:Of(alone.map)
@@ -73,11 +78,6 @@ local function Button(n)
     button.over:SetAllPoints()
     button.over:SetBlendMode("ADD")
     button.over:SetAlpha(0.35)
-    -- (under it, the levels it is for)
-    button.levels = button:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    button.levels:SetPoint("TOP", button, "BOTTOM", 0, 4)
-    button.levels:SetShadowColor(0, 0, 0, 1)
-    button.levels:SetShadowOffset(1, -1)
     button:SetScript("OnEnter", Tip)
     button:SetScript("OnLeave", function() ns.Tip():Hide() end)
     button:SetScript("OnClick", function(self)
@@ -107,25 +107,10 @@ function Doors:Create(over, toCanvas)
     self.doors, self.buttons = doors, buttons       -- (for the test)
 end
 
--- The levels under one: from the lowest of what is there to the highest, in the colour of their middle for the character.
-local function Levels(button, size)
-    local low, high
-    for _, d in ipairs(button.here) do
-        if d.low then low, high = math.min(low or 99, d.low), math.max(high or 0, d.high or d.low) end
-    end
-    local range = ns.db.doorLevels and ns.Icons.Range(low, high)
-    button.levels:SetText(range or "")
-    if range then
-        button.levels:SetTextColor(ns.Icons.Colour(math.floor((low + high) / 2 + 0.5), UnitLevel("player") or 1))
-        -- (as large as suits the icon, but never so small it can't be read)
-        local font, _, flags = button.levels:GetFont()
-        if font then button.levels:SetFont(font, math.max(9, math.min(13, size * 0.3)), flags) end
-    end
-end
-
--- Puts together those that would lie on one another: each joins the first one near enough.
-local function Join(size)
+-- Puts together those that would lie on one another: each joins the first one near enough. seen: how large what is seen of one is.
+local function Join(seen)
     local n = 0
+    local size = seen / FILL.dungeon
     local near = size * CLOSE / ns.Map:Zoom()
     for _, button in ipairs(buttons) do wipe(button.here) end
     for _, d in ipairs(doors) do
@@ -145,13 +130,13 @@ local function Join(size)
         local x, y, raid = 0, 0, true
         for _, d in ipairs(button.here) do x, y, raid = x + d.x / #button.here, y + d.y / #button.here, raid and d.raid end
         button.x, button.y = x, y
-        button:SetSize(size, size)
+        local drawn = seen / (raid and FILL.raid or FILL.dungeon)
+        button:SetSize(drawn, drawn)
         if button.raid ~= raid then
             button.raid = raid
             button.art:SetAtlas(raid and "Raid" or "Dungeon")
             button.over:SetAtlas(raid and "Raid" or "Dungeon")
         end
-        Levels(button, size)
     end
     for i = n + 1, #buttons do buttons[i].seen = false buttons[i]:Hide() end
     buttons.n = n
@@ -173,13 +158,11 @@ end
 
 function Doors:Update(x1, y1, x2, y2, perPixel)
     local show = ns.db.doors and ns.Icons.Shown(FROM_FAR, perPixel) and not Others()
-    -- (while zooming in steps too small to be seen; again whenever their size or the levels under them are chosen anew, or the
-    -- character's level changes their colour)
-    if show and (not sized or math.abs(sized[1] / perPixel - 1) > 0.02 or sized[2] ~= ns.db.iconSize or sized[3] ~= ns.db.doorLevels
-        or sized[4] ~= UnitLevel("player")) then
+    -- (while zooming in steps too small to be seen; again whenever their size is chosen anew)
+    if show and (not sized or math.abs(sized[1] / perPixel - 1) > 0.02 or sized[2] ~= ns.db.iconSize) then
         sized = sized or {}
-        sized[1], sized[2], sized[3], sized[4] = perPixel, ns.db.iconSize, ns.db.doorLevels, UnitLevel("player")
-        Join(Doors.Size(perPixel, 40, 0.55))
+        sized[1], sized[2] = perPixel, ns.db.iconSize
+        Join(ns.Icons.Seen(perPixel, "place"))
     end
     for i = 1, buttons.n or 0 do
         local b = buttons[i]

@@ -14,7 +14,7 @@ release (AGENTS.md, Release).
 - Townsfolk never cover a dungeon, a flight master, a stop or each other: one that would waits until you zoom in. You can turn that
   off.
 - Trainers can show the icon of what they teach in place of the one trainer icon.
-- Each dungeon's and raid's levels show under its icon, in the colours quests have for you. They can be turned off.
+- Point at a dungeon's or raid's icon to see the levels it is for, in the colours quests have for you.
 - Choose how large the icons are, how large your arrow is, and from how far out the icons begin to show, on the new "Icons" page
   of the settings.
 - Fog of war: the land you haven't explored yet lies under an old sepia map of itself, which burns away as you explore. It goes by
