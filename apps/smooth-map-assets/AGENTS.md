@@ -7,7 +7,7 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua`, `Lifts.lua`, `Lies.lua` and `Birds.lua` (the tables), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua`, `Lifts.lua`, `Lies.lua`, `Birds.lua` and `Fog.lua` (the tables), `Tiles/`, `Fog/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes

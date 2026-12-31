@@ -226,6 +226,7 @@ function Names:Update(w, h, zoom, whole, pixels)
     ns.Fleet:Icons(Icon)
     ns.Doors:Icons(Icon)
     ns.Flights:Icons(Icon)
+    ns.Townsfolk:Icons(Icon)
     if db.names and (times > ZONE_IN[1] or lands.none) then
         -- (a zone's name keeps clear of the towns' spots too)
         dots = icons

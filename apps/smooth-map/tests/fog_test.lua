@@ -219,6 +219,9 @@ do
     Open()
     Check(Fog.burning[p1] and Fog.burning[p2] and not Fog.banked[p1] and Fog.banked[p2], "the nearest doesn't burn first, or the next isn't banked as it waits")
     Check(Fog:Hidden(1500, 1100), "waiting for its turn to burn, it isn't paper for what flies over it")
+    local lit = {}
+    Fog:Light({ active = {}, Place = function() end }, lit, { 900, 900, 1000, 1000 })
+    Check(lit[p2] and not lit[p1], "of the paper that waits to burn and what burns, not only the first lights up")
     Fog:Close()
     visible = false
     Check(ns.db.fogLeft["Player-1-0001"]["1429:102"] and not ns.db.fogLeft["Player-1-0001"]["1429:101"], "shut before its turn came, its burn is lost")

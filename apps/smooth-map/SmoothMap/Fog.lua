@@ -154,6 +154,13 @@ local function Make(p)
     return p.tex
 end
 
+-- Shows a piece's charred edge or not, only where that changes: the view is laid out in every frame of a pan.
+local function Skirt(p, on)
+    if p.charred == on then return end
+    p.charred = on
+    p.skirt:SetShown(on)
+end
+
 -- Whether a piece's edge is to be charred: it has a neighbour uncovered.
 local function Charred(p)
     for _, k in ipairs(p.near) do
@@ -321,7 +328,7 @@ function Fog:Begin(p, wait, again)
     local burn = { t = -(wait or 0), again = again, plain = self.plain }
     burning[p] = burn
     Fog.stamp = Fog.stamp + 1
-    p.skirt:Hide()              -- (its own charred edge goes with it: its neighbours' show, under it, as it burns)
+    Skirt(p, false)             -- (its own charred edge goes with it: its neighbours' show, under it, as it burns)
 end
 
 -- Its squares, as it is about to begin.
@@ -347,7 +354,7 @@ local function Done(p, b)
     if not b.again then
         shown[p] = nil
         p.tex:Hide()
-        p.skirt:Hide()
+        Skirt(p, false)
     else
         p.tex:SetVertexColor(tint[1], tint[2], tint[3])
         p.tex:Show()
@@ -413,7 +420,7 @@ function Fog:Update(x1, y1, x2, y2)
             shown[p] = nil
             self.stamp = self.stamp + 1
             p.tex:Hide()
-            p.skirt:Hide()
+            Skirt(p, false)
         end
     end
     for p in pairs(wanted) do
@@ -428,7 +435,7 @@ function Fog:Update(x1, y1, x2, y2)
         end
     end
     for p in pairs(shown) do
-        if not burning[p] then p.skirt:SetShown(Charred(p)) end
+        if not burning[p] then Skirt(p, Charred(p)) end
         if banked[p] and not burning[p] and InView(p) then self.kindle = true end     -- (a banked one come into view burns now)
     end
 end
@@ -602,13 +609,13 @@ function Fog:Over(x, y, w, h)
     return under, found
 end
 
--- The paper that lies in a box of the picture (x, y, width, height), for the glow of a zone: each piece that isn't burning is
--- laid in pool, which draws it as the paper itself is, and is noted in wanted.
+-- The paper that lies in a box of the picture (x, y, width, height), for the glow of a zone: each piece that isn't burning (one
+-- that waits its turn to is whole paper still) is laid in pool, which draws it as the paper itself is, and is noted in wanted.
 function Fog:Light(pool, wanted, box)
     if not data then return end
     local s, px = data.size, data.px
     for p in pairs(shown) do
-        if not burning[p] and p.r > box[1] and p.x < box[1] + box[3] and p.b > box[2] and p.y < box[2] + box[4] then
+        if (not burning[p] or banked[p]) and p.r > box[1] and p.x < box[1] + box[3] and p.b > box[2] and p.y < box[2] + box[4] then
             wanted[p] = true
             if not pool.active[p] then
                 -- (as the whole sheet would lie with the piece in its place, and of that the piece)

@@ -40,8 +40,7 @@ local TRACK = {
     stable = 136466,
 }
 
--- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, size as a part of the icon's,
--- texture coordinates }.
+-- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, fill }.
 -- picture: a file, or an atlas by name. Never one of the game's square icons: a sign with its own shape, as the map's own are.
 -- fill: how much of its square what is seen of it fills (Icons.lua), so that all are drawn as large as one another.
 local function Look(picture, fill) return { picture, fill or 1 } end
@@ -556,6 +555,13 @@ local function Cells(c1, c2, r1, r2, middle)
     return order
 end
 Townsfolk.Cells = Cells         -- (for the test)
+
+-- What is on the map now, for the names to keep out of its way: tell(x, y, size) of each.
+function Townsfolk:Icons(tell)
+    for _, e in ipairs(shown) do
+        if e.button then tell(e.x, e.y, e.button.size) end      -- (none where a fault stopped the last laying out halfway)
+    end
+end
 
 function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     if not parent then return end
