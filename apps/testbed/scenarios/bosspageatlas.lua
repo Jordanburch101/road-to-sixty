@@ -21,9 +21,13 @@ return function(Drive, World)
     assert(frame.bosspage:Open(36, "Sneed", { "Deadmines" }) == "AtlasLoot", "Sneed didn't open")
     Drive.Wait(1)
     assert(gui:IsShown(), "its window isn't shown")
+    -- (over the map and our dungeon map while it shows, put back once it closes)
+    assert(gui:GetFrameStrata() == "FULLSCREEN", "not lifted over the map: " .. gui:GetFrameStrata())
     local db = AtlasLoot.db.GUI.selected
     local data = AtlasLoot.ItemDB:Get("AtlasLootClassic_DungeonsAndRaids")
     assert(db[1] == "AtlasLootClassic_DungeonsAndRaids" and db[2] == "TheDeadmines", ("on %s, %s"):format(tostring(db[1]), tostring(db[2])))
     assert(data.TheDeadmines.items[db[3]].name == "Sneed", "not on Sneed: " .. tostring(db[3]))
+    gui:Hide()
+    assert(gui:GetFrameStrata() ~= "FULLSCREEN", "still lifted once closed")
     Drive.Wait(1)
 end

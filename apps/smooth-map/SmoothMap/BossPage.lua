@@ -123,6 +123,26 @@ function BossPage.AtlasLoot(data, map, npcs, boss)
     return out
 end
 
+-- Their windows sit lower than the map and our dungeon map (AtlasLoot's at MEDIUM, under the world map): one we open is lifted
+-- over both while it shows, under its own popups, and put back as it was when it closes, so that opened by itself it is as ever.
+local LIFT = "FULLSCREEN"
+local function Lift(f)
+    if not f.smoothMapWas then
+        f.smoothMapWas = { f:GetFrameStrata(), f:GetFrameLevel() }
+        f:HookScript("OnHide", function(self)
+            local was = self.smoothMapWas
+            if was and self.smoothMapLifted then
+                self.smoothMapLifted = nil
+                self:SetFrameStrata(was[1])
+                self:SetFrameLevel(was[2])
+            end
+        end)
+    end
+    f.smoothMapLifted = true
+    f:SetFrameStrata(LIFT)
+    f:Raise()
+end
+
 local function Journal()
     local fdj = rawget(_G, "ForeverDungeonJournal_NS")
     if type(fdj) == "table" and type(fdj.DB) == "table" and type(fdj.OpenBossPage) == "function" then return fdj end
@@ -185,11 +205,12 @@ function BossPage:Open(map, boss, names, which)
         if dungeon and pcall(function()
             local frame = rawget(_G, "ForeverDungeonJournalFrame") or fdj.frame
             if frame and not frame:IsShown() then frame:Show() end
+            if frame then Lift(frame) end
             fdj.OpenBossPage(dungeon, i)
         end) then return "Dungeon Journal" end
     end
     local al, f = Atlas()
-    if not (al and pcall(function() if not f:IsShown() then f:Show() end end)) then return end
+    if not (al and pcall(function() if not f:IsShown() then f:Show() end Lift(f) end)) then return end
     -- (each step by itself: where one fails in AtlasLoot, the next may still do)
     pcall(f.moduleSelect.SetSelected, f.moduleSelect, MODULE)
     -- (nil until the module has loaded: in a fight it waits, and the window shows what it can)
