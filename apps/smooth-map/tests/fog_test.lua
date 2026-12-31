@@ -207,6 +207,42 @@ do
     Check(Count(laid) == 1 and wanted[p2], "the paper lit up in a box: " .. Count(laid) .. " pieces")
     Check(at and math.abs(at[1] - p2.x) + math.abs(at[2] - p2.y) + math.abs(at[3] - p2.r) + math.abs(at[4] - p2.b) < 0.01, "its light lies elsewhere than the paper")
 end
+-- Two found while the map is shut, which is then opened and shut at once: the second, whose turn to burn hadn't come, is kept, and
+-- burns the next time.
+do
+    local p1, p2 = Fog.pieces[1], Fog.pieces[2]
+    Fog:Close()
+    uncovered = {}
+    Fog:Open()
+    ns.db.fogLeft["Player-1-0001"] = { ["1429:101"] = true, ["1429:102"] = true }
+    uncovered = { [1429] = { { fileDataIDs = { 101 } }, { fileDataIDs = { 102 } } } }
+    Open()
+    Check(Fog.burning[p1] and Fog.burning[p2] and not Fog.banked[p1] and Fog.banked[p2], "the nearest doesn't burn first, or the next isn't banked as it waits")
+    Check(Fog:Hidden(1500, 1100), "waiting for its turn to burn, it isn't paper for what flies over it")
+    Fog:Close()
+    visible = false
+    Check(ns.db.fogLeft["Player-1-0001"]["1429:102"] and not ns.db.fogLeft["Player-1-0001"]["1429:101"], "shut before its turn came, its burn is lost")
+    Open()
+    Check(Fog.burning[p2] and not Fog.burning[p1], "opened again, the one that had waited doesn't burn")
+    Burn(5)
+    Check(not next(Fog.burning) and not ns.db.fogLeft["Player-1-0001"]["1429:102"], "burned with the map open, it is still kept as paper")
+    -- Found while the game's flat map shows in the same window (ours hides, and comes back without being opened): it burns then.
+    Fog:Close()
+    visible = false
+    uncovered[1453] = { area = { 5 } }
+    handler()
+    visible = true
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.burning[Fog.pieces[3]], "found while the flat map showed, it goes without burning")
+    -- Switched off as it burns: gone at once.
+    ns.db.fog = false
+    Fog:Update(0, 0, 3000, 3000)
+    Check(not next(Fog.burning) and Count(Fog.shown) == 0, "switched off as it burns, it still shows")
+    ns.db.fog = true
+    uncovered = {}
+    Open()
+end
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)

@@ -6,7 +6,7 @@
 // scripts/relief/lights.py makes the files: where the lights are, how the
 // ground slopes, and water.py the light lava and fel throw.
 import { moonAt } from "./sky";
-import { MISTS } from "./mists";
+import { mists } from "./mists";
 import { fog, hush, MASK_F, REVEAL } from "./fog";
 
 // What each kind of light gives: its colour, how much it flickers, the size of
@@ -245,8 +245,9 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   const set = (rows: [string, ...Light][], colours: Colours): Set => ({ pools: under.batch(packed(rows, colours)), flames: over.batch(packed(rows.filter((r) => r[6] !== 0).map((r): Lit => (r[6] ? [r[0], r[1], r[2], r[3], r[4], r[6] - 1] : r)), colours)) });
 
   // The mists' own canvas, over the shade and under the lamps.
-  const clouded = air?.program(SHADE_V, MISTS), corner = air?.gl.createVertexArray();
-  const veiler = air?.program(`${HEAD}layout(location=0) in vec2 p; void main(){ gl_Position = vec4(p * 2. - 1., 0., 1.); }`, MASK_F);
+  // (the fog of war's programs only for a page that has asked for it by now, as its pictures: loadMists)
+  const fogs = fog.mode > 0, clouded = air?.program(SHADE_V, mists(fogs)), corner = air?.gl.createVertexArray();
+  const veiler = fogs && air?.program(`${HEAD}layout(location=0) in vec2 p; void main(){ gl_Position = vec4(p * 2. - 1., 0., 1.); }`, MASK_F);
   if (air) {
     air.gl.bindVertexArray(corner!);
     air.gl.bindBuffer(air.gl.ARRAY_BUFFER, air.gl.createBuffer());
@@ -275,7 +276,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     });
     misty = true;
     changed();
-    if (fog.mode > 0) loadFog().catch((e) => console.warn("fog:", e));      // only a page that asks for the fog: it needs that journey's pictures
+    if (fogs) loadFog().catch((e) => console.warn("fog:", e));      // only a page that asks for the fog: it needs that journey's pictures
   }
   // The fog of war's two pictures (fog.ts), on units 6 and 7 of the mists' card: the discoveries exact, never filtered.
   // And on unit 8 of both cards, the moment (in seconds of the page) each discovery was passed: 1e9 while it is not.

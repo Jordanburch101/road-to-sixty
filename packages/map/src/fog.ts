@@ -1,12 +1,13 @@
-// Fog of war over the parts of each zone's map a journey hasn't uncovered (#373; Jordan's pick is look 2, the fog
-// bank, the others are the prototypes it was picked from). Its pictures are made by apps/web/scripts/relief/fog.py:
+// Fog of war over the parts of each zone's map a journey hasn't uncovered (#373; Jordan's pick is look 12, the sepia
+// print, the others are the prototypes it was picked from). Its pictures are made by apps/web/scripts/relief/fog.py:
 // fog.webp, each spot's discovery (the overlay or the road walked that uncovers it) and its zone's, how much an
 // overlay covers it and the zone's shape; events.json, when each discovery was made; and land.webp, the land's
 // slopes, how far a spot stands over the land about it, its height and where water is. night.ts notes the moment the
 // journey's time passes each discovery (the reveals texture) and the fog lifts there, in billows, over REVEAL seconds.
 // Drawn in the mists' own pass (mists.ts), over them.
 
-// What the page sets: the look (0 none, 1 to 9), and the moment of the journey shown (Unix seconds; Infinity: its end).
+// What the page sets: the look (0 none, 1 to 12: FOG_LOOKS), before the map is made if it is to have any,
+// and the moment of the journey shown (Unix seconds; Infinity: its end).
 export const fog = { mode: 0, time: Infinity, changed: () => {} };
 export const REVEAL = 4.6;
 
@@ -191,7 +192,6 @@ export const FOG_DECL = `
     float a = texelFetch(ink, ivec2(i), 0).b, b = texelFetch(ink, ivec2(i) + ivec2(1, 0), 0).b, c = texelFetch(ink, ivec2(i) + ivec2(0, 1), 0).b, d = texelFetch(ink, ivec2(i) + ivec2(1, 1), 0).b;
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y) * 255.;
   }
-  // an ink line where v crosses a whole number, w pixels wide, kept sharp at every zoom
   // close by, the print read on a smooth curve (straight between its pixels, they showed as diamonds) and sharpened
   // against its own next size down, for the detail it holds at 128 pixels a tile to carry farther in
   // (the B-spline's weights)
@@ -220,6 +220,7 @@ export const FOG_DECL = `
     if (all(greaterThanEqual(b, vec2(0.))) && all(lessThanEqual(b, vec2(1.)))) return printOf(printEast, b);
     return vec4(0.);
   }
+  // an ink line where v crosses a whole number, w pixels wide, kept sharp at every zoom
   float inkLine(float v, float w){ float d = abs(fract(v + .5) - .5) / max(fwidth(v), 1e-5); return 1. - smoothstep(w * .5, w * .5 + 1., d); }
   // 10 Parchment: an old map of the land under it, on aged paper (parchment.py), burned away where the journey has
   // been: its edge ragged and charred, and while a reveal runs an ember line eats along it, throwing sparks

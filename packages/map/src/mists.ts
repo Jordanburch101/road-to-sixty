@@ -6,7 +6,9 @@
 // high up, over all of the world, and gone close by.
 import { FOG_DECL } from "./fog";
 
-export const MISTS = `#version 300 es
+// foggy: with the fog of war over them (fog.ts). Its looks are a large program, slow to build, which the light waits for: a page
+// without it isn't given it.
+export const mists = (foggy: boolean) => `#version 300 es
   precision highp float; in vec2 uv; out vec4 o; uniform vec4 view; uniform vec2 world; uniform vec3 sky; uniform float t, tile, dawn, clouds, mists;
   uniform sampler2D lies, drift;      // where it lies (mists.webp), over world grid tiles; and what it is made of (drift.webp)
   void over(inout vec4 c, vec3 light, float a){ a = clamp(a, 0., 1.); c = vec4(light * a, a) + c * (1. - a); }
@@ -17,7 +19,7 @@ export const MISTS = `#version 300 es
     float banks = texture(drift, mat2(.8, .6, -.6, .8) * p * .075 + bend * .22 - vec2(t * .0011, t * .0004)).r, wisps = texture(drift, p * vec2(.21, .29) + bend * .5 - vec2(t * .0026, t * .0007) + .37).r;
     return mix(banks, .60 * banks + .40 * wisps, fine);
   }
-  ${FOG_DECL}
+  ${foggy ? FOG_DECL : ""}
   void main(){
     vec2 g = view.xy + uv * view.zw; vec4 c = vec4(0.); vec3 day = sky * 1.02, pale = vec3(.81, .85, .88);
     float fine = smoothstep(18., 90., tile);
@@ -40,6 +42,6 @@ export const MISTS = `#version 300 es
       float a = smoothstep(.44, .92, n + (where - .5) * .9), lit = clamp((n - billow(p - vec2(.07, .07), own)) * 2.2, -1., 1.) * .06;
       over(c, day * (vec3(.90, .93, .96) + lit), a * .20 * high);
     }
-    fogOver(c, g, day, fine);
+    ${foggy ? "fogOver(c, g, day, fine);" : ""}
     c.rgb += (hash(gl_FragCoord.xy + fract(t)) - .5) / 255. * c.a; o = c;
   }`;

@@ -3,7 +3,7 @@ the map's own picture toned, inked by its own edges, washed, hatched by its own 
 
     python parchfx.py RELIEF_TILES OUT_FOLDER [level, default 6] [x0 y0 x1 y1 grid tiles]
 
-Writes a.png ... e.png, one a treatment, and sheet.png beside each other. Level 6 is 128 px a grid tile."""
+Writes a.png ... e.png, one a treatment, and sheet.png beside each other, then f.png ... i.png and sheet2.png, round two. Level 6 is 128 px a grid tile."""
 import io, math, struct, sys
 from pathlib import Path
 import numpy as np
@@ -196,6 +196,15 @@ if __name__ == "__main__":
     E = soft * (1 - .55 * hatch[..., None]) + np.array([.28, .18, .10]) * .55 * hatch[..., None]
     E = E * (0.35 + .65 * pen[..., None]) * pap[..., None]
     E = sea_on(E)
+    tiles = []
+    for name, im in zip("abcde", (A, B, C, D, E)):
+        pic = Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)); pic.save(out / f"{name}.png"); tiles.append(pic)
+    th = [t.resize((W // 3, H // 3), Image.LANCZOS) for t in tiles]
+    orig = Image.fromarray((img * 255).astype(np.uint8)).resize((W // 3, H // 3), Image.LANCZOS)
+    sheet = Image.new("RGB", (2 * (W // 3), 3 * (H // 3)))
+    for i, t in enumerate([orig] + th):
+        sheet.paste(t, ((i % 2) * (W // 3), (i // 2) * (H // 3)))
+    sheet.save(out / "sheet.png")
     # Round two, all from A: the zones' own brightness taken out (each spot against the land round it), so only the land's
     # shape and texture are left, toned as a print, with the coast's dark rim on the land as inked maps have
     landw = (~sea).astype(np.float32)
@@ -231,14 +240,4 @@ if __name__ == "__main__":
     for i, n in enumerate("afhi"):
         crop.paste(Image.open(out / f"{n}.png").crop((700, 650, 1300, 1250)), ((i % 2) * 600, (i // 2) * 600))
     crop.save(out / "crop2.png")
-    print("wrote", out, (W, H)); sys.exit()
-    tiles = []
-    for name, im in zip("abcde", (A, B, C, D, E)):
-        pic = Image.fromarray((np.clip(im, 0, 1) * 255).astype(np.uint8)); pic.save(out / f"{name}.png"); tiles.append(pic)
-    th = [t.resize((W // 3, H // 3), Image.LANCZOS) for t in tiles]
-    orig = Image.fromarray((img * 255).astype(np.uint8)).resize((W // 3, H // 3), Image.LANCZOS)
-    sheet = Image.new("RGB", (2 * (W // 3), 3 * (H // 3)))
-    for i, t in enumerate([orig] + th):
-        sheet.paste(t, ((i % 2) * (W // 3), (i // 2) * (H // 3)))
-    sheet.save(out / "sheet.png")
     print("wrote", out, (W, H))

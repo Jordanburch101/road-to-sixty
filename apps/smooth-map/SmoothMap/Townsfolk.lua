@@ -358,11 +358,17 @@ end
 
 -- Makes the kinds wanted that aren't yet, then has the map laid out again.
 function Make(want)
-    local source = Source()
+    -- (another addon's inside: a fault in it must not take the rest of the view's work along, ns.Part)
+    local source = ns.Part("townsfolk's database", Source)
     if not source then return Again() end
     making = true
     for key in pairs(want) do entries[key], made[key] = {}, "making" end
-    local how = Knowing(source, want)
+    local how = ns.Part("townsfolk's kinds", Knowing, source, want)
+    if not how then
+        for key in pairs(want) do made[key] = true end
+        making = nil
+        return
+    end
     if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes, source, how.faction) end
     -- (only an NPC with a flag that one of them has is looked at further)
     local mask = 0

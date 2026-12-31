@@ -436,8 +436,6 @@ local function Locate(since)
     if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
 end
 
--- What the pointer is on, and what the game's own map should show for it, once all is at rest. moved: by hand, or on its way; along:
--- after the character, which goes on and on.
 -- The name of the place there (Goldshire, in Elwynn), as the game's own map has it under the pointer: it gives only those the
 -- character has found (MapUtil.FindBestAreaNameAtMouse, which this is).
 local function PlaceIn(zone, at)
@@ -449,6 +447,8 @@ local function PlaceIn(zone, at)
 end
 
 local strayed                   -- how long ago it went along, first since the land in the middle was looked up
+-- What the pointer is on, and what the game's own map should show for it, once all is at rest. moved: by hand, or on its way; along:
+-- after the character, which goes on and on.
 local function Point(elapsed, moved, along)
     local ux, uy = Under()
     if ux and (not ns.Over(canvas) or ns.Settings:Over() or ns.Pad:Covers()) then ux, uy = nil, nil end

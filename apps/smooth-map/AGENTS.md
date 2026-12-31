@@ -190,7 +190,7 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   zone (`ZoneAt`) goes by the same shapes (`Glow:At`), so what lights up is
   what is named and clicked, but a place's coordinates stay the game's: past
   the edge of the zone's own map there are none. Thunder Bluff is Mulgore's.
-- Icons of ours shrink from far off (`Doors.Size`), as Jordan asked: at one
+- Icons of ours shrink from far off (`Icons.Seen`), as Jordan asked: at one
   size they covered the land. A dungeon's lies on the floor inside its cave,
   also while that is shut, or it would move as the pointer opens the hill.
   With Leatrix Maps' own dungeon icons on, ours stay away.
