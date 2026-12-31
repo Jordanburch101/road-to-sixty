@@ -610,6 +610,12 @@ function Map:Stepped() end
 -- (for the test: as if nobody had touched it for so long)
 function Map:LeftFor(seconds) cam.since = seconds end
 
+-- Where the character is on the picture, if anywhere.
+function Map:Me()
+    local x, y = Character()
+    return x, y
+end
+
 function Map:FindMe()
     local x, y = Character()
     if not x then return ns.Print("The map has no place for where you are.") end
@@ -944,6 +950,7 @@ local function Create()
     canvas:SetScript("OnHide", function()
         Map:Keep()
         ns.Glow:Stop()
+        ns.Fog:Close()
         ns.Settings:Close()         -- (or they would be there again as the map is next opened)
         drag, glide, zoomTo, fly = nil, nil, nil, nil
     end)
