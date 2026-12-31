@@ -73,7 +73,7 @@ return function(Drive, World)
         Try(panel)
     end
     Testbed.Say("note", seen.ticks .. " ticks", seen.sliders .. " sliders")
-    assert(seen.ticks == 54 and seen.sliders == 19, "not all of them are there")       -- (with "The dungeon's map inside", developers only: 53 in a release)
+    assert(seen.ticks == 53 and seen.sliders == 19, "not all of them are there")
     Drive.Wait(1)
     Drive.Find("Defaults"):Click()
     Drive.Wait(0.3)

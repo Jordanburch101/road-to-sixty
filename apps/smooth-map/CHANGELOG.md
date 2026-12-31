@@ -18,9 +18,6 @@ release (AGENTS.md, Release).
   of the settings.
 - Fog of war: the land you haven't explored yet lies under an old sepia map of itself, which burns away as you explore. It goes by
   what the game itself counts as explored, so it matches the game's own map. Turn it off under "What it shows" in the settings.
-- Pointing at a dungeon's icon shows how many of its bosses you have killed. It counts the run you are in, or one you left less
-  than half an hour ago, and starts afresh after that or when the dungeon is reset.
-- Shift-click a dungeon's icon to open it in Dungeon Journal, or in AtlasLoot if you have that instead.
 
 ## 1.2.0
 

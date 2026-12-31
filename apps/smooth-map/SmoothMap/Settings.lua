@@ -87,11 +87,6 @@ local PAGES = {
         { slider = "iconSize", "Icon size", "How large the icons of dungeons, flight masters, stops and townsfolk are. Other addons' marks keep their own size.", 0.6, 2, 0.05, Times },
         { slider = "arrowSize", "Arrow size", "How large the arrow is where you are.", 0.6, 2, 0.05, Times },
         { slider = "iconsFrom", "Icons from", "How far out the icons begin to show, as so many times closer than the whole world. At the left each kind shows from its own distance.", 0, 20, 0.5, From },
-        --@debug@
-        { head = "Dungeons and raids" },
-        -- (not for players until Smooth Map Assets has dungeons' pictures, which none of its releases has yet: #378)
-        { check = "dungeonMaps", "The dungeon's map inside", "In a dungeon, the map shows that dungeon and its bosses, ticked once you have killed them. Dungeon Journal's own map comes first where you have that on." },
-        --@end-debug@
         { head = "Overlapping icons" },
         { check = "declutter", "Townsfolk never cover another icon", "One that would lie on another icon is left out until you are closer." },
     },

@@ -35,10 +35,6 @@ Living.lua
 Wisps.lua
 Icons.lua
 DungeonFacts.lua
-Progress.lua
-Runs.lua
-BossPage.lua
-DungeonView.lua
 Doors.lua
 FlightPoints.lua
 Flights.lua
@@ -73,5 +69,4 @@ WhatsNewData.lua
 WhatsNew.lua
 #@debug@
 Bench.lua
-DungeonProbe.lua
 #@end-debug@

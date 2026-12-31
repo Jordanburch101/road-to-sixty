@@ -15,12 +15,8 @@ local _, ns = ...
 --
 -- On hover, the levels it is for in the colour the quest log would give
 -- them (only there, not under the icon: Jordan's word), from DungeonFacts.lua,
--- kept by the instance's map, so that they need no new Smooth Map Assets; how many of its
--- bosses the character saw die in the copy they are in or left not long ago
--- (Runs.lua; the bosses themselves are on its map, by Jordan's choice). A
--- click opens its map where the assets have a picture of it (DungeonView.lua),
--- else goes to look at it from close by; a Shift-click opens it in Dungeon
--- Journal or AtlasLoot, where one is there (BossPage.lua).
+-- kept by the instance's map, so that they need no new Smooth Map Assets. No
+-- list of its bosses (Jordan's choice). A click goes to look at it from close by.
 
 local Doors = {}
 ns.Doors = Doors
@@ -37,8 +33,6 @@ local sized                     -- how large they were when last put together, a
 -- masters' and the stops' (Icons.lua).
 local FILL = { dungeon = 0.68, raid = 0.72 }
 
-local GOLD = { 1, 0.82, 0 }
-
 -- What it is and for whom: "Dungeon, levels 24-32", "Raid, 40 players, level 60".
 local function Says(d)
     local range = d.low and ns.Icons.Range(d.low, d.high)
@@ -49,7 +43,6 @@ end
 
 local function Tip(self)
     ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
-    local alone = #self.here == 1 and self.here[1]
     for i, d in ipairs(self.here) do
         if i == 1 then ns.Tip():SetText(d.name) else ns.Tip():AddLine(d.name) end
         -- (in the colour of the middle of its levels for the character, as the quest log has them)
@@ -57,14 +50,7 @@ local function Tip(self)
         if d.low then r, g, b = ns.Icons.Colour(math.floor((d.low + (d.high or d.low)) / 2 + 0.5), UnitLevel("player") or 1) end
         ns.Tip():AddLine(Says(d), r, g, b)
     end
-    -- (how many bosses this character saw die, in the copy they are in or left not long ago: Runs.lua)
-    local run = alone and ns.Runs:Of(alone.map)
-    local down, of = ns.Progress:Count(run, alone and ns.DUNGEON_FACTS[alone.map])
-    if run and down > 0 then ns.Tip():AddLine(("%d of %d bosses killed"):format(down, of), unpack(GOLD)) end
-    local inside = alone and ns.DungeonView:Has(alone.map)
-    ns.Tip():AddLine(inside and "Click to see inside" or "Click to look closer", 0.6, 0.6, 0.6)
-    local other = alone and ns.BossPage:Which()
-    if other then ns.Tip():AddLine(("Shift-click to open it in %s"):format(other), 0.6, 0.6, 0.6) end
+    ns.Tip():AddLine("Click to look closer", 0.6, 0.6, 0.6)
     ns.Tip():Show()
 end
 
@@ -82,9 +68,6 @@ local function Button(n)
     button:SetScript("OnLeave", function() ns.Tip():Hide() end)
     button:SetScript("OnClick", function(self)
         ns.Tip():Hide()
-        local d = #self.here == 1 and self.here[1]
-        if d and IsShiftKeyDown() and ns.BossPage:Open(d.map, nil, { d.name, d.english }) then return end
-        if d and ns.DungeonView:Open(d.map) then return end
         ns.Map:GoTo(self.x, self.y, LOOK)
     end)
     buttons[n] = button
