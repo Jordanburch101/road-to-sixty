@@ -505,7 +505,8 @@ end
 -- Every frame, once the view is laid out: the burns as the map opens, the paper's colour by the light, the burns going on.
 function Fog:Draw(elapsed, r, g, b)
     if not data then return end
-    if not self.ready and ns.db.fog and seen.x1 then self.ready = Read(elapsed) end
+    -- (not before any paper is in view: who has found all of it has nothing to burn, and needs none of the masks)
+    if not self.ready and ns.db.fog and seen.x1 and (held > 0 or next(shown)) then self.ready = Read(elapsed) end
     if self.kindle and seen.x1 then
         self.kindle = nil
         self:Burn()

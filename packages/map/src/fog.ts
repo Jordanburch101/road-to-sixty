@@ -62,7 +62,7 @@ export const FOG_LOOKS = ["Off", "Unpainted", "Fog bank", "Haze", "Dusk", "Cloud
 // in the fog's own shader, at every one of its samples, it made a program the browser took for ever to build.)
 export const MASK_F = `#version 300 es
   precision highp float; out vec4 o;
-  uniform sampler2D fogs, reveals, drift; uniform float now;
+  uniform highp sampler2D fogs, reveals; uniform sampler2D drift; uniform float now;      // (highp: lowp unless told, which on a phone rounds the reveals' seconds)
   // how far a discovery's reveal has gone: 0 hidden, 1 long since found
   float revealed(int id){ return clamp((now - texelFetch(reveals, ivec2(id, 0), 0).r) / ${REVEAL.toFixed(2)}, 0., 1.); }
   // The fog burns off a spot found along a front that runs through it in billows: each sample has its own moment, by a

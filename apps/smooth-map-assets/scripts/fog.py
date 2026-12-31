@@ -207,7 +207,18 @@ def main():
     # whose each spot is, four cells a game tile (CELL picture units), for what is drawn over the paper and must not show on
     # land under it: each row runs of a part's number (0: none) and the column each goes up to
     step = CELL // (UNITS // SAMPLES)
-    grid = labels[step // 2::step, step // 2::step]
+    grid = labels[step // 2::step, step // 2::step].copy()
+    # (the parts reach a game tile out to sea from their coasts, but the print is clear there: with no paper, nothing is under it)
+    paper = np.zeros(grid.shape, bool)
+    for name, gx, gy, right in PRINTS:
+        a = np.asarray(Image.open(prints / name).convert("RGBA"))[..., 3].astype(np.float32) / 255
+        k = a.shape[1] // (right - gx) * CELL // UNITS          # print pixels a cell
+        h, w = a.shape[0] // k, a.shape[1] // k
+        y, x = gy * UNITS // CELL, gx * UNITS // CELL
+        part = a[:h * k, :w * k].reshape(h, k, w, k).mean((1, 3)) >= .2
+        h, w = min(h, grid.shape[0] - y), min(w, grid.shape[1] - x)
+        paper[y:y + h, x:x + w] |= part[:h, :w]
+    grid[~paper] = -1
     lines += ["    },", f"    cell = {CELL},", "    cells = {"]
     for row in range(grid.shape[0]):
         runs, line = [], grid[row]

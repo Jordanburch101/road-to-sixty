@@ -531,7 +531,9 @@ function Places:Step(elapsed, over, inside, viewWidth, perPixel, view)
     end
     Turn(self.under, inside, elapsed, perPixel, view)
     Turn(self.pointed, over, elapsed, perPixel, view)
-    Raise(self.under, inside ~= nil and self.under.place == inside)
+    -- (left again, it stays where it is until it has closed, or it would be gone under the paper at once)
+    local under = self.under
+    Raise(under, under.place ~= nil and (under.place == inside or under.raisedFor == under.place and under.inside == true))
     Raise(self.pointed, false)
 end
 

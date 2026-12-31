@@ -104,13 +104,13 @@ parts.
 Upload it before the Smooth Map that needs it, and wait for its approval. Its
 page's text is `branding/curseforge-smooth-map-assets.md`, pasted by hand.
 
-## Sizes (DXT1 without mipmaps)
+## Sizes (DXT1 without mipmaps, but for `Fog/`: DXT5 with them)
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
 whole world and is by far the largest: 540 MB. The open cities take 41 MB,
 `Places/` 260 (the caves 115, the light through them 146), and `Living/` about 715: the Maelstrom 170,
 the night's lights 160, the ships 133, the sea 67, the flyers 113 and the
-surf 36.
+surf 36. `Fog/` takes 59: 11 sheets.
 
 The Maelstrom is filmed from the website's own first (`scripts/film.mjs`, a
 quarter of an hour), and only again when that changes; the sea is worked out

@@ -114,7 +114,8 @@ const SHADE_F = `${HEAD}in vec2 uv; out vec4 o;
 // colour: what it does to the ground is mostly the ground's colour, and Duskwood's sick lamps looked like any other.
 const SPARKS = 7, AIR = 4.5;
 // The fog of war (fog.ts) hides the lamps and smoke of the land not yet seen, or they would show through it.
-const FOG_AT = `uniform sampler2D fogs, reveals; uniform vec2 fogWorld; uniform float fogOn, now;
+// (highp: a sampler is lowp unless told, and on a phone the reveals' seconds were rounded to coarse steps)
+const FOG_AT = `uniform highp sampler2D fogs, reveals; uniform vec2 fogWorld; uniform float fogOn, now;
   float fogFound(int id){ return clamp((now - texelFetch(reveals, ivec2(id, 0), 0).r) / ${REVEAL.toFixed(2)}, 0., 1.); }
   float fogHid(vec2 p){
     if (fogOn < .5) return 0.;
