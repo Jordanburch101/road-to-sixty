@@ -185,6 +185,15 @@ local mid = Fog:Veil(bird, 1500, 1100, 10.25)
 Check(mid > 0 and mid < 1, "a creature over paper doesn't fade, but is " .. mid)
 Check(Fog:Veil(bird, 1500, 1100, 10.6) == 0, "a creature over paper still shows")
 Check(Fog:Veil(bird, 1100, 1100, 11.2) == 1, "it doesn't come back once past")
+-- An open city's box: part 1 (uncovered) and part 2 (paper) side by side.
+do
+    local under, found = Fog:Over(1150, 1050, 300, 200)
+    Check(under and found, "a city under two parts, one of them paper, isn't known for it")
+    under, found = Fog:Over(1550, 1150, 60, 60)
+    Check(under and not found, "a cave all under paper counts as found")
+    under = Fog:Over(1010, 1150, 60, 60)
+    Check(not under, "a cave far from any paper counts as under it")
+end
 -- For a zone's glow: the paper in its box, each piece where it lies, and not one that is uncovered.
 do
     local laid, wanted = {}, {}

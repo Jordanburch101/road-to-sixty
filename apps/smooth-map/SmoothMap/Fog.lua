@@ -514,8 +514,7 @@ end
 -- Whether a place on the picture lies under the paper just now, for what is drawn over it (the creatures, which are on a
 -- scene over all the map): by the table's cells, a quarter of a game tile each, whose part each is.
 local rows = {}                 -- [row] = { part, end, part, end, ... }, read from the table as they are asked for
-function Fog:Hidden(x, y)
-    if not data or not ns.db.fog or not data.cells or Fog.all == false then return false end
+local function PartAt(x, y)
     local row, col = floor(y / data.cell), floor(x / data.cell)
     local runs = rows[row]
     if not runs then
@@ -526,14 +525,32 @@ function Fog:Hidden(x, y)
         end
         rows[row] = runs
     end
-    if col < 0 then return false end
+    if col < 0 then return end
     for i = 1, #runs, 2 do
-        if col < runs[i + 1] then
-            local key = keys[runs[i]]
-            return key and (Hidden(key) or bankedKeys[key] ~= nil) or false
+        if col < runs[i + 1] then return keys[runs[i]] end
+    end
+end
+
+function Fog:Hidden(x, y)
+    if not data or not ns.db.fog or not data.cells or Fog.all == false then return false end
+    local key = PartAt(x, y)
+    return key and (Hidden(key) or bankedKeys[key] ~= nil) or false
+end
+
+-- What of a box of the picture lies under the paper: whether any does, or comes near it, and whether any of its land is uncovered.
+local NEAR = 64                 -- picture units the paper's torn and charred edge may reach past its part
+function Fog:Over(x, y, w, h)
+    if not data or not ns.db.fog or not data.cells or Fog.all == false then return false, true end
+    local under, found = false, false
+    local nx, ny = max(4, math.ceil(w / data.cell * 2)), max(4, math.ceil(h / data.cell * 2))
+    for i = 0, nx do
+        for k = 0, ny do
+            local key = PartAt(x + w * i / nx, y + h * k / ny)
+            if key and not self:Hidden(x + w * i / nx, y + h * k / ny) then found = true end
+            under = under or self:Hidden(x - NEAR + (w + 2 * NEAR) * i / nx, y - NEAR + (h + 2 * NEAR) * k / ny)
         end
     end
-    return false
+    return under, found
 end
 
 -- The paper that lies in a box of the picture (x, y, width, height), for the glow of a zone: each piece that isn't burning is

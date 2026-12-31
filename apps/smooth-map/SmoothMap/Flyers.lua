@@ -242,7 +242,7 @@ function Flyers:Create(under, over)
     parent:SetAllPoints()
     parent:SetFrameLevel(under:GetFrameLevel() + 1)
     self.data = data
-    stage = ns.Models.Stage(over, over:GetFrameLevel() + 19)
+    stage = ns.Models.Stage(over, over:GetFrameLevel() + 22)
     for _, flights in ipairs(data.rotas) do
         if not flights.whole then
             flights.whole, flights.starts = 0, {}
