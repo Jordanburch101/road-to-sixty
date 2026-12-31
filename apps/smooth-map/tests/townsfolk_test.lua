@@ -53,6 +53,13 @@ for _, k in ipairs(ns.Townsfolk.KINDS) do
     Check(k.look and k.look[1] and k.far and k.far > 0 and k.group, k.key .. " isn't whole")
     Check(ns.defaults["folk_" .. k.key] == false, k.key .. " has no default, or it is on")
     Check(not k.modern or k.trainer, k.key .. " has a trainer's look but isn't one")
+    -- (no square icon of the game's on the map: what has a shape of its own is asked for by atlas, the rest are the minimap's and the
+    -- gossip window's signs and the resurrection sign, by file)
+    local SHAPED = { [136451] = 1, [136452] = 1, [136453] = 1, [136455] = 1, [136458] = 1, [136459] = 1, [136463] = 1, [136465] = 1, [136466] = 1,
+        [132060] = 1, [525917] = 1 }
+    for _, look in ipairs({ k.look, k.modern }) do
+        Check(type(look[1]) == "string" or SHAPED[look[1]], ("%s uses %s, which may be a square icon"):format(k.key, tostring(look[1])))
+    end
 end
 
 -- Levels: their words and colours, as the quest log has them.

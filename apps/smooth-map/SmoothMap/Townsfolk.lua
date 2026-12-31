@@ -43,7 +43,8 @@ local TRACK = {
 
 -- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, size as a part of the icon's,
 -- texture coordinates }; modern: the trainers' look with "Each profession's own icon" on.
-local function Look(picture, size, crop) return { picture, size or 1, crop and 0.08 or 0 } end
+-- picture: a file, or an atlas by name. Never one of the game's square icons: a sign with its own shape, as the map's own are.
+local function Look(picture, size) return { picture, size or 1 } end
 local function Trainer() return Look(TRACK.trainer, 0.85) end
 local KINDS = {
     { key = "vendor", name = "Vendors", flag = "VENDOR", far = 2.5, look = Look(132060, 0.75), group = "services" },
@@ -56,19 +57,21 @@ local KINDS = {
     { key = "stable", name = "Stable masters", flag = "STABLEMASTER", far = 3.5, look = Look(TRACK.stable), group = "services" },
     { key = "classTrainer", name = "Class trainers", flag = "TRAINER", trainer = "class", far = 3.5, look = Look(TRACK.class), group = "trainers" },
     { key = "petTrainer", name = "Pet trainers", flag = "TRAINER", trainer = "pet", far = 3.5, look = Trainer(),
-        modern = Look(132165, 0.9, true), group = "trainers" },
-    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look(136240, 0.9, true) },
-    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look(136241, 0.9, true) },
-    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look(136244, 0.9, true) },
-    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look(136243, 0.9, true) },
-    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look(136246, 0.9, true) },
-    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look(136247, 0.9, true) },
-    { key = "mining", name = "Mining", prof = "mining", modern = Look(136248, 0.9, true) },
-    { key = "skinning", name = "Skinning", prof = "skinning", modern = Look(134366, 0.9, true) },
-    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look(136249, 0.9, true) },
-    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look(133971, 0.9, true) },
-    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look(136245, 0.9, true) },
-    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look(135966, 0.9, true) },
+        modern = Look("Mobile-Pets", 1), group = "trainers" },
+    -- (each profession's sign from the game's own set for the mobile app, cut to its shape; Enchanting's and Skinning's there are
+    -- squares, so theirs are the world quests' signs. "Enginnering" is the game's own spelling)
+    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look("Mobile-Alchemy", 1.1) },
+    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look("Mobile-Blacksmithing", 1.1) },
+    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("worldquest-icon-enchanting", 1) },
+    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look("Mobile-Enginnering", 1.1) },
+    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look("Mobile-Herbalism", 1.1) },
+    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look("Mobile-Leatherworking", 1.1) },
+    { key = "mining", name = "Mining", prof = "mining", modern = Look("Mobile-Mining", 1.1) },
+    { key = "skinning", name = "Skinning", prof = "skinning", modern = Look("worldquest-icon-skinning", 1) },
+    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look("Mobile-Tailoring", 1.1) },
+    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look("Mobile-Cooking", 1.1) },
+    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look("Mobile-Fishing", 1.1) },
+    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look("Mobile-FirstAid", 1.1) },
     { key = "otherTrainer", name = "Other trainers", flag = "TRAINER", trainer = "other", far = 2.5, look = Trainer(), group = "trainers" },
     -- (the game's own resurrection sign, as Questie marks them)
     { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(525917, 0.9), group = "world" },
@@ -465,8 +468,13 @@ end
 local function Dress(button, look, size)
     if button.look ~= look then
         button.look = look
-        button.art:SetTexture(look[1])
-        button.art:SetTexCoord(look[3], 1 - look[3], look[3], 1 - look[3])
+        -- (an atlas a patch has taken away: the game's trainer sign)
+        if type(look[1]) == "string" then
+            if not (C_Texture.GetAtlasInfo(look[1]) and button.art:SetAtlas(look[1]) ~= false) then button.art:SetTexture(TRACK.trainer) end
+        else
+            button.art:SetTexture(look[1])
+            button.art:SetTexCoord(0, 1, 0, 1)
+        end
         button.size = nil
     end
     if button.size ~= size then

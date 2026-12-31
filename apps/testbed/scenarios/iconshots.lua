@@ -2,7 +2,8 @@
 -- unstopped
 -- Pictures of Smooth Map's icon settings (#374; --addon for it and its assets, and QuestieDB and Questie for the townsfolk):
 -- --part 1 the dungeons' levels from a little way off, and a tooltip with bosses; 2 to 4 the settings' pages Icons, Townsfolk and
--- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest.
+-- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest; 7 every
+-- profession's trainers in Stormwind, each with its own sign.
 return function(Drive, World)
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow = false, false, false
@@ -30,6 +31,27 @@ return function(Drive, World)
             end
         end
         Drive.Wait(0.3)
+    elseif part == 7 then
+        -- (every profession's trainers and the pet trainers, each with its own sign, in Stormwind)
+        for _, k in ipairs(canvas.folk.KINDS) do if k.prof or k.key == "petTrainer" then db["folk_" .. k.key] = true end end
+        db.folkModern, db.declutter, db.iconSize = true, false, 1.4
+        local from = GetTime()
+        while canvas.folk.made.alchemy ~= true and GetTime() - from < 30 do Drive.Wait(0.5) end
+        local land = Testbed.Land.Now(canvas)
+        local sx, sy = land(1453, 0.5, 0.5)
+        local vx, vy, zoom = map:Look()
+        local cx, cy = canvas:GetCenter()
+        local s = canvas:GetEffectiveScale()
+        map:Look(vx + (sx / s - cx) / zoom, vy - (sy / s - cy) / zoom, 0.9)
+        Drive.Wait(1)
+        local kinds = {}
+        for key, cell in pairs(canvas.folk.entries) do
+            for _, c in pairs(cell) do for _, e in ipairs(c) do if e.button and e.button:IsVisible() then kinds[key] = (kinds[key] or 0) + 1 end end end
+        end
+        local list = {}
+        for key, n in pairs(kinds) do list[#list + 1] = key .. " " .. n end
+        table.sort(list)
+        Testbed.Say("note", table.concat(list, ", "))
     elseif part == 6 then
         -- (a spirit healer: the one nearest Goldshire)
         db.folk_spirit = true
