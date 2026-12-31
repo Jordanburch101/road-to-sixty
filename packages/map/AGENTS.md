@@ -48,6 +48,12 @@ buttons and panels are the page's own (`apps/web/src/map/`).
   brings it in softly when it is chosen or the clock runs. `mists.ts` lays mist in the low ground of the lands that
   have it, and clouds as thin as it. There is no rain, snow or storm, and
   no waterfall drawn by a shader, by choice.
+- `fog.ts` is the fog of war over the land a journey has not uncovered (#373, a prototype on the dev page):
+  drawn in the mists' pass (`FOG_DECL`), from a mask worked out at its own size each frame (`MASK_F`, in
+  `night.ts`) out of `scripts/relief/fog.py`'s files. Jordan's pick is look 12, the sepia print: the map's own
+  picture filtered into an old print on aged paper (`scripts/relief/parchfx.py`), over the land only, the
+  map's sea round it, burned away with an ember edge as the replay passes each discovery. The other looks
+  are trials, kept for now; the inked map (11) by his word.
 - `flyers.ts` draws the gryphons, wyverns, hippogryphs and bats on the
   game's flight paths: its creatures in WebGL 2, on a canvas over the
   boats', at every frame while the map rests (the sea is drawn half as
