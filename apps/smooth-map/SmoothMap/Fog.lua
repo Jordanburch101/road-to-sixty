@@ -71,6 +71,10 @@ local known = {}                -- [uiMap] = { [an overlay's first file] = true,
 local shown = {}                -- [piece] = true for those with their texture shown
 local burning = {}              -- [piece] = its burn: { t (negative while it waits), cells, again, plain }
 local cells = {}                -- squares of the grid made for burns before, for the next: { textures, masks, step }
+-- The masks' 96 files, each held by a texture of a pixel that is never seen, so that none is first read from the disk in the
+-- middle of a burn: each step's would be, and the burn went in jerks (Jordan saw it choppy in the game). A few a frame once
+-- the map is open.
+local held, AT_ONCE = 0, 12
 local seen = {}                 -- the view the pieces were last laid out for
 local tint = { 1, 1, 1 }
 
@@ -357,6 +361,17 @@ end
 -- Every frame, once the view is laid out: the burns as the map opens, the paper's colour by the light, the burns going on.
 function Fog:Draw(elapsed, r, g, b)
     if not data then return end
+    if held < STEPS * 3 and ns.db.fog then
+        for _ = 1, AT_ONCE do
+            if held >= STEPS * 3 then break end
+            local tex = parent:CreateTexture(nil, "BACKGROUND")
+            tex:SetTexture(OWN .. KINDS[held % 3 * 2 + 1] .. (floor(held / 3) + 1))
+            tex:SetSize(1, 1)
+            tex:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+            tex:SetAlpha(0)
+            held = held + 1
+        end
+    end
     if self.opened and seen.x1 then
         self.opened = nil
         self:Burn()
@@ -387,7 +402,8 @@ function Fog:Draw(elapsed, r, g, b)
             local k = floor(at)
             local f = at - k
             local t = burn.t
-            local flicker = 0.8 + 0.2 * (0.5 * math.sin(t * 13) + 0.3 * math.sin(t * 7.3 + 1) + 0.2 * math.sin(t * 23 + 2))
+            -- (slow and soft: quick, it read as the burn stuttering)
+            local flicker = 0.86 + 0.14 * (0.6 * math.sin(t * 4.1) + 0.4 * math.sin(t * 6.7 + 1))
             for _, c in ipairs(burn.cells) do
                 for i, tex in ipairs(c.textures) do
                     local even = i % 2 == 1
