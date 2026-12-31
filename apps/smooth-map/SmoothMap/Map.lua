@@ -827,6 +827,7 @@ local function Create()
     canvas.map, canvas.fleet, canvas.places, canvas.flyers, canvas.window, canvas.riders, canvas.doors, canvas.flights, canvas.folk, canvas.names, canvas.bar, canvas.lifts, canvas.birds, canvas.decks, canvas.open = Map, ns.Fleet, ns.Places, ns.Flyers, ns.Window, ns.Riders, ns.Doors, ns.Flights, ns.Townsfolk, ns.Names, ns.Bar, ns.Lifts, ns.Birds, ns.Decks, ns.OpenMap
     canvas.glow, canvas.relief, canvas.wakes, canvas.settings, canvas.pad, canvas.news, canvas.markers = ns.Glow, ns.Relief, ns.Wakes, ns.Settings, ns.Pad, ns.WhatsNew, ns.Markers
     canvas.models = ns.Models        -- (for the test bed, which looks at places)
+    canvas.fog = ns.Fog
     -- (OneMoreQuest tells what the pointer is on by the flat map, wherever the painted one lies, but not over one of its marks,
     -- which it knows by this: else its objectives' tooltips come up in the wrong places)
     canvas.mark = true
@@ -841,7 +842,7 @@ local function Create()
     content:SetSize(ns.Relief.width, ns.Relief.height)
     content:SetPoint("TOPLEFT")
     -- (each with room over it for frames of its own: Ground.lua, Living.lua, Places.lua, Flyers.lua, Glow.lua)
-    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15, glow = 17 }) do
+    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15, glow = 17, fog = 19 }) do
         local layer = CreateFrame("Frame", nil, content)
         layer:SetAllPoints()
         layer:SetFrameLevel(canvas:GetFrameLevel() + level)
@@ -863,6 +864,7 @@ local function Create()
 
     ns.Ground:Create(layers.land)
     ns.Glow:Create(layers.glow)
+    ns.Fog:Create(layers.fog)
     ns.Places:Create(layers.city)
     ns.Living:Create(layers.water, layers.air)
     local stops = CreateFrame("Frame", nil, canvas)
@@ -1056,6 +1058,7 @@ local function Open()
     me.x, me.y = nil, nil           -- (they have gone on since)
     located = 1
     ns.Flights:Open()
+    ns.Fog:Open()
     local turned = Decide()
     if not up then return end
     if not turned then ns.Markers:Changed() end

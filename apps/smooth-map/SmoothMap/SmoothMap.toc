@@ -51,6 +51,7 @@ Riders.lua
 Hero.lua
 GlowShapes.lua
 Glow.lua
+Fog.lua
 Names.lua
 Trays.lua
 Markers.lua

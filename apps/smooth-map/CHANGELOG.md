@@ -18,6 +18,8 @@ release (AGENTS.md, Release).
   in order. Both can be turned off.
 - Choose how large the icons are, how large your arrow is, and from how far out the icons begin to show, on the new "Icons" page
   of the settings.
+- Fog of war: the land you haven't explored yet lies under an old sepia map of itself, which burns away as you explore. It goes by
+  what the game itself counts as explored, so it matches the game's own map. Turn it off under "What it shows" in the settings.
 
 ## 1.2.0
 

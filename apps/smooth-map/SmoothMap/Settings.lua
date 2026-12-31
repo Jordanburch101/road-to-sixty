@@ -78,6 +78,7 @@ local PAGES = {
         { check = "doors", "Dungeons and raids", "Their entrances." },
         { head = "On the land" },
         { check = "glow", "Light up the zone I point at", "The zone under the pointer glows, and its name shows which levels it is for." },
+        { check = "fog", "Fog of war", "The land you haven't explored yet lies under an old map of itself, which burns away as you explore." },
         { check = "flyers", "Creatures and birds", "What flies over the land: gryphons, wind riders, birds, and the dragons." },
         { check = "hero", "My character, not an arrow", "Your character as they look, with their mount, where you are on the map." },
     },

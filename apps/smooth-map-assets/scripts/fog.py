@@ -1,0 +1,176 @@
+"""The fog of war's paper for Smooth Map (#373): the website's sepia print cut into one piece for each part of the map the
+game uncovers by itself (an overlay of a zone's map, a zone with none, Zephras Isle), packed on sheets: Fog/ and Fog.lua.
+
+  python scripts/fog.py PIECES PRINTS [ADDON]
+
+PIECES is a folder of the website's fog.py run with FOG_PIECES=1: its fog.webp (on the leaning picture, 32 samples a game
+tile, from the picture's corner: each spot's piece in its red and the low bits of its green) and fog-pieces.json (each
+piece's key). PRINTS is the folder with the website's parchfx.py prints, print-west.webp and print-east.webp (PRINTS below
+says where each lies). ADDON is the built Smooth Map Assets folder, by default this one's.
+
+A piece is the print where its part lies, its edge soft and a pixel or two wider than the part, so that two pieces side
+by side overlap: the same print under both, they show no seam. Clear over the open sea, as the print is. Smooth Map shows
+the pieces of what the character has not uncovered and fades each away as they do.
+
+The table:
+  SmoothMapAssets.fog = { size = SHEET, px = picture units a sheet pixel, keys = { [n] = { map = uiMapID, file = the
+  overlay's first FileDataID } or { map = uiMapID } (a zone without overlays) or { isle = continent } },
+  pieces = { "key,sheet,u,v,w,h,x,y", ... } } with u, v, w, h in sheet pixels and x, y the piece's corner in picture units."""
+import json
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from blp import dxt5, halve, HEADER, DXT
+import struct
+from build import ADDON, BUILD, replace, slow_down
+
+PRINTS = [("print-west.webp", 24, 8, 60), ("print-east.webp", 70, 12, 90)]     # each print's left, top and right, in game tiles
+UNITS = 512                         # picture units a game tile
+SAMPLES = 32                        # the pieces' map's samples a game tile
+SHEET = 2048
+GAP = 6                             # pixels between pieces on a sheet (their mipmaps blur into the gap, not each other)
+SOFT = 1.6                          # pixels of the edge's softness
+BAND = 12                           # game tiles: pieces are packed band by band from the north, west to east in each, so that
+                                    # a view needs few sheets (the tallest first in each, as shelves pack best)
+
+
+def blur(a, r):
+    """Gaussian blur by FFT (wrap-around at the edges: callers pad)."""
+    h, w = a.shape
+    fy, fx = np.fft.fftfreq(h)[:, None], np.fft.fftfreq(w)[None, :]
+    g = np.exp(-2 * (np.pi * r) ** 2 * (fx * fx + fy * fy))
+    return np.real(np.fft.ifft2(np.fft.fft2(a) * g)).astype(np.float32)
+
+
+def encode5(image):
+    """An H x W x 4 picture of bytes as a BLP2 file: DXT5, with mipmaps (the pieces are drawn small from far off)."""
+    h, w = image.shape[:2]
+    levels = []
+    f = image.astype(np.float32)
+    while True:
+        lv = np.rint(f).astype(np.uint8)
+        if lv.shape[0] < 4 or lv.shape[1] < 4:          # (a DXT block is 4 by 4: the smallest levels repeat their pixels)
+            lv = np.tile(lv, (max(1, 4 // lv.shape[0]), max(1, 4 // lv.shape[1]), 1))[:max(4, lv.shape[0]), :max(4, lv.shape[1])]
+        levels.append(dxt5(lv))
+        if f.shape[:2] == (1, 1) or len(levels) == 16:
+            break
+        # (the cover by the most of each four, not their mean: else at each smaller size the edges thinned, and two pieces
+        # side by side showed the land between them from far off)
+        a = f[..., 3]
+        f = halve(f)
+        if a.shape[0] > 1 and a.shape[1] > 1:
+            f[..., 3] = np.maximum.reduce([a[0::2, 0::2], a[1::2, 0::2], a[0::2, 1::2], a[1::2, 1::2]])
+    offsets, sizes, at = [0] * 16, [0] * 16, HEADER
+    for i, level in enumerate(levels):
+        offsets[i], sizes[i] = at, len(level)
+        at += len(level)
+    head = b"BLP2" + struct.pack("<I4B2I16I16I", 1, DXT, 8, 7, 1, w, h, *offsets, *sizes)
+    return head + bytes(HEADER - len(head)) + b"".join(levels)
+
+
+def cut(labels, prints):
+    """Every piece: (key, picture x, picture y, RGBA array)."""
+    out = []
+    for name, gx, gy, right in PRINTS:
+        im = np.asarray(Image.open(prints / name).convert("RGBA"))
+        H, W = im.shape[:2]
+        per = W // (right - gx)                     # print pixels a game tile (128: level 6)
+        k = per // SAMPLES
+        # the labels under this print, at its size
+        s0x, s0y = gx * SAMPLES, gy * SAMPLES
+        sub = labels[s0y:s0y + H // k + 1, s0x:s0x + W // k + 1]
+        up = np.repeat(np.repeat(sub, k, 0), k, 1)[:H, :W]
+        if up.shape != (H, W):
+            pad = np.full((H, W), -1, np.int32); pad[:up.shape[0], :up.shape[1]] = up; up = pad
+        land = im[..., 3].astype(np.float32) / 255
+        for key in np.unique(up):
+            if key < 0:
+                continue
+            ys, xs = np.nonzero(up == key)
+            m = int(SOFT * 4) + 2
+            y0, y1, x0, x1 = max(ys.min() - m, 0), min(ys.max() + m + 1, H), max(xs.min() - m, 0), min(xs.max() + m + 1, W)
+            mask = (up[y0:y1, x0:x1] == key).astype(np.float32)
+            P = 8
+            padded = np.pad(mask, P)
+            soft = blur(padded, SOFT)[P:-P, P:-P]
+            # (whole up to its edge, fading only past it: the overlap, where its neighbour is whole too. Fading across the
+            # edge, each was half there and the land showed through between them)
+            alpha = np.clip(soft * 2, 0, 1) * land[y0:y1, x0:x1]
+            if alpha.max() < .05:
+                continue
+            rgba = im[y0:y1, x0:x1].copy()
+            rgba[..., 3] = np.rint(alpha * 255).astype(np.uint8)
+            out.append((int(key), (gx * per + x0) * UNITS / per, (gy * per + y0) * UNITS / per, rgba, UNITS / per))
+        print(f"{name}: {len(out)} pieces so far")
+    return out
+
+
+def pack(pieces):
+    """Shelves on sheets, by place (BAND): [(sheet, u, v)] for each piece, in its order, and the number of sheets."""
+    order = sorted(range(len(pieces)), key=lambda i: (pieces[i][1] > 64 * UNITS, int(pieces[i][2] / UNITS // BAND), -pieces[i][3].shape[0]))
+    place = [None] * len(pieces)
+    sheet, x, y, shelf = 0, GAP, GAP, 0
+    for i in order:
+        h, w = pieces[i][3].shape[:2]
+        assert w + 2 * GAP <= SHEET and h + 2 * GAP <= SHEET, f"a piece too large for a sheet: {w} x {h}"
+        if x + w + GAP > SHEET:
+            x, y, shelf = GAP, y + shelf + GAP, 0
+        if y + h + GAP > SHEET:
+            sheet, x, y, shelf = sheet + 1, GAP, GAP, 0
+        place[i] = (sheet, x, y)
+        x += w + GAP; shelf = max(shelf, h)
+    return place, sheet + 1
+
+
+def main():
+    slow_down()
+    folder, prints = Path(sys.argv[1]), Path(sys.argv[2])
+    addon = Path(sys.argv[3]) if len(sys.argv) > 3 else ADDON
+    f = np.asarray(Image.open(folder / "fog.webp")).astype(np.int32)
+    labels = np.where((f[..., 1] >> 2) > 0, f[..., 0] + (f[..., 1] & 3) * 256, -1)
+    labels = np.where(labels >= 1023, -1, labels)
+    keys = json.loads((folder / "fog-pieces.json").read_text())["keys"]
+    pieces = cut(labels, prints)
+    place, sheets = pack(pieces)
+    out = addon / "Fog"; out.mkdir(parents=True, exist_ok=True)
+    for n in range(sheets):
+        img = np.zeros((SHEET, SHEET, 4), np.uint8)
+        for (key, x, y, rgba, per), (s, u, v) in zip(pieces, place):
+            if s == n:
+                h, w = rgba.shape[:2]
+                img[v:v + h, u:u + w] = rgba
+                # (the gap round it takes its edge's colour, cleared: so its mipmaps darken nothing)
+                img[max(v - GAP, 0):v, u:u + w, :3] = rgba[:1, :, :3]
+                img[v + h:v + h + GAP, u:u + w, :3] = rgba[-1:, :, :3]
+        new = BUILD / f"fog{n + 1}.blp"
+        new.parent.mkdir(parents=True, exist_ok=True)
+        new.write_bytes(encode5(img))
+        Image.fromarray(img).save(BUILD / f"fog{n + 1}.png")          # (to look at)
+        replace(new, out / f"{n + 1}.blp")
+        print(f"sheet {n + 1}: {sum(1 for p in place if p[0] == n)} pieces")
+    for old in out.glob("*.blp"):                  # (sheets of an earlier run that had more)
+        if old.stem.isdigit() and int(old.stem) > sheets:
+            old.unlink()
+    per = pieces[0][4] if pieces else 4
+    lines = ["-- Generated by scripts/fog.py: do not edit, and do not commit. Its header has the form.",
+             "SmoothMapAssets.fog = {", f"    size = {SHEET}, px = {per:g}, sheets = {sheets},", "    keys = {"]
+    for k in keys:
+        lines.append("        { " + ", ".join(f"{a} = {b}" for a, b in k.items()) + " },")
+    lines += ["    },", "    pieces = {"]
+    for (key, x, y, rgba, _), (s, u, v) in zip(pieces, place):
+        h, w = rgba.shape[:2]
+        lines.append(f'        "{key + 1},{s + 1},{u},{v},{w},{h},{x:g},{y:g}",')
+    lines += ["    },", "}", ""]
+    new = BUILD / "Fog.lua"
+    new.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    replace(new, addon / "Fog.lua")
+    print(f"{len(pieces)} pieces of {len(keys)} keys on {sheets} sheets")
+
+
+if __name__ == "__main__":
+    main()
