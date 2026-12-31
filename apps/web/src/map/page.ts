@@ -5,6 +5,7 @@ import { wireWorld } from "./controls";
 import { ART } from "./files";
 import { openWorld } from "@road-to-sixty/map/ground";
 import { createView } from "@road-to-sixty/map/view";
+import { fog } from "@road-to-sixty/map/fog";
 
 const WHOLE = 600;                  // seconds the whole road takes at 1x
 const SPEEDS = new Map([[1, "1×"], [2, "2×"], [4, "4×"], [8, "8×"], [0.25, "¼×"], [0.5, "½×"]]);
@@ -27,11 +28,25 @@ async function start() {
   const canvas = $<HTMLCanvasElement>("map"), bar = $<HTMLInputElement>("time"), play = $("play"), tip = $("tip");
 
   let playing = false, speed = 1, ticked = 0;
+
+  // The fog of war's prototype looks (fog.ts): which, and the moment of the journey whose exploring it shows: the
+  // replay's (so the fog lifts as each place is found), or the end of a level picked on the slider.
+  let fogFollows = true;
+  fog.mode = 12;
+  const looks = [...document.querySelectorAll<HTMLButtonElement>(".fog-look")], fogBar = $<HTMLInputElement>("fog-level");
+  const levelEnds = (n: number) => journey.levels.find((l) => l.level > n)?.t ?? Infinity;
+  function setFogTime(t: number) { if (fog.time !== t) { fog.time = t; fog.changed(); } }
+  function setFogLevel(n: number) { fogBar.value = String(n); $("fog-level-n").textContent = String(n); setFogTime(levelEnds(n)); }
+  function setLook(n: number) { fog.mode = n; looks.forEach((b, i) => b.setAttribute("aria-pressed", String(i === n))); fog.changed(); }
+  looks.forEach((b, i) => b.addEventListener("click", () => setLook(i)));
+  fogBar.addEventListener("input", () => { fogFollows = false; $("fog-follow").setAttribute("aria-pressed", "false"); setFogLevel(Number(fogBar.value)); });
+  $("fog-follow").addEventListener("click", () => { fogFollows = !fogFollows; $("fog-follow").setAttribute("aria-pressed", String(fogFollows)); show(); });
+  addEventListener("keydown", (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key >= "0" && e.key <= "9") setLook(Number(e.key)); else if (e.key === "p") setLook(10); else if (e.key === "i") setLook(11); else if (e.key === "s") setLook(12); });
   const view = createView(canvas, world, journey, ART, () => {
     $("follow").setAttribute("aria-pressed", String(view.follow));
     hideTip();
   });
-  if (import.meta.env.DEV) window.mapStage = view;
+  if (import.meta.env.DEV) { window.mapStage = view; (window as unknown as { levelsAt: unknown }).levelsAt = journey.levels; }
 
   // The timeline, coloured as the road is.
   const stops = journey.levels.map((l, i) => `${BANDS[bandOf(l.level)]} ${(l.at / end) * 100}% ${((levelsAt[i + 1] ?? end) / end) * 100}%`);
@@ -43,6 +58,10 @@ async function start() {
     const level = journey.levels[Math.max(0, lastAt(levelsAt, at))].level;
     const when = day.format(journey.t[Math.max(0, lastAt(journey.clock, at))] * 1000);
     $("level").textContent = `Level ${level}`;
+    if (fogFollows) {
+      setFogTime(view.at === null ? Infinity : journey.t[Math.max(0, lastAt(journey.clock, at))]);
+      fogBar.value = String(level); $("fog-level-n").textContent = String(level);
+    }
     $("date").textContent = when;
     bar.value = String(at);
     bar.style.setProperty("--part", `${(at / end) * 100}%`);
@@ -78,7 +97,7 @@ async function start() {
     show();
   }
   play.addEventListener("click", () => setPlaying(!playing));
-  document.addEventListener("keydown", (e) => {
+  document.addEventListener("keydown", (e: KeyboardEvent) => {
     if (e.key !== " " || (e.target as HTMLElement).closest("button, input, a")) return;
     e.preventDefault();
     setPlaying(!playing);

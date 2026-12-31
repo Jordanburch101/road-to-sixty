@@ -12,6 +12,11 @@ local _, ns = ...
 --
 -- The game has pins for them too, but on Forever no journal to take them
 -- from. Leatrix Maps shows its own: with those on, ours stay away.
+--
+-- On hover, the levels it is for in the colour the quest log would give
+-- them (only there, not under the icon: Jordan's word), from DungeonFacts.lua,
+-- kept by the instance's map, so that they need no new Smooth Map Assets. No
+-- list of its bosses (Jordan's choice). A click goes to look at it from close by.
 
 local Doors = {}
 ns.Doors = Doors
@@ -22,19 +27,28 @@ local LOOK = 1.2                -- how close a click goes, in frame units a pict
 
 local parent, ToCanvas
 local doors, buttons = {}, {}
-local sized                     -- how much of the picture a pixel covered when they were last put together
+local sized                     -- how large they were when last put together, and with what: { perPixel, icon size }
 
--- How large an icon is on the screen: small from far off, where it would cover the land it is on. least: how small, as a part
--- of large (the game's sign for a dungeon has much air round it).
-function Doors.Size(perPixel, large, least)
-    return math.max(large * (least or 0.42), math.min(large, large * (2.2 / perPixel) ^ 0.5))
+-- How much of its square the game's sign fills, by which: drawn larger by that, so that what is seen is as large as the flight
+-- masters' and the stops' (Icons.lua).
+local FILL = { dungeon = 0.68, raid = 0.72 }
+
+-- What it is and for whom: "Dungeon, levels 24-32", "Raid, 40 players, level 60".
+local function Says(d)
+    local range = d.low and ns.Icons.Range(d.low, d.high)
+    if d.raid then return ("Raid, %d players"):format(d.many) .. (range and (", level%s %s"):format(d.low == d.high and "" or "s", range) or "") end
+    if range then return ("Dungeon, level%s %s"):format(d.low == d.high and "" or "s", range) end
+    return ("Dungeon, from about level %d"):format(d.many)
 end
 
 local function Tip(self)
     ns.Tip():SetOwner(self, "ANCHOR_RIGHT")
     for i, d in ipairs(self.here) do
         if i == 1 then ns.Tip():SetText(d.name) else ns.Tip():AddLine(d.name) end
-        ns.Tip():AddLine(d.raid and ("Raid, %d players"):format(d.many) or ("Dungeon, from about level %d"):format(d.many), 1, 1, 1)
+        -- (in the colour of the middle of its levels for the character, as the quest log has them)
+        local r, g, b = 1, 1, 1
+        if d.low then r, g, b = ns.Icons.Colour(math.floor((d.low + (d.high or d.low)) / 2 + 0.5), UnitLevel("player") or 1) end
+        ns.Tip():AddLine(Says(d), r, g, b)
     end
     ns.Tip():AddLine("Click to look closer", 0.6, 0.6, 0.6)
     ns.Tip():Show()
@@ -69,14 +83,17 @@ function Doors:Create(over, toCanvas)
         -- (in the client's language, where it has one)
         local name = GetRealZoneText(d[1])
         if not name or name == "" or name == GetRealZoneText() then name = d[2] end
-        if x then doors[#doors + 1] = { name = name, raid = d[3] == "Raid", x = x, y = y, many = d[7] } end
+        local facts = ns.DUNGEON_FACTS[d[1]]
+        local low, high = facts and facts[1] > 0 and facts[1] or nil, facts and facts[2] or nil
+        if x then doors[#doors + 1] = { name = name, raid = d[3] == "Raid", x = x, y = y, many = d[7], low = low, high = high, map = d[1], english = d[2] } end
     end
     self.doors, self.buttons = doors, buttons       -- (for the test)
 end
 
--- Puts together those that would lie on one another: each joins the first one near enough.
-local function Join(size)
+-- Puts together those that would lie on one another: each joins the first one near enough. seen: how large what is seen of one is.
+local function Join(seen)
     local n = 0
+    local size = seen / FILL.dungeon
     local near = size * CLOSE / ns.Map:Zoom()
     for _, button in ipairs(buttons) do wipe(button.here) end
     for _, d in ipairs(doors) do
@@ -96,7 +113,8 @@ local function Join(size)
         local x, y, raid = 0, 0, true
         for _, d in ipairs(button.here) do x, y, raid = x + d.x / #button.here, y + d.y / #button.here, raid and d.raid end
         button.x, button.y = x, y
-        button:SetSize(size, size)
+        local drawn = seen / (raid and FILL.raid or FILL.dungeon)
+        button:SetSize(drawn, drawn)
         if button.raid ~= raid then
             button.raid = raid
             button.art:SetAtlas(raid and "Raid" or "Dungeon")
@@ -122,11 +140,12 @@ function Doors:Icons(tell)
 end
 
 function Doors:Update(x1, y1, x2, y2, perPixel)
-    local show = ns.db.doors and perPixel < FROM_FAR and not Others()
-    -- (while zooming in steps too small to be seen)
-    if show and math.abs((sized or 0) / perPixel - 1) > 0.02 then
-        sized = perPixel
-        Join(Doors.Size(perPixel, 40, 0.55))
+    local show = ns.db.doors and ns.Icons.Shown(FROM_FAR, perPixel) and not Others()
+    -- (while zooming in steps too small to be seen; again whenever their size is chosen anew)
+    if show and (not sized or math.abs(sized[1] / perPixel - 1) > 0.02 or sized[2] ~= ns.db.iconSize) then
+        sized = sized or {}
+        sized[1], sized[2] = perPixel, ns.db.iconSize
+        Join(ns.Icons.Seen(perPixel, "place"))
     end
     for i = 1, buttons.n or 0 do
         local b = buttons[i]

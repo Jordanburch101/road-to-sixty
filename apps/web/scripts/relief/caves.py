@@ -12,6 +12,8 @@ def rock(c, folder):
     import numpy as np
     from PIL import Image
     import adt
+    # (a dungeon with no ground of its own, a building alone on its map, names the land over it instead: dungeons.py)
+    if c.get("ground"): c = dict(c, **c["ground"])
     x, y, w, h = c["rect"]; ids = adt.wdt_ids(adt.tiles.CONTINENTS[c["continent"]][0]); use = {}
     for i in range(int(x), int(x + w) + 1):
         for j in range(int(y), int(y + h) + 1):
@@ -55,3 +57,5 @@ for c in json.loads(_list.read_text(encoding="utf-8")) if _list.exists() else []
                    look=dict(roof_shade=0, cave=TALL, unroof="barrowdens" in c["model"]), render=dict(holes=0), **same)]
 from taverns import entries          # (and the taverns' rooms under a city)
 CAVES += entries()
+from dungeons import entries as dungeon_entries          # (and the dungeons, each on its own map, while one is asked for)
+CAVES += dungeon_entries()

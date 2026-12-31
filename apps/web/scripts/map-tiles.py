@@ -48,6 +48,12 @@ CONTINENTS = {
     0: ("azeroth", 1415, 28, -14),
     2991: ("2991", 2521, 0, 0),         # its dx, dy are found below (isle)
 }
+# A dungeon's own map, for a dungeon map drawn as the caves are (relief/city.py): RELIEF_INSTANCE=<id>:<folder>, e.g.
+# 36:deadminesinstance. Only while it is set, so the scripts that go through every continent never meet it. It lies on
+# no world map: its tiles are its own grid (dx, dy 0) and it has no uiMap.
+if __import__("os").environ.get("RELIEF_INSTANCE"):
+    _id, _folder = __import__("os").environ["RELIEF_INSTANCE"].split(":")
+    CONTINENTS[int(_id)] = (_folder, 0, 0, 0)
 ISLE = (0.48, 0.3)          # the middle of Zephras Isle's map on the world map, 0 to 1, as the addon's Islands.lua has it
 
 

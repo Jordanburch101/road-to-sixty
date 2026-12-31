@@ -17,6 +17,7 @@ import { createPictures } from "./pictures";
 import { createReveal } from "./reveal";
 import { inOutline, type Outline } from "./outline";
 import { createWells } from "./wells";
+import { hush } from "./fog";
 
 const UNIT = 512;               // the viewer's picture pixels a grid tile, which those scripts count in
 const MARGIN = 64;              // pixels of all this drawn beyond the page's edges, to slide in as the map moves
@@ -28,7 +29,7 @@ const WITHIN = 0.85;            // how much of a cave's light is left by night
 const SHARPER = [2, 2.6];        // screen pixels a picture pixel: from where to where a city's sharper picture takes over from the map's own tiles
 const SOON = 0.18;              // of the page's width: a city this wide is fetched before the pointer is on it
 
-type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; boats?: Stirs[]; eddy?: { ready: boolean } | null; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
+type Water = { sea: number[]; canvas: HTMLCanvasElement; under: boolean; quality: number; risen?: number; boats?: Stirs[]; eddy?: { ready: boolean } | null; hush?: ReturnType<typeof hush.still>; draw(cx: number, cy: number, scale: number, w: number, h: number, seconds: number, now: number): boolean };
 type Mist = { sea: number[]; canvas: HTMLCanvasElement; ready: boolean; apart: boolean; seen(...box: number[]): boolean; draw(...view: number[]): boolean };
 type Box = { x: number; y: number; w: number; h: number };
 type City = Box & { name: string; cut: boolean; folder: string; piece: number; pixels: [number, number]; pieces: [number, number][]; open: number; cave?: boolean; come: number; from: [number, number]; asked?: number; outline?: Outline };       // come: how far it has opened, evenly; open: the same, eased; outline: where it opens, if not in all its box
@@ -216,6 +217,7 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
       // (one from before it knew of boats has none)
       if (water.boats) water.boats = switches.fleet ? fleet.stirs(w, h, cx - w / 2 / scale, cy - h / 2 / scale, scale, dpr) : [];
       water.quality = Math.min(1, (1.5 / dpr) * fine);
+      water.hush = hush.still();      // (its waves die away over land and sea not yet found: they are still)
       water.risen = rise(water, Math.abs(EYE[0] - cx) < w / 2 / scale && Math.abs(EYE[1] - cy) < h / 2 / scale, since, Boolean(frozen));
       water.canvas.style.display = switches.waves && water.draw(cx, cy, scale, w, h, seconds, 0) ? "block" : "none";
       stirred = Boolean(water.boats) && water.canvas.style.display === "block";
@@ -226,7 +228,10 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     boats.style.display = sail ? "block" : "none";
     lamps.style.display = sail && sky[3] > 0 ? "block" : "none";
     fly();
-    if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
+    // (Zephras Isle's moving mist only once it is found: till then the still fog painted round it is all there is)
+    const isle = (window as unknown as Scripts).RELIEF_FOG, unfound = isle && hush.hidden((isle.x + isle.w / 2) / UNIT, (isle.y + isle.h / 2) / UNIT);
+    if (mist && unfound) mist.canvas.style.display = "none";
+    else if (mist) drawMist(mist, x0, y0, x0 + w / scale, y0 + h / scale, scale, dpr, seconds, fine);
     turnSky(now);
     // (the names are lit by it)
     if (Math.abs(sky[3] - toldDark) > 0.03 || (sky[3] !== toldDark && (sky[3] === 0 || sky[3] === 1))) {
@@ -359,7 +364,8 @@ export function createLiving(world: World, folder: string, page: HTMLCanvasEleme
     for (const c of cities) {
       const left = (c.x - x0) * scale, up = (c.y - y0) * scale, wide = c.w * scale;
       const inView = left < w && up < h && left + wide > 0 && up + c.h * scale > 0;
-      const wanted = (c === over || c === entered) && wide > w * 0.05;          // (from far off a city is a speck, and the pointer is always on one)
+      // (from far off a city is a speck, and the pointer is always on one; and none opens on land not yet found)
+      const wanted = (c === over || c === entered) && wide > w * 0.05 && !hush.hidden((c.x + c.w / 2) / UNIT, (c.y + c.h / 2) / UNIT);
       if (!inView || (!wanted && c.open === 0 && wide < w * SOON)) {
         c.open = c.come = 0;
         c.asked = undefined;

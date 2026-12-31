@@ -195,6 +195,12 @@ function Places:Under(continent, x, y, height)
     return best
 end
 
+-- Whether the game's map is that of a city that opens (Ironforge, Undercity): what is in it stands on its floors, not on the land
+-- over it.
+function Places:Town(uiMap)
+    return towns[uiMap] ~= nil
+end
+
 -- Lets go of all floors read so far: every entrance has asked for its own by the time the map is made.
 function Places:Forget()
     for _, p in ipairs(self.list) do p.known = nil end
@@ -267,7 +273,7 @@ local function CreateOpen(parent)
     local over = CreateFrame("Frame", nil, parent)
     over:SetAllPoints()
     over:SetFrameLevel(parent:GetFrameLevel() + 1)
-    local o = setmetatable({ art = art, over = over, come = 0, masks = { Masks(art), Masks(over) }, pics = {}, lamps = {}, whole = {}, rooms = {}, glow = {} }, Open)
+    local o = setmetatable({ art = art, over = over, level0 = parent:GetFrameLevel(), raised = false, come = 0, masks = { Masks(art), Masks(over) }, pics = {}, lamps = {}, whole = {}, rooms = {}, glow = {} }, Open)
     o.room = Soft(art:CreateMaskTexture())
     for i = 1, 2 do
         -- A city's pictures, and its lights by night.
@@ -484,6 +490,26 @@ function Places:Light(r, g, b, lamps, dark)
     self.r, self.g, self.b, self.lamps, self.dark = r, g, b, lamps, dark
 end
 
+-- Over the fog of war's paper, if any lies on the open place: a city's mountain, or a hill, may be of two parts of a zone, and the
+-- one not found yet lay across the streets (Jordan saw it on Ironforge). Not where all of it is under the paper and only the
+-- pointer is there, which would show what isn't found; and else where it always is, under the mist and the boats.
+local RAISED = 11               -- levels up: Map.lua's Create keeps two free there
+local function Raise(open, inside)
+    local p, stamp = open.place, ns.Fog.stamp
+    if open.raisedFor == p and open.stamp == stamp and open.inside == inside then return end
+    open.raisedFor, open.stamp, open.inside = p, stamp, inside
+    local up = false
+    if p then
+        local under, found = ns.Fog:Over(p.x, p.y, p.w, p.h)
+        up = under and (found or inside)
+    end
+    if open.raised == up then return end
+    open.raised = up
+    local level = open.level0 + (up and RAISED or 0)
+    open.art:SetFrameLevel(level)
+    open.over:SetFrameLevel(level + 1)
+end
+
 local function Turn(open, wanted, elapsed, perPixel, view)
     -- One at a time: the one shown closes before another opens.
     if not open.place and wanted then
@@ -505,6 +531,10 @@ function Places:Step(elapsed, over, inside, viewWidth, perPixel, view)
     end
     Turn(self.under, inside, elapsed, perPixel, view)
     Turn(self.pointed, over, elapsed, perPixel, view)
+    -- (left again, it stays where it is until it has closed, or it would be gone under the paper at once)
+    local under = self.under
+    Raise(under, under.place ~= nil and (under.place == inside or under.raisedFor == under.place and under.inside == true))
+    Raise(self.pointed, false)
 end
 
 function Places:Find(id)

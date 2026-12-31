@@ -10,6 +10,10 @@ local _, ns = ...
 -- fires burn. The last there is twice, on a frame each, and the two flicker
 -- each in their own time.
 --
+-- Where the fog of war's paper lies (Fog.lua) it is the paper that lights up,
+-- the same way, on frames over it: the land's own light is under the paper,
+-- and drawn over it would show what isn't found yet.
+--
 -- ns.GlowShapes (GlowShapes.lua, scripts/glow.py) has each zone's box, and
 -- Glow/<map>.blp is its mask. Two lights are enough: one goes out while the
 -- next comes.
@@ -29,6 +33,7 @@ local SPREADS = 0.85            -- seconds until all the land is lit
 local FADES = 0.45              -- and in which it goes out
 local LEAN = 0.82               -- the disc lies on the leaning ground
 local TORCH = { 1, 0.60, 0.22 }
+local PAPER = 0.4               -- how much of the light the fog of war's paper gives back: it is pale, and all of it was glaring
 local DAY, NIGHT = 0.46, 0.78   -- how strong the light is
 local HAZE = 0.13               -- and how much of it shows on what is black
 local EVERY = 1 / 30            -- once it has settled it moves only so often: it flickers slowly
@@ -95,6 +100,7 @@ function Glow:At(continent, x, y)
 end
 
 local over                      -- the frame both lights are on: over the mist, which else took their colour
+local above                     -- and the one for the light on the paper, over that
 local lights = {}
 
 local function Mask(frame, file)
@@ -110,7 +116,7 @@ local function Box(region, box)
 end
 
 local function New()
-    local light = { passes = {}, here = 0, seen = {}, wanted = {} }
+    local light = { passes = {}, papers = {}, here = 0, seen = {}, wanted = {}, lit = {} }
     light.shape, light.disc = Mask(over), Mask(over, "disc")
     for i = 1, 2 do
         local frame = ns.Ground.Over(over, 0)
@@ -119,13 +125,18 @@ local function New()
         pool.whole, pool.fires, pool.masks = frame, fires, { light.shape, light.disc, fires }
         pool:Tint(unpack(TORCH))
         light.passes[i] = pool
+        local paper = ns.Ground.CreatePool(ns.Ground.Over(above, 0), "ARTWORK", "ADD")
+        paper.whole, paper.masks = paper.parent, pool.masks
+        paper:Tint(TORCH[1] * PAPER, TORCH[2] * PAPER, TORCH[3] * PAPER)
+        light.papers[i] = paper
     end
-    light.ring = ns.Soft(light.passes[1].parent:CreateTexture(nil, "OVERLAY"))
+    -- (these two have nothing of the land in them, so they lie over the paper too)
+    light.ring = ns.Soft(light.papers[1].parent:CreateTexture(nil, "OVERLAY"))
     light.ring:SetTexture(ART .. "ring", "CLAMP", "CLAMP", "TRILINEAR")
     light.ring:SetBlendMode("ADD")
     light.ring:AddMaskTexture(light.shape)
     -- (a little of the light's own, for dark woods: they have next to none to give back)
-    light.haze = ns.Soft(light.passes[2].parent:CreateTexture(nil, "OVERLAY"))
+    light.haze = ns.Soft(light.papers[2].parent:CreateTexture(nil, "OVERLAY"))
     light.haze:SetColorTexture(unpack(TORCH))
     light.haze:SetBlendMode("ADD")
     for _, mask in ipairs(light.passes[2].masks) do light.haze:AddMaskTexture(mask) end
@@ -148,15 +159,28 @@ local function Begin(light, map, box, x, y)
         region:ClearAllPoints()
         region:SetPoint("CENTER", over, "TOPLEFT", x, -y)
     end
-    light.disc.much, light.level = nil, nil
+    light.disc.much, light.level, light.stamp = nil, nil, nil
 end
 
 local function End(light)
     light.map, light.going, light.here = nil, nil, 0
     light.ring:Hide()
-    for _, pool in ipairs(light.passes) do
-        pool:Keep()
-        pool:Fade(0)
+    for i, pool in ipairs(light.passes) do
+        for _, each in ipairs({ pool, light.papers[i] }) do
+            each:Keep()
+            each:Fade(0)
+        end
+    end
+end
+
+-- The paper to light up, whenever other pieces of it show.
+local function Paper(light)
+    if light.stamp == ns.Fog.stamp then return end
+    light.stamp = ns.Fog.stamp
+    local lit = wipe(light.lit)
+    for _, pool in ipairs(light.papers) do
+        ns.Fog:Light(pool, lit, light.box)
+        pool:Keep(lit)
     end
 end
 
@@ -198,7 +222,10 @@ local function Frame(light, elapsed, much)
     light.here = min(1, max(0, light.here + (light.going and -elapsed or elapsed) / FADES))
     if light.going and light.here == 0 then return End(light) end
     local t = light.t
-    if much > 0 then Land(light) end
+    if much > 0 then
+        Land(light)
+        Paper(light)
+    end
     -- (once it has settled, not in every frame: but at once when the view has changed)
     light.wait = light.wait + elapsed
     if t > SPREADS and light.here == 1 and light.wait < EVERY and light.much == much then return end
@@ -217,8 +244,12 @@ local function Frame(light, elapsed, much)
     light.ring:SetAlpha(front)
     local dark = ns.Living.light and ns.Living.light[4] * ns.db.night or 0
     local base = (DAY + (NIGHT - DAY) * dark) * strength
-    light.passes[1]:Fade(min(1, base * (0.5 + 0.055 * sin(t * 2.3) + 0.03 * sin(t * 5.1 + 1))))
-    light.passes[2]:Fade(min(1, base * (0.5 + 0.055 * sin(t * 1.7 + 2) + 0.03 * sin(t * 6.3))))
+    local one = min(1, base * (0.5 + 0.055 * sin(t * 2.3) + 0.03 * sin(t * 5.1 + 1)))
+    local two = min(1, base * (0.5 + 0.055 * sin(t * 1.7 + 2) + 0.03 * sin(t * 6.3)))
+    light.passes[1]:Fade(one)
+    light.passes[2]:Fade(two)
+    light.papers[1]:Fade(one)
+    light.papers[2]:Fade(two)
     if light.going then return end
     ns.Names:Below(light.map, light.text, Smooth((t - 0.25) / 0.35) * strength)
 end
@@ -263,7 +294,8 @@ function Glow:Step(elapsed, zone, x, y, zoom, wide, high, moved)
         if light.map then
             local box = light.box
             local much = (1 - Ramp(max(box[3] * zoom / wide, box[4] * zoom / high), FILLS)) * Ramp(max(box[3], box[4]) * zoom, SMALL)
-            if CITIES[light.map] then much = much * (1 - ns.Places:Opened(light.map)) end
+            -- (one under the fog of war's paper opens unseen: there it is the paper that is lit, and it stays)
+            if CITIES[light.map] and not ns.Fog:Hidden(light.x, light.y) then much = much * (1 - ns.Places:Opened(light.map)) end
             Frame(light, elapsed, much)
         end
     end
@@ -278,8 +310,8 @@ function Glow:Stop()
     if over then ns.Names:Below() end
 end
 
--- layer: a frame in picture units over all that lives on the land.
-function Glow:Create(layer)
-    over = layer
+-- layer: a frame in picture units over all that lives on the land; paper: one over the fog of war's.
+function Glow:Create(layer, paper)
+    over, above = layer, paper
     self.lights = lights        -- (for the test)
 end

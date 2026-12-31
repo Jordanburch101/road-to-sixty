@@ -7,7 +7,7 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
 ## Layout
 
 - `SmoothMapAssets/` is the addon folder WoW loads, on demand. It holds no
-  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua`, `Lifts.lua`, `Lies.lua` and `Birds.lua` (the tables), `Tiles/` and `Test/` are built and never
+  code: `Data.lua`, `Living.lua`, `Places.lua`, `Flyers.lua`, `Doors.lua`, `Names.lua`, `Lifts.lua`, `Lies.lua`, `Birds.lua` and `Fog.lua` (the tables), `Tiles/`, `Fog/` and `Test/` are built and never
   committed, as the pictures are made from the game's art. The code that
   reads them is in the addon that draws them (Road to Sixty's `Relief.lua`,
   whose header has the form of the table), so a fix there never makes
@@ -38,6 +38,12 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
   from three of the client's tables. Forever's new dungeons aren't placed in
   those: their entrances are in the script, noted by going in. Add new ones
   there.
+- `scripts/fog.py` (a minute) cuts the website's sepia print into Smooth Map's fog of war (`Fog/`, `Fog.lua`, #373): a piece
+  for each part of the map the game uncovers by itself, its edge smoothed and torn by a noise fixed to the land (the same for
+  both sides), packed on 2048 px DXT5 sheets with mipmaps whose edges keep their cover, and which parts border each other.
+  Its input is the website's `apps/web/scripts/relief/fog.py` run with `FOG_PIECES=1` (which part each spot is, with the land
+  round it, no scrap under half a tile) and its `parchfx.py --print` pictures. Run both again when the land or the zones' maps
+  change.
 - `scripts/lifts.py` makes the lifts' cars, their masks and how they move,
   for the website too (its `relief-live/lifts/`). Run it again with `masks`
   if the land or the models by a tower are ever drawn otherwise.
@@ -76,6 +82,7 @@ RELIEF_CACHE=<download cache> python scripts/lifts.py <relief-live folder> <wow.
 python scripts/lies.py                                      # last of all, whenever any of the above has run
 python scripts/names.py <relief.json> <frizqt.ttf> <AreaTable.csv>
 python scripts/doors.py <folder with Map.csv, LFGDungeons.csv, ContentTuning.csv>
+python scripts/fog.py <folder of the website's fog.py run with FOG_PIECES=1> <folder of its print-west.webp and print-east.webp>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```
@@ -97,13 +104,13 @@ parts.
 Upload it before the Smooth Map that needs it, and wait for its approval. Its
 page's text is `branding/curseforge-smooth-map-assets.md`, pasted by hand.
 
-## Sizes (DXT1 without mipmaps)
+## Sizes (DXT1 without mipmaps, but for `Fog/`: DXT5 with them)
 
 Level 9 (1024 px a game tile, as sharp as the website's closest) covers the
 whole world and is by far the largest: 540 MB. The open cities take 41 MB,
 `Places/` 260 (the caves 115, the light through them 146), and `Living/` about 715: the Maelstrom 170,
 the night's lights 160, the ships 133, the sea 67, the flyers 113 and the
-surf 36.
+surf 36. `Fog/` takes 59: 11 sheets.
 
 The Maelstrom is filmed from the website's own first (`scripts/film.mjs`, a
 quarter of an hour), and only again when that changes; the sea is worked out

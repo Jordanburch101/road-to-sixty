@@ -38,7 +38,7 @@ return function(Drive, World)
     local function Open() world:Hide() Drive.Wait(0.03) Drive.Slash("/sm") Drive.Wait(0.05) end
     local function Settings()
         canvas.settings:Toggle()
-        for i = 1, 5 do canvas.settings.panel.Turn(i) Drive.Wait(0.02) end
+        for i = 1, canvas.settings.panel.pages do canvas.settings.panel.Turn(i) Drive.Wait(0.02) end
         canvas.settings:Toggle()
     end
     local function Sizes()

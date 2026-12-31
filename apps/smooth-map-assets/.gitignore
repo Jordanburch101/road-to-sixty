@@ -16,3 +16,5 @@ SmoothMapAssets/Lifts.lua
 SmoothMapAssets/Lies.lua
 SmoothMapAssets/Birds.lua
 dist/
+SmoothMapAssets/Fog.lua
+SmoothMapAssets/Fog/

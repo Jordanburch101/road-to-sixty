@@ -582,7 +582,7 @@ function Markers:Create(worldMap, viewport, picture)
     area = CreateFrame("Frame", nil, content)
     lines = CreateFrame("Frame", nil, viewport)
     lines:SetAllPoints()
-    lines:SetFrameLevel(viewport:GetFrameLevel() + 22)
+    lines:SetFrameLevel(viewport:GetFrameLevel() + 25)
     ns.Trays:Create(canvas, content, lines, map)
     hooksecurefunc(map, "ApplyPinPosition", function(_, pin, x, y, inset)
         if not on or inset then return end

@@ -38,6 +38,14 @@ const LAYERS = [["lvl", "Levels"], ["die", "Deaths"], ["in", "Dungeons"]];
 
       <MapControls />
 
+      <section id="fog" aria-label="Fog of war" class="panel absolute left-3 top-[5.5rem] flex max-w-[calc(100%-6rem)] flex-wrap items-center gap-1 px-2 py-1.5 md:left-5 md:top-24">
+        <span class="px-1 text-xs text-muted">Fog</span>
+        {["Off", "1 Unpainted", "2 Fog bank", "3 Haze", "4 Dusk", "5 Cloud deck", "6 Civ V", "7 Civ VI", "8 Heroes III", "9 Heroes V", "P Parchment", "I Inked map", "S Sepia print"].map((label, i) => <button type="button" class="chip fog-look" data-look={i} aria-pressed={i === 12 ? "true" : "false"}>{label}</button>)}
+        <span class="mx-1 h-5 w-px bg-outline"></span>
+        <label class="flex items-center gap-1 text-xs text-muted">Explored by level <input id="fog-level" type="range" min="1" max="60" value="60" class="w-28" /><span id="fog-level-n" class="w-5 tabular-nums">60</span></label>
+        <button id="fog-follow" type="button" class="chip" aria-pressed="true" title="The fog lifts with the replay">With replay</button>
+      </section>
+
       <section aria-label="Replay" class="panel absolute inset-x-3 bottom-3 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 md:inset-x-5 md:bottom-5">
         <button id="play" type="button" aria-label="Play the journey" class="play"><svg viewBox="0 0 20 20"><path class="go" d="M6 3.5v13l11-6.5z" /><path class="stop" d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z" /></svg></button>
         <div class="w-36 leading-tight">

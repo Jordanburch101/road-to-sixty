@@ -6,7 +6,8 @@
 // scripts/relief/lights.py makes the files: where the lights are, how the
 // ground slopes, and water.py the light lava and fel throw.
 import { moonAt } from "./sky";
-import { MISTS } from "./mists";
+import { mists } from "./mists";
+import { fog, hush, MASK_F, REVEAL } from "./fog";
 
 // What each kind of light gives: its colour, how much it flickers, the size of
 // its flame in yards, and how it moves: 0 stands, 1 drifts, 2 flashes, 3 stands and
@@ -112,10 +113,21 @@ const SHADE_F = `${HEAD}in vec2 uv; out vec4 o;
 // The flame itself with its halo, then the sparks going up from a fire. Round a flame the air glows too, faintly, in its own
 // colour: what it does to the ground is mostly the ground's colour, and Duskwood's sick lamps looked like any other.
 const SPARKS = 7, AIR = 4.5;
-const FLAME_V = `${HEAD}${LIGHT_IN}
+// The fog of war (fog.ts) hides the lamps and smoke of the land not yet seen, or they would show through it.
+// (highp: a sampler is lowp unless told, and on a phone the reveals' seconds were rounded to coarse steps)
+const FOG_AT = `uniform highp sampler2D fogs, reveals; uniform vec2 fogWorld; uniform float fogOn, now;
+  float fogFound(int id){ return clamp((now - texelFetch(reveals, ivec2(id, 0), 0).r) / ${REVEAL.toFixed(2)}, 0., 1.); }
+  float fogHid(vec2 p){
+    if (fogOn < .5) return 0.;
+    ivec2 n = textureSize(fogs, 0), s = clamp(ivec2(p / fogWorld * vec2(n)), ivec2(0), n - 1); vec4 f = floor(texelFetch(fogs, s, 0) * 255. + .5);
+    int g = int(f.g), zid = int(f.b);
+    float found = fogFound(int(f.r) + (g - (g / 4) * 4) * 256), entered = zid >= 255 ? 0. : fogFound(1024 + zid);
+    return max(float(g / 4) / 63. * (1. - found), step(128., f.a) * (1. - entered));
+  }`;
+const FLAME_V = `${HEAD}${LIGHT_IN}${FOG_AT}
   layout(location=4) in float flame; out vec2 q; out vec3 c; flat out float wide, bare;
   void main(){
-    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); wide = k == 0 ? ${AIR.toFixed(1)} : 1.; bare = step(2.5, ways.y); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share; vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
+    int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); wide = k == 0 ? ${AIR.toFixed(1)} : 1.; bare = step(2.5, ways.y); float seed = tint.a, on = lit(seed, ways.x, ways.y) * size.y * share * (1. - fogHid(at)); vec2 p = (stands(at, seed, ways.y) - view.xy) * view.z;
     float yard = view.z / ${YARDS.toFixed(3)}, r;
     if (k == 0) { r = flame * yard; float grown = max(1., 1.5 / r); c = tint.rgb * on * .85 / pow(grown, .62); r *= grown; }
     else {
@@ -129,12 +141,12 @@ const FLAME_V = `${HEAD}${LIGHT_IN}
 const FLAME_F = `${HEAD}in vec2 q; in vec3 c; flat in float wide, bare; out vec4 o; void main(){ float f = length(q), d = max(0., 1. - f * wide), a = wide > 1. ? max(0., 1. - f) : 0.; o = vec4(c * ((d * d * .55 + pow(d, 6.) * .9) * (1. - bare) + a * a * .2), 0.); }`;
 
 const PUFFS = 14;
-const SMOKE_V = `${HEAD}${LIGHT_IN}
+const SMOKE_V = `${HEAD}${LIGHT_IN}${FOG_AT}
   out vec2 q; out float a; flat out float turn;
   void main(){
     int k = gl_VertexID / 6; q = corner(gl_VertexID % 6); float seed = tint.a, life = fract(t * .055 + float(k) / ${PUFFS}. + seed), yard = view.z / ${YARDS.toFixed(3)};
     vec2 p = (at - view.xy) * view.z + vec2(life * life * 15. + sin(life * 6. + seed * 30.) * 1.1 * life, -life * 17.) * yard;
-    a = smoothstep(0., .1, life) * (1. - life) * (1. - life) * smoothstep(.12, .35, yard) * .5; turn = seed * 9. + float(k);
+    a = smoothstep(0., .1, life) * (1. - life) * (1. - life) * smoothstep(.12, .35, yard) * .5 * (1. - fogHid(at)); turn = seed * 9. + float(k);
     gl_Position = place(p + q * (1.1 + life * 5.) * yard * (a > 0. ? 1. : 0.));
   }`;
 const SMOKE_F = `${HEAD}in vec2 q; in float a; flat in float turn; uniform vec3 sky; out vec4 o;
@@ -234,7 +246,9 @@ export function createNight(folder: string, changed: () => void, { under, over, 
   const set = (rows: [string, ...Light][], colours: Colours): Set => ({ pools: under.batch(packed(rows, colours)), flames: over.batch(packed(rows.filter((r) => r[6] !== 0).map((r): Lit => (r[6] ? [r[0], r[1], r[2], r[3], r[4], r[6] - 1] : r)), colours)) });
 
   // The mists' own canvas, over the shade and under the lamps.
-  const clouded = air?.program(SHADE_V, MISTS), corner = air?.gl.createVertexArray();
+  // (the fog of war's programs only for a page that has asked for it by now, as its pictures: loadMists)
+  const fogs = fog.mode > 0, clouded = air?.program(SHADE_V, mists(fogs)), corner = air?.gl.createVertexArray();
+  const veiler = fogs && air?.program(`${HEAD}layout(location=0) in vec2 p; void main(){ gl_Position = vec4(p * 2. - 1., 0., 1.); }`, MASK_F);
   if (air) {
     air.gl.bindVertexArray(corner!);
     air.gl.bindBuffer(air.gl.ARRAY_BUFFER, air.gl.createBuffer());
@@ -263,26 +277,155 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     });
     misty = true;
     changed();
+    if (fogs) loadFog().catch((e) => console.warn("fog:", e));      // only a page that asks for the fog: it needs that journey's pictures
+  }
+  // The fog of war's two pictures (fog.ts), on units 6 and 7 of the mists' card: the discoveries exact, never filtered.
+  // And on unit 8 of both cards, the moment (in seconds of the page) each discovery was passed: 1e9 while it is not.
+  let fogWorld: [number, number] = [1, 1], foggy = false, found: { found: number[]; zones: number[] } | null = null, fogTime = NaN;
+  const revealAt = new Float32Array(1280).fill(1e9), revealCards: WebGL2RenderingContext[] = [];
+  const nowSeconds = () => performance.now() / 1000;
+  let veilSize = [1, 1], veilBuffer: WebGLFramebuffer | null = null, veilDirty = true;
+  function drawVeil() {
+    if (!air || !veiler || !veilBuffer) return;
+    const { gl } = air, { p, u } = veiler;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer);
+    gl.viewport(0, 0, veilSize[0], veilSize[1]);
+    gl.useProgram(p);
+    gl.uniform1i(u("fogs"), 6);
+    gl.uniform1i(u("reveals"), 8);
+    gl.uniform1i(u("drift"), 5);
+    gl.uniform1f(u("now"), nowSeconds());
+    gl.bindVertexArray(corner!);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE9);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.activeTexture(gl.TEXTURE0);
+    veilDirty = revealing();      // (drawn once more after the last reveal: a page hidden or a fog switched off halfway through one kept it half burned)
+  }
+  // which discoveries the journey's moment has passed: those passed since the last look reveal now, those not yet are hidden
+  function reveal() {
+    if (!found || fog.time === fogTime) return;
+    const first = Number.isNaN(fogTime), at = nowSeconds();
+    fogTime = fog.time;
+    const set = (i: number, t: number) => {
+      const on = t >= 0 && t <= fog.time;
+      if (on && revealAt[i] >= 1e8) revealAt[i] = first ? at - 1e4 : at;
+      else if (!on) revealAt[i] = 1e9;
+    };
+    veilDirty = true;
+    found.found.forEach((t, i) => set(i, t));
+    found.zones.forEach((t, i) => set(1024 + i, t));
+    for (const gl of revealCards) {
+      gl.activeTexture(gl.TEXTURE8);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, revealAt.length, 1, gl.RED, gl.FLOAT, revealAt);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+  }
+  // whether a reveal is under way, so the fog is drawn at every frame till it is done
+  const revealing = () => { const at = nowSeconds() - REVEAL; return revealAt.some((t) => t > at && t < 1e8); };
+  async function loadFog() {
+    if (!air) return;
+    const [images, events] = await Promise.all([Promise.all(["explore/fog.webp", "explore/land.webp", "explore/parchment.webp", "explore/ink.webp", "explore/inkmap-west.webp", "explore/inkmap-east.webp", "explore/print-west.webp", "explore/print-east.webp"].map(async (n) => {
+      const answer = await fetch(`${folder}/${n}`);
+      if (!answer.ok) throw new Error(`${n}: ${answer.status}`);
+      return createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+    })), fetch(`${folder}/explore/events.json`).then((r) => r.json() as Promise<{ found: number[]; zones: number[] }>)]);
+    found = events;
+    fogWorld = [images[0].width / 32, images[0].height / 32];
+    const { gl } = air;
+    // the mask as MASK_F works it out, on unit 9, drawn into through its own framebuffer
+    veilSize = [images[0].width, images[0].height];
+    gl.activeTexture(gl.TEXTURE9);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, veilSize[0], veilSize[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.generateMipmap(gl.TEXTURE_2D);      // (made again after each pass: the fog reads the hidden land broadly from them, for its flow)
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    veilBuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, veilBuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0);
+    for (const card of [air.gl, over?.gl]) {
+      if (!card) continue;
+      card.activeTexture(card.TEXTURE8);
+      card.bindTexture(card.TEXTURE_2D, card.createTexture());
+      for (const [k, v] of [[card.TEXTURE_MIN_FILTER, card.NEAREST], [card.TEXTURE_MAG_FILTER, card.NEAREST], [card.TEXTURE_WRAP_S, card.CLAMP_TO_EDGE], [card.TEXTURE_WRAP_T, card.CLAMP_TO_EDGE]]) card.texParameteri(card.TEXTURE_2D, k, v);
+      card.texImage2D(card.TEXTURE_2D, 0, card.R32F, revealAt.length, 1, 0, card.RED, card.FLOAT, revealAt);
+      { const err = card.getError(); if (err) console.warn("fog reveals texture:", err); }
+      card.activeTexture(card.TEXTURE0);
+      revealCards.push(card);
+    }
+    if (over) {
+      const o = over.gl;
+      o.activeTexture(o.TEXTURE6);
+      o.bindTexture(o.TEXTURE_2D, o.createTexture());
+      for (const [k, v] of [[o.TEXTURE_MIN_FILTER, o.NEAREST], [o.TEXTURE_MAG_FILTER, o.NEAREST], [o.TEXTURE_WRAP_S, o.CLAMP_TO_EDGE], [o.TEXTURE_WRAP_T, o.CLAMP_TO_EDGE]]) o.texParameteri(o.TEXTURE_2D, k, v);
+      o.texImage2D(o.TEXTURE_2D, 0, o.RGBA, o.RGBA, o.UNSIGNED_BYTE, images[0]);
+      o.activeTexture(o.TEXTURE0);
+    }
+    images.forEach((image, i) => {
+      gl.activeTexture(i < 2 ? gl.TEXTURE6 + i : gl.TEXTURE10 + i - 2);      // (the parchment and its ink on 10 and 11, the inked map's two pieces on 12 and 13)
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      const f = i === 0 || i === 3 ? gl.NEAREST : i >= 4 ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR;
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f === gl.NEAREST ? gl.NEAREST : gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      if (i >= 4) { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.generateMipmap(gl.TEXTURE_2D); }      // (its fine ink, from far off, by its mipmaps: or it shimmered)
+      if (i === 0) {
+        // the mask's samples for what is drawn apart from the fog (hush): read back from the card, exact, as a 2D canvas
+        // would not keep them where the zone's shape (alpha) is nil
+        const there = gl.createFramebuffer(), samples = new Uint8Array(image.width * image.height * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, there);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
+        gl.readPixels(0, 0, image.width, image.height, gl.RGBA, gl.UNSIGNED_BYTE, samples);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.deleteFramebuffer(there);
+        Object.assign(hush, { samples, w: image.width, h: image.height, found: events.found, zones: events.zones, made: "" });
+      }
+      gl.activeTexture(gl.TEXTURE0);
+    });
+    foggy = true;
+    fog.changed = () => { reveal(); airOf = ""; changed(); };
+    reveal();
+    changed();
   }
   // Mist goes a pixel or two a second: while nothing else changes, ten pictures of it a second look as smooth as thirty.
-  const SLOW = 95;
+  const SLOW = 95, FOGGY = 33;      // (the fog drifts faster: at ten pictures a second it went in jerks)
   let airOf = "", airAt = 0;
   function drawAir(v: NightView) {
     if (!air) return;
-    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.dawn, ...v.sky, v.clouds, v.mists, misty].join(), now = performance.now();
-    if (of === airOf && now - airAt < SLOW) return;
+    const moving = foggy && fog.mode > 0 && revealing();
+    if (moving) requestAnimationFrame(() => changed());      // (a reveal is drawn at every frame till it is done)
+    const of = [v.left, v.top, v.tile, v.w, v.h, v.fine, v.dawn, ...v.sky, v.clouds, v.mists, misty, fog.mode, fog.time, moving ? performance.now() : 0].join(), now = performance.now();
+    if (of === airOf && now - airAt < (foggy && fog.mode > 0 ? FOGGY : SLOW)) return;
     airOf = of;
     airAt = now;
-    const { gl, canvas } = air, on = misty && (v.mists || (v.clouds && v.tile / v.dpr < 300));
+    const { gl, canvas } = air, on = misty && (v.mists || (v.clouds && v.tile / v.dpr < 300) || (foggy && fog.mode > 0));
     canvas.style.display = on ? "block" : "none";
     if (!on) return;
-    sized(canvas, Math.max(1, Math.round((v.w / 2) * v.fine)), Math.max(1, Math.round((v.h / 2) * v.fine)));
+    // (the mists are soft enough for half the screen's pixels; the fog's edges round the peaks are not)
+    const sharp = foggy && fog.mode > 0 ? 1 : 0.5;
+    sized(canvas, Math.max(1, Math.round(v.w * sharp * v.fine)), Math.max(1, Math.round(v.h * sharp * v.fine)));
+    if (foggy && fog.mode > 0 && (veilDirty || moving)) drawVeil();
     const { p, u } = clouded!;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(p);
     gl.uniform1i(u("lies"), 4);
     gl.uniform1i(u("drift"), 5);
     gl.uniform2f(u("world"), ...world);
+    gl.uniform1i(u("fogs"), 6);
+    gl.uniform1i(u("land"), 7);
+    gl.uniform2f(u("fogWorld"), ...fogWorld);
+    gl.uniform1f(u("fogMode"), foggy ? fog.mode : 0);
+    gl.uniform1i(u("veil"), 9);
+    gl.uniform1i(u("parch"), 10);
+    gl.uniform1i(u("ink"), 11);
+    gl.uniform1i(u("drawn"), 12);
+    gl.uniform1i(u("drawnEast"), 13);
+    gl.uniform1i(u("printWest"), 14);
+    gl.uniform1i(u("printEast"), 15);
+    gl.uniform4f(u("drawnAt"), 24, 8, 60, 46);      // (as inkmap.py drew them: grid tiles x0, y0, x1, y1)
+    gl.uniform4f(u("drawnEastAt"), 70, 12, 90, 44);
     gl.uniform4f(u("view"), v.left, v.top, v.w / v.tile, v.h / v.tile);
     gl.uniform3f(u("sky"), v.sky[0], v.sky[1], v.sky[2]);
     for (const [name, n] of [["t", v.seconds], ["tile", v.tile / v.dpr], ["dawn", v.dawn + 0.5 * v.sky[3]], ["clouds", v.clouds ? 1 : 0], ["mists", v.mists ? 1 : 0]] as const) gl.uniform1f(u(name), n);
@@ -422,13 +565,22 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const fogged = (p: typeof flame) => {
+      gl.useProgram(p.p);
+      gl.uniform1i(p.u("fogs"), 6);
+      gl.uniform2f(p.u("fogWorld"), ...fogWorld);
+      gl.uniform1i(p.u("reveals"), 8);
+      gl.uniform1f(p.u("now"), nowSeconds());
+      gl.uniform1f(p.u("fogOn"), foggy && fog.mode > 0 ? 1 : 0);
+    };
     if (smoky && smokes) {
-      gl.useProgram(smoke.p);
+      fogged(smoke);
       gl.uniform3f(smoke.u("sky"), v.sky[0], v.sky[1], v.sky[2]);
       lights(gl, smoke, smokes, v, v.w, v.h, 1, 6 * PUFFS);
     }
     if (dark === 0) return;
     const corners = full.tile > 300 ? 6 * (1 + SPARKS) : 6;
+    fogged(flame);
     lights(gl, flame, all!.flames, v, v.w, v.h, dark, corners);
     for (const o of v.open) if (inside.has(o.name)) lights(gl, flame, inside.get(o.name)!.flames, v, v.w, v.h, dark * o.share, corners);
     for (const [name, one] of gone) if (left(v, name) > 0) lights(gl, flame, one.flames, v, v.w, v.h, dark * left(v, name), corners);

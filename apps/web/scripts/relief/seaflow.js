@@ -35,7 +35,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
   precision highp float;
   precision highp sampler2DArray;
   in vec2 uv, rel, all; out vec4 o;
-  uniform sampler2D mask, foams, flow, isle, isleFlow, shine; uniform vec4 isleAt; uniform vec3 plain; uniform float low; uniform vec4 rolls; uniform vec2 isleYards, worldYards; uniform vec3 molten; uniform sampler2DArray liquid; uniform sampler2DArray waves; uniform vec3 whirl;
+  uniform sampler2D mask, foams, flow, isle, isleFlow, shine; uniform vec4 isleAt; uniform vec3 plain; uniform float low; uniform vec4 rolls; uniform vec2 isleYards, worldYards; uniform vec3 molten; uniform sampler2D hush; uniform vec4 hushAt; uniform sampler2DArray liquid; uniform sampler2DArray waves; uniform vec3 whirl;
   const int WAYS = 12;
   uniform vec4 turned[60], w; uniform vec2 foamAt[2], runs, capAt;                // each size of wave, turned each of twelve ways: the turn, and where the view's middle is in its square; and how much of each size shows
   uniform float size, ypp, t, surf, spacing, turn, near, strong; uniform vec3 look;
@@ -226,6 +226,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
     vec4 sheet = vec4(add, cover) * edge;
     sheet = vec4(vec3(.80, .85, .88), 1.) * smoke * edge + sheet * (1. - smoke * edge);
     o = sheet + vec4(plain, 1.) * bare * (1. - sheet.a);
+    if (hushAt.z > 0.) o *= 1. - texture(hush, all * hushAt.xy).r;           // (none over what the map's fog of war hides: there all is still)
   }`;
   function shader(kind, text) {
     const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); return s;
@@ -246,7 +247,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
       if (!gl.getProgramParameter(g, gl.LINK_STATUS)) { failed = true; console.error("water", gl.getProgramInfoLog(g), ...gl.getAttachedShaders(g).map(s => gl.getShaderInfoLog(s))); return false; }
       for (let i = gl.getProgramParameter(g, gl.ACTIVE_UNIFORMS); i--;) { const n = gl.getActiveUniform(g, i).name; u[n.replace("[0]", "")] = gl.getUniformLocation(g, n); }
     }
-    gl.useProgram(main.g); for (const [n, unit] of Object.entries({ shine: 6, liquid: 7, isle: 4, isleFlow: 5, mask: 0, waves: 1, foams: 2, flow: 3 })) gl.uniform1i(U[n], unit);
+    gl.useProgram(main.g); for (const [n, unit] of Object.entries({ shine: 6, liquid: 7, isle: 4, isleFlow: 5, mask: 0, waves: 1, foams: 2, flow: 3, hush: 8 })) gl.uniform1i(U[n], unit);
     done = true; for (const f of held.splice(0)) f();
     gl.useProgram(main.g); return true;
   }
@@ -398,6 +399,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
   const MAIN = .75, TURNS = [0, .16, -.14, .08, -.19, .12];                     // each size of wave's turn, by its size, so it keeps it as the view zooms
   // quality: canvas pixels a screen pixel, stepped down while frames come late
   let quality = 1, late = 0, seen = 0, last = 0;
+  let hushTex = null, hushed = -1;                                  // the fog of war's still places, and which of their pictures is on the card
   function pace(now) {
     const gap = now - last; last = now;
     if (gap > 250 || gap <= 0) return;
@@ -409,6 +411,7 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
     // Boats in the view, or near it: {x, y} in picture pixels, {on: [cos, sin]} the way each goes on the ground (down the page is
     // south), and the four of the shader's how: size, going, bend, come. Set by the page before each draw
     boats: [],
+    hush: null,
     canvas, eddy, risen: 1, get quality() { return quality; }, set quality(v) { quality = v; }, get under() { return misted === 2; },
     // risen: how far the Maelstrom has opened, 0 to 1 (whirl.js), which the page moves on once it can be seen
     // Draws the view: cx, cy its centre and scale its screen pixels a picture pixel, w by h screen pixels, t seconds. False if it
@@ -453,7 +456,19 @@ function seaFlow(meta, base, changed, fog, fogBase, whirlBase) {
         gl.uniform2f(U.worldYards, fw * YARD, fh * YARD / COS);
         gl.uniform3f(U.whirl, ...(turning && wide > 0 ? [WHIRL.x * YARD, WHIRL.y * YARD / COS, wide * YARD] : [0, 0, 0]));
         if (fog) gl.uniform2f(U.isleYards, fog.w * YARD, fog.h * YARD / COS);
-        if (fog) gl.uniform4f(U.isleAt, fw / fog.w, fh / fog.h, -fog.x / fog.w, -fog.y / fog.h); else gl.uniform4f(U.isleAt, 0, 0, -1, -1); }
+        if (fog) gl.uniform4f(U.isleAt, fw / fog.w, fh / fog.h, -fog.x / fog.w, -fog.y / fog.h); else gl.uniform4f(U.isleAt, 0, 0, -1, -1);
+        // the places a page's fog of war hides ({image, version, world: its size in grid tiles}, set before each draw): no waves there
+        const hz = this.hush;
+        if (hz && hz.image) {
+          if (hz.version !== hushed) {
+            gl.activeTexture(gl.TEXTURE8);
+            if (!hushTex) { hushTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, hushTex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+            else gl.bindTexture(gl.TEXTURE_2D, hushTex);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, hz.image);
+            gl.activeTexture(gl.TEXTURE0); hushed = hz.version;
+          }
+          gl.uniform4f(U.hushAt, fw / UNIT / hz.world[0], fh / UNIT / hz.world[1], 1, 0);
+        } else gl.uniform4f(U.hushAt, 0, 0, 0, 0); }
       gl.uniform1f(U.size, 2 ** k); gl.uniform1f(U.ypp, ypp); gl.uniform1f(U.t, T % 6283.185);
       // the surf's fronts: 9 yards apart near to, further as the view draws off, so they stay lines and not a haze
       const sl = Math.max(Math.log2(9), Math.log2(ypp * 24)), sk = Math.floor(sl - Math.log2(9)) + Math.log2(9), sf = sl - sk;

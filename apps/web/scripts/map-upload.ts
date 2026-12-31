@@ -10,7 +10,8 @@
 // first, and needs R2).
 //
 // Only the art and its lists are named here: public/map/ also holds real
-// players' journeys, which must never be sent.
+// players' journeys, which must never be sent. One of those is among the art:
+// PRIVATE, the fog of war's files, made from what one journey explored and when.
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { Glob } from "bun";
@@ -18,6 +19,7 @@ import { Glob } from "bun";
 const BUCKET = "road-to-sixty-timeline";
 // Wrangler stops at the first file that fails, and Cloudflare takes about four a second, so a few at a time.
 const BATCH = 200;
+const PRIVATE = "relief-live/explore/";
 // The list last, as the page starts from it.
 const ART = [
   { type: "image/webp", what: ["relief-heights.webp", "relief-live/**/*.webp", "game/*.webp"] },
@@ -35,7 +37,7 @@ if (!only && args.includes("--only")) throw new Error("--only needs the part of 
 const parts = ART.map(({ type, what }) => ({
   type,
   files: what.flatMap((w) => {
-    const found = [...new Glob(w).scanSync(root)].map((f) => f.replaceAll("\\", "/"));
+    const found = [...new Glob(w).scanSync(root)].map((f) => f.replaceAll("\\", "/")).filter((f) => !f.startsWith(PRIVATE));
     if (found.length === 0) throw new Error(`no ${w} in public/map/: make the art first (relief/webworld.py, map-game.py)`);
     return found.filter((f) => f.startsWith(only));
   }),

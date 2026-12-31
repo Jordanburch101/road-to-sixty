@@ -27,6 +27,16 @@ local _, ns = ...
 --              (off until it is asked for: too much for a first look. It was
 --              on before 1.2.0, and stays so for who had the addon then)
 --   glow       the zone under the pointer lights up, and its levels show
+--   fog        the land not yet uncovered lies under an old print of itself,
+--              which burns away as it is uncovered (Fog.lua)
+--   fogLeft    for each character (by GUID), the parts still under it when
+--              the map was last open: { ["map:file"] = true, ... } (Fog.lua)
+--   iconSize   how large our own icons are, 0.6 to 2, and arrowSize: the
+--              arrow where the character is (Icons.lua, Map.lua)
+--   iconsFrom  from how many times closer than the whole world those icons
+--              show, to 20; 0 for each kind's own distance (Icons.lua)
+--   declutter  no townsfolk's icon lies on another icon
+--   folk_<kind>    each kind of townsfolk shown (Townsfolk.lua has the list)
 --   flyers     what flies the flight paths, Onyxia, Nefarian, and the birds
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by
@@ -51,8 +61,10 @@ local _, ns = ...
 local LOOK = 2
 local DEFAULTS = {
     on = true, pad = true,
-    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, hero = false, inside = true, window = true, opens = "me",
+    time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, fog = true, hero = false, inside = true, window = true, opens = "me",
     close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4,
+    iconSize = 1, arrowSize = 1, iconsFrom = 0, declutter = true,
+    -- (and folk_<kind> = false for each kind of townsfolk: Townsfolk.lua adds them, from its list)
 }
 
 ns.defaults, ns.db = DEFAULTS, {}
@@ -141,6 +153,8 @@ SlashCmdList.SMOOTHMAP = function(text)
         ns.Hero:Command(rest)
     elseif command == "models" then
         ns.Models:Command(rest)
+    elseif command == "fog" then
+        ns.Fog:Command(rest)
     --@end-debug@
     else
         ns.Print("/sm opens the map. /sm off shows the game's own, /sm on the painted one. /sm time server, /sm time cycle, or an hour: /sm time 21.5. /sm changes tells what is new. /sm report prints what to send along when something doesn't show")

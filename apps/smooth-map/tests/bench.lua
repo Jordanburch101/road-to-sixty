@@ -37,7 +37,10 @@ local real = {}
 local QUIET = { "RegisterEvent", "UnregisterAllEvents", "SetScript", "HookScript", "EnableMouse" }
 for _, name in ipairs(QUIET) do real[name] = function() end end
 function real:SetScript(name, fn) self.scripts[name] = fn end
-function real:HookScript(name, fn) self.scripts[name] = fn end
+function real:HookScript(name, fn)          -- (after what was there, as the game's)
+    local was = self.scripts[name]
+    self.scripts[name] = was and function(...) was(...) fn(...) end or fn
+end
 function real:GetWidth() return self.w end
 function real:GetHeight() return self.h end
 function real:GetSize() return self.w, self.h end
@@ -161,12 +164,15 @@ GetInventoryItemID = function() end
 GetPlayerFacing = function() return 1 end
 GetRealZoneText = function() return "" end
 UnitFactionGroup = function() return "Alliance" end
+UnitLevel = function() return 30 end
 UnitOnTaxi = function() return false end
 IsMounted = function() return false end
 InCombatLockdown = function() return false end
 debugprofilestop = function() return Clock() * 1000 end
 IsInRaid = function() return false end
 IsIndoors = function() return false end
+IsInInstance = function() return false, "none" end
+GetInstanceInfo = function() return "Eastern Kingdoms", "none", 0, "", 0, 0, false, 0, 0, nil end
 GetNumGroupMembers = function() return 0 end
 IsModifierKeyDown = function() return false end
 hooksecurefunc = function() end
@@ -228,16 +234,19 @@ SmoothMapDB = nil
 local function Load(file, ...) assert(loadfile(file), file)(...) end
 local before = collectgarbage("count")
 Load(ASSETS .. "Data.lua", "SmoothMapAssets", {})
-for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies", "Birds" }) do
-    if file ~= "Lies" and file ~= "Birds" or io.open(ASSETS .. file .. ".lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end     -- (not in 1.0.0, nor the birds)
+for _, file in ipairs({ "Living", "Places", "Flyers", "Doors", "Names", "Lifts", "Lies", "Birds", "Fog" }) do
+    -- (not in 1.0.0, nor the birds; the fog only in assets made for it. With no C_MapExplorationInfo here, all of it shows)
+    if file ~= "Lies" and file ~= "Birds" and file ~= "Fog" or io.open(ASSETS .. file .. ".lua") then Load(ASSETS .. file .. ".lua", "SmoothMapAssets", {}) end
 end
-local ns = {}
+-- (the defaults first, as Core.lua has them: a file may add its own as it loads, as Townsfolk.lua does)
+local ns = { defaults = {}, Print = print }
 for line in io.lines(OWN .. "SmoothMap.toc") do
     local file = line:match("^(%w+%.lua)%s*$")
     if file and file ~= "Core.lua" and file ~= "Bench.lua" and not file:find("^WhatsNew") then Load(OWN .. file, "SmoothMap", ns) end
 end
-ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, inside = true, window = true, opens = "me", close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, rects = {} }
-ns.defaults, ns.Print = {}, print
+-- (what is new is left out: it costs nothing while the map is used, and its notes are made by the release build)
+ns.WhatsNew = { Opened = function() end, Open = function() end, Close = function() end }
+ns.db = { on = true, time = "server", hour = 12, water = 1, mist = 1, clouds = 1, lights = 1, night = 1, whirl = 1, slopes = 1, names = true, towns = true, fleet = true, doors = true, flights = true, flyers = true, glow = true, fog = true, inside = true, window = true, opens = "me", close = 0, follow = "off", wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, rects = {} }
 -- (as Core.lua has it, but here an error is one)
 ns.broken = {}
 local function Broke(why) return debug.traceback(why, 2) end

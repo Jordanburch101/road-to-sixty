@@ -21,6 +21,7 @@
 ## OptionalDeps: SmoothMapAssets, Leatrix_Maps, OpenMap
 
 Core.lua
+Look.lua
 Relief.lua
 DeckHeights.lua
 Decks.lua
@@ -32,9 +33,12 @@ Whirl.lua
 Flames.lua
 Living.lua
 Wisps.lua
+Icons.lua
+DungeonFacts.lua
 Doors.lua
 FlightPoints.lua
 Flights.lua
+Townsfolk.lua
 Crossings.lua
 Timetable.lua
 FerryTip.lua
@@ -48,6 +52,7 @@ Riders.lua
 Hero.lua
 GlowShapes.lua
 Glow.lua
+Fog.lua
 Names.lua
 Trays.lua
 Markers.lua
