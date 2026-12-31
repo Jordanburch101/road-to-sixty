@@ -2,7 +2,7 @@
 -- unstopped
 -- Pictures of Smooth Map's icon settings (#374; --addon for it and its assets, and QuestieDB and Questie for the townsfolk):
 -- --part 1 the dungeons' levels from a little way off, and a tooltip with bosses; 2 to 4 the settings' pages Icons, Townsfolk and
--- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger.
+-- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest.
 return function(Drive, World)
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow = false, false, false
@@ -30,6 +30,21 @@ return function(Drive, World)
             end
         end
         Drive.Wait(0.3)
+    elseif part == 6 then
+        -- (a spirit healer: the one nearest Goldshire)
+        db.folk_spirit = true
+        local from = GetTime()
+        while canvas.folk.made.spirit ~= true and GetTime() - from < 30 do Drive.Wait(0.5) end
+        local best, far
+        for _, cell in pairs(canvas.folk.entries.spirit) do
+            for _, e in ipairs(cell) do
+                local d = (e.x - 13870) ^ 2 + (e.y - 9300) ^ 2
+                if e.map == 1429 and (not far or d < far) then best, far = e, d end
+            end
+        end
+        map:Look(best.x, best.y, 2.5)
+        Drive.Wait(1)
+        Testbed.Say("note", ("spirit healer at %.0f, %.0f; %d shown"):format(best.x, best.y, canvas.folk.many))
     elseif part <= 4 then
         canvas.settings:Toggle()
         Drive.Wait(0.3)

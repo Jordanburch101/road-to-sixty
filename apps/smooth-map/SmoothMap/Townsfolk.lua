@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- The townsfolk: vendors, trainers, innkeepers, bankers, mailboxes and the
--- rest, and spirit healers and rare mobs, an icon at each of their places.
+-- rest, and spirit healers, an icon at each of their places.
 -- Each kind has a tick of its own (folk_<kind>, all off at first). The game
 -- keeps no list of them: they come from Questie's database of NPCs (Questie
 -- itself, or QuestieDB without it), as OpenMap shows them. The idea and the
@@ -70,8 +70,8 @@ local KINDS = {
     { key = "fishing", name = "Fishing", prof = "fishing", modern = Look(136245, 0.9, true) },
     { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look(135966, 0.9, true) },
     { key = "otherTrainer", name = "Other trainers", flag = "TRAINER", trainer = "other", far = 2.5, look = Trainer(), group = "trainers" },
-    { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(135955, 0.8, true), group = "world" },
-    { key = "rare", name = "Rare mobs", rare = true, anyone = true, far = 7, look = Look(134153, 0.8, true), group = "world" },
+    -- (the game's own resurrection sign, as Questie marks them)
+    { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(525917, 0.9), group = "world" },
 }
 -- (each profession's trainers are a kind of their own)
 for _, k in ipairs(KINDS) do
@@ -80,7 +80,7 @@ end
 Townsfolk.KINDS = KINDS
 -- Which keep their place where two would lie on one another: the fewer there are of a kind, the sooner it is looked for.
 local FIRST = { innkeeper = 1, banker = 2, auctioneer = 3, mailbox = 4, stable = 5, classTrainer = 6, petTrainer = 7, repair = 9, ammo = 10,
-    spirit = 11, rare = 12, otherTrainer = 13, vendor = 14 }
+    spirit = 11, otherTrainer = 13, vendor = 14 }
 local ORDER = {}
 for i, k in ipairs(KINDS) do ORDER[i] = k end
 table.sort(ORDER, function(a, b)
@@ -106,7 +106,6 @@ local CLASSES = {
     WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage",
     WARLOCK = "Warlock", DRUID = "Druid",
 }
-local RANKS = { [2] = "Rare Elite", [4] = "Rare" }
 
 -- What a trainer teaches: "class" and the class, "pet", "prof" and the profession, or "other".
 local function Teaches(npc, how)
@@ -127,7 +126,7 @@ local function Teaches(npc, how)
 end
 
 -- Which kinds an NPC is of, of those wanted: a list of their keys, or nil.
---   npc = { id, flags (its npcFlags), sub (its subname, in lower case), rank, friendly ("A", "H" or "AH") }
+--   npc = { id, flags (its npcFlags), sub (its subname, in lower case), friendly ("A", "H" or "AH") }
 --   how = { want = { [key] = true }, flags = { [the database's name of a flag] = its bit }, faction = "A" or "H", class = the
 --     character's class, classes = { { a class's name in lower case, its token }, ... longest first }, trains = { [npc id] = its
 --     profession }, sells = { [key] = { [npc id] = true } }, words = { { a profession's name in lower case, it }, ... } }
@@ -140,8 +139,6 @@ function Townsfolk.Sort(npc, how)
                 hit = how.sells and how.sells[k.key] and how.sells[k.key][npc.id]
             elseif k.id then
                 hit = npc.id == k.id
-            elseif k.rare then
-                hit = RANKS[npc.rank or 0] ~= nil
             else
                 local flag = how.flags[k.flag]
                 hit = flag and npc.flags and bit.band(npc.flags, flag) ~= 0
@@ -150,7 +147,7 @@ function Townsfolk.Sort(npc, how)
                     hit = teaches == k.trainer and (k.trainer ~= "class" or what == how.class) and (k.trainer ~= "prof" or what == k.prof)
                 end
             end
-            -- (only one's own side's, but for spirit healers and rare mobs: those are anyone's business)
+            -- (only one's own side's, but for spirit healers: those are anyone's business)
             if hit and (k.anyone or (npc.friendly or ""):find(how.faction, 1, true)) then
                 found = found or {}
                 found[#found + 1] = k.key
@@ -363,8 +360,8 @@ function Make(want)
     for key in pairs(want) do entries[key], made[key] = {}, "making" end
     local how = Knowing(source, want)
     if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes, source, how.faction) end
-    -- (only an NPC with a flag that one of them has is looked at further, but where rare mobs are wanted)
-    local mask, rank = 0, want.rare
+    -- (only an NPC with a flag that one of them has is looked at further)
+    local mask = 0
     for _, k in ipairs(KINDS) do
         if want[k.key] and k.flag and source.flags[k.flag] then mask = bit.bor(mask, source.flags[k.flag]) end
     end
@@ -379,19 +376,18 @@ function Make(want)
             if not id then return true end
             local flags = Npc(id, "npcFlags") or 0
             local sold = how.sells.ammo and how.sells.ammo[id]
-            if bit.band(flags, mask) ~= 0 or rank or sold or (want.spirit and id == SPIRIT) then
-                local npc = { id = id, flags = flags, rank = rank and Npc(id, "rank") or 0, friendly = Npc(id, "friendlyToFaction"),
+            if bit.band(flags, mask) ~= 0 or sold or (want.spirit and id == SPIRIT) then
+                local npc = { id = id, flags = flags, friendly = Npc(id, "friendlyToFaction"),
                     sub = (Npc(id, "subName") or ""):lower() }
                 local keys = Townsfolk.Sort(npc, how)
                 local spawns = keys and Npc(id, "spawns")
                 if type(spawns) == "table" then
-                    local info = { name = Npc(id, "name") or "?", sub = Npc(id, "subName"), low = Npc(id, "minLevel"), high = Npc(id, "maxLevel"),
-                        rank = RANKS[npc.rank] }
-                    -- (one walking about is one icon, but spirit healers and rare mobs: one of them at many places, each its own)
+                    local info = { name = Npc(id, "name") or "?", sub = Npc(id, "subName"), low = Npc(id, "minLevel"), high = Npc(id, "maxLevel") }
+                    -- (one walking about is one icon, but spirit healers: one of them at many places, each its own)
                     local walks, still = {}, {}
                     for _, key in ipairs(keys) do
                         local kind = BY_KEY[key]
-                        if kind.id or kind.rare then still[#still + 1] = kind else walks[#walks + 1] = kind end
+                        if kind.id then still[#still + 1] = kind else walks[#walks + 1] = kind end
                     end
                     if #walks > 0 then Place(source, walks, spawns, info, true) end
                     if #still > 0 then Place(source, still, spawns, info, false) end
@@ -444,7 +440,7 @@ local function Tip(self)
     ns.Tip():SetText(info.name, 1, 0.82, 0)
     if info.sub and info.sub ~= "" then ns.Tip():AddLine(info.sub, 1, 1, 1) end
     local range = ns.Icons.Range(info.low, info.high)
-    if range or info.rank then ns.Tip():AddLine((range and "Level " .. range or "") .. (range and info.rank and ", " or "") .. (info.rank or ""), 0.8, 0.8, 0.8) end
+    if range then ns.Tip():AddLine("Level " .. range, 0.8, 0.8, 0.8) end
     ns.Tip():AddLine(e.kind.name, 0.6, 0.6, 0.6)
     ns.Tip():Show()
 end

@@ -12,7 +12,7 @@ return function(Drive, World)
     assert(SlashCmdList.SMOOTHMAP and (QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow, db.mist, db.clouds = false, false, false, 0, 0
-    for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "rare", "otherTrainer" }) do db["folk_" .. key] = true end
+    for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "otherTrainer" }) do db["folk_" .. key] = true end
     db.declutter = false
     World.Stand(0, -9464, 62, 0.6)
     if not alone then Testbed.Land.Questie(Drive) end
@@ -33,7 +33,7 @@ return function(Drive, World)
     end
     Go()
     local from = GetTime()
-    while not (folk.made.vendor == true and folk.made.rare == true) and GetTime() - from < 60 do Drive.Wait(0.5) end
+    while not (folk.made.vendor == true and folk.made.spirit == true) and GetTime() - from < 60 do Drive.Wait(0.5) end
     assert(folk.made.vendor == true, "the vendors were never made")
     if alone then
         local boxes = 0
@@ -133,7 +133,7 @@ return function(Drive, World)
     map:Refresh()
     Drive.Wait(0.2)
     assert(folk.many == 0, "still there when all are off")
-    for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "rare", "otherTrainer" }) do db["folk_" .. key] = true end
+    for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "otherTrainer" }) do db["folk_" .. key] = true end
     map:Refresh()
     Drive.Wait(0.5)
 end

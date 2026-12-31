@@ -42,11 +42,9 @@ Is({ id = 1103, flags = 16, friendly = "A", sub = "cuisinier" }, ALL, "cooking")
 Is({ id = 15, flags = 16, friendly = "A", sub = "schneidermeister" }, ALL, "tailoring")
 Is({ id = 16, flags = 16, friendly = "A", sub = "riding instructor" }, ALL, "otherTrainer")
 Is({ id = 17, flags = 16 + 128, friendly = "A", sub = "expert alchemist" }, { "alchemy", "vendor" }, "vendor alchemy")
--- Spirit healers and rare mobs are anyone's.
+-- Spirit healers are anyone's; rare mobs are no kind.
 Is({ id = 6491, flags = 0, friendly = "" }, ALL, "spirit")
-Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "rare")
-Is({ id = 21, flags = 0, rank = 2 }, ALL, "rare")
-Is({ id = 22, flags = 0, rank = 1 }, ALL, "none")
+Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "none")
 -- What isn't wanted is never found.
 Is({ id = 1, flags = 128 + 4096, friendly = "AH" }, {}, "none")
 
