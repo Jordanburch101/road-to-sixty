@@ -257,6 +257,33 @@ do
     uncovered = {}
     Open()
 end
+-- A piece laid out only because it lies a little past the view isn't seen: it stays banked, and burns once the view comes to it.
+do
+    local p1, p2 = Fog.pieces[1], Fog.pieces[2]
+    Fog:Close()
+    ns.db.fogLeft["Player-1-0001"] = { ["1429:101"] = true, ["1429:102"] = true }
+    uncovered = { [1429] = { { fileDataIDs = { 101 } }, { fileDataIDs = { 102 } } } }
+    Fog:Open()
+    Fog:Update(1850, 900, 2850, 1500)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.shown[p2] and not Fog.burning[p2] and Fog.banked[p2], "just past the view, it burns unseen")
+    -- Both in view: the second waits its turn, and the view leaves it before that comes. It is kept, and burns when seen again.
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.burning[p1] and Fog.burning[p2] and Fog.banked[p2], "come into view, they don't burn")
+    Fog:Update(0, 900, 1300, 1500)
+    for _ = 1, 20 do Fog:Draw(0.025, 1, 1, 1) end
+    Check(Fog.burning[p1] and not Fog.burning[p2] and Fog.banked[p2], "out of view as its turn comes, it burns unseen")
+    Check(Fog:Again(), "its turn given up, the view isn't laid out again")
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.025, 1, 1, 1)
+    Fog:Draw(0.025, 1, 1, 1)
+    Check(Fog.burning[p2] and not Fog.banked[p2], "seen again, it doesn't burn")
+    Burn(5)
+    Fog:Close()
+    uncovered = {}
+    Open()
+end
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)

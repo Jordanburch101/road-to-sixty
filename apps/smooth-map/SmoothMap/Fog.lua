@@ -243,6 +243,11 @@ function Fog:Create(layer)
     end)
 end
 
+-- Whether any of a piece's box is in the view itself: those a little past it are laid out too, but nobody sees them burn.
+local function InView(p)
+    return p.r > seen.x1 and p.x < seen.x2 and p.b > seen.y1 and p.y < seen.y2
+end
+
 -- Burns away the banked pieces in view, the nearest first, and keeps what is still paper or banked. Each stays banked until its
 -- burn begins, or those waiting their turn would be lost as the map is shut. With nothing kept for the character yet (a first
 -- look), nothing is banked, so nothing burns.
@@ -251,7 +256,7 @@ function Fog:Burn()
     local x, y = ns.Map:Me()
     local list = {}
     for p in pairs(shown) do
-        if banked[p] and not burning[p] then
+        if banked[p] and not burning[p] and InView(p) then
             local cx = x and min(max(x, p.x), p.r) or 0
             local cy = y and min(max(y, p.y), p.b) or 0
             list[#list + 1] = { p = p, d = x and ((cx - x) ^ 2 + (cy - y) ^ 2) or 0 }
@@ -416,7 +421,7 @@ function Fog:Update(x1, y1, x2, y2)
     end
     for p in pairs(shown) do
         if not burning[p] then p.skirt:SetShown(Charred(p)) end
-        if banked[p] and not burning[p] then self.kindle = true end     -- (a banked one come into view burns now)
+        if banked[p] and not burning[p] and InView(p) then self.kindle = true end     -- (a banked one come into view burns now)
     end
 end
 
@@ -504,9 +509,18 @@ function Fog:Draw(elapsed, r, g, b)
     end
     -- (none goes on before the masks are read, and a frame that took long holds a burn up rather than skipping some of it)
     local on = self.ready and min(elapsed, 0.05) or 0
-    local laid, ended = false, false
+    local laid, ended, left = false, false, false
     for p, burn in pairs(burning) do
         burn.t = burn.t + on
+        if burn.t > 0 and banked[p] then
+            if not seen.x1 then
+                burn.t = 0          -- (another has just ended, and the view is about to be laid out again: its turn is the next frame)
+            elseif not InView(p) then
+                -- (the view has gone on before its turn came: it stays banked, and burns when it is next seen)
+                burning[p], burn.t, left = nil, 0, true
+                Fog.stamp = Fog.stamp + 1
+            end
+        end
         if burn.t > 0 and not (burn.cells or burn.plain) then
             -- (one piece's squares a frame: all of them at once were a hitch as the map opened)
             if laid then burn.t = 0 else Lay(p, burn) end
@@ -531,6 +545,8 @@ function Fog:Draw(elapsed, r, g, b)
             for _, c in ipairs(burn.cells) do Step(c, k, at - k, burn.t) end
         end
     end
+    -- (one that gave up its turn is laid out as the rest again, or taken away)
+    if left then seen.x1, Fog.again = nil, true end
     -- (kept once the last has burned, for a reload with the map open)
     if ended and next(burning) == nil then Remember() end
 end

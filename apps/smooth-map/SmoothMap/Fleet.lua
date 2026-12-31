@@ -535,6 +535,7 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
     local size = ns.Icons.Size(perPixel, "place", 0.953)
     -- (the ships go by the distance of their own, the stops' icons by that chosen for all icons, which may be further out)
     local docked = ns.db.fleet and ns.Icons.Shown(FROM_FAR, perPixel)
+    self.docked = docked
     -- (where only the other side can board is of no use: those have no icon, though their ships are seen on their way)
     local other = ({ Alliance = "Horde", Horde = "Alliance" })[UnitFactionGroup("player")]
     for _, p in ipairs(places) do
@@ -562,9 +563,11 @@ function Fleet:Draw(now, elapsed, r, g, b, dark)
     self.ahead = self.ahead or GetServerTime() % 1000000 - now
     self.now = now + self.ahead
     if waiting[1] then Make() end
-    if not (self.shown and view) then return end
+    if not view then return end
+    -- (the stops' tooltips tell the true times too, also where the icons show from further out than the ships)
+    if self.shown or self.docked then ns.Timetable:Step(routes, self.now) end
+    if not self.shown then return end
     ns.Wakes.spare = 1
-    ns.Timetable:Step(routes, self.now)
     for i, route in ipairs(routes) do
         if route.near and now >= route.sleeps then self:Sail(i, route, now, elapsed, r, g, b) end
     end

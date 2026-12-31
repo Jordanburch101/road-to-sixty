@@ -82,6 +82,7 @@ RELIEF_CACHE=<download cache> python scripts/lifts.py <relief-live folder> <wow.
 python scripts/lies.py                                      # last of all, whenever any of the above has run
 python scripts/names.py <relief.json> <frizqt.ttf> <AreaTable.csv>
 python scripts/doors.py <folder with Map.csv, LFGDungeons.csv, ContentTuning.csv>
+python scripts/fog.py <folder of the website's fog.py run with FOG_PIECES=1> <folder of its print-west.webp and print-east.webp>
 python scripts/blp.py SmoothMapAssets/Test/*.blp      # header and blocks checked
 luajit tests/relief_test.lua                             # from apps/addon, where the tests run
 ```

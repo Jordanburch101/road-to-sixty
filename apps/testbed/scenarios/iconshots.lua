@@ -1,7 +1,7 @@
 -- seconds: 70
 -- unstopped
 -- Pictures of Smooth Map's icon settings (#374; --addon for it and its assets, and QuestieDB and Questie for the townsfolk):
--- --part 1 the dungeons' levels from a little way off, and a tooltip with bosses; 2 to 4 the settings' pages Icons, Townsfolk and
+-- --part 1 the dungeons' icons from a little way off, and a tooltip with the levels; 2 to 4 the settings' pages Icons, Townsfolk and
 -- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest; 7 every
 -- profession's trainers in Stormwind; 8 the land alone, no icons.
 return function(Drive, World)
