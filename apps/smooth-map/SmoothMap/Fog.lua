@@ -313,6 +313,7 @@ local function Done(p, b)
         p.tex:Hide()
         p.skirt:Hide()
     else
+        p.tex:SetVertexColor(tint[1], tint[2], tint[3])
         p.tex:Show()
     end
     seen.x1, Fog.again = nil, true              -- (its neighbours' charred edges may show now)
@@ -373,6 +374,9 @@ function Fog:Update(x1, y1, x2, y2)
         if not shown[p] then
             local tex = p.tex or Make(p)
             shown[p] = true
+            -- (in the light of now: one out of view kept the light it had when it was last shown, and lay brighter or darker
+            -- than the rest, as Jordan saw by the server's clock)
+            tex:SetVertexColor(tint[1], tint[2], tint[3])
             tex:Show()
         end
     end

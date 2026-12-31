@@ -141,6 +141,12 @@ Fog:Update(0, 0, 3000, 3000)
 -- By night the paper keeps some of its tone.
 Fog:Draw(0.1, 0.1, 0.1, 0.2)
 Check(Fog.pieces[2].tex.r > 0.4, "the paper is as dark as the night")
+-- A piece out of view while the light changes takes the new light when it comes back.
+Fog:Update(19000, 7000, 22000, 10000)
+Fog:Draw(0.1, 0.8, 0.8, 0.8)
+Fog:Update(0, 0, 3000, 3000)
+Check(math.abs(Fog.pieces[2].tex.r - 0.8) < 1e-6, "shown again, a piece keeps the light it had: " .. tostring(Fog.pieces[2].tex.r))
+Fog:Draw(0.1, 0.1, 0.1, 0.2)
 -- Where it lies, for what is drawn over it: part 2 is still paper, part 1 uncovered, and nothing at all far off.
 Check(Fog:Hidden(1500, 1100) and not Fog:Hidden(1100, 1100) and not Fog:Hidden(30000, 1100), "Hidden() doesn't say where the paper is")
 -- A creature going over the paper fades out over half a second, and in again once it is past.
