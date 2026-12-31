@@ -165,7 +165,7 @@ local function Tip(pin)
     ns.Tip():Show()
 end
 
--- Its loot is in a panel down one side of the map, opened by a click on it (another boss's click turns it to that one, its own
+-- Its loot is in a panel on one side of the map, as tall as its items need, opened by a click on it (another boss's click turns it to that one, its own
 -- closes it): the boss's portrait, name and whether it is down, then each item as the bags show one (the game's tooltip on hover,
 -- a modified click as the game's, a Shift-click into chat), from Dungeon Journal or AtlasLoot (BossPage.lua), and a button for
 -- each of the two there is that opens the boss there. One the game hasn't loaded yet shows by the other addon's name, and the panel is filled again when it comes.
@@ -219,7 +219,12 @@ function Fill(pin)
         end)
     end
     local items = pin.loot or {}
-    local room = math.max(1, math.floor((panel:GetHeight() - FACE - ns.Look.TOP - panel.pad - 84) / ROW))
+    -- (as tall as its items need, the header over them and the button under them, up to the map's height: past that it scrolls)
+    local over, under = ns.Look.TOP + FACE + 18, panel.pad + 34
+    local most = math.max(1, math.floor((port:GetHeight() - 16 - over - under - 18) / ROW))
+    local room = math.min(most, math.max(#items, 1))
+    local high = over + under + room * ROW + ((#items == 0 or #items > room) and 18 or 0)
+    if math.abs(panel:GetHeight() - high) > 0.5 then panel:SetHeight(high) end
     if panel.pin ~= panel.was then panel.first, panel.was = 0, panel.pin end
     panel.first = math.max(0, math.min(panel.first or 0, #items - room))
     panel.room, panel.count = room, #items
@@ -347,7 +352,6 @@ local function Choose(pin)
     local side = x and x > port:GetLeft() + port:GetWidth() / 2 and "LEFT" or "RIGHT"
     panel:ClearAllPoints()
     panel:SetPoint("TOP" .. side, port, "TOP" .. side, side == "LEFT" and 8 or -8, -8)
-    panel:SetPoint("BOTTOM" .. side, port, "BOTTOM" .. side, side == "LEFT" and 8 or -8, 8)
     panel:Show()
     Fill(pin)
 end
@@ -458,6 +462,7 @@ local function Make()
         least = DungeonView.Fit(d.w, d.h, port:GetWidth(), port:GetHeight())
         s = math.max(least, math.min(least * CLOSEST, s or least))
         Lay()
+        if panel and panel:IsShown() and panel.pin then Fill(panel.pin) end      -- (its height is capped by the map's)
     end)
     frame:SetScript("OnHide", function() drag = nil ns.Tip():Hide() end)
     table.insert(ns.Runs.told, Mark)
