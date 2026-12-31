@@ -15,7 +15,8 @@ the pieces of what the character has not uncovered and fades each away as they d
 The table:
   SmoothMapAssets.fog = { size = SHEET, px = picture units a sheet pixel, keys = { [n] = { map = uiMapID, file = the
   overlay's first FileDataID } or { map = uiMapID } (a zone without overlays) or { isle = continent } },
-  near = { [key] = "key,key,...": the parts it borders }, pieces = { "key,sheet,u,v,w,h,x,y", ... } } with u, v, w, h in
+  cell = CELL, cells = { [row] = "key:col;key:col;...": by rows of CELL picture units from the top, runs of a part (0 for
+  none) up to a column }, near = { [key] = "key,key,...": the parts it borders }, pieces = { "key,sheet,u,v,w,h,x,y", ... } } with u, v, w, h in
   sheet pixels and x, y the piece's corner in picture units."""
 import json
 import sys
@@ -34,6 +35,7 @@ PRINTS = [("print-west.webp", 24, 8, 60), ("print-east.webp", 70, 12, 90)]     #
 UNITS = 512                         # picture units a game tile
 SAMPLES = 32                        # the pieces' map's samples a game tile
 SHEET = 2048
+CELL = 128                          # picture units a cell of the table's `cells` (a quarter of a game tile)
 GAP = 6                             # pixels between pieces on a sheet (their mipmaps blur into the gap, not each other)
 SOFT = 2.5                          # pixels of the edge's softness (and what smooths the parts' steps away: 4 pixels a sample)
 RAGGED = (5., 14., 1.8, 4.)         # how far the edge wanders broadly, the size of that, how far finely, its size (pixels)
@@ -199,6 +201,20 @@ def main():
              "SmoothMapAssets.fog = {", f"    size = {SHEET}, px = {per:g}, sheets = {sheets},", "    keys = {"]
     for k in keys:
         lines.append("        { " + ", ".join(f"{a} = {b}" for a, b in k.items()) + " },")
+    # whose each spot is, four cells a game tile (CELL picture units), for what is drawn over the paper and must not show on
+    # land under it: each row runs of a part's number (0: none) and the column each goes up to
+    step = CELL // (UNITS // SAMPLES)
+    grid = labels[step // 2::step, step // 2::step]
+    lines += ["    },", f"    cell = {CELL},", "    cells = {"]
+    for row in range(grid.shape[0]):
+        runs, line = [], grid[row]
+        start = 0
+        for col in range(1, len(line) + 1):
+            if col == len(line) or line[col] != line[start]:
+                runs.append(f"{int(line[start]) + 1}:{col}")
+                start = col
+        if runs != [f"0:{len(line)}"]:
+            lines.append(f'        [{row}] = "{";".join(runs)}",')
     lines += ["    },", "    near = {"]
     for k in sorted(near):
         lines.append(f'        [{k + 1}] = "{",".join(str(v + 1) for v in sorted(near[k]))}",')

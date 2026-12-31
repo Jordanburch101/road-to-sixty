@@ -357,7 +357,8 @@ local function Draw(one, now, time, r, g, b)
             if pit and x > pit.x and x < pit.x + pit.w and y > pit.y and y < pit.y + pit.h then free = max(free, ns.Places:Share(name)) end
         end
     end
-    there = there * Flyers.shown * free
+    -- (none over land the fog of war still hides, by the spot under it: the scene of models lies over the paper)
+    there = there * Flyers.shown * free * ns.Fog:Veil(one, x, (south * COS - ground * SIN) / YARD, now)
     Show(one, true)
     local own = p.id + one.nth * 7.3
     local yaw, climb = Poise(p, far)

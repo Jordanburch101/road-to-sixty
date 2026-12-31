@@ -90,8 +90,11 @@ local function Show(on)
 end
 
 -- Lays one down: its middle there on the picture, yards up, at a moment of its round, turned (radians).
-local function Lay(one, x, y, up, at, turn, r, g, b)
+local function Lay(one, x, y, up, at, turn, r, g, b, now)
     local art, shadow = one.art, one.shadow
+    -- (none over the fog of war's paper, nor on the water beside a coast it hides)
+    local veil = ns.Fog:Veil(one, x, y, now)
+    local alpha, dark = alpha * veil, dark * veil
     -- (a model turned by nothing looks to the west)
     local yaw = turn / (2 * pi) * data.turns + data.turns / 2
     local whole = floor(yaw + 0.5)
@@ -181,7 +184,7 @@ function Birds:Draw(now, r, g, b)
         local one = all[n]
         local at = now * one.rounds + one.phase
         local x, y, up = Middle(at)
-        Lay(one, one.x - (x * one.c - y * one.s) * one.wide, one.y + (x * one.s + y * one.c) * COS * one.wide, up * RISES + one.up, at, one.turn, r, g, b)
+        Lay(one, one.x - (x * one.c - y * one.s) * one.wide, one.y + (x * one.s + y * one.c) * COS * one.wide, up * RISES + one.up, at, one.turn, r, g, b, now)
     end
     for i = 0, FLOCK.birds - 1 do
         local x, y, to = Flocking(now, i)
@@ -189,6 +192,6 @@ function Birds:Draw(now, r, g, b)
         local at = BEATS + (now * 0.9 + Hash(i + 40) * 3) % LONG / data.seconds
         local ax, ay = Middle(at)
         local bx, by = Middle(at + 0.02)
-        Lay(all[many + 1 + i], x, y, FLOCK.up, at, pi - atan2(by - ay, bx - ax) - to, r, g, b)
+        Lay(all[many + 1 + i], x, y, FLOCK.up, at, pi - atan2(by - ay, bx - ax) - to, r, g, b, now)
     end
 end

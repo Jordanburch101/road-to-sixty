@@ -45,6 +45,8 @@ C_MapExplorationInfo = {
 SmoothMapAssets = { fog = { size = 2048, px = 4, sheets = 1,
     keys = { { map = 1429, file = 101 }, { map = 1429, file = 102 }, { map = 1453 }, { isle = 2991 } },
     near = { [1] = "2,3", [2] = "1", [3] = "1" },
+    -- (cells of 128 picture units: rows 8 to 11 hold part 1 from 1000 to 1400 and part 2 from 1400 to 1800)
+    cell = 128, cells = { [8] = "0:7;1:10;2:14;0:400", [9] = "0:7;1:10;2:14;0:400", [10] = "0:7;1:10;2:14;0:400" },
     pieces = { "1,1,0,0,100,100,1000,1000", "2,1,100,0,100,100,1400,1000", "3,1,200,0,50,50,900,1100", "4,1,0,200,100,100,20000,8000" } } }
 local ns = { db = { fog = true } }
 function ns.Soft(t) return t end
@@ -112,8 +114,15 @@ Check(Count(Fog.burning) == 0, "it burns again with nothing new")
 -- By night the paper keeps some of its tone.
 Fog:Draw(0.1, 0.1, 0.1, 0.2)
 Check(Fog.pieces[2].tex.r > 0.4, "the paper is as dark as the night")
--- Where it lies, for what is drawn over it.
-Check(Fog:Hidden(1500, 1100) and not Fog:Hidden(1100, 1100), "Hidden() doesn't say where the paper is")
+-- Where it lies, for what is drawn over it: part 2 is still paper, part 1 uncovered, and nothing at all far off.
+Check(Fog:Hidden(1500, 1100) and not Fog:Hidden(1100, 1100) and not Fog:Hidden(30000, 1100), "Hidden() doesn't say where the paper is")
+-- A creature going over the paper fades out over half a second, and in again once it is past.
+local bird = {}
+Check(Fog:Veil(bird, 1100, 1100, 10) == 1, "a creature over uncovered land doesn't show")
+local mid = Fog:Veil(bird, 1500, 1100, 10.25)
+Check(mid > 0 and mid < 1, "a creature over paper doesn't fade, but is " .. mid)
+Check(Fog:Veil(bird, 1500, 1100, 10.6) == 0, "a creature over paper still shows")
+Check(Fog:Veil(bird, 1100, 1100, 11.2) == 1, "it doesn't come back once past")
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)
