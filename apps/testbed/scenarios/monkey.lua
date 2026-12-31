@@ -51,7 +51,7 @@ return function(Drive, World)
         { 8, "choice", function() local k = Pick({ "opens", "follow", "follow", "wheel" }) db[k] = Pick(KINDS[k]) if k == "follow" then map:Follow() end map:Refresh() return k .. "=" .. db[k] end },
         { 4, "strength", function() local k = Pick(STRONG) db[k] = Pick({ 0, 0.05, 0.5, 1 }) map:Refresh() return k .. "=" .. db[k] end },
         { 4, "hour", function() db.time, db.hour = Pick({ "hour", "hour", "server", "cycle" }), U() * 24 end },
-        { 3, "settings", function() if canvas:IsVisible() then canvas.settings:Toggle() if canvas.settings.panel then canvas.settings.panel.Turn(R(5)) end end end },
+        { 3, "settings", function() if canvas:IsVisible() then canvas.settings:Toggle() if canvas.settings.panel then canvas.settings.panel.Turn(R(canvas.settings.panel.pages)) end end end },
         { 6, "go", function() local r = Testbed.Maps[Pick(ZONES)][1] World.Stand(r[1], r[2] + (r[4] - r[2]) * U(), r[3] + (r[5] - r[3]) * U(), U() * 6.28) return tostring(World.map) end },
         { 5, "walk", function() World.Walk({ { World.x + R(200) - 100, World.y + R(200) - 100 } }, 300) end },
         { 5, "ride", function() mounted = not mounted return tostring(mounted) end },

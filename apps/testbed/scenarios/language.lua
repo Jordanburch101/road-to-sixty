@@ -51,7 +51,7 @@ return function(Drive, World)
     assert(Text("Wald von Elwynn") or Text("Westfall"), "no zone in its own words")
     assert(canvas.bar.you:GetText():find("Wald von Elwynn", 1, true), "the bar says " .. canvas.bar.you:GetText())
     canvas.settings:Toggle()
-    for i = 1, 5 do canvas.settings.panel.Turn(i) Drive.Wait(0.1) end
+    for i = 1, canvas.settings.panel.pages do canvas.settings.panel.Turn(i) Drive.Wait(0.1) end
     canvas.settings:Toggle()
     Drive.Slash("/sm changes")
     Drive.Wait(0.3)

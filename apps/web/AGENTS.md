@@ -109,7 +109,8 @@ bun run build
   real players': none of `public/map/` is ever committed. A live site loads the art from
   `PUBLIC_MAP_ART`, a folder of the timeline's public bucket that
   `scripts/map-upload.ts` fills by hand. It sends only the art it names:
-  never add a folder with journeys to it. No other addon's art or code goes
+  never add a folder with journeys to it. (`relief-live/explore/`, the fog of
+  war's files, is one journey's: `PRIVATE` there keeps it out.) No other addon's art or code goes
   in the map.
 - Only our own pages may load that art and the timeline's data. Two settings
   in Cloudflare hold this, neither in the repo: the bucket's CORS list, and

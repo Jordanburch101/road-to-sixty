@@ -25,6 +25,7 @@ if export:
     render.update(colour="colour_hi.png", wowexport=Path(export).as_posix(), block=[x0 - 1 - cont.DX, y0 - 1 - cont.DY], buildings=0)
 subprocess.run([blender, "-b", "-P", str(HERE / "blend_render.py"), "--", folder.as_posix(), "1", "1", str(w), str(h),
                 json.dumps(render)], check=True)
+name = "render_parchment" if render.get("parchment") else "render"      # (blend_render.py names that version apart)
 subprocess.run([sys.executable, str(HERE / "blend_compare.py"), str(folder), str(x0), str(y0), str(w), str(h),
-                str(folder / "compare.jpg")], check=True)
-print("wrote", folder / "render.png", "and", folder / "compare.jpg")
+                str(folder / "compare.jpg"), name], check=True)
+print("wrote", folder / f"{name}.png", "and", folder / "compare.jpg")
