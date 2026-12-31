@@ -166,7 +166,7 @@ function Doors:Update(x1, y1, x2, y2, perPixel)
     end
     for i = 1, buttons.n or 0 do
         local b = buttons[i]
-        local seen = show and b.x > x1 and b.x < x2 and b.y > y1 and b.y < y2 and not ns.Icons.Fogged(b.x, b.y) or false
+        local seen = show and b.x > x1 and b.x < x2 and b.y > y1 and b.y < y2 or false
         if b.seen ~= seen then
             b.seen = seen
             b:SetShown(seen)

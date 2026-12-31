@@ -42,12 +42,6 @@ function Icons.Shown(fromFar, perPixel, closer)
     return chosen
 end
 
--- Whether the fog of war still hides a place of the picture: then none of our icons is drawn there (Jordan's word). They come
--- back as the land is uncovered, the burn's start counting as that; the view is laid out again then (Fog:Again).
-function Icons.Fogged(x, y)
-    return ns.Fog ~= nil and ns.Fog:Hidden(x, y)
-end
-
 -- A level's colour, by how far it is from the character's, as quests are coloured: grey, green, yellow, orange, red.
 function Icons.Colour(level, mine)
     local d = level - mine

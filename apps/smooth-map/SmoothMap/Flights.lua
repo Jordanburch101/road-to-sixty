@@ -208,8 +208,7 @@ function Flights:Update(x1, y1, x2, y2, perPixel)
     local size = ns.Icons.Size(perPixel, "place", 0.985)
     local side = UnitFactionGroup("player")
     for _, p in pairs(points) do
-        local seen = show and (p.side == side or p.side == "Neutral") and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2
-            and not ns.Icons.Fogged(p.x, p.y) or false
+        local seen = show and (p.side == side or p.side == "Neutral") and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2 or false
         if seen and not p.button then Button(p) end
         if p.button then
             if p.seen ~= seen then
