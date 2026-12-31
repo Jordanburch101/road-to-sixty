@@ -167,9 +167,10 @@ function Doors:Update(x1, y1, x2, y2, perPixel)
     local show = ns.db.doors and ns.Icons.Shown(FROM_FAR, perPixel) and not Others()
     -- (while zooming in steps too small to be seen; again whenever their size or the levels under them are chosen anew, or the
     -- character's level changes their colour)
-    local how = ("%s %s %d"):format(ns.db.iconSize, tostring(ns.db.doorLevels), UnitLevel("player") or 0)
-    if show and (not sized or math.abs(sized[1] / perPixel - 1) > 0.02 or sized[2] ~= how) then
-        sized = { perPixel, how }
+    if show and (not sized or math.abs(sized[1] / perPixel - 1) > 0.02 or sized[2] ~= ns.db.iconSize or sized[3] ~= ns.db.doorLevels
+        or sized[4] ~= UnitLevel("player")) then
+        sized = sized or {}
+        sized[1], sized[2], sized[3], sized[4] = perPixel, ns.db.iconSize, ns.db.doorLevels, UnitLevel("player")
         Join(Doors.Size(perPixel, 40, 0.55))
     end
     for i = 1, buttons.n or 0 do

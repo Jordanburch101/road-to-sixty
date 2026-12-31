@@ -91,7 +91,10 @@ table.sort(ORDER, function(a, b)
     if x ~= y then return x < y end
     return a.key < b.key
 end)
-for _, k in ipairs(KINDS) do ns.defaults["folk_" .. k.key] = false end
+for _, k in ipairs(KINDS) do
+    k.setting = "folk_" .. k.key
+    ns.defaults[k.setting] = false
+end
 
 -- A profession from words of a trainer's subname, in English as Questie has them: "Expert Alchemist", "Journeyman Blacksmith".
 local WORDS = {
@@ -526,13 +529,18 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     stamp = stamp + 1
     wipe(now)
     -- (what is on but not yet made is made, once at a time)
-    local want
+    local want, any
     for _, k in ipairs(KINDS) do
-        if ns.db["folk_" .. k.key] and not made[k.key] then
-            want = want or {}
-            want[k.key] = true
+        if ns.db[k.setting] then
+            any = true
+            if not made[k.key] then
+                want = want or {}
+                want[k.key] = true
+            end
         end
     end
+    -- (none on, and none shown: nothing to do, not even keeping clear of the other icons)
+    if not any and #shown == 0 then return end
     if want and not making and not waiting and tries <= TRIES then
         if Townsfolk.Has() then
             Make(want)
@@ -575,7 +583,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
         end
     end
     for _, k in ipairs(ORDER) do
-        local all = made[k.key] == true and ns.db["folk_" .. k.key] and ns.Icons.Shown(k.far, perPixel, true) and entries[k.key]
+        local all = made[k.key] == true and ns.db[k.setting] and ns.Icons.Shown(k.far, perPixel, true) and entries[k.key]
         if all and Look(all) then break end
     end
     -- (a button stays with what it shows for as long as that shows: nothing is set on it again)
