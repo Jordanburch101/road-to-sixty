@@ -77,6 +77,22 @@ return function(Drive, World)
     Drive.Wait(0.3)
     Point(40000, 17450)
     Drive.Wait(2.4)
+    -- Under the fog of war (assets with it) the paper lights up, over the paper; with all of it uncovered there is none of that.
+    if SmoothMapAssets.fog then
+        local function Papers()
+            local n = 0
+            for _ in pairs(glow.now.papers[1].active) do n = n + 1 end
+            return n
+        end
+        Drive.Slash("/sm fog all")
+        Drive.Wait(1)
+        assert(On() == ELWYNN and Papers() > 0 and glow.now.papers[1].shown > 0, "the paper over Elwynn gives no light")
+        assert(glow.now.papers[1].parent:GetFrameLevel() > next(canvas.fog.shown).tex:GetParent():GetFrameLevel(), "its light is under the paper")
+        Testbed.Say("note", ("Elwynn under paper: %d pieces lit"):format(Papers()))
+        Drive.Slash("/sm fog none")
+        Drive.Wait(1)
+        assert(Papers() == 0, "paper that is gone is lit")
+    end
     -- Zephras Isle, which hangs over mist: lit from its cliffs, lakes and gardens, not from the mist nor from the sea.
     for what, at in pairs({ west = { 27720, 8540, 2521 }, south = { 28840, 10140, 2521 }, east = { 29900, 9340, 2521 }, lake = { 28920, 8820, 2521 }, garden = { 29340, 10160, 2521 },
         mist = { 27520, 9940 }, below = { 28320, 10540 }, beyond = { 30360, 9740 }, over = { 29000, 7580 } }) do

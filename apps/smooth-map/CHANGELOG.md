@@ -18,6 +18,7 @@ release (AGENTS.md, Release).
   of the settings.
 - Fog of war: the land you haven't explored yet lies under an old sepia map of itself, which burns away as you explore. It goes by
   what the game itself counts as explored, so it matches the game's own map. Turn it off under "What it shows" in the settings.
+- Point at a place you have found, such as Goldshire, and the bar under the map names it along with its zone.
 
 ## 1.2.0
 

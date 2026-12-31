@@ -294,8 +294,9 @@ end
 
 local wait, corner, told, how = 0, nil, nil, nil
 local was = {}                  -- what the pointer's was worked out from
--- Each frame. name, x, y: the zone under the pointer and where in it, 0 to 1, if any (no x on land past its map's edge).
-function Bar:Step(elapsed, name, x, y, hour)
+-- Each frame. name, x, y: the zone under the pointer and where in it, 0 to 1, if any (no x on land past its map's edge); place: the
+-- place in that zone, where the character has found it.
+function Bar:Step(elapsed, name, x, y, hour, place)
     Fit()
     wait = wait - elapsed
     local wide = bar:GetWidth()
@@ -317,14 +318,16 @@ function Bar:Step(elapsed, name, x, y, hour)
             was.wide = nil
         end
     end
-    if name ~= was.name or x ~= was.x or y ~= was.y or wide ~= was.wide or corner ~= was.corner then
-        was.name, was.x, was.y, was.wide, was.corner = name, x, y, wide, corner
+    if name ~= was.name or place ~= was.place or x ~= was.x or y ~= was.y or wide ~= was.wide or corner ~= was.corner then
+        was.name, was.place, was.x, was.y, was.wide, was.corner = name, place, x, y, wide, corner
         if name then
             -- (its middle is the bar's, or it stands beside the character's where that is long)
             local from = math.max(wide / 2 - 100, LEFT + 40 + you:GetStringWidth())
             local room = wide - corner - 142 - more - from - 17
             pointerIcon:SetPoint("LEFT", from, 0)
-            pointer:SetText(Say(name, x, y))
+            pointer:SetText(Say(place and place .. ", " .. name or name, x, y))
+            -- (where there is no room for both, the place says more)
+            if place and pointer:GetStringWidth() > room then pointer:SetText(Say(place, x, y)) end
             if pointer:GetStringWidth() > room then pointer:SetText(Say(name, x, y, true)) end
         else
             pointer:SetText("")
