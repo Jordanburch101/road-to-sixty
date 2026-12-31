@@ -219,7 +219,7 @@ function Fill(pin)
         end)
     end
     local items = pin.loot or {}
-    local room = math.max(1, math.floor((panel:GetHeight() - FACE - 2 * panel.pad - 96) / ROW))
+    local room = math.max(1, math.floor((panel:GetHeight() - FACE - ns.Look.TOP - panel.pad - 84) / ROW))
     if panel.pin ~= panel.was then panel.first, panel.was = 0, panel.pin end
     panel.first = math.max(0, math.min(panel.first or 0, #items - room))
     panel.room, panel.count = room, #items
@@ -275,16 +275,16 @@ local function Panel()
     panel:SetWidth(PANEL)
     panel:SetFrameLevel(port:GetFrameLevel() + 40)
     panel:EnableMouse(true)
-    ns.Look.Leather(panel, "BACKGROUND", 1, { "TOPLEFT", 4, -4 }, { "BOTTOMRIGHT", -4, 4 })
+    ns.Look.Leather(panel, "BACKGROUND", 1, { "TOPLEFT", 4, -4 }, { "BOTTOMRIGHT", -4, 4 }, true)
     ns.Look.Frame(panel)
     local pad = ns.Look.PAD
     panel.pad = pad
     panel.rows = {}
     -- (the boss's portrait as its pin has it, larger)
     local head = CreateFrame("Frame", nil, panel)
-    head:SetPoint("TOPLEFT", pad, -pad)
-    head:SetPoint("TOPRIGHT", -pad, -pad)
-    head:SetHeight(FACE + 26)
+    head:SetPoint("TOPLEFT", pad, -ns.Look.TOP - 4)
+    head:SetPoint("TOPRIGHT", -pad, -ns.Look.TOP - 4)
+    head:SetHeight(FACE + 8)
     panel.head = head
     panel.face = ns.Soft(head:CreateTexture(nil, "ARTWORK"))
     panel.face:SetSize(FACE * 0.78, FACE * 0.78)
@@ -303,13 +303,11 @@ local function Panel()
     if C_Texture.GetAtlasInfo(CROSS) then panel.cross:SetAtlas(CROSS) end
     panel.name = head:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     panel.name:SetPoint("TOPLEFT", ring, "TOPRIGHT", 8, -6)
-    panel.name:SetPoint("RIGHT", -22, 0)
+    panel.name:SetPoint("RIGHT")
     panel.name:SetJustifyH("LEFT")
     panel.state = head:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     panel.state:SetPoint("TOPLEFT", panel.name, "BOTTOMLEFT", 0, -4)
-    local loot = head:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    loot:SetPoint("BOTTOMLEFT", 2, 0)
-    loot:SetText("Loot")
+    ns.Look.Title(panel, "Loot")
     ns.Look.Rod(head, PANEL - 8, "ARTWORK"):SetPoint("CENTER", head, "BOTTOM", 0, -3)
     ns.Look.Close(panel, function() panel:Hide() end)
     panel.note = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
