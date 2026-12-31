@@ -2,7 +2,7 @@
 paper burning away, as the website's does it (packages/map's fog.ts, MASK_F's burn and parchment()). Ours, of noise:
 nothing from the game.
 
-  python scripts/fog-masks.py [preview.png]
+  python scripts/fog-masks.py
 
 On the website each spot of land just found has its own moment, by a broad noise fixed to the land, and goes when a
 threshold rising over REVEAL seconds passes it: the paper breaks open in many places at once, the holes grow and run

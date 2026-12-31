@@ -300,7 +300,7 @@ export function createNight(folder: string, changed: () => void, { under, over, 
     gl.activeTexture(gl.TEXTURE9);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.activeTexture(gl.TEXTURE0);
-    veilDirty = false;
+    veilDirty = revealing();      // (drawn once more after the last reveal: a page hidden or a fog switched off halfway through one kept it half burned)
   }
   // which discoveries the journey's moment has passed: those passed since the last look reveal now, those not yet are hidden
   function reveal() {

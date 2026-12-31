@@ -10,7 +10,7 @@ return function(Drive, World)
     local map, bar = canvas.map, canvas.bar
     db.fleet, db.flyers, db.birds = false, false, false
     canvas.settings:Toggle()
-    canvas.settings.panel.Turn(5)
+    Drive.Find("Light and weather"):Click()
     -- The land's own colour, as the first of its pictures has it.
     local land
     local function Find(f)

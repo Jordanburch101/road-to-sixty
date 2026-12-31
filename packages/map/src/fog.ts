@@ -288,6 +288,8 @@ export const FOG_DECL = `
       over(c, max(day, vec3(.46, .40, .33)) * col, paperA);
     }
     // while a reveal burns here: an ember line along the edge, flickering, its glow on the land beside it, and sparks
+    // (the print's only where it has paper: the sea off a hidden coast is hidden too, and burned with nothing on it)
+    if (printed) front *= pr.a;
     if (front > .002) {
       float flick = .7 + .3 * vnoise(g * 40. + vec2(t * 4., -t * 3.));
       float ember = exp(-px * px / 6.) * front * flick, glow = exp(-px * px / 400.) * front;
