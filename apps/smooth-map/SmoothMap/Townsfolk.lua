@@ -59,10 +59,11 @@ local KINDS = {
     { key = "petTrainer", name = "Pet trainers", flag = "TRAINER", trainer = "pet", far = 3.5, look = Trainer(),
         modern = Look("Mobile-Pets", 1), group = "trainers" },
     -- (each profession's sign from the game's own set for the mobile app, cut to its shape; Enchanting's and Skinning's there are
-    -- squares, so theirs are the world quests' signs. "Enginnering" is the game's own spelling)
+    -- squares: Skinning's is the world quests' sign, Enchanting's below. "Enginnering" is the game's own spelling)
     { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look("Mobile-Alchemy", 1.1) },
     { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look("Mobile-Blacksmithing", 1.1) },
-    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("worldquest-icon-enchanting", 1) },
+    -- (the loot window's disenchant sign, twice as sharp as the world quests' enchanting one: Jordan's pick)
+    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("lootroll-toast-icon-disenchant-up", 1) },
     { key = "engineering", name = "Engineering", prof = "engineering", modern = Look("Mobile-Enginnering", 1.1) },
     { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look("Mobile-Herbalism", 1.1) },
     { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look("Mobile-Leatherworking", 1.1) },

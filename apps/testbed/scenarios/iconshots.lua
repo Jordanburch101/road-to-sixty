@@ -52,6 +52,16 @@ return function(Drive, World)
         for key, n in pairs(kinds) do list[#list + 1] = key .. " " .. n end
         table.sort(list)
         Testbed.Say("note", table.concat(list, ", "))
+        -- (where each enchanting trainer's sign is on the screen, to look at it closely)
+        for _, c in pairs(canvas.folk.entries.enchanting or {}) do
+            for _, e in ipairs(c) do
+                if e.button and e.button:IsVisible() then
+                    local bx, by = e.button:GetCenter()
+                    local sc = e.button:GetEffectiveScale()
+                    Testbed.Say("note", ("enchanting at %.0f, %.0f, %s"):format(bx * sc, by * sc, tostring(e.button.art:GetAtlas())))
+                end
+            end
+        end
     elseif part == 6 then
         -- (a spirit healer: the one nearest Goldshire)
         db.folk_spirit = true
