@@ -22,14 +22,23 @@ local _, hy = V.Spot(d, -29.55, -374.5, 80)
 if not (hy < y) then failed = failed + 1 print("higher isn't further up") end
 local ex = V.Spot(d, -29.55, -400, 59.36)
 if not (ex > x) then failed = failed + 1 print("east isn't further right") end
--- Every boss with a spot is one of the dungeon's, on the picture.
+-- Every boss with a spot is one of the dungeon's, on its picture (where its picture's frame is known here), and so is every other
+-- place it may stand.
+local FRAMES = { [36] = d, [34] = { w = 2641, h = 1456, view = { x0 = -174.33, x1 = 169.64, y0 = -12.37, y1 = 177.17, tilt = 35 } } }
 for map, spots in pairs(V.SPOTS) do
-    local facts = ns.DUNGEON_FACTS[map]
+    local facts, pic = ns.DUNGEON_FACTS[map], FRAMES[map]
     for eid, at in pairs(spots) do
         local known = false
         for _, e in ipairs(facts[4]) do if e == eid then known = true end end
-        local px, py = V.Spot(d, at[1], at[2], at[3])
-        if not known or px < 0 or px > d.w or py < 0 or py > d.h then
+        local all = { at }
+        for _, o in ipairs(at.more or {}) do all[#all + 1] = o end
+        local off = false
+        for _, p in ipairs(pic and all or {}) do
+            local px, py = V.Spot(pic, p[1], p[2], p[3])
+            if px < 0 or px > pic.w or py < 0 or py > pic.h then off = true end
+        end
+        local px, py = pic and V.Spot(pic, at[1], at[2], at[3]) or 0, 0
+        if not known or off then
             failed = failed + 1
             print(("%d: %d %s at %.0f, %.0f"):format(map, eid, known and "known" or "unknown", px, py))
         end

@@ -26,7 +26,9 @@ local _, ns = ...
 -- encounter journal pins are (whose template Forever's client leaves out); a
 -- skull in the ring where the game draws no portrait. From the spawn points and
 -- models of a classic server's database (CMaNGOS classic-db), which come from
--- the game itself; Sneed rides in his Shredder and has its spot.
+-- the game itself; Sneed rides in his Shredder and has its spot. A boss that
+-- stands at one of several places each run has a pin at each, the others
+-- (`more`) fainter.
 
 local DungeonView = {}
 ns.DungeonView = DungeonView
@@ -41,6 +43,14 @@ DungeonView.SPOTS = {
         [2745] = { -22.8, -797.3, 20.4, 2026 },       -- Mr. Smite
         [2746] = { -69.3, -850.1, 16.9, 1305 },       -- Cookie
         [2747] = { -87.4, -819.9, 39.3, 2029 },       -- Edwin VanCleef
+    },
+    -- (Targorr and Dextren Ward stand at one of several places each run: the others are `more`)
+    [34] = {
+        [2756] = { 159.6, 1.3, -25.6, 517, more = { { 103.7, 29.5, -26.5 }, { 81.5, -28.9, -26.4 }, { 118.4, 71.5, -34.9 } } },   -- Targorr the Dread
+        [2757] = { 142.6, -71.9, -34.9, 825 },        -- Kam Deepfury
+        [2758] = { 105.5, -105.8, -35.1, 3250 },      -- Hamhock
+        [2759] = { 166.8, 134.8, -33.9, 2149, more = { { 179.0, 95.4, -33.9 }, { 115.4, 123.8, -33.9 } } },     -- Dextren Ward
+        [2760] = { 92.0, -134.4, -33.9, 1621 },       -- Bazil Thredd
     },
 }
 
@@ -147,6 +157,8 @@ end
 local function Tip(pin)
     ns.Tip():SetOwner(pin, "ANCHOR_RIGHT")
     ns.Tip():SetText(("%d. %s"):format(pin.n, pin.name))
+    local more = pin.at and pin.at.more
+    if more then ns.Tip():AddLine(("Stands at one of %d places each run"):format(#more + 1), 1, 1, 1) end
     if pin.dead then ns.Tip():AddLine("Killed in this run", 0.6, 0.6, 0.6) end
     ns.Tip():AddLine("Click for its loot", 0.6, 0.6, 0.6)
     ns.Tip():AddLine(pin.dead and "Right-click if it isn't dead after all" or "Right-click to mark it killed", 0.6, 0.6, 0.6)
@@ -510,6 +522,26 @@ function DungeonView:Open(map)
         end
         if at then pin.px, pin.py = self.Spot(d, at[1], at[2], at[3]) else pin.px = nil end
         pin:SetShown(at ~= nil)
+        pin:SetAlpha(1)
+    end
+    -- (where else one may stand: the same boss, fainter)
+    local k = #(facts and facts[3] or {})
+    for n, boss in ipairs(facts and facts[3] or {}) do
+        local eid = facts[4][n]
+        local at = spots[eid]
+        for _, other in ipairs(at and at.more or {}) do
+            k = k + 1
+            local pin = Pin(k)
+            if pin.eid ~= eid then pin.loot = nil end
+            pin.n, pin.name, pin.eid, pin.at = n, boss, eid, at
+            pin.number:SetText(n)
+            if not (at[4] and SetPortraitTextureFromCreatureDisplayID and pcall(SetPortraitTextureFromCreatureDisplayID, pin.face, at[4])) then
+                pin.face:SetAtlas(SKULL)
+            end
+            pin.px, pin.py = self.Spot(d, other[1], other[2], other[3])
+            pin:SetAlpha(0.6)
+            pin:Show()
+        end
     end
     frame:Show()
     least, ox, oy = self.Fit(d.w, d.h, port:GetWidth(), port:GetHeight())

@@ -77,6 +77,7 @@ end
 -- Sneed's fight. From a classic server's database (CMaNGOS classic-db), as DungeonView.lua's spots.
 Progress.NPCS = {
     [36] = { [644] = 2741, [643] = 2742, [642] = 2742, [3586] = 3676, [1763] = 2743, [647] = 2744, [646] = 2745, [645] = 2746, [639] = 2747 },
+    [34] = { [1696] = 2756, [1666] = 2757, [1717] = 2758, [1663] = 2759, [1716] = 2760 },
 }
 
 -- A creature's GUID ("Creature-0-server-map-copy-NPC-spawn"): its NPC ID, instance map and copy; nothing for anything else.
