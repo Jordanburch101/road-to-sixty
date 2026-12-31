@@ -294,7 +294,8 @@ function Glow:Step(elapsed, zone, x, y, zoom, wide, high, moved)
         if light.map then
             local box = light.box
             local much = (1 - Ramp(max(box[3] * zoom / wide, box[4] * zoom / high), FILLS)) * Ramp(max(box[3], box[4]) * zoom, SMALL)
-            if CITIES[light.map] then much = much * (1 - ns.Places:Opened(light.map)) end
+            -- (one under the fog of war's paper opens unseen: there it is the paper that is lit, and it stays)
+            if CITIES[light.map] and not ns.Fog:Hidden(light.x, light.y) then much = much * (1 - ns.Places:Opened(light.map)) end
             Frame(light, elapsed, much)
         end
     end

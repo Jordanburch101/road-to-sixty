@@ -964,7 +964,7 @@ local function Create()
     canvas:SetScript("OnHide", function()
         Map:Keep()
         ns.Glow:Stop()
-        ns.Fog:Close()
+        ns.Part("the fog of war as the map shuts", ns.Fog.Close, ns.Fog)
         ns.Settings:Close()         -- (or they would be there again as the map is next opened)
         drag, glide, zoomTo, fly = nil, nil, nil, nil
     end)
@@ -1079,7 +1079,7 @@ local function Open()
     me.x, me.y = nil, nil           -- (they have gone on since)
     located = 1
     ns.Flights:Open()
-    ns.Fog:Open()
+    ns.Part("the fog of war as the map opens", ns.Fog.Open, ns.Fog)
     ns.Townsfolk:Open()
     local turned = Decide()
     if not up then return end

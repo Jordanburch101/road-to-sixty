@@ -84,5 +84,21 @@ Check(Colour(30, 20) == "red" and Colour(23, 20) == "orange" and Colour(21, 20) 
 Check(Colour(15, 20) == "green" and Colour(13, 20) == "grey" and Colour(52, 60) == "green" and Colour(51, 60) == "grey", "easier levels wrongly coloured")
 Check(Colour(1, 5) == "green", "nothing is grey at level 5")
 
+-- The grid's squares in view: each once, in both orders, and from the middle outwards where that is asked for.
+for _, v in ipairs({ { 3, 9, 2, 5 }, { 0, 0, 7, 7 }, { 4, 5, 0, 11 } }) do
+    for _, middle in ipairs({ false, true }) do
+        local list, seen, far, twice = ns.Townsfolk.Cells(v[1], v[2], v[3], v[4], middle), {}, 0, false
+        local cm, rm = math.floor((v[1] + v[2]) / 2), math.floor((v[3] + v[4]) / 2)
+        for _, key in ipairs(list) do
+            local c, r = math.floor(key / 1000), key % 1000
+            local d = math.max(math.abs(c - cm), math.abs(r - rm))
+            twice = twice or seen[key] or c < v[1] or c > v[2] or r < v[3] or r > v[4]
+            if middle and d < far then twice = true end
+            seen[key], far = true, d
+        end
+        Check(#list == (v[2] - v[1] + 1) * (v[4] - v[3] + 1) and not twice, "the grid's squares in view, " .. (middle and "middle first" or "in order") .. ": " .. #list)
+    end
+end
+
 print(failed == 0 and "Townsfolk test passed." or failed .. " wrong")
 os.exit(failed == 0 and 0 or 1)

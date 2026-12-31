@@ -721,10 +721,10 @@ function Living:Update(x1, y1, x2, y2, perPixel, late)
     ns.Doors:Update(x1, y1, x2, y2, perPixel)
     ns.Flights:Update(x1, y1, x2, y2, perPixel)
     -- (after the dungeons, flight masters and stops, which it keeps out of the way of)
-    ns.Townsfolk:Update(x1, y1, x2, y2, perPixel)
+    ns.Part("townsfolk in view", ns.Townsfolk.Update, ns.Townsfolk, x1, y1, x2, y2, perPixel)
     ns.Flyers:Update(x1, y1, x2, y2, perPixel)
     ns.Birds:Update(x1, y1, x2, y2, perPixel)
-    ns.Fog:Update(x1, y1, x2, y2)
+    ns.Part("the fog of war in view", ns.Fog.Update, ns.Fog, x1, y1, x2, y2)
 end
 
 -- Every frame the map is shown, before the view is laid out: the light. True when the view has to be laid out again.
@@ -783,5 +783,5 @@ function Living:Draw(elapsed)
     ns.Flyers:Draw(now, light[1], light[2], light[3])
     ns.Birds:Draw(now, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
-    ns.Fog:Draw(elapsed, light[1], light[2], light[3])
+    ns.Part("the fog of war", ns.Fog.Draw, ns.Fog, elapsed, light[1], light[2], light[3])
 end

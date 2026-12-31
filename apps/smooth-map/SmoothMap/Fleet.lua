@@ -208,6 +208,8 @@ end
 
 local function ShipTip(self)
     local r = self.route
+    -- (one flying under the fog of war's paper isn't seen, so nothing tells of it either; a boat is at sea, where the paper is clear)
+    if FLIES[r.kind] and ns.Fog:Hidden(Along(r, (Whereabouts(r, Fleet.now)))) then return end
     if r.live then return ns.FerryTip:Ship(self, r) end
     local _, at, to = Whereabouts(r, Fleet.now)
     ns.Tip():SetOwner(self, "ANCHOR_RIGHT")

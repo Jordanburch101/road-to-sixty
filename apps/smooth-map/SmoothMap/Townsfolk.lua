@@ -533,6 +533,30 @@ local function Free(cx, cy, size)
     return true
 end
 
+-- The squares of the grid in view, by the numbers they have in it; middle: those about the middle first.
+local order = {}
+local function Cells(c1, c2, r1, r2, middle)
+    wipe(order)
+    if not middle then
+        for c = c1, c2 do
+            for r = r1, r2 do order[#order + 1] = c * 1000 + r end
+        end
+        return order
+    end
+    -- (ring by ring: all of its first and last column, and of those between only the ends)
+    local cm, rm = floor((c1 + c2) / 2), floor((r1 + r2) / 2)
+    for ring = 0, math.max(c2 - cm, cm - c1, r2 - rm, rm - r1) do
+        for c = math.max(c1, cm - ring), math.min(c2, cm + ring) do
+            local step = (abs(c - cm) == ring or ring == 0) and 1 or 2 * ring
+            for r = rm - ring, rm + ring, step do
+                if r >= r1 and r <= r2 then order[#order + 1] = c * 1000 + r end
+            end
+        end
+    end
+    return order
+end
+Townsfolk.Cells = Cells         -- (for the test)
+
 function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     if not parent then return end
     stamp = stamp + 1
@@ -573,19 +597,21 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     end
     local many = 0
     local c1, c2, r1, r2 = floor(x1 / CELL), floor(x2 / CELL), floor(y1 / CELL), floor(y2 / CELL)
-    -- (no more than MOST: from far off with every kind on there would be thousands)
+    -- (no more than MOST: from far off with every kind on there would be thousands. Where they may lie on each other, which is when
+    -- there are so many, those about the middle of the view come first, or its right side had none; where they are kept apart the
+    -- order stays, or which of two shows would change as the view moves)
+    local cells
     local function Look(all)
-        for c = c1, c2 do
-            for r = r1, r2 do
-                for _, e in ipairs(all[c * 1000 + r] or {}) do
-                    if e.x > x1 and e.x < x2 and e.y > y1 and e.y < y2 then
-                        local cx, cy = ToCanvas(e.x, e.y)
-                        if not apart or Free(cx, cy, size) then
-                            if apart then Take(cx, cy, size) end
-                            many = many + 1
-                            now[many], e.stamp, e.cx, e.cy = e, stamp, cx, cy
-                            if many >= MOST then return true end
-                        end
+        cells = cells or Cells(c1, c2, r1, r2, not apart)
+        for i = 1, #cells do
+            for _, e in ipairs(all[cells[i]] or {}) do
+                if e.x > x1 and e.x < x2 and e.y > y1 and e.y < y2 then
+                    local cx, cy = ToCanvas(e.x, e.y)
+                    if not apart or Free(cx, cy, size) then
+                        if apart then Take(cx, cy, size) end
+                        many = many + 1
+                        now[many], e.stamp, e.cx, e.cy = e, stamp, cx, cy
+                        if many >= MOST then return true end
                     end
                 end
             end
