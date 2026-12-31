@@ -2,7 +2,7 @@
 -- unstopped
 -- A dungeon's progress on Smooth Map (#378; with --addon for it and for Smooth Map Assets): inside the Deadmines, pretended here (the
 -- instance is this scenario's, not a rule of the client's), the bosses that die are kept, told two or three ways but counted once;
--- outside again the door's tooltip has them grey and ticked, and a reset forgets them: the next time in is a new copy.
+-- outside again the door's tooltip counts them (and lists none), and a reset forgets them: the next time in is a new copy.
 return function(Drive, World)
     local was = { GetInstanceInfo = GetInstanceInfo, IsInInstance = IsInInstance }
     local function Inside(yes)
@@ -69,15 +69,14 @@ return function(Drive, World)
     local lines = {}
     for i = 1, GameTooltip:NumLines() do lines[i] = _G["GameTooltipTextLeft" .. i]:GetText() or "" end
     local text = table.concat(lines, "\n")
-    assert(text:find("Bosses (2 of 8 down)", 1, true), text)
-    assert(text:find("|a Rhahk'Zor", 1, true) and text:find("|a Sneed", 1, true), text)
-    assert(text:find("3. Miner Johnson", 1, true) and text:find("8. Edwin VanCleef", 1, true), text)
+    assert(text:find("2 of 8 bosses killed", 1, true), text)
+    assert(not text:find("Rhahk'Zor", 1, true) and not text:find("VanCleef", 1, true), "it lists the bosses: " .. text)
     button:GetScript("OnLeave")(button)
 
     Drive.Chat("CHAT_MSG_SYSTEM", "The Deadmines has been reset.")
     assert(SmoothMapDB.runs[me] == nil, "a reset kept the run")
     button:GetScript("OnEnter")(button)
-    assert(_G["GameTooltipTextLeft4"]:GetText() == "Bosses", "still counted after a reset: " .. tostring(_G["GameTooltipTextLeft4"]:GetText()))
+    assert(not (_G["GameTooltipTextLeft3"]:GetText() or ""):find("killed"), "still counted after a reset: " .. tostring(_G["GameTooltipTextLeft3"]:GetText()))
     button:GetScript("OnLeave")(button)
 
     -- In again, a new copy: three down, and the picture shows them.
@@ -86,5 +85,5 @@ return function(Drive, World)
     for _, e in ipairs({ 2741, 2742, 2743 }) do A_Admin.FireEvent("BOSS_KILL", e, "") end
     Inside(false)
     button:GetScript("OnEnter")(button)
-    assert(_G["GameTooltipTextLeft4"]:GetText() == "Bosses (3 of 8 down)", tostring(_G["GameTooltipTextLeft4"]:GetText()))
+    assert(_G["GameTooltipTextLeft3"]:GetText() == "3 of 8 bosses killed", tostring(_G["GameTooltipTextLeft3"]:GetText()))
 end
