@@ -6,15 +6,31 @@ local _, ns = ...
 -- kind from its own distance, else all from so many times closer than the
 -- whole world), and a level's colour for the character, as the quest log
 -- has it.
+--
+-- All are one size, by what is seen of them, not by their pictures' squares:
+-- a picture with much air round it (the dungeons' swirl fills two thirds of
+-- its own) is drawn larger, so that what shows is as large as the rest. The
+-- places one goes to (dungeons, flight masters, stops) are a step larger than
+-- the townsfolk, Jordan's pick (B, 2026-12-31). Each look says how much of
+-- its square it fills (`fill`, measured from the game's pictures: the widest
+-- of its seen part, over its side).
 
 local Icons = {}
 ns.Icons = Icons
 
--- How large an icon is on the screen: small from far off, where it would cover the land it is on. least: how small, as a part
--- of large (the game's sign for a dungeon has much air round it).
-function Icons.Size(perPixel, large, least)
-    large = large * (ns.db.iconSize or 1)
-    return math.max(large * (least or 0.42), math.min(large, large * (2.2 / perPixel) ^ 0.5))
+local SEEN = { place = 26, folk = 20 }  -- how large what is seen of one is, from close by, before the setting
+local LEAST = 0.55                      -- how small from far off, as a part of that: the same for all
+
+-- How large what is seen of an icon is on the screen: small from far off, where it would cover the land it is on. step: "place"
+-- or "folk".
+function Icons.Seen(perPixel, step)
+    local large = SEEN[step] * (ns.db.iconSize or 1)
+    return math.max(large * LEAST, math.min(large, large * (2.2 / perPixel) ^ 0.5))
+end
+
+-- How large its picture is drawn for that: fill, how much of its square it fills.
+function Icons.Size(perPixel, step, fill)
+    return Icons.Seen(perPixel, step) / (fill or 1)
 end
 
 -- Whether icons that show by themselves from fromFar (picture units a screen pixel covers) on in show now. closer: never further

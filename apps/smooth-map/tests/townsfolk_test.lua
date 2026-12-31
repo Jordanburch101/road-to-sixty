@@ -62,6 +62,19 @@ for _, k in ipairs(ns.Townsfolk.KINDS) do
     end
 end
 
+-- One size by what is seen (#374, B): every look says how much of its square it fills; places a step larger than townsfolk, and
+-- both shrink from far off by the same rule.
+for _, k in ipairs(ns.Townsfolk.KINDS) do
+    for _, look in ipairs({ k.look, k.modern }) do Check(look[2] > 0.5 and look[2] <= 1, k.key .. "'s look has no fill, or one that can't be") end
+end
+ns.db.iconSize = 1
+Check(Icons.Seen(1, "place") == 26 and Icons.Seen(1, "folk") == 20, "close by, places aren't 26 and townsfolk 20")
+Check(math.abs(Icons.Size(1, "place", 0.68) - 26 / 0.68) < 1e-9, "a picture with air round it isn't drawn larger")
+Check(Icons.Seen(100, "place") / 26 == Icons.Seen(100, "folk") / 20, "from far off they shrink by different rules")
+ns.db.iconSize = 2
+Check(Icons.Seen(1, "folk") == 40, "the icon size setting does nothing")
+ns.db.iconSize = nil
+
 -- Levels: their words and colours, as the quest log has them.
 Check(Icons.Range(24, 32) == "24-32" and Icons.Range(60, 60) == "60" and Icons.Range(0, 0) == nil and Icons.Range(nil) == nil, "level ranges read wrong")
 local function Colour(level, mine)

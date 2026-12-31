@@ -531,7 +531,8 @@ function Fleet:Update(x1, y1, x2, y2, perPixel)
         -- (from so far off its mist can't be made out)
         if r.ship.wisps and r.size / perPixel <= 36 then ns.Wisps:Clear(r.ship) end
     end
-    local size = ns.Doors.Size(perPixel, 32)
+    -- (the sign fills nearly all of its square)
+    local size = ns.Icons.Size(perPixel, "place", 0.953)
     -- (the ships go by the distance of their own, the stops' icons by that chosen for all icons, which may be further out)
     local docked = ns.db.fleet and ns.Icons.Shown(FROM_FAR, perPixel)
     -- (where only the other side can board is of no use: those have no icon, though their ships are seen on their way)

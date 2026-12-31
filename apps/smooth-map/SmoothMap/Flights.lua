@@ -19,7 +19,6 @@ local Flights = {}
 ns.Flights = Flights
 
 local FROM_FAR = 16             -- picture units a screen pixel covers, from which on none show: over the whole world there are too many
-local LARGE = 26
 local ART = "Taxi_Frame_Yellow" -- the game's flight map has it for one that can be flown to; its outline keeps it clear over any land
 local GREY, FAINT = 0.88, 0.9   -- how light one not learned is, and how solid
 local NEAR = 150                -- yards within which the one just found is
@@ -205,7 +204,8 @@ end
 
 function Flights:Update(x1, y1, x2, y2, perPixel)
     local show = ns.db.flights and ns.Icons.Shown(FROM_FAR, perPixel) and not Others()
-    local size = ns.Doors.Size(perPixel, LARGE, 0.55)
+    -- (the sign fills nearly all of its square)
+    local size = ns.Icons.Size(perPixel, "place", 0.985)
     local side = UnitFactionGroup("player")
     for _, p in pairs(points) do
         local seen = show and (p.side == side or p.side == "Neutral") and p.x > x1 and p.x < x2 and p.y > y1 and p.y < y2 or false

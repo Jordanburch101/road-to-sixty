@@ -23,7 +23,6 @@ local _, ns = ...
 local Townsfolk = {}
 ns.Townsfolk = Townsfolk
 
-local LARGE = 20                -- how large an icon is from close by, before the setting
 local CELL = 512                -- picture units a side of the grid's cells
 local MOST = 300                -- icons at once, however many lie in view
 local WANDER = 6                -- one with more places in a zone than this walks about: one icon, in the middle of where it goes
@@ -44,38 +43,39 @@ local TRACK = {
 -- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, size as a part of the icon's,
 -- texture coordinates }; modern: the trainers' look with "Each profession's own icon" on.
 -- picture: a file, or an atlas by name. Never one of the game's square icons: a sign with its own shape, as the map's own are.
-local function Look(picture, size) return { picture, size or 1 } end
-local function Trainer() return Look(TRACK.trainer, 0.85) end
+-- fill: how much of its square what is seen of it fills (Icons.lua), so that all are drawn as large as one another.
+local function Look(picture, fill) return { picture, fill or 1 } end
+local function Trainer() return Look(TRACK.trainer, 0.84) end
 local KINDS = {
-    { key = "vendor", name = "Vendors", flag = "VENDOR", far = 2.5, look = Look(132060, 0.75), group = "services" },
-    { key = "ammo", name = "Ammunition", items = AMMO, far = 3.5, look = Look(TRACK.ammo), group = "services" },
-    { key = "repair", name = "Repair", flag = "REPAIR", far = 3.5, look = Look(TRACK.repair), group = "services" },
-    { key = "innkeeper", name = "Innkeepers", flag = "INNKEEPER", far = 5, look = Look(TRACK.inn), group = "services" },
-    { key = "banker", name = "Bankers", flag = "BANKER", far = 3.5, look = Look(TRACK.bank), group = "services" },
-    { key = "mailbox", name = "Mailboxes", mailbox = true, says = "Mailboxes on the map. They need Questie itself: QuestieDB alone has no list of them.", far = 3.5, look = Look(TRACK.mail), group = "services" },
-    { key = "auctioneer", name = "Auctioneers", flag = "AUCTIONEER", far = 3.5, look = Look(TRACK.auction), group = "services" },
-    { key = "stable", name = "Stable masters", flag = "STABLEMASTER", far = 3.5, look = Look(TRACK.stable), group = "services" },
-    { key = "classTrainer", name = "Class trainers", flag = "TRAINER", trainer = "class", far = 3.5, look = Look(TRACK.class), group = "trainers" },
+    { key = "vendor", name = "Vendors", flag = "VENDOR", far = 2.5, look = Look(132060, 0.94), group = "services" },
+    { key = "ammo", name = "Ammunition", items = AMMO, far = 3.5, look = Look(TRACK.ammo, 0.905), group = "services" },
+    { key = "repair", name = "Repair", flag = "REPAIR", far = 3.5, look = Look(TRACK.repair, 0.905), group = "services" },
+    { key = "innkeeper", name = "Innkeepers", flag = "INNKEEPER", far = 5, look = Look(TRACK.inn, 0.81), group = "services" },
+    { key = "banker", name = "Bankers", flag = "BANKER", far = 3.5, look = Look(TRACK.bank, 0.905), group = "services" },
+    { key = "mailbox", name = "Mailboxes", mailbox = true, says = "Mailboxes on the map. They need Questie itself: QuestieDB alone has no list of them.", far = 3.5, look = Look(TRACK.mail, 1), group = "services" },
+    { key = "auctioneer", name = "Auctioneers", flag = "AUCTIONEER", far = 3.5, look = Look(TRACK.auction, 0.875), group = "services" },
+    { key = "stable", name = "Stable masters", flag = "STABLEMASTER", far = 3.5, look = Look(TRACK.stable, 0.875), group = "services" },
+    { key = "classTrainer", name = "Class trainers", flag = "TRAINER", trainer = "class", far = 3.5, look = Look(TRACK.class, 0.94), group = "trainers" },
     { key = "petTrainer", name = "Pet trainers", flag = "TRAINER", trainer = "pet", far = 3.5, look = Trainer(),
-        modern = Look("Mobile-Pets", 1), group = "trainers" },
+        modern = Look("Mobile-Pets", 0.99), group = "trainers" },
     -- (each profession's sign from the game's own set for the mobile app, cut to its shape; Enchanting's and Skinning's there are
     -- squares: Skinning's is the world quests' sign, Enchanting's below. "Enginnering" is the game's own spelling)
-    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look("Mobile-Alchemy", 1.1) },
-    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look("Mobile-Blacksmithing", 1.1) },
+    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look("Mobile-Alchemy", 1) },
+    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look("Mobile-Blacksmithing", 1) },
     -- (the loot window's disenchant sign, twice as sharp as the world quests' enchanting one: Jordan's pick)
-    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("lootroll-toast-icon-disenchant-up", 1) },
-    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look("Mobile-Enginnering", 1.1) },
-    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look("Mobile-Herbalism", 1.1) },
-    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look("Mobile-Leatherworking", 1.1) },
-    { key = "mining", name = "Mining", prof = "mining", modern = Look("Mobile-Mining", 1.1) },
+    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("lootroll-toast-icon-disenchant-up", 0.905) },
+    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look("Mobile-Enginnering", 1) },
+    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look("Mobile-Herbalism", 0.99) },
+    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look("Mobile-Leatherworking", 1) },
+    { key = "mining", name = "Mining", prof = "mining", modern = Look("Mobile-Mining", 1) },
     { key = "skinning", name = "Skinning", prof = "skinning", modern = Look("worldquest-icon-skinning", 1) },
-    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look("Mobile-Tailoring", 1.1) },
-    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look("Mobile-Cooking", 1.1) },
-    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look("Mobile-Fishing", 1.1) },
-    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look("Mobile-FirstAid", 1.1) },
+    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look("Mobile-Tailoring", 1) },
+    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look("Mobile-Cooking", 1) },
+    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look("Mobile-Fishing", 1) },
+    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look("Mobile-FirstAid", 1) },
     { key = "otherTrainer", name = "Other trainers", flag = "TRAINER", trainer = "other", far = 2.5, look = Trainer(), group = "trainers" },
     -- (the game's own resurrection sign, as Questie marks them)
-    { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(525917, 0.9), group = "world" },
+    { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(525917, 0.906), group = "world" },
 }
 -- (each profession's trainers are a kind of their own)
 for _, k in ipairs(KINDS) do
@@ -484,7 +484,8 @@ local function Dress(button, look, size)
     if button.size ~= size then
         button.size = size
         button:SetSize(size, size)
-        button.art:SetSize(size * look[2], size * look[2])
+        -- (the button as large as what is seen, its picture larger by the air round it)
+        button.art:SetSize(size / look[2], size / look[2])
     end
 end
 
@@ -550,7 +551,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
             ns.Print("townsfolk come from Questie's database of NPCs: install Questie to see them.")
         end
     end
-    local size = ns.Icons.Size(perPixel, LARGE, 0.7)
+    local size = ns.Icons.Seen(perPixel, "folk")
     local apart = ns.db.declutter
     if apart then
         Clear()
