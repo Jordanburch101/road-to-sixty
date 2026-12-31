@@ -41,7 +41,7 @@ local TRACK = {
 }
 
 -- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, size as a part of the icon's,
--- texture coordinates }; modern: the trainers' look with "Each profession's own icon" on.
+-- texture coordinates }.
 -- picture: a file, or an atlas by name. Never one of the game's square icons: a sign with its own shape, as the map's own are.
 -- fill: how much of its square what is seen of it fills (Icons.lua), so that all are drawn as large as one another.
 local function Look(picture, fill) return { picture, fill or 1 } end
@@ -56,23 +56,20 @@ local KINDS = {
     { key = "auctioneer", name = "Auctioneers", flag = "AUCTIONEER", far = 3.5, look = Look(TRACK.auction, 0.875), group = "services" },
     { key = "stable", name = "Stable masters", flag = "STABLEMASTER", far = 3.5, look = Look(TRACK.stable, 0.875), group = "services" },
     { key = "classTrainer", name = "Class trainers", flag = "TRAINER", trainer = "class", far = 3.5, look = Look(TRACK.class, 0.94), group = "trainers" },
-    { key = "petTrainer", name = "Pet trainers", flag = "TRAINER", trainer = "pet", far = 3.5, look = Trainer(),
-        modern = Look("Mobile-Pets", 0.99), group = "trainers" },
-    -- (each profession's sign from the game's own set for the mobile app, cut to its shape; Enchanting's and Skinning's there are
-    -- squares: Skinning's is the world quests' sign, Enchanting's below. "Enginnering" is the game's own spelling)
-    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look("Mobile-Alchemy", 1) },
-    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look("Mobile-Blacksmithing", 1) },
-    -- (the loot window's disenchant sign, twice as sharp as the world quests' enchanting one: Jordan's pick)
-    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("lootroll-toast-icon-disenchant-up", 0.905) },
-    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look("Mobile-Enginnering", 1) },
-    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look("Mobile-Herbalism", 0.99) },
-    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look("Mobile-Leatherworking", 1) },
-    { key = "mining", name = "Mining", prof = "mining", modern = Look("Mobile-Mining", 1) },
-    { key = "skinning", name = "Skinning", prof = "skinning", modern = Look("worldquest-icon-skinning", 1) },
-    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look("Mobile-Tailoring", 1) },
-    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look("Mobile-Cooking", 1) },
-    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look("Mobile-Fishing", 1) },
-    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look("Mobile-FirstAid", 1) },
+    { key = "petTrainer", name = "Pet trainers", flag = "TRAINER", trainer = "pet", far = 3.5, look = Trainer(), group = "trainers" },
+    -- (every profession's trainers with the game's one trainer sign, as pet trainers and the rest: Jordan's pick, 2026-12-31)
+    { key = "alchemy", name = "Alchemy", prof = "alchemy" },
+    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing" },
+    { key = "enchanting", name = "Enchanting", prof = "enchanting" },
+    { key = "engineering", name = "Engineering", prof = "engineering" },
+    { key = "herbalism", name = "Herbalism", prof = "herbalism" },
+    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking" },
+    { key = "mining", name = "Mining", prof = "mining" },
+    { key = "skinning", name = "Skinning", prof = "skinning" },
+    { key = "tailoring", name = "Tailoring", prof = "tailoring" },
+    { key = "cooking", name = "Cooking", prof = "cooking" },
+    { key = "fishing", name = "Fishing", prof = "fishing" },
+    { key = "firstaid", name = "First Aid", prof = "firstaid" },
     { key = "otherTrainer", name = "Other trainers", flag = "TRAINER", trainer = "other", far = 2.5, look = Trainer(), group = "trainers" },
     -- (the game's own resurrection sign, as Questie marks them)
     { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(525917, 0.906), group = "world" },
@@ -436,7 +433,7 @@ function Townsfolk:Create(over, toCanvas)
 end
 
 local function LookOf(kind)
-    return ns.db.folkModern and kind.modern or kind.look
+    return kind.look
 end
 
 local function Tip(self)

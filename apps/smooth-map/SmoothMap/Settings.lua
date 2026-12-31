@@ -107,7 +107,6 @@ local PAGES = {
         Folk("trainers"),
         { head = "Professions" },
         Folk("professions"),
-        { check = "folkModern", "Each profession's own icon", "Trainers show the icon of what they teach, in place of the game's one trainer icon.", off = NoFolk },
         { note = NEEDS, off = function() return not NoFolk() end },
     },
     { "Light and weather", icon = 134376,

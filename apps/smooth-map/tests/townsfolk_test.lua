@@ -52,12 +52,11 @@ Is({ id = 1, flags = 128 + 4096, friendly = "AH" }, {}, "none")
 for _, k in ipairs(ns.Townsfolk.KINDS) do
     Check(k.look and k.look[1] and k.far and k.far > 0 and k.group, k.key .. " isn't whole")
     Check(ns.defaults["folk_" .. k.key] == false, k.key .. " has no default, or it is on")
-    Check(not k.modern or k.trainer, k.key .. " has a trainer's look but isn't one")
     -- (no square icon of the game's on the map: what has a shape of its own is asked for by atlas, the rest are the minimap's and the
     -- gossip window's signs and the resurrection sign, by file)
     local SHAPED = { [136451] = 1, [136452] = 1, [136453] = 1, [136455] = 1, [136458] = 1, [136459] = 1, [136463] = 1, [136465] = 1, [136466] = 1,
         [132060] = 1, [525917] = 1 }
-    for _, look in ipairs({ k.look, k.modern }) do
+    for _, look in ipairs({ k.look }) do
         Check(type(look[1]) == "string" or SHAPED[look[1]], ("%s uses %s, which may be a square icon"):format(k.key, tostring(look[1])))
     end
 end
@@ -65,7 +64,7 @@ end
 -- One size by what is seen (#374, B): every look says how much of its square it fills; places a step larger than townsfolk, and
 -- both shrink from far off by the same rule.
 for _, k in ipairs(ns.Townsfolk.KINDS) do
-    for _, look in ipairs({ k.look, k.modern }) do Check(look[2] > 0.5 and look[2] <= 1, k.key .. "'s look has no fill, or one that can't be") end
+    for _, look in ipairs({ k.look }) do Check(look[2] > 0.5 and look[2] <= 1, k.key .. "'s look has no fill, or one that can't be") end
 end
 ns.db.iconSize = 1
 Check(Icons.Seen(1, "place") == 26 and Icons.Seen(1, "folk") == 20, "close by, places aren't 26 and townsfolk 20")

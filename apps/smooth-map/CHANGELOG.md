@@ -13,7 +13,6 @@ release (AGENTS.md, Release).
   Questie's list of NPCs, so they need Questie.
 - Townsfolk never cover a dungeon, a flight master, a stop or each other: one that would waits until you zoom in. You can turn that
   off.
-- Trainers can show the icon of what they teach in place of the one trainer icon.
 - Point at a dungeon's or raid's icon to see the levels it is for, in the colours quests have for you.
 - Choose how large the icons are, how large your arrow is, and from how far out the icons begin to show, on the new "Icons" page
   of the settings.

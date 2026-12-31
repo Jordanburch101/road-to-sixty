@@ -3,7 +3,7 @@
 -- Pictures of Smooth Map's icon settings (#374; --addon for it and its assets, and QuestieDB and Questie for the townsfolk):
 -- --part 1 the dungeons' levels from a little way off, and a tooltip with bosses; 2 to 4 the settings' pages Icons, Townsfolk and
 -- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest; 7 every
--- profession's trainers in Stormwind, each with its own sign; 8 the land alone, no icons.
+-- profession's trainers in Stormwind; 8 the land alone, no icons.
 return function(Drive, World)
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow = false, false, false
@@ -42,9 +42,9 @@ return function(Drive, World)
         map:Look(vx + (sx / s - cx) / zoom, vy - (sy / s - cy) / zoom, 3.5)
         Drive.Wait(1)
     elseif part == 7 then
-        -- (every profession's trainers and the pet trainers, each with its own sign, in Stormwind)
+        -- (every profession's trainers and the pet trainers, in Stormwind)
         for _, k in ipairs(canvas.folk.KINDS) do if k.prof or k.key == "petTrainer" then db["folk_" .. k.key] = true end end
-        db.folkModern, db.declutter, db.iconSize = true, false, 1.4
+        db.declutter, db.iconSize = false, 1.4
         local from = GetTime()
         while canvas.folk.made.alchemy ~= true and GetTime() - from < 30 do Drive.Wait(0.5) end
         local land = Testbed.Land.Now(canvas)
