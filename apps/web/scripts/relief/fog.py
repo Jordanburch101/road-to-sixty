@@ -29,6 +29,7 @@ T = adt.tiles
 
 INF = float("inf")
 NEVER_FOUND = 1023
+PIECES = bool(os.environ.get("FOG_PIECES"))    # no journey: each spot's overlay (or zone, or isle), for Smooth Map's fog
 TIDY = 8                                       # samples: the fog's strays narrower than twice this are tidied away
 WALK_BUCKET = 2400                             # seconds of a walk's road uncovered as one discovery
 STEPS = 32                                     # samples a game tile (16.7 yards), the heights' own
@@ -170,7 +171,10 @@ def explored(saved):
 if __name__ == "__main__":
     w = json.loads(Path(sys.argv[2]).read_text()); lean = w["lean"]; up = heights(sys.argv[1], lean)
     k = lean["steps"] // STEPS; up = up[:up.shape[0] // k * k, :up.shape[1] // k * k].reshape(up.shape[0] // k, k, -1, k).mean((1, 3)); h, wide = up.shape
-    saved = json.loads(Path(sys.argv[3]).read_text()); first = explored(saved)
+    saved = json.loads(Path(sys.argv[3]).read_text()); first = {} if PIECES else explored(saved)
+    # (FOG_PIECES: a discovery's "time" is its own number, only to keep them apart, and the zones' come before all; each one's
+    # key, what Smooth Map asks the game about, goes to fog-pieces.json)
+    piece_keys, zone_keys = [], []
     print("areas found:", len(first))
     Lt = np.full((h, wide), INF); Lid = np.full((h, wide), NEVER_FOUND, np.int32)      # each spot's discovery: when, and which
     Bt = np.full((h, wide), INF); Bid = np.full((h, wide), NEVER, np.int32)            # its zone's
@@ -206,7 +210,8 @@ if __name__ == "__main__":
         # the zone's own shape, for when it was first entered
         mask = MASKS / f"{zid}.tga"; zone_area = int(a["AreaID"] or 0); shape = np.zeros((y1 - y0, x1 - x0), bool)
         zl = min([first.get(zone_area, INF)] + [first.get(int(o[f"AreaID_{i}"]), INF) for o in overlays if o["UiMapArtID"] == art[zid] for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")])
-        zn = len(zone_t); zone_t.append(zl)
+        if PIECES: zl = -1.
+        zn = len(zone_t); zone_t.append(zl); zone_keys.append({"map": int(zid)})
         if mask.exists():
             m = np.asarray(Image.open(mask).convert("RGBA").getchannel("A")).astype(np.float32) / 255
             shape = np.where(inside, m[np.clip((PAD + v * INNER).astype(int), 0, SIZE - 1), np.clip((PAD + u * INNER).astype(int), 0, SIZE - 1)], 0) > .5
@@ -238,7 +243,9 @@ if __name__ == "__main__":
                 continue
             al = np.where(on, alpha[np.clip(ly, 0, alpha.shape[0] - 1), np.clip(lx, 0, alpha.shape[1] - 1)], 0)
             ot = min([first.get(int(o[f"AreaID_{i}"]), INF) for i in range(4) if o[f"AreaID_{i}"] not in ("", "0")] or [INF])
+            if PIECES: ot = float(len(found_t))
             on_ = len(found_t); found_t.append(ot)
+            piece_keys.append({"map": int(zid), "file": int(min(mine, key=lambda p: (int(p["RowIndex"]), int(p["ColIndex"])))["FileDataID"])})
             total += 1; found += ot < INF
             Gz = np.maximum(Gz, al)
             take = (al > .5) & ((ot < Ltz) | ((Lidz == NEVER_FOUND)))
@@ -273,7 +280,8 @@ if __name__ == "__main__":
     # an isle no zone's map covers, Zephras Isle (continent 2991, drawn in the sea), is hidden whole until the first
     # step on it
     rest = dry & (G <= .5) & (Z == 0)
-    zt = min((t for c, n, w_, lv, t in journey_points(saved) if c == 2991), default=INF)
+    zt = float(len(found_t)) if PIECES else min((t for c, n, w_, lv, t in journey_points(saved) if c == 2991), default=INF)
+    piece_keys.append({"isle": 2991})
     Lt = np.where(rest, zt, Lt); Lid = np.where(rest, len(found_t), Lid); found_t.append(zt); G = np.where(rest, 1., G)
     print("isles of their own:", int(rest.sum()), "samples", "never set foot on" if zt == INF else "")
     # and the sea a tile out from a hidden coast is hidden with it, so the fog's ragged edge never eats into the shore
@@ -289,7 +297,7 @@ if __name__ == "__main__":
         print("overlays still to download:", missing)
     # Beyond the game's own rule: the land about each step on foot is uncovered as it is walked, some 60 yards round it,
     # or a road walked lies under the fog where the step was in an area other than the overlay's picture's own
-    if not os.environ.get("FOG_GAME_ONLY"):
+    if not (os.environ.get("FOG_GAME_ONLY") or PIECES):
         # (each stretch of WALK_BUCKET seconds is one discovery, uncovered at its first step)
         cs = {int(k): v for k, v in w["continents"].items()}; xs, ys, ts = [], [], []
         for c, n, wst, level, when in journey_points(saved):
@@ -318,9 +326,9 @@ if __name__ == "__main__":
     if len(found_t) + len(zone_t) >= NEVER_FOUND:
         sys.exit(f"too many discoveries ({len(found_t)} + {len(zone_t)} zones): raise WALK_BUCKET")
     hideable = (G > .5) | (Z >= 128)
-    coverT = np.where(G > .5, Lt, -INF); zoneT = np.where((Z >= 128) & (Bid < NEVER), Bt, np.where(Z >= 128, INF, -INF))
+    coverT = np.where(G > .5, Lt, -INF); zoneT = np.where((Z >= 128) & (Bid < NEVER), Bt, -INF)      # (land tied to a zone has its shape but not always its number: it goes by its overlay alone)
     At = np.maximum(coverT, zoneT); Ai = np.where(coverT >= zoneT, Lid, len(found_t) + np.minimum(Bid, len(zone_t) - 1))
-    found_t += zone_t
+    found_t += zone_t; piece_keys += zone_keys
     At, Ai = tidy(At, Ai, hideable, TIDY)
     Lt = np.where(hideable, At, Lt); Lid = np.where(hideable, Ai, Lid)
     G = np.where(hideable, 1., G); Z = np.where(hideable, 0, Z).astype(np.uint8); Bid = np.where(hideable, NEVER, Bid)
@@ -331,6 +339,8 @@ if __name__ == "__main__":
     events = {"found": [t if t < INF else -1 for t in found_t], "zones": [t if t < INF else -1 for t in zone_t]}
     (Path(sys.argv[4]) / "fog-events.json").parent.mkdir(parents=True, exist_ok=True)
     (Path(sys.argv[4]) / "fog-events.json").write_text(json.dumps(events, separators=(",", ":")))
+    if PIECES:
+        (Path(sys.argv[4]) / "fog-pieces.json").write_text(json.dumps({"keys": piece_keys}, separators=(",", ":")))
     print("discoveries:", len(found_t), "found,", len(zone_t), "zones")
     Image.fromarray(flat).save(folder / "fog-flat.png")
     # laid onto the leaning page from the north, as mists.py lays its own: the nearest sample, so levels are never mixed
