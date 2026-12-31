@@ -8,7 +8,7 @@ release (AGENTS.md, Release).
 ### New
 
 - Townsfolk on the map, as OpenMap shows them: vendors, ammunition, repair, innkeepers, bankers, mailboxes, auctioneers, stable
-  masters, your class trainers, pet trainers, a trainer for each profession, other trainers, spirit healers and rare mobs. Each has
+  masters, your class trainers, pet trainers, a trainer for each profession, other trainers and spirit healers. Each has
   its own tick under "Townsfolk" and "Trainers" in the settings, and all start off. Point at one for its name. They come from
   Questie's list of NPCs, so they need Questie.
 - Townsfolk never cover a dungeon, a flight master, a stop or each other: one that would waits until you zoom in. You can turn that
@@ -18,6 +18,8 @@ release (AGENTS.md, Release).
   in order. Both can be turned off.
 - Choose how large the icons are, how large your arrow is, and from how far out the icons begin to show, on the new "Icons" page
   of the settings.
+- Fog of war: the land you haven't explored yet lies under an old sepia map of itself, which burns away as you explore. It goes by
+  what the game itself counts as explored, so it matches the game's own map. Turn it off under "What it shows" in the settings.
 - Pointing at a dungeon's icon shows which of its bosses you have killed, ticked and greyed, with how many are down. It counts
   the run you are in, or one you left less than half an hour ago, and starts afresh after that or when the dungeon is reset.
 - Shift-click a dungeon's icon to open it in Dungeon Journal, or in AtlasLoot if you have that instead.

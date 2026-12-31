@@ -1,5 +1,6 @@
 // The moonwells' glow: the light of each one's own water, breathing slowly, with ripples in it and a few motes rising. The files
 // (relief-live/wells/) are scripts/relief/wellglow.py's: for each well its light, and two sets of ripples that come and go in turn.
+import { hush } from "./fog";
 import { createPictures } from "./pictures";
 
 const LEAST = 1.2, FULL = 3;            // pixels of the page a well is from its middle to its rim, from which on its glow shows, and is all there
@@ -44,7 +45,7 @@ export function createWells(folder: string, again: () => void) {
     draw(w: number, h: number, x0: number, y0: number, k: number, dpr: number): boolean {
       // (the largest: known before the file, so that it is only asked for once one can be seen)
       if ((LARGEST * k) / dpr < LEAST) return false;
-      const seen = ready().filter(([, x, y, far, r]) => (r * k) / dpr > LEAST && x + far > x0 && y + far > y0 && x - far < x0 + w / k && y - far < y0 + h / k);
+      const seen = ready().filter(([, x, y, far, r]) => (r * k) / dpr > LEAST && x + far > x0 && y + far > y0 && x - far < x0 + w / k && y - far < y0 + h / k && !hush.hidden(x / 512, y / 512));      // (no glow on land not yet found)
       if (seen.length === 0) return false;
       const pen = canvas.getContext("2d")!, now = still.matches ? opened : performance.now() / 1000;
       if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });

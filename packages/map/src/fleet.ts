@@ -4,6 +4,7 @@
 // Where each is just now the game tells nobody: they keep a timetable of ours
 // by the clock, the same as the Smooth Map addon's (its Fleet.lua), so a boat
 // is at the same place in both.
+import { hush } from "./fog";
 import type { Lit } from "./night";
 import { createPictures } from "./pictures";
 import { lay as layWisp, wisps } from "./wisps";
@@ -232,7 +233,7 @@ export function createFleet(folder: string, again: () => void) {
       if (shown === 0 || !ready()) return false;
       const time = now(), seen = routes.flatMap((r, i) => {
         const at = whereabouts(r, time), { x, y, turn } = along(r, at.far), size = sizeOf(r, per) * dpr, [right, down] = middle(r.kind, turn, size), left = (x - x0) * k + right, top = (y - y0) * k + down;
-        return left > -size * 2 && top > -size * 2 && left < w + size * 2 && top < h + size * 2 ? [{ r, i, at, turn, size, left, top }] : [];
+        return left > -size * 2 && top > -size * 2 && left < w + size * 2 && top < h + size * 2 && !hush.hidden(x / 512, y / 512) ? [{ r, i, at, turn, size, left, top }] : [];      // (none off a coast not yet found: it is still)
       });
       if (seen.length === 0) return false;
       const clean = (on: HTMLCanvasElement) => {
@@ -297,7 +298,7 @@ export function createFleet(folder: string, again: () => void) {
       if (shown === 0 || !ready()) return [];
       const size = Math.max(1, LEAST * per * YARD), room = (420 * size) / YARD, time = now();
       return routes.filter((r) => !flying(r.kind)).map((r) => stirs(r, time, size))
-        .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room)
+        .filter((b) => b.x > x0 - room && b.y > y0 - room && b.x < x0 + w / k + room && b.y < y0 + h / k + room && !hush.hidden(b.x / 512, b.y / 512))
         .map((b) => ({ ...b, going: b.going * shown }));
     },
     // What their lamps light round them, for the night.
@@ -308,7 +309,7 @@ export function createFleet(folder: string, again: () => void) {
       return routes.flatMap((r): Lit[] => {
         const { x, y, turn } = along(r, whereabouts(r, time).far), size = sizeOf(r, per) * per, [right, down] = middle(r.kind, turn, size), [kind, reach, strong, under] = LAMPS[r.kind];
         const a = x + right, b = y + down + size * under, times = size / (WIDE[r.kind] / YARD);
-        return a > x0 - size && b > y0 - size && a < x0 + w / k + size && b < y0 + h / k + size ? [[kind, a / 512, b / 512, reach * times, strong * shown, -1, 0]] : [];
+        return a > x0 - size && b > y0 - size && a < x0 + w / k + size && b < y0 + h / k + size && !hush.hidden(x / 512, y / 512) ? [[kind, a / 512, b / 512, reach * times, strong * shown, -1, 0]] : [];
       });
     },
     // What the page shows just now, for at().

@@ -1,0 +1,126 @@
+-- The fog of war (Fog.lua) on a stand-in for the game: which pieces show for what the game says is uncovered, a piece
+-- burning away as its part is uncovered (live, and as the map opens for what was found while it was shut), the charred
+-- edge only beside what is uncovered, nothing at all with the setting off. Run from apps/smooth-map with
+-- `luajit tests/fog_test.lua`.
+local failed = 0
+local function Check(ok, what)
+    if ok then return end
+    failed = failed + 1
+    print(what)
+end
+
+-- The game, as far as Fog.lua asks it.
+local function Region()
+    local t = { shown = false, alpha = 1, masks = {} }
+    function t:SetTexture(file) self.file = file end
+    function t:SetTexCoord() end
+    function t:SetPoint() end
+    function t:ClearAllPoints() end
+    function t:SetAllPoints() end
+    function t:SetSize(w, h) self.w, self.h = w, h end
+    function t:SetVertexColor(r, g, b) self.r, self.g, self.b = r, g, b end
+    function t:SetAlpha(a) self.alpha = a end
+    function t:SetBlendMode() end
+    function t:Show() self.shown = true end
+    function t:Hide() self.shown = false end
+    function t:SetShown(on) self.shown = on and true or false end
+    function t:IsShown() return self.shown end
+    function t:AddMaskTexture(m) self.masks[m] = true end
+    function t:RemoveMaskTexture(m) self.masks[m] = nil end
+    return t
+end
+local handler
+function CreateFrame()
+    return { RegisterEvent = function() end, SetScript = function(_, _, fn) handler = fn end }
+end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function CreateVector2D(x, y) return { x = x, y = y } end
+function UnitGUID() return "Player-1-0001" end
+local uncovered = {}
+C_MapExplorationInfo = {
+    GetExploredMapTextures = function(map) return uncovered[map] or {} end,
+    GetExploredAreaIDsAtPosition = function(map) return uncovered[map] and uncovered[map].area or nil end,
+}
+-- Two overlays of one zone side by side, a city with none beside them, and Zephras Isle, far apart.
+SmoothMapAssets = { fog = { size = 2048, px = 4, sheets = 1,
+    keys = { { map = 1429, file = 101 }, { map = 1429, file = 102 }, { map = 1453 }, { isle = 2991 } },
+    near = { [1] = "2,3", [2] = "1", [3] = "1" },
+    pieces = { "1,1,0,0,100,100,1000,1000", "2,1,100,0,100,100,1400,1000", "3,1,200,0,50,50,900,1100", "4,1,0,200,100,100,20000,8000" } } }
+local ns = { db = { fog = true } }
+function ns.Soft(t) return t end
+ns.Map = { Me = function() return 1100, 1100 end, Under = function() end, Look = function() return 1100, 1100 end }
+local visible = false
+local layer = { CreateTexture = function() return Region() end, CreateMaskTexture = function() return Region() end, IsVisible = function() return visible end }
+assert(loadfile("SmoothMap/Fog.lua"))("SmoothMap", ns)
+local Fog = ns.Fog
+Fog:Create(layer)
+Check(#Fog.pieces == 4, "pieces read: " .. #Fog.pieces)
+
+local function Count(t)
+    local n = 0
+    for _ in pairs(t) do n = n + 1 end
+    return n
+end
+local function Open()
+    visible = true
+    Fog:Open()
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+end
+local function Burn(seconds)
+    for _ = 1, seconds * 10 do
+        Fog:Draw(0.1, 1, 1, 1)
+        if Fog:Again() then Fog.seen = nil end
+        Fog:Update(0, 0, 3000, 3000 + math.random())     -- (laid out again, as the map does when asked)
+    end
+end
+
+-- A first look, nothing uncovered: all that is in view shows, as one texture each, the isle being out of it; no edge is
+-- charred, as no neighbour is uncovered; nothing burns, as nothing was kept.
+Open()
+Check(Count(Fog.shown) == 3, "nothing uncovered, pieces shown: " .. Count(Fog.shown))
+Check(Fog.pieces[1].tex.w == 400 and Fog.pieces[3].tex.w == 200, "a piece's size in picture units")
+Check(not Fog.pieces[1].skirt.shown, "charred with nothing uncovered")
+Check(ns.db.fogLeft and ns.db.fogLeft["Player-1-0001"] and ns.db.fogLeft["Player-1-0001"]["1429:101"], "what is paper isn't kept")
+-- One overlay uncovered while the map is open: it burns away, its neighbours' edges are charred after.
+uncovered[1429] = { { fileDataIDs = { 101, 1 } } }
+handler()
+local p1 = Fog.pieces[1]
+Check(Fog.burning[p1] and p1.tex.shown, "uncovered with the map open, it doesn't burn")
+Check(Fog:Again(), "the view isn't laid out again")
+Burn(1)
+Check(Fog.burning[p1] and p1.ember.shown, "half way through, not burning")
+Burn(2.5)
+Check(not Fog.burning[p1] and not p1.tex.shown and Count(Fog.shown) == 2, "not gone after it burned")
+Check(next(p1.tex.masks) == nil, "the hole is left on it")
+Check(Fog.pieces[2].skirt.shown and Fog.pieces[3].skirt.shown, "its neighbours' edges aren't charred")
+-- Shut, the city uncovered meanwhile, opened again: the city burns as it opens.
+Fog:Close()
+visible = false
+uncovered[1453] = { area = { 5 } }
+handler()
+Open()
+local p3 = Fog.pieces[3]
+Check(Fog.burning[p3] and p3.tex.shown, "found while the map was shut, it doesn't burn as it opens")
+Burn(4)
+Check(not p3.tex.shown and Count(Fog.shown) == 1, "the city still shows")
+-- Opened again with nothing new: nothing burns.
+Fog:Close()
+visible = false
+Open()
+Check(Count(Fog.burning) == 0, "it burns again with nothing new")
+-- By night the paper keeps some of its tone.
+Fog:Draw(0.1, 0.1, 0.1, 0.2)
+Check(Fog.pieces[2].tex.r > 0.4, "the paper is as dark as the night")
+-- Where it lies, for what is drawn over it.
+Check(Fog:Hidden(1500, 1100) and not Fog:Hidden(1100, 1100), "Hidden() doesn't say where the paper is")
+-- The setting off: none.
+ns.db.fog = false
+Fog:Update(0, 0, 3000, 3001)
+Check(Count(Fog.shown) == 0, "with the setting off, pieces shown: " .. Count(Fog.shown))
+
+if failed > 0 then
+    print(failed .. " failed")
+    os.exit(1)
+end
+print("fog: all passed")

@@ -77,8 +77,8 @@ return function(Drive, World)
     Drive.Wait(1)
     Drive.Find("Defaults"):Click()
     Drive.Wait(0.3)
-    for k, v in pairs({ opens = "me", follow = "off", pad = true, wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, close = 0, water = 1, time = "server", hero = false, glow = true,
-        iconSize = 1, arrowSize = 1, iconsFrom = 0, doorLevels = true, doorBosses = true, declutter = true, folkModern = false, folk_vendor = false, folk_rare = false }) do
+    for k, v in pairs({ opens = "me", follow = "off", pad = true, wait = 30, leash = 15, pace = 5, ahead = 0, gears = false, wheel = "pointer", step = 4, glide = 5, find = 4, close = 0, water = 1, time = "server", hero = false, glow = true, fog = true,
+        iconSize = 1, arrowSize = 1, iconsFrom = 0, doorLevels = true, doorBosses = true, declutter = true, folkModern = false, folk_vendor = false }) do
         assert(db[k] == v, "Defaults leaves " .. k .. " at " .. tostring(db[k]))
     end
     panel.CloseButton:Click()

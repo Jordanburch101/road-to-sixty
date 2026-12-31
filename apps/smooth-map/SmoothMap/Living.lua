@@ -724,6 +724,7 @@ function Living:Update(x1, y1, x2, y2, perPixel, late)
     ns.Townsfolk:Update(x1, y1, x2, y2, perPixel)
     ns.Flyers:Update(x1, y1, x2, y2, perPixel)
     ns.Birds:Update(x1, y1, x2, y2, perPixel)
+    ns.Fog:Update(x1, y1, x2, y2)
 end
 
 -- Every frame the map is shown, before the view is laid out: the light. True when the view has to be laid out again.
@@ -764,7 +765,7 @@ function Living:Step(elapsed)
     ns.Places:Light(light[1], light[2], light[3], light[4] * db.lights * deep * (light[4] > 0 and flicker or 1), light[4] * deep)
     again = ns.Ground:Slant(light[6], light[7], light[8]) or again
     self.lit = lit
-    return ns.Flames:Again() or water.more or again
+    return ns.Flames:Again() or water.more or ns.Fog:Again() or again
 end
 
 -- Every frame, once the view is laid out: what moves. (Never before that: what lies in the view would show for a frame as it
@@ -782,4 +783,5 @@ function Living:Draw(elapsed)
     ns.Flyers:Draw(now, light[1], light[2], light[3])
     ns.Birds:Draw(now, light[1], light[2], light[3])
     ns.Flames:Draw(now, light[1], light[2], light[3], light[4] * db.lights * deep)
+    ns.Fog:Draw(elapsed, light[1], light[2], light[3])
 end

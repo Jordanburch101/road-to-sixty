@@ -38,6 +38,12 @@ CurseForge (project 1905081) since 2026-12-26, private for now. Forever loads it
   from three of the client's tables. Forever's new dungeons aren't placed in
   those: their entrances are in the script, noted by going in. Add new ones
   there.
+- `scripts/fog.py` (a minute) cuts the website's sepia print into Smooth Map's fog of war (`Fog/`, `Fog.lua`, #373): a piece
+  for each part of the map the game uncovers by itself, its edge smoothed and torn by a noise fixed to the land (the same for
+  both sides), packed on 2048 px DXT5 sheets with mipmaps whose edges keep their cover, and which parts border each other.
+  Its input is the website's `apps/web/scripts/relief/fog.py` run with `FOG_PIECES=1` (which part each spot is, with the land
+  round it, no scrap under half a tile) and its `parchfx.py --print` pictures. Run both again when the land or the zones' maps
+  change.
 - `scripts/lifts.py` makes the lifts' cars, their masks and how they move,
   for the website too (its `relief-live/lifts/`). Run it again with `masks`
   if the land or the models by a tower are ever drawn otherwise.

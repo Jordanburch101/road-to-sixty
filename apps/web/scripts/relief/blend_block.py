@@ -16,7 +16,7 @@ blender = os.environ.get("BLENDER") or shutil.which("blender") or next(
 n = max(w, h)
 env = dict(os.environ, WILD=json.dumps(preset["wild"]))
 px = int(sys.argv[6]) if len(sys.argv) > 6 else 512
-render = dict(preset["render"], px=px)
+render = dict(preset["render"], px=px, **json.loads(os.environ.get("RENDER_EXTRA", "{}")))      # (RENDER_EXTRA: settings over the preset's, e.g. {"parchment": 1})
 subprocess.run([sys.executable, str(HERE / "blend_prep.py"), str(x0), str(y0), str(n), str(folder)], check=True, env=env, cwd=HERE)
 subprocess.run([sys.executable, str(HERE / "fine.py"), str(folder), str(x0), str(y0), str(n)], check=True, cwd=HERE)
 export = os.environ.get("RELIEF_EXPORT")

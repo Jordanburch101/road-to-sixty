@@ -3,6 +3,7 @@
 // picture; each car has a mask over its whole way that hides it where the
 // pole, a mesa or a roof stands before it. The files are Smooth Map Assets'
 // lifts.py's, and Smooth Map's Lifts.lua does the same in the game: change both.
+import { hush } from "./fog";
 import { createPictures } from "./pictures";
 
 const CELL = 256, SMALL = 64;           // pixels a car has on the sheets, four across and two down
@@ -50,7 +51,8 @@ export function createLifts(folder: string, again: () => void) {
       if (shown === 0) return false;
       const all = ready();
       if (!all) return false;
-      const seen = all.lifts.map((lift, n) => ({ lift, n })).filter(({ lift: { box: [x, y, wide, high] } }) => x + wide > x0 && y + high > y0 && x < x0 + w / k && y < y0 + h / k);
+      const seen = all.lifts.map((lift, n) => ({ lift, n })).filter(({ lift: { box: [x, y, wide, high] } }) => x + wide > x0 && y + high > y0 && x < x0 + w / k && y < y0 + h / k)
+        .filter(({ lift }) => !hush.hidden(lift.x / 512, lift.y / 512));      // (none on land not yet found: it is still)
       if (seen.length === 0) return false;
       const size = all.wide * k, large = size > SMALL * 1.1 ? pictures.get(`${folder}/lifts/cars_${CELL}.webp`) : null, sheet = large ?? pictures.get(`${folder}/lifts/cars_${SMALL}.webp`), cell = large ? CELL : SMALL;
       if (!sheet) return false;

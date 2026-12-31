@@ -1,7 +1,7 @@
 local _, ns = ...
 
 -- The townsfolk: vendors, trainers, innkeepers, bankers, mailboxes and the
--- rest, and spirit healers and rare mobs, an icon at each of their places.
+-- rest, and spirit healers, an icon at each of their places.
 -- Each kind has a tick of its own (folk_<kind>, all off at first). The game
 -- keeps no list of them: they come from Questie's database of NPCs (Questie
 -- itself, or QuestieDB without it), as OpenMap shows them. The idea and the
@@ -43,7 +43,8 @@ local TRACK = {
 
 -- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, size as a part of the icon's,
 -- texture coordinates }; modern: the trainers' look with "Each profession's own icon" on.
-local function Look(picture, size, crop) return { picture, size or 1, crop and 0.08 or 0 } end
+-- picture: a file, or an atlas by name. Never one of the game's square icons: a sign with its own shape, as the map's own are.
+local function Look(picture, size) return { picture, size or 1 } end
 local function Trainer() return Look(TRACK.trainer, 0.85) end
 local KINDS = {
     { key = "vendor", name = "Vendors", flag = "VENDOR", far = 2.5, look = Look(132060, 0.75), group = "services" },
@@ -56,22 +57,25 @@ local KINDS = {
     { key = "stable", name = "Stable masters", flag = "STABLEMASTER", far = 3.5, look = Look(TRACK.stable), group = "services" },
     { key = "classTrainer", name = "Class trainers", flag = "TRAINER", trainer = "class", far = 3.5, look = Look(TRACK.class), group = "trainers" },
     { key = "petTrainer", name = "Pet trainers", flag = "TRAINER", trainer = "pet", far = 3.5, look = Trainer(),
-        modern = Look(132165, 0.9, true), group = "trainers" },
-    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look(136240, 0.9, true) },
-    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look(136241, 0.9, true) },
-    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look(136244, 0.9, true) },
-    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look(136243, 0.9, true) },
-    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look(136246, 0.9, true) },
-    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look(136247, 0.9, true) },
-    { key = "mining", name = "Mining", prof = "mining", modern = Look(136248, 0.9, true) },
-    { key = "skinning", name = "Skinning", prof = "skinning", modern = Look(134366, 0.9, true) },
-    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look(136249, 0.9, true) },
-    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look(133971, 0.9, true) },
-    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look(136245, 0.9, true) },
-    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look(135966, 0.9, true) },
+        modern = Look("Mobile-Pets", 1), group = "trainers" },
+    -- (each profession's sign from the game's own set for the mobile app, cut to its shape; Enchanting's and Skinning's there are
+    -- squares: Skinning's is the world quests' sign, Enchanting's below. "Enginnering" is the game's own spelling)
+    { key = "alchemy", name = "Alchemy", prof = "alchemy", modern = Look("Mobile-Alchemy", 1.1) },
+    { key = "blacksmithing", name = "Blacksmithing", prof = "blacksmithing", modern = Look("Mobile-Blacksmithing", 1.1) },
+    -- (the loot window's disenchant sign, twice as sharp as the world quests' enchanting one: Jordan's pick)
+    { key = "enchanting", name = "Enchanting", prof = "enchanting", modern = Look("lootroll-toast-icon-disenchant-up", 1) },
+    { key = "engineering", name = "Engineering", prof = "engineering", modern = Look("Mobile-Enginnering", 1.1) },
+    { key = "herbalism", name = "Herbalism", prof = "herbalism", modern = Look("Mobile-Herbalism", 1.1) },
+    { key = "leatherworking", name = "Leatherworking", prof = "leatherworking", modern = Look("Mobile-Leatherworking", 1.1) },
+    { key = "mining", name = "Mining", prof = "mining", modern = Look("Mobile-Mining", 1.1) },
+    { key = "skinning", name = "Skinning", prof = "skinning", modern = Look("worldquest-icon-skinning", 1) },
+    { key = "tailoring", name = "Tailoring", prof = "tailoring", modern = Look("Mobile-Tailoring", 1.1) },
+    { key = "cooking", name = "Cooking", prof = "cooking", modern = Look("Mobile-Cooking", 1.1) },
+    { key = "fishing", name = "Fishing", prof = "fishing", modern = Look("Mobile-Fishing", 1.1) },
+    { key = "firstaid", name = "First Aid", prof = "firstaid", modern = Look("Mobile-FirstAid", 1.1) },
     { key = "otherTrainer", name = "Other trainers", flag = "TRAINER", trainer = "other", far = 2.5, look = Trainer(), group = "trainers" },
-    { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(135955, 0.8, true), group = "world" },
-    { key = "rare", name = "Rare mobs", rare = true, anyone = true, far = 7, look = Look(134153, 0.8, true), group = "world" },
+    -- (the game's own resurrection sign, as Questie marks them)
+    { key = "spirit", name = "Spirit healers", id = SPIRIT, anyone = true, far = 7, look = Look(525917, 0.9), group = "world" },
 }
 -- (each profession's trainers are a kind of their own)
 for _, k in ipairs(KINDS) do
@@ -80,7 +84,7 @@ end
 Townsfolk.KINDS = KINDS
 -- Which keep their place where two would lie on one another: the fewer there are of a kind, the sooner it is looked for.
 local FIRST = { innkeeper = 1, banker = 2, auctioneer = 3, mailbox = 4, stable = 5, classTrainer = 6, petTrainer = 7, repair = 9, ammo = 10,
-    spirit = 11, rare = 12, otherTrainer = 13, vendor = 14 }
+    spirit = 11, otherTrainer = 13, vendor = 14 }
 local ORDER = {}
 for i, k in ipairs(KINDS) do ORDER[i] = k end
 table.sort(ORDER, function(a, b)
@@ -88,7 +92,10 @@ table.sort(ORDER, function(a, b)
     if x ~= y then return x < y end
     return a.key < b.key
 end)
-for _, k in ipairs(KINDS) do ns.defaults["folk_" .. k.key] = false end
+for _, k in ipairs(KINDS) do
+    k.setting = "folk_" .. k.key
+    ns.defaults[k.setting] = false
+end
 
 -- A profession from words of a trainer's subname, in English as Questie has them: "Expert Alchemist", "Journeyman Blacksmith".
 local WORDS = {
@@ -106,7 +113,6 @@ local CLASSES = {
     WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage",
     WARLOCK = "Warlock", DRUID = "Druid",
 }
-local RANKS = { [2] = "Rare Elite", [4] = "Rare" }
 
 -- What a trainer teaches: "class" and the class, "pet", "prof" and the profession, or "other".
 local function Teaches(npc, how)
@@ -127,7 +133,7 @@ local function Teaches(npc, how)
 end
 
 -- Which kinds an NPC is of, of those wanted: a list of their keys, or nil.
---   npc = { id, flags (its npcFlags), sub (its subname, in lower case), rank, friendly ("A", "H" or "AH") }
+--   npc = { id, flags (its npcFlags), sub (its subname, in lower case), friendly ("A", "H" or "AH") }
 --   how = { want = { [key] = true }, flags = { [the database's name of a flag] = its bit }, faction = "A" or "H", class = the
 --     character's class, classes = { { a class's name in lower case, its token }, ... longest first }, trains = { [npc id] = its
 --     profession }, sells = { [key] = { [npc id] = true } }, words = { { a profession's name in lower case, it }, ... } }
@@ -140,8 +146,6 @@ function Townsfolk.Sort(npc, how)
                 hit = how.sells and how.sells[k.key] and how.sells[k.key][npc.id]
             elseif k.id then
                 hit = npc.id == k.id
-            elseif k.rare then
-                hit = RANKS[npc.rank or 0] ~= nil
             else
                 local flag = how.flags[k.flag]
                 hit = flag and npc.flags and bit.band(npc.flags, flag) ~= 0
@@ -150,7 +154,7 @@ function Townsfolk.Sort(npc, how)
                     hit = teaches == k.trainer and (k.trainer ~= "class" or what == how.class) and (k.trainer ~= "prof" or what == k.prof)
                 end
             end
-            -- (only one's own side's, but for spirit healers and rare mobs: those are anyone's business)
+            -- (only one's own side's, but for spirit healers: those are anyone's business)
             if hit and (k.anyone or (npc.friendly or ""):find(how.faction, 1, true)) then
                 found = found or {}
                 found[#found + 1] = k.key
@@ -363,8 +367,8 @@ function Make(want)
     for key in pairs(want) do entries[key], made[key] = {}, "making" end
     local how = Knowing(source, want)
     if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes, source, how.faction) end
-    -- (only an NPC with a flag that one of them has is looked at further, but where rare mobs are wanted)
-    local mask, rank = 0, want.rare
+    -- (only an NPC with a flag that one of them has is looked at further)
+    local mask = 0
     for _, k in ipairs(KINDS) do
         if want[k.key] and k.flag and source.flags[k.flag] then mask = bit.bor(mask, source.flags[k.flag]) end
     end
@@ -379,19 +383,18 @@ function Make(want)
             if not id then return true end
             local flags = Npc(id, "npcFlags") or 0
             local sold = how.sells.ammo and how.sells.ammo[id]
-            if bit.band(flags, mask) ~= 0 or rank or sold or (want.spirit and id == SPIRIT) then
-                local npc = { id = id, flags = flags, rank = rank and Npc(id, "rank") or 0, friendly = Npc(id, "friendlyToFaction"),
+            if bit.band(flags, mask) ~= 0 or sold or (want.spirit and id == SPIRIT) then
+                local npc = { id = id, flags = flags, friendly = Npc(id, "friendlyToFaction"),
                     sub = (Npc(id, "subName") or ""):lower() }
                 local keys = Townsfolk.Sort(npc, how)
                 local spawns = keys and Npc(id, "spawns")
                 if type(spawns) == "table" then
-                    local info = { name = Npc(id, "name") or "?", sub = Npc(id, "subName"), low = Npc(id, "minLevel"), high = Npc(id, "maxLevel"),
-                        rank = RANKS[npc.rank] }
-                    -- (one walking about is one icon, but spirit healers and rare mobs: one of them at many places, each its own)
+                    local info = { name = Npc(id, "name") or "?", sub = Npc(id, "subName"), low = Npc(id, "minLevel"), high = Npc(id, "maxLevel") }
+                    -- (one walking about is one icon, but spirit healers: one of them at many places, each its own)
                     local walks, still = {}, {}
                     for _, key in ipairs(keys) do
                         local kind = BY_KEY[key]
-                        if kind.id or kind.rare then still[#still + 1] = kind else walks[#walks + 1] = kind end
+                        if kind.id then still[#still + 1] = kind else walks[#walks + 1] = kind end
                     end
                     if #walks > 0 then Place(source, walks, spawns, info, true) end
                     if #still > 0 then Place(source, still, spawns, info, false) end
@@ -444,7 +447,7 @@ local function Tip(self)
     ns.Tip():SetText(info.name, 1, 0.82, 0)
     if info.sub and info.sub ~= "" then ns.Tip():AddLine(info.sub, 1, 1, 1) end
     local range = ns.Icons.Range(info.low, info.high)
-    if range or info.rank then ns.Tip():AddLine((range and "Level " .. range or "") .. (range and info.rank and ", " or "") .. (info.rank or ""), 0.8, 0.8, 0.8) end
+    if range then ns.Tip():AddLine("Level " .. range, 0.8, 0.8, 0.8) end
     ns.Tip():AddLine(e.kind.name, 0.6, 0.6, 0.6)
     ns.Tip():Show()
 end
@@ -469,8 +472,13 @@ end
 local function Dress(button, look, size)
     if button.look ~= look then
         button.look = look
-        button.art:SetTexture(look[1])
-        button.art:SetTexCoord(look[3], 1 - look[3], look[3], 1 - look[3])
+        -- (an atlas a patch has taken away: the game's trainer sign)
+        if type(look[1]) == "string" then
+            if not (C_Texture.GetAtlasInfo(look[1]) and button.art:SetAtlas(look[1]) ~= false) then button.art:SetTexture(TRACK.trainer) end
+        else
+            button.art:SetTexture(look[1])
+            button.art:SetTexCoord(0, 1, 0, 1)
+        end
         button.size = nil
     end
     if button.size ~= size then
@@ -522,13 +530,18 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     stamp = stamp + 1
     wipe(now)
     -- (what is on but not yet made is made, once at a time)
-    local want
+    local want, any
     for _, k in ipairs(KINDS) do
-        if ns.db["folk_" .. k.key] and not made[k.key] then
-            want = want or {}
-            want[k.key] = true
+        if ns.db[k.setting] then
+            any = true
+            if not made[k.key] then
+                want = want or {}
+                want[k.key] = true
+            end
         end
     end
+    -- (none on, and none shown: nothing to do, not even keeping clear of the other icons)
+    if not any and #shown == 0 then return end
     if want and not making and not waiting and tries <= TRIES then
         if Townsfolk.Has() then
             Make(want)
@@ -571,7 +584,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
         end
     end
     for _, k in ipairs(ORDER) do
-        local all = made[k.key] == true and ns.db["folk_" .. k.key] and ns.Icons.Shown(k.far, perPixel, true) and entries[k.key]
+        local all = made[k.key] == true and ns.db[k.setting] and ns.Icons.Shown(k.far, perPixel, true) and entries[k.key]
         if all and Look(all) then break end
     end
     -- (a button stays with what it shows for as long as that shows: nothing is set on it again)

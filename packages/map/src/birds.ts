@@ -1,6 +1,7 @@
 // The birds: gulls over Stormwind's harbour, each on the round the game's own gull flies, and a loose flock of them that goes round the city.
 // Nowhere else, by Jordan's choice. They are larger than life, or nobody would see them. The graphics card draws them, all at once.
 // Without WebGL 2 there are none. The file (relief-live/birds/gulls.json) is scripts/relief/birds.py's.
+import { hush } from "./fog";
 const YARD = 512 / (1600 / 3);          // units of the picture a yard
 const COS = Math.cos((35 * Math.PI) / 180), SIN = Math.sin((35 * Math.PI) / 180);
 const COMES = 0.22, FULL = 0.42;        // pixels of the page a unit, from which on they show, and are all there
@@ -175,10 +176,12 @@ export function createBirds(folder: string, again: () => void) {
       const now = still.matches ? opened : performance.now() / 1000, span = wingspan(k / dpr) * dpr, yard = YARD * k, seen: { at: number; u: number; v: number; up: number; turn: number; shade: number; size: number }[] = [];
       for (const one of birds) {
         const [x, y, turn, wide, , pace] = one, at = ((now * pace) / wide + hash(x + y) * 13) / kind.seconds, is = flying(one, kind, at);
+        if (hush.hidden(is.x / 512, is.y / 512)) continue;      // (none over land not yet found)
         seen.push({ at, u: (is.x - x0) * k, v: (is.y - y0) * k, up: is.up, turn, shade: 0.16, size: span / kind.wide });
       }
       for (let i = 0; i < FLOCK.birds; i++) {
         const is = flocking(now, i), u = (is.x - x0) * k, v = (is.y - y0) * k;
+        if (hush.hidden(is.x / 512, is.y / 512)) continue;
         // (turned from the way its model flies just then to the way the flock does)
         const at = BEATS[0] + ((now * 0.9 + hash(i + 40) * 3) % BEATS[1]) / kind.seconds, [ax, ay] = middle(kind, at), [bx, by] = middle(kind, at + 0.02);
         seen.push({ at, u, v, up: FLOCK.up, turn: Math.PI - Math.atan2(by - ay, bx - ax) - is.to, shade: 0.13, size: (span / kind.wide) * 0.95 });

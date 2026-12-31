@@ -42,11 +42,9 @@ Is({ id = 1103, flags = 16, friendly = "A", sub = "cuisinier" }, ALL, "cooking")
 Is({ id = 15, flags = 16, friendly = "A", sub = "schneidermeister" }, ALL, "tailoring")
 Is({ id = 16, flags = 16, friendly = "A", sub = "riding instructor" }, ALL, "otherTrainer")
 Is({ id = 17, flags = 16 + 128, friendly = "A", sub = "expert alchemist" }, { "alchemy", "vendor" }, "vendor alchemy")
--- Spirit healers and rare mobs are anyone's.
+-- Spirit healers are anyone's; rare mobs are no kind.
 Is({ id = 6491, flags = 0, friendly = "" }, ALL, "spirit")
-Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "rare")
-Is({ id = 21, flags = 0, rank = 2 }, ALL, "rare")
-Is({ id = 22, flags = 0, rank = 1 }, ALL, "none")
+Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "none")
 -- What isn't wanted is never found.
 Is({ id = 1, flags = 128 + 4096, friendly = "AH" }, {}, "none")
 
@@ -55,6 +53,13 @@ for _, k in ipairs(ns.Townsfolk.KINDS) do
     Check(k.look and k.look[1] and k.far and k.far > 0 and k.group, k.key .. " isn't whole")
     Check(ns.defaults["folk_" .. k.key] == false, k.key .. " has no default, or it is on")
     Check(not k.modern or k.trainer, k.key .. " has a trainer's look but isn't one")
+    -- (no square icon of the game's on the map: what has a shape of its own is asked for by atlas, the rest are the minimap's and the
+    -- gossip window's signs and the resurrection sign, by file)
+    local SHAPED = { [136451] = 1, [136452] = 1, [136453] = 1, [136455] = 1, [136458] = 1, [136459] = 1, [136463] = 1, [136465] = 1, [136466] = 1,
+        [132060] = 1, [525917] = 1 }
+    for _, look in ipairs({ k.look, k.modern }) do
+        Check(type(look[1]) == "string" or SHAPED[look[1]], ("%s uses %s, which may be a square icon"):format(k.key, tostring(look[1])))
+    end
 end
 
 -- Levels: their words and colours, as the quest log has them.
