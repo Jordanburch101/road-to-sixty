@@ -3,6 +3,7 @@
 local failed = 0
 local function Check(ok, what) if not ok then failed = failed + 1 print(what) end end
 
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end     -- (the game's own)
 local ns = { defaults = {}, db = {} }
 assert(loadfile("SmoothMap/Icons.lua"))("SmoothMap", ns)
 assert(loadfile("SmoothMap/Townsfolk.lua"))("SmoothMap", ns)
