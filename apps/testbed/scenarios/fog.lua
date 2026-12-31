@@ -1,10 +1,10 @@
--- seconds: 40
+-- seconds: 90
 -- unstopped
 -- Smooth Map's fog of war (#373; --addon for it and its assets): what the game says is uncovered stays clear, the rest lies
 -- under the print, and a part uncovered while the map is open burns away. The simulator's uncovered parts are stood in for
--- here: none at first, then Elwynn's, then all of them.
+-- here: none at first, then Elwynn's. FOG_STOP, set here by hand, ends it sooner for its picture: "none" with nothing uncovered,
+-- "burning" with Elwynn's burning.
 return function(Drive, World)
-    FOG_STOP = FOG_STOP or "none"
     World.Stand(0, -9464, 62, 0.6)
     Drive.Slash("/sm") Drive.Slash("/sm time 12")
     Drive.Wait(1)
@@ -28,7 +28,9 @@ return function(Drive, World)
     local look = map.Look
     look(map, lookX, lookY, lookZoom)
     Drive.Wait(1)
-    Testbed.Say("note", "nothing uncovered, pieces shown: " .. Count())
+    local covered = Count()
+    Testbed.Say("note", "nothing uncovered, pieces shown: " .. covered)
+    assert(covered > 0, "nothing uncovered, and no paper shows")
     if FOG_STOP == "none" then return end
     -- Elwynn's overlays: from the pieces' own keys
     local list = {}
@@ -36,7 +38,6 @@ return function(Drive, World)
         if p.key.map == 1429 and p.key.file then list[#list + 1] = { fileDataIDs = { p.key.file } } end
     end
     uncovered[1429] = list
-    local events = CreateFrame("Frame")
     -- (as the game does when something is uncovered)
     for _, f in ipairs({ GetFramesRegisteredForEvent("MAP_EXPLORATION_UPDATED") }) do
         local script = f:GetScript("OnEvent")
@@ -46,7 +47,14 @@ return function(Drive, World)
     local burning = 0
     for _ in pairs(fog.burning) do burning = burning + 1 end
     Testbed.Say("note", "Elwynn's " .. #list .. " uncovered, burning: " .. burning .. " of " .. Count())
+    assert(#list > 0 and burning > 0, "uncovered with the map open, nothing burns")
     if FOG_STOP == "burning" then return end
-    Drive.Wait(4)
+    -- (a burn never skips ahead in a slow frame, and all of the simulator's are: until the last has ended)
+    for _ = 1, 160 do
+        if next(fog.burning) == nil then break end
+        Drive.Wait(0.5)
+    end
+    Drive.Wait(0.5)
     Testbed.Say("note", "and after: " .. Count())
+    assert(next(fog.burning) == nil and Count() < covered, "what was uncovered is still paper")
 end

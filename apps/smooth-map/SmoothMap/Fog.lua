@@ -204,6 +204,14 @@ local function Remember()
     all[guid] = now
 end
 
+-- A part whose burn has begun is seen, so it is no longer kept: with another part found while others still burn, Collect would
+-- take it for one not seen yet, and it came back as paper and burned again.
+local function Seen(key)
+    local all, guid = Left()
+    local before = all and all[guid]
+    if before and not bankedKeys[key] then before[Name(key)] = nil end
+end
+
 -- layer: a frame in picture units over all that lives on the land, under the names.
 function Fog:Create(layer)
     parent, data = layer, SmoothMapAssets and SmoothMapAssets.fog
@@ -437,7 +445,7 @@ local function Read(elapsed)
     end
     for _ = 1, AT_ONCE do
         if held >= all then break end
-        local tex = parent:CreateTexture(nil, "BACKGROUND")
+        local tex = ns.Soft(parent:CreateTexture(nil, "BACKGROUND"))
         tex:SetTexture(OWN .. FILES[held % #FILES + 1] .. (floor(held / #FILES) + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
         -- (in view, or it isn't drawn: side by side, as so many on one spot would be seen)
         local w, h = (seen.x2 - seen.x1) / 26, (seen.y2 - seen.y1) / 18
@@ -529,6 +537,7 @@ function Fog:Draw(elapsed, r, g, b)
         if burn.t > 0 and banked[p] then
             -- (it is seen burning now: no longer paper for what is drawn over it)
             Bank(p, false)
+            Seen(p.key)
             Fog.stamp = Fog.stamp + 1
         end
         local u = burn.t / BURNS

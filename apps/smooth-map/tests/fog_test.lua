@@ -284,6 +284,27 @@ do
     uncovered = {}
     Open()
 end
+-- One burned while another still burns, and a third part is found just then: what has burned stays gone, also once the map is shut.
+do
+    local p1, p2 = Fog.pieces[1], Fog.pieces[2]
+    Fog:Close()
+    ns.db.fogLeft["Player-1-0001"] = { ["1429:101"] = true, ["1429:102"] = true, ["m1453"] = true }
+    uncovered = { [1429] = { { fileDataIDs = { 101 } }, { fileDataIDs = { 102 } } } }
+    Open()
+    while Fog.burning[p1] do Fog:Draw(0.025, 1, 1, 1) end
+    Check(Fog.burning[p2], "both end at once, so this tests nothing")
+    uncovered[1453] = { area = { 5 } }
+    handler()
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(not Fog.banked[p1] and not Fog.burning[p1] and not Fog.shown[p1], "burned already, it comes back as paper and burns again")
+    Check(Fog.burning[Fog.pieces[3]], "found while another burns, it doesn't burn")
+    handler()
+    Fog:Close()
+    Check(not ns.db.fogLeft["Player-1-0001"]["1429:101"] and not ns.db.fogLeft["Player-1-0001"]["1429:102"], "seen burning, it is kept to burn again")
+    uncovered = {}
+    Open()
+end
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)

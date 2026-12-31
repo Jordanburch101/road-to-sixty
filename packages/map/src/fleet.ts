@@ -322,7 +322,7 @@ export function createFleet(folder: string, again: () => void) {
       const { x, y, per, width, height } = sight;
       for (const r of routes) {
         const is = whereabouts(r, now()), here = along(r, is.far), size = sizeOf(r, per), [right, down] = middle(r.kind, here.turn, size), a = (here.x - x) / per + width / 2 + right, b = (here.y - y) / per + height / 2 + down;
-        if (Math.abs(a - px) > size * 0.3 || Math.abs(b - py) > size * 0.2) continue;
+        if (Math.abs(a - px) > size * 0.3 || Math.abs(b - py) > size * 0.2 || hush.hidden(here.x / 512, here.y / 512)) continue;      // (nor told of where it isn't drawn)
         return { x: a, y: b, r: size * 0.25, title: goes(r), lines: [is.at === null ? `On its way to ${r.names[is.to]}` : `At ${r.names[is.at]}, next to ${r.names[is.to]}`, "Its real course, but not its real place just now"] };
       }
       return null;

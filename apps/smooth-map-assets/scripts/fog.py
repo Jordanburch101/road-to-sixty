@@ -187,6 +187,9 @@ def main():
                 # (the gap round it takes its edge's colour, cleared: so its mipmaps darken nothing)
                 img[max(v - GAP, 0):v, u:u + w, :3] = rgba[:1, :, :3]
                 img[v + h:v + h + GAP, u:u + w, :3] = rgba[-1:, :, :3]
+                # (its sides once those are laid, over their height too, so that the corners have it)
+                img[max(v - GAP, 0):v + h + GAP, max(u - GAP, 0):u, :3] = img[max(v - GAP, 0):v + h + GAP, u:u + 1, :3]
+                img[max(v - GAP, 0):v + h + GAP, u + w:u + w + GAP, :3] = img[max(v - GAP, 0):v + h + GAP, u + w - 1:u + w, :3]
         new = BUILD / f"fog{n + 1}.blp"
         new.parent.mkdir(parents=True, exist_ok=True)
         new.write_bytes(encode5(img))
