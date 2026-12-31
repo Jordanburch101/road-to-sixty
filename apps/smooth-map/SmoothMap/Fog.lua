@@ -22,18 +22,20 @@ local _, ns = ...
 -- with a neighbour uncovered (the table's `near`). Still, as all on land not
 -- yet found is.
 --
--- A part uncovered burns away: one fire spreads from where the character
--- stands, a ragged ring across all the pieces that go at once (each piece's
--- hole has the same middle and the same edge, so the ring runs on over their
--- seams), the paper browned just past it and embers along it, flickering.
--- The hole is three masks of ours (Fog/hole, scorch, ember, scripts/
--- fog-masks.py) at four sizes: as it grows it goes on to the next, so the
--- fire stays a thin line at any size (one mask scaled up twenty times was a
--- thick orange stroke on a blurred edge, as Jordan saw in the game). It
--- spreads at one pace, longer for more land. The map is most often shut as
--- land is found, so what was uncovered since it was last open burns as it
--- opens: SmoothMapDB.fogLeft has, for each character, what was still paper
--- then.
+-- A part uncovered burns away as the website's does (packages/map's fog.ts):
+-- the paper breaks open in many places at once, by a noise fixed to the
+-- land, and the holes grow and run together, charred at their edge with a
+-- line of embers along it, flickering. An addon has no shaders, so that is
+-- baked in STEPS steps of three masks of ours (Fog/hole, scorch, ember,
+-- scripts/fog-masks.py), of a square of noise that repeats every TILE
+-- picture units on a grid fixed to the land: a burning piece is laid as one
+-- copy for each square of the grid it covers (each with its mask lying
+-- exactly over its square, so pieces side by side burn as one), two steps
+-- at once, the next fading in. (One ragged hole grown from the character,
+-- tried first, looked nothing like the website's in the game.) The map is
+-- most often shut as land is found, so what was uncovered since it was last
+-- open burns as it opens: SmoothMapDB.fogLeft has, for each character, what
+-- was still paper then.
 --
 -- Its frame lies over the water, the mist, the night, the boats and the
 -- glow, so that what moves or is lit on the land is under the paper (the
@@ -50,15 +52,15 @@ local CANDLE = { 0.46, 0.40, 0.33 }     -- the least of its colour the paper kee
 local ISLE = { [2991] = 2521 }  -- an isle's map, by its continent
 local SKIRT = 26                -- picture units the charred edge reaches past the paper
 local CHAR = { 0.16, 0.085, 0.035, 0.9 }
-local BURNS, LONGEST = 2.4, 7   -- seconds a fire takes at the least and the most
-local PACE = 2200               -- picture units a second its ring spreads, between those
-local RADII = { 0.062, 0.11, 0.2, 0.36 }        -- the hole's edge at each of the masks' sizes, of their side (fog-masks.py)
-local COVERS = 2.2              -- the mask's side at the least, of the furthest corner's distance: it lies over all the piece
-local WHOLE = 1.9               -- the ring's radius, of the furthest corner's distance, by which the ragged hole has all of it
-local EMBER = { 1, 0.42, 0.10 }
+local STEPS, TILE = 32, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
+local BURNS = 3.5               -- seconds a burn takes (fog-masks.py says, as the website's threshold rises)
+local APART, ALL = 0.25, 1      -- seconds between the burns as the map opens, the nearest first, and the most they are spread over
+local EMBER = { 1, 0.66, 0.26 }
 local SCORCH = { 0.22, 0.10, 0.03 }
 
-local MASKS = { "hole", "scorch", "ember" }
+-- A burning square's six copies, two steps of each: paper, its char, its embers.
+local KINDS = { "hole", "hole", "scorch", "scorch", "ember", "ember" }
+local LAYERS = { { "ARTWORK", 1 }, { "ARTWORK", 1 }, { "ARTWORK", 3 }, { "ARTWORK", 3 }, { "OVERLAY", 0 }, { "OVERLAY", 0 } }
 
 local min, max, floor, sqrt = math.min, math.max, math.floor, math.sqrt
 local function Nothing() end
@@ -67,11 +69,10 @@ local data, parent
 local keys, pieces, index, near = {}, {}, {}, {}
 local known = {}                -- [uiMap] = { [an overlay's first file] = true, any = true when something of it is uncovered }
 local shown = {}                -- [piece] = true for those with their texture shown
-local burning = {}              -- [piece] = its burn: { fire, masks, covers, ends (the ring's radius when it is gone), size, side }
-local fires = {}                -- [fire] = true: { x, y (its middle), t (negative while it waits), r0, r1 (its ring's radius from and to), long, n, again }
+local burning = {}              -- [piece] = its burn: { t (negative while it waits), cells, again, plain }
+local cells = {}                -- squares of the grid made for burns before, for the next: { textures, masks, step }
 local seen = {}                 -- the view the pieces were last laid out for
 local tint = { 1, 1, 1 }
-local spare = {}                -- masks of burns done, for the next
 
 -- What the game says is uncovered of a map, kept until it says something has changed.
 local function Known(map)
@@ -197,91 +198,93 @@ function Fog:Create(layer)
     end)
 end
 
--- Burns away the pieces in view whose part has been uncovered since the character last saw it (or, live, just now), in
--- one fire from where they stand, and keeps what is paper now. With nothing kept for them yet (a first look), nothing burns.
+-- Burns away the pieces in view whose part has been uncovered since the character last saw it (or, live, just now), the
+-- nearest first, and keeps what is paper now. With nothing kept for them yet (a first look), nothing burns.
 function Fog:Burn()
     if not data or not ns.db.fog or Fog.all ~= nil then return end
     local all, guid = Left()
     local before = all and all[guid]
     if before then
+        local x, y = ns.Map:Me()
         local list = {}
         for p in pairs(shown) do
-            if not burning[p] and before[Name(p.key)] and not Hidden(p.key) then list[#list + 1] = p end
-        end
-        if #list > 0 then
-            local x, y = ns.Map:Me()
-            if not x then
-                x, y = 0, 0
-                for _, p in ipairs(list) do x, y = x + (p.x + p.r) / (2 * #list), y + (p.y + p.b) / (2 * #list) end
+            if not burning[p] and before[Name(p.key)] and not Hidden(p.key) then
+                local cx = x and min(max(x, p.x), p.r) or 0
+                local cy = y and min(max(y, p.y), p.b) or 0
+                list[#list + 1] = { p = p, d = x and ((cx - x) ^ 2 + (cy - y) ^ 2) or 0 }
             end
-            self:Kindle(list, x, y)
         end
+        table.sort(list, function(a, b) return a.d < b.d end)
+        local gap = #list > 1 and min(APART, ALL / (#list - 1)) or 0
+        for i, b in ipairs(list) do self:Begin(b.p, (i - 1) * gap) end
     end
     Remember()
 end
 
--- A fire from x, y across these pieces. again: they come back once burned (developers).
-function Fog:Kindle(list, x, y, again)
-    local fire = { x = x, y = y, t = 0, r0 = math.huge, r1 = 0, n = 0, again = again, plain = self.plain }
-    for _, p in ipairs(list) do
-        local far = 0
-        for _, cx in ipairs({ p.x, p.r }) do
-            for _, cy in ipairs({ p.y, p.b }) do far = max(far, sqrt((cx - x) ^ 2 + (cy - y) ^ 2)) end
-        end
-        local nx, ny = min(max(x, p.x), p.r), min(max(y, p.y), p.b)
-        fire.r0 = min(fire.r0, sqrt((nx - x) ^ 2 + (ny - y) ^ 2))
-        fire.r1 = max(fire.r1, far * WHOLE)
-        fire.n = fire.n + 1
-        p.skirt:Hide()          -- (its own charred edge goes with it: its neighbours' show, under it, as the ring reaches them)
-        local burn = { fire = fire, covers = far * COVERS + 1, ends = far * WHOLE }
-        burning[p] = burn
-        if not fire.plain then  -- (developers, /sm fog plain: a fade, to tell a fault of the masks from the rest)
-            local masks = table.remove(spare) or {}
-            for i = 1, 3 do
-                local m = masks[i] or ns.Soft(parent:CreateMaskTexture())
-                m:ClearAllPoints()
-                m:SetPoint("CENTER", parent, "TOPLEFT", x, -y)
-                masks[i] = m
-            end
-            burn.masks = masks
-            if not p.scorch then
-                p.scorch = Copy(p, "ARTWORK", 3)
-                p.scorch:SetAllPoints(p.tex)
-                p.scorch:SetVertexColor(SCORCH[1], SCORCH[2], SCORCH[3])
-                p.ember = Copy(p, "OVERLAY", 0)
-                p.ember:SetAllPoints(p.tex)
-                p.ember:SetBlendMode("ADD")
-                p.ember:SetVertexColor(EMBER[1], EMBER[2], EMBER[3])
-            end
-            p.tex:AddMaskTexture(masks[1])
-            p.scorch:AddMaskTexture(masks[2])
-            p.ember:AddMaskTexture(masks[3])
+-- A square of the grid for a burn: six copies of the piece, each cut to the square, each with its mask over the square.
+local function Cell(p, x0, y0, x1, y1, cx, cy)
+    local c = table.remove(cells)
+    if not c then
+        c = { textures = {}, masks = {}, step = {} }
+        for i, at in ipairs(LAYERS) do
+            local tex = ns.Soft(parent:CreateTexture(nil, at[1], nil, at[2]))
+            local m = ns.Soft(parent:CreateMaskTexture())
+            tex:AddMaskTexture(m)
+            if i >= 5 then tex:SetBlendMode("ADD") end
+            c.textures[i], c.masks[i] = tex, m
         end
     end
-    -- (it starts a little short of the nearest piece, and spreads at one pace)
-    fire.r0 = max(0, fire.r0 * 0.9)
-    fire.long = min(LONGEST, max(BURNS, (fire.r1 - fire.r0) / PACE))
-    fires[fire] = true
+    local s, px = data.size, data.px
+    local u0, v0 = p.u + (x0 - p.x) / px, p.v + (y0 - p.y) / px
+    local u1, v1 = p.u + (x1 - p.x) / px, p.v + (y1 - p.y) / px
+    for i, tex in ipairs(c.textures) do
+        tex:SetTexture(MEDIA .. p.sheet, "CLAMP", "CLAMP", "TRILINEAR")
+        tex:SetTexCoord(u0 / s, u1 / s, v0 / s, v1 / s)
+        tex:ClearAllPoints()
+        tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x0, -y0)
+        tex:SetSize(x1 - x0, y1 - y0)
+        if i <= 2 then tex:SetVertexColor(tint[1], tint[2], tint[3])
+        elseif i <= 4 then tex:SetVertexColor(SCORCH[1], SCORCH[2], SCORCH[3])
+        else tex:SetVertexColor(EMBER[1], EMBER[2], EMBER[3]) end
+        tex:Hide()
+        local m = c.masks[i]
+        m:ClearAllPoints()
+        m:SetPoint("TOPLEFT", parent, "TOPLEFT", cx * TILE, -cy * TILE)
+        m:SetSize(TILE, TILE)
+        c.step[i] = nil
+    end
+    return c
+end
+
+-- One piece begins to burn, after wait seconds. again: it comes back once burned (developers).
+function Fog:Begin(p, wait, again)
+    local burn = { t = -(wait or 0), again = again, plain = self.plain }
+    burning[p] = burn
+    p.skirt:Hide()              -- (its own charred edge goes with it: its neighbours' show, under it, as it burns)
+    if burn.plain then return end -- (developers, /sm fog plain: a fade, to tell a fault of the masks from the rest)
+    burn.cells = {}
+    for cy = floor(p.y / TILE), floor((p.b - 0.01) / TILE) do
+        for cx = floor(p.x / TILE), floor((p.r - 0.01) / TILE) do
+            local x0, y0 = max(p.x, cx * TILE), max(p.y, cy * TILE)
+            local x1, y1 = min(p.r, (cx + 1) * TILE), min(p.b, (cy + 1) * TILE)
+            if x1 > x0 and y1 > y0 then burn.cells[#burn.cells + 1] = Cell(p, x0, y0, x1, y1, cx, cy) end
+        end
+    end
 end
 
 local function Done(p, b)
-    if not b.masks then
-        p.tex:SetAlpha(1)
-    else
-        p.tex:RemoveMaskTexture(b.masks[1])
-        p.scorch:RemoveMaskTexture(b.masks[2])
-        p.ember:RemoveMaskTexture(b.masks[3])
-        p.scorch:Hide()
-        p.ember:Hide()
-        spare[#spare + 1] = b.masks
+    p.tex:SetAlpha(1)
+    for _, c in ipairs(b.cells or {}) do
+        for _, tex in ipairs(c.textures) do tex:Hide() end
+        cells[#cells + 1] = c
     end
     burning[p] = nil
-    b.fire.n = b.fire.n - 1
-    if b.fire.n <= 0 then fires[b.fire] = nil end
-    if not b.fire.again then
+    if not b.again then
         shown[p] = nil
         p.tex:Hide()
         p.skirt:Hide()
+    else
+        p.tex:Show()
     end
     seen.x1, Fog.again = nil, true              -- (its neighbours' charred edges may show now)
 end
@@ -362,46 +365,45 @@ function Fog:Draw(elapsed, r, g, b)
     r, g, b = max(r, CANDLE[1]), max(g, CANDLE[2]), max(b, CANDLE[3])
     if r ~= tint[1] or g ~= tint[2] or b ~= tint[3] then
         tint[1], tint[2], tint[3] = r, g, b
+        for p, burn in pairs(burning) do
+            for _, c in ipairs(burn.cells or {}) do
+                c.textures[1]:SetVertexColor(r, g, b)
+                c.textures[2]:SetVertexColor(r, g, b)
+            end
+        end
         for p in pairs(shown) do p.tex:SetVertexColor(r, g, b) end
     end
-    for fire in pairs(fires) do
-        fire.t = fire.t + elapsed
-        local u = min(1, fire.t / fire.long)
-        -- (slow to catch, then quicker, as paper does)
-        fire.r = fire.r0 + (fire.r1 - fire.r0) * u ^ 1.4
-        fire.u = u
-        -- (the embers flicker, all of one fire as one)
-        local t = fire.t
-        fire.glow = 0.82 + 0.18 * (0.5 * math.sin(t * 13) + 0.3 * math.sin(t * 7.3 + 1) + 0.2 * math.sin(t * 23 + 2))
-    end
     for p, burn in pairs(burning) do
-        local fire = burn.fire
-        if fire.u >= 1 or fire.r >= burn.ends then
+        burn.t = burn.t + elapsed
+        local u = burn.t / BURNS
+        if u >= 1 then
             Done(p, burn)
-        elseif not burn.masks then
-            p.tex:SetAlpha(1 - fire.u)
-        elseif fire.u > 0 then
-            -- (the largest of the masks whose square still lies over all the piece with its edge on the ring)
-            local size = 1
-            for k = #RADII, 2, -1 do
-                if fire.r / RADII[k] >= burn.covers then size = k break end
-            end
-            local side = max(burn.covers, fire.r / RADII[size])
-            if size ~= burn.size then
-                burn.size = size
-                for i, name in ipairs(MASKS) do
-                    burn.masks[i]:SetTexture(OWN .. name .. size, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+        elseif burn.plain then
+            p.tex:SetAlpha(1 - max(0, u))
+        elseif u > 0 then
+            if p.tex:IsShown() then p.tex:Hide() end
+            -- (step k fading out over step k + 1, the next; even steps on the first of each pair of copies, odd on the second)
+            local at = u * (STEPS - 1)
+            local k = floor(at)
+            local f = at - k
+            local t = burn.t
+            local flicker = 0.8 + 0.2 * (0.5 * math.sin(t * 13) + 0.3 * math.sin(t * 7.3 + 1) + 0.2 * math.sin(t * 23 + 2))
+            for _, c in ipairs(burn.cells) do
+                for i, tex in ipairs(c.textures) do
+                    local even = i % 2 == 1
+                    local step = (k % 2 == 0) == even and k or k + 1
+                    if c.step[i] ~= step then
+                        c.step[i] = step
+                        c.masks[i]:SetTexture(OWN .. KINDS[i] .. (step + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+                        tex:Show()
+                    end
+                    local alpha
+                    if i <= 2 then alpha = step == k and 1 - f or 1          -- (the paper: the next whole, the last fading over it)
+                    else alpha = step == k and 1 - f or f end                 -- (char and embers: shared between the two)
+                    if i >= 5 then alpha = alpha * flicker end
+                    tex:SetAlpha(alpha)
                 end
             end
-            if side ~= burn.side then
-                burn.side = side
-                for _, m in ipairs(burn.masks) do m:SetSize(side, side) end
-            end
-            if not p.ember:IsShown() then
-                p.scorch:Show()
-                p.ember:Show()
-            end
-            p.ember:SetAlpha(fire.glow)
         end
     end
 end
@@ -459,7 +461,7 @@ function Fog:Command(rest)
         if not x then x, y = ns.Map:Look() end
         for p in pairs(shown) do
             if x and not burning[p] and x >= p.x and x < p.r and y >= p.y and y < p.b then
-                return self:Kindle({ p }, x, y, true)
+                return self:Begin(p, 0, true)
             end
         end
         return ns.Print("fog: no paper under the pointer")

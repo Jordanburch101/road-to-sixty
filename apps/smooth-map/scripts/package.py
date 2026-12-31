@@ -66,7 +66,7 @@ def main():
             stop(f"{name} is in the toc but isn't there")
         build[name] = strip((ADDON / name).read_text("utf-8"), "--", name)
     pictures = sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Bar").glob("*.tga"))
-    pictures += ["Fleet/wake.blp", "Bar/banner.blp"] + [f"Fog/{n}{k}.blp" for n in ("hole", "scorch", "ember") for k in range(1, 5)]
+    pictures += ["Fleet/wake.blp", "Bar/banner.blp"] + sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Fog").glob("*.blp"))
     pictures += sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Glow").glob("*.*") if f.suffix in (".tga", ".blp"))
     for f in ADDON.rglob("*"):
         if f.is_file() and f.suffix not in (".lua", ".toc") and f.relative_to(ADDON).as_posix() not in pictures:

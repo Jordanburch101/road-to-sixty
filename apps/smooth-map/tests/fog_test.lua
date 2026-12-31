@@ -91,7 +91,11 @@ local p1 = Fog.pieces[1]
 Check(Fog.burning[p1] and p1.tex.shown, "uncovered with the map open, it doesn't burn")
 Check(Fog:Again(), "the view isn't laid out again")
 Burn(1)
-Check(Fog.burning[p1] and p1.ember.shown, "half way through, not burning")
+local burn = Fog.burning[p1]
+Check(burn and #burn.cells == 4, "a piece over four squares of the grid isn't laid as four")
+Check(burn and burn.cells[1].textures[1].shown and not p1.tex.shown, "half way through, not burning")
+Check(burn and burn.cells[1].masks[1].file:match("hole%d+$"), "a square has no step of the hole")
+Check(burn and burn.cells[1].textures[1].w <= 1024, "a square's copy is larger than the square")
 Burn(2.5)
 Check(not Fog.burning[p1] and not p1.tex.shown and Count(Fog.shown) == 2, "not gone after it burned")
 Check(next(p1.tex.masks) == nil, "the hole is left on it")
@@ -103,7 +107,7 @@ uncovered[1453] = { area = { 5 } }
 handler()
 Open()
 local p3 = Fog.pieces[3]
-Check(Fog.burning[p3] and p3.tex.shown, "found while the map was shut, it doesn't burn as it opens")
+Check(Fog.burning[p3] and Fog.burning[p3].cells[1].textures[1].shown, "found while the map was shut, it doesn't burn as it opens")
 Burn(4)
 Check(not p3.tex.shown and Count(Fog.shown) == 1, "the city still shows")
 -- Opened again with nothing new: nothing burns.
