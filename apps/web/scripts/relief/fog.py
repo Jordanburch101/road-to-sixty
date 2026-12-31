@@ -29,6 +29,7 @@ T = adt.tiles
 
 INF = float("inf")
 NEVER_FOUND = 1023
+TIDY = 8                                       # samples: the fog's strays narrower than twice this are tidied away
 WALK_BUCKET = 2400                             # seconds of a walk's road uncovered as one discovery
 STEPS = 32                                     # samples a game tile (16.7 yards), the heights' own
 NEVER = 255
@@ -95,6 +96,28 @@ def open_sea(up, level=.5):
             from PIL import ImageDraw
             ImageDraw.floodfill(low, (x, y), 128)
     return np.asarray(low) == 128
+
+
+def tidy(T, I, among, r):
+    """T (times) closed then opened over a disc of radius r among the spots of among, the others left out of it; I (which
+    discovery each time is) goes with its time."""
+    offsets = [(dy, dx) for dy in range(-r, r + 1) for dx in range(-r, r + 1) if dx * dx + dy * dy <= r * r]
+    h, w = T.shape
+
+    def step(T, I, most):
+        fill = -INF if most else INF
+        T0 = np.where(among, T, fill); Tb, Ib = T0.copy(), I.copy()
+        for dy, dx in offsets:
+            s_ = np.full((h, w), fill); i_ = np.zeros((h, w), I.dtype)
+            s_[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = T0[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
+            i_[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = I[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
+            better = s_ > Tb if most else s_ < Tb
+            Tb = np.where(better, s_, Tb); Ib = np.where(better, i_, Ib)
+        return np.where(among, Tb, T), np.where(among, Ib, I)
+
+    T, I = step(*step(T, I, True), False)        # closed: pockets uncovered too soon wait for what is round them
+    T, I = step(*step(T, I, False), True)        # opened: scraps hidden too long go with what is round them
+    return T, I
 
 
 def grow(values, owned, allowed, steps):
@@ -287,6 +310,20 @@ if __name__ == "__main__":
                     qx, qy = np.clip(xs + ox, 0, wide - 1), np.clip(ys + oy, 0, h - 1)
                     sooner = bt < Lt[qy, qx]
                     Lt[qy[sooner], qx[sooner]] = bt[sooner]; Lid[qy[sooner], qx[sooner]] = ids[sooner]
+    # Tidied, so the fog leaves no stragglers at any moment: each spot's time of uncovering (its overlay's or its road's,
+    # or its zone's entry if that is later) is closed, then opened, over a disc half a tile across, among the land the
+    # fog hides. A strip or pocket uncovered sooner than all round it waits for them; a scrap left hidden after them goes
+    # with them. Done on the times, the mask is as tidy at every moment of the replay, and each spot takes the discovery
+    # whose time it took: the zones' entries are discoveries too, so the zone's own shape no longer hides by itself.
+    if len(found_t) + len(zone_t) >= NEVER_FOUND:
+        sys.exit(f"too many discoveries ({len(found_t)} + {len(zone_t)} zones): raise WALK_BUCKET")
+    hideable = (G > .5) | (Z >= 128)
+    coverT = np.where(G > .5, Lt, -INF); zoneT = np.where((Z >= 128) & (Bid < NEVER), Bt, np.where(Z >= 128, INF, -INF))
+    At = np.maximum(coverT, zoneT); Ai = np.where(coverT >= zoneT, Lid, len(found_t) + np.minimum(Bid, len(zone_t) - 1))
+    found_t += zone_t
+    At, Ai = tidy(At, Ai, hideable, TIDY)
+    Lt = np.where(hideable, At, Lt); Lid = np.where(hideable, Ai, Lid)
+    G = np.where(hideable, 1., G); Z = np.where(hideable, 0, Z).astype(np.uint8); Bid = np.where(hideable, NEVER, Bid)
     folder = Path(sys.argv[4]); folder.mkdir(parents=True, exist_ok=True)
     Lid = np.where(np.isinf(Lt), NEVER_FOUND, Lid); Bid = np.where(np.isinf(Bt), NEVER, Bid)
     cover = (np.clip(G, 0, 1) * 63 + .5).astype(np.int32)
