@@ -3,7 +3,7 @@
 -- Pictures of Smooth Map's icon settings (#374; --addon for it and its assets, and QuestieDB and Questie for the townsfolk):
 -- --part 1 the dungeons' levels from a little way off, and a tooltip with bosses; 2 to 4 the settings' pages Icons, Townsfolk and
 -- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest; 7 every
--- profession's trainers in Stormwind, each with its own sign.
+-- profession's trainers in Stormwind, each with its own sign; 8 the land alone, no icons.
 return function(Drive, World)
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow = false, false, false
@@ -31,6 +31,16 @@ return function(Drive, World)
             end
         end
         Drive.Wait(0.3)
+    elseif part == 8 then
+        -- (the land alone, every icon of ours off: a ground for pictures of icons)
+        db.doors, db.flights, db.fleet, db.names, db.towns, db.hero = false, false, false, false, false, false
+        local land = Testbed.Land.Now(canvas)
+        local sx, sy = land(1429, 0.43, 0.655)
+        local vx, vy, zoom = map:Look()
+        local cx, cy = canvas:GetCenter()
+        local s = canvas:GetEffectiveScale()
+        map:Look(vx + (sx / s - cx) / zoom, vy - (sy / s - cy) / zoom, 3.5)
+        Drive.Wait(1)
     elseif part == 7 then
         -- (every profession's trainers and the pet trainers, each with its own sign, in Stormwind)
         for _, k in ipairs(canvas.folk.KINDS) do if k.prof or k.key == "petTrainer" then db["folk_" .. k.key] = true end end

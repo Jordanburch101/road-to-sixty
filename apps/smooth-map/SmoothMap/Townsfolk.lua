@@ -571,7 +571,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
         for c = c1, c2 do
             for r = r1, r2 do
                 for _, e in ipairs(all[c * 1000 + r] or {}) do
-                    if e.x > x1 and e.x < x2 and e.y > y1 and e.y < y2 then
+                    if e.x > x1 and e.x < x2 and e.y > y1 and e.y < y2 and not ns.Icons.Fogged(e.x, e.y) then
                         local cx, cy = ToCanvas(e.x, e.y)
                         if not apart or Free(cx, cy, size) then
                             if apart then Take(cx, cy, size) end
