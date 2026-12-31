@@ -70,8 +70,8 @@ local function Open()
     Fog:Draw(0.01, 1, 1, 1)
 end
 local function Burn(seconds)
-    for _ = 1, seconds * 10 do
-        Fog:Draw(0.1, 1, 1, 1)
+    for _ = 1, seconds * 40 do
+        Fog:Draw(0.025, 1, 1, 1)
         if Fog:Again() then Fog.seen = nil end
         Fog:Update(0, 0, 3000, 3000 + math.random())     -- (laid out again, as the map does when asked)
     end
@@ -80,6 +80,7 @@ end
 -- A first look, nothing uncovered: all that is in view shows, as one texture each, the isle being out of it; no edge is
 -- charred, as no neighbour is uncovered; nothing burns, as nothing was kept.
 Open()
+for _ = 1, 20 do Fog:Draw(0.01, 1, 1, 1) end         -- (its masks are read, a few a frame: none burns before)
 Check(Count(Fog.shown) == 3, "nothing uncovered, pieces shown: " .. Count(Fog.shown))
 Check(Fog.pieces[1].tex.w == 400 and Fog.pieces[3].tex.w == 200, "a piece's size in picture units")
 Check(not Fog.pieces[1].skirt.shown, "charred with nothing uncovered")
@@ -97,8 +98,14 @@ local burn = Fog.burning[p1]
 Check(burn and #burn.cells == 4, "a piece over four squares of the grid isn't laid as four")
 Check(burn and burn.cells[1].textures[1].shown and not p1.tex.shown, "half way through, not burning")
 Check(burn and burn.cells[1].masks[1].file:match("hole%d+$"), "a square has no step of the hole")
+-- (what shows of the paper is the way from one step to the next: the next one whole, and what goes until then fading over it)
+do
+    local c = burn.cells[1]
+    local step, going = tonumber(c.masks[3].file:match("paper(%d+)$")), tonumber(c.masks[4].file:match("going(%d+)$"))
+    Check(step and going and step == going + 1 and c.textures[3].alpha == 1 and c.textures[4].alpha < 1, "the paper doesn't pass from one step to the next")
+end
 Check(burn and burn.cells[1].textures[1].w <= 1024, "a square's copy is larger than the square")
-Burn(2.5)
+Burn(3)
 Check(not Fog.burning[p1] and not p1.tex.shown and Count(Fog.shown) == 2, "not gone after it burned")
 Check(next(p1.tex.masks) == nil, "the hole is left on it")
 Check(Fog.pieces[2].skirt.shown and Fog.pieces[3].skirt.shown, "its neighbours' edges aren't charred")
@@ -135,7 +142,7 @@ Check(Fog.banked[p4], "opened again, it isn't banked any more")
 Fog:Update(19000, 7000, 22000, 10000)
 Fog:Draw(0.01, 1, 1, 1)
 Check(Fog.burning[p4] and not Fog.banked[p4], "come into view, it doesn't burn")
-for _ = 1, 50 do Fog:Draw(0.1, 1, 1, 1) end
+for _ = 1, 100 do Fog:Draw(0.05, 1, 1, 1) end
 Check(not Fog.burning[p4] and not ns.db.fogLeft["Player-1-0001"]["i2991"], "burned, it is still kept as paper")
 Fog:Update(0, 0, 3000, 3000)
 -- By night the paper keeps some of its tone.
@@ -156,6 +163,19 @@ local mid = Fog:Veil(bird, 1500, 1100, 10.25)
 Check(mid > 0 and mid < 1, "a creature over paper doesn't fade, but is " .. mid)
 Check(Fog:Veil(bird, 1500, 1100, 10.6) == 0, "a creature over paper still shows")
 Check(Fog:Veil(bird, 1100, 1100, 11.2) == 1, "it doesn't come back once past")
+-- For a zone's glow: the paper in its box, each piece where it lies, and not one that is uncovered.
+do
+    local laid, wanted = {}, {}
+    local pool = { active = {} }
+    function pool:Place(p, _, _, _, _, left, top, right, bottom, box)
+        laid[p] = { left + box[1] * (right - left), top + box[2] * (bottom - top), left + box[3] * (right - left), top + box[4] * (bottom - top) }
+    end
+    Fog:Light(pool, wanted, { 900, 900, 1000, 1000 })
+    local p2 = Fog.pieces[2]
+    local at = laid[p2]
+    Check(Count(laid) == 1 and wanted[p2], "the paper lit up in a box: " .. Count(laid) .. " pieces")
+    Check(at and math.abs(at[1] - p2.x) + math.abs(at[2] - p2.y) + math.abs(at[3] - p2.r) + math.abs(at[4] - p2.b) < 0.01, "its light lies elsewhere than the paper")
+end
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)
