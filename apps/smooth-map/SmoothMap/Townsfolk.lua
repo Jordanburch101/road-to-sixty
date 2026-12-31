@@ -419,7 +419,8 @@ function Make(want)
         ns.Places:Forget()
         ns.Map:Refresh()
     end
-    Step()
+    -- (never at once: done or failed in its first few milliseconds, it would lay the map out in the middle of its being laid out)
+    C_Timer.After(0, Step)
 end
 
 -- On the map ----------------------------------------------------------------
@@ -428,6 +429,9 @@ local parent, ToCanvas, holder
 local pool, free = {}, {}       -- every button, and those with nothing to show
 local shown, now = {}, {}       -- what had a button the last time, and what has this time
 local stamp = 0
+
+-- The map is opened: a database that hadn't loaded for as long as it was waited for before may have by now.
+function Townsfolk:Open() tries = 0 end
 
 function Townsfolk:Create(over, toCanvas)
     parent, ToCanvas = over, toCanvas

@@ -235,6 +235,20 @@ do
     Fog:Update(0, 0, 3000, 3000)
     Fog:Draw(0.01, 1, 1, 1)
     Check(Fog.burning[Fog.pieces[3]], "found while the flat map showed, it goes without burning")
+    -- Found just as the map is shut, before the view is laid out again: kept, and it burns the next time.
+    Burn(5)
+    Fog:Close()
+    uncovered = {}
+    Open()
+    Fog:Close()
+    Open()
+    uncovered = { [1429] = { { fileDataIDs = { 101 } } } }
+    handler()
+    Fog:Close()
+    visible = false
+    Check(ns.db.fogLeft["Player-1-0001"]["1429:101"], "found just as the map is shut, its burn is lost")
+    Open()
+    Check(Fog.burning[p1], "found just as the map was shut, it doesn't burn as it opens")
     -- Switched off as it burns: gone at once.
     ns.db.fog = false
     Fog:Update(0, 0, 3000, 3000)

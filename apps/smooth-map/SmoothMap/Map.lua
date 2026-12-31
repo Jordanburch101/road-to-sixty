@@ -1080,6 +1080,7 @@ local function Open()
     located = 1
     ns.Flights:Open()
     ns.Fog:Open()
+    ns.Townsfolk:Open()
     local turned = Decide()
     if not up then return end
     if not turned then ns.Markers:Changed() end

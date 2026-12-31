@@ -4,8 +4,8 @@ local _, ns = ...
 -- the character hasn't uncovered lies under an old sepia print of itself, on
 -- aged paper, which burns away as they uncover it. What they have uncovered
 -- is the game's own: the overlays of each zone's map that
--- C_MapExplorationInfo.GetExploredMapTextures lists, a zone without any
--- (the cities) once any of it is, Zephras Isle once any of it is.
+-- C_MapExplorationInfo.GetExploredMapTextures lists (a city's land is its
+-- zone's overlays'), Zephras Isle whole once any of its own are.
 --
 -- Smooth Map Assets' Fog/ is the print cut into one piece for each overlay
 -- (and zone without, and the isle), with the land round it that no overlay
@@ -109,7 +109,8 @@ local function Known(map)
         end
     end
     if not k.any and api and api.GetExploredAreaIDsAtPosition then
-        -- (a map with no overlays, a city: whether anything of it is uncovered, at its middle)
+        -- (a map with no overlays: whether anything of it is uncovered, at its middle. No piece needs it as the pieces are now: a
+        -- city's land is its zone's overlays', and Zephras Isle has overlays)
         local ok2, ids = pcall(api.GetExploredAreaIDsAtPosition, map, CreateVector2D(0.5, 0.5))
         if ok2 and type(ids) == "table" and #ids > 0 then k.any = true end
     end
@@ -170,16 +171,6 @@ local function Left()
     return db.fogLeft, guid
 end
 
-local function Remember()
-    local all, guid = Left()
-    if not all or Fog.all ~= nil then return end
-    local now = {}
-    for _, key in ipairs(keys) do
-        if Hidden(key) or bankedKeys[key] then now[Name(key)] = true end
-    end
-    all[guid] = now
-end
-
 local function Bank(p, on)
     if (banked[p] or false) == on then return end
     banked[p] = on or nil
@@ -196,6 +187,21 @@ local function Collect()
     for _, p in ipairs(pieces) do
         if not burning[p] and before[Name(p.key)] and not Hidden(p.key) then Bank(p, true) end
     end
+end
+
+local function Remember()
+    local all, guid = Left()
+    if not all or Fog.all ~= nil then return end
+    -- (what was found since the view was last laid out is banked first, or it would be kept as seen, and never burn)
+    if Fog.found then
+        Fog.found, Fog.kindle = nil, true
+        Collect()
+    end
+    local now = {}
+    for _, key in ipairs(keys) do
+        if Hidden(key) or bankedKeys[key] then now[Name(key)] = true end
+    end
+    all[guid] = now
 end
 
 -- layer: a frame in picture units over all that lives on the land, under the names.
@@ -257,7 +263,7 @@ function Fog:Burn()
     Remember()
 end
 
--- A square of the grid for a burn: six copies of the piece, each cut to the square, each with its mask over the square.
+-- A square of the grid for a burn: its copies of the piece (ROLES), each cut to the square, each with its mask over the square.
 local function Cell(p, x0, y0, x1, y1, cx, cy)
     local c = table.remove(cells)
     if not c then

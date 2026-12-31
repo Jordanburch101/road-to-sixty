@@ -78,7 +78,8 @@ local PAGES = {
         { check = "doors", "Dungeons and raids", "Their entrances." },
         { head = "On the land" },
         { check = "glow", "Light up the zone I point at", "The zone under the pointer glows, and its name shows which levels it is for." },
-        { check = "fog", "Fog of war", "The land you haven't explored yet lies under an old map of itself, which burns away as you explore." },
+        { check = "fog", "Fog of war", "The land you haven't explored yet lies under an old map of itself, which burns away as you explore.",
+            off = function() return SmoothMapAssets ~= nil and not SmoothMapAssets.fog end },     -- (assets from before it have no paper)
         { check = "flyers", "Creatures and birds", "What flies over the land: gryphons, wind riders, birds, and the dragons." },
         { check = "hero", "My character, not an arrow", "Your character as they look, with their mount, where you are on the map." },
     },
@@ -280,7 +281,8 @@ local function Row(page, y, row)
                 tick:SetPoint("LEFT", page, "TOPLEFT", WIDE / 2 + 11 - 21 / 2, y - line * 21 - 11)
                 words:SetPoint("LEFT", page, "TOPLEFT", WIDE / 2 + 27, y - line * 21 - 11)
             end
-            Dims({ off = one.off or row.off }, function(alpha) tick:SetAlpha(alpha) words:SetAlpha(alpha) end)
+            -- (its words are part of it, so they dim with it)
+            Dims({ off = one.off or row.off }, function(alpha) tick:SetAlpha(alpha) end)
             high = math.max(high, (line + 1) * 21)
         end
         return high + 2
