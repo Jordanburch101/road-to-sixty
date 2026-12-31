@@ -46,7 +46,7 @@ SmoothMapAssets = { fog = { size = 2048, px = 4, sheets = 1,
     keys = { { map = 1429, file = 101 }, { map = 1429, file = 102 }, { map = 1453 }, { isle = 2991 } },
     near = { [1] = "2,3", [2] = "1", [3] = "1" },
     -- (cells of 128 picture units: rows 8 to 11 hold part 1 from 1000 to 1400 and part 2 from 1400 to 1800)
-    cell = 128, cells = { [8] = "0:7;1:10;2:14;0:400", [9] = "0:7;1:10;2:14;0:400", [10] = "0:7;1:10;2:14;0:400" },
+    cell = 128, cells = { [8] = "0:7;1:10;2:14;0:400", [9] = "0:7;1:10;2:14;0:400", [10] = "0:7;1:10;2:14;0:400", [63] = "0:156;4:160;0:400" },
     pieces = { "1,1,0,0,100,100,1000,1000", "2,1,100,0,100,100,1400,1000", "3,1,200,0,50,50,900,1100", "4,1,0,200,100,100,20000,8000" } } }
 local ns = { db = { fog = true } }
 function ns.Soft(t) return t end
@@ -87,8 +87,10 @@ Check(ns.db.fogLeft and ns.db.fogLeft["Player-1-0001"] and ns.db.fogLeft["Player
 -- One overlay uncovered while the map is open: it burns away, its neighbours' edges are charred after.
 uncovered[1429] = { { fileDataIDs = { 101, 1 } } }
 handler()
+Fog:Update(0, 0, 3000, 3000.5)
+Fog:Draw(0.01, 1, 1, 1)
 local p1 = Fog.pieces[1]
-Check(Fog.burning[p1] and p1.tex.shown, "uncovered with the map open, it doesn't burn")
+Check(Fog.burning[p1], "uncovered with the map open, it doesn't burn")
 Check(Fog:Again(), "the view isn't laid out again")
 Burn(1)
 local burn = Fog.burning[p1]
@@ -115,6 +117,27 @@ Fog:Close()
 visible = false
 Open()
 Check(Count(Fog.burning) == 0, "it burns again with nothing new")
+-- Zephras Isle, far off, uncovered while the map is shut: banked as the map opens, still paper, and kept so if the map is
+-- shut again before it is seen; it burns once the view comes to it.
+Fog:Close()
+visible = false
+uncovered[2521] = { area = { 7 } }
+handler()
+Open()
+local p4 = Fog.pieces[4]
+Check(Fog.banked[p4] and not Fog.burning[p4], "uncovered out of view, it isn't banked, or burns unseen")
+Check(Fog:Hidden(20100, 8100), "banked, it isn't paper for what flies over it")
+Fog:Close()
+visible = false
+Check(ns.db.fogLeft["Player-1-0001"]["i2991"], "shut before it was seen, it isn't kept for the next look")
+Open()
+Check(Fog.banked[p4], "opened again, it isn't banked any more")
+Fog:Update(19000, 7000, 22000, 10000)
+Fog:Draw(0.01, 1, 1, 1)
+Check(Fog.burning[p4] and not Fog.banked[p4], "come into view, it doesn't burn")
+for _ = 1, 50 do Fog:Draw(0.1, 1, 1, 1) end
+Check(not Fog.burning[p4] and not ns.db.fogLeft["Player-1-0001"]["i2991"], "burned, it is still kept as paper")
+Fog:Update(0, 0, 3000, 3000)
 -- By night the paper keeps some of its tone.
 Fog:Draw(0.1, 0.1, 0.1, 0.2)
 Check(Fog.pieces[2].tex.r > 0.4, "the paper is as dark as the night")

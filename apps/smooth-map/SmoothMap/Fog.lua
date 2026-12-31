@@ -33,9 +33,12 @@ local _, ns = ...
 -- exactly over its square, so pieces side by side burn as one), two steps
 -- at once, the next fading in. (One ragged hole grown from the character,
 -- tried first, looked nothing like the website's in the game.) The map is
--- most often shut as land is found, so what was uncovered since it was last
--- open burns as it opens: SmoothMapDB.fogLeft has, for each character, what
--- was still paper then.
+-- most often shut as land is found, so every reveal is banked until it is
+-- seen: SmoothMapDB.fogLeft has, for each character, what is still paper or
+-- uncovered but not yet seen burning. As the map opens, what of that is in
+-- view burns; the rest stays paper until the view comes to it, then burns
+-- (Jordan's ask: travel far without opening the map, and all that was found
+-- burns away as it is first looked at).
 --
 -- Its frame lies over the water, the mist, the night, the boats and the
 -- glow, so that what moves or is lit on the land is under the paper (the
@@ -54,7 +57,7 @@ local SKIRT = 26                -- picture units the charred edge reaches past t
 local CHAR = { 0.16, 0.085, 0.035, 0.9 }
 local STEPS, TILE = 64, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
 local BURNS = 3.5               -- seconds a burn takes (fog-masks.py says, as the website's threshold rises)
-local APART, ALL = 0.25, 1      -- seconds between the burns as the map opens, the nearest first, and the most they are spread over
+local APART, ALL = 0.25, 2      -- seconds between the burns as the map opens, the nearest first, and the most they are spread over
 local EMBER = { 1, 0.66, 0.26 }
 local SCORCH = { 0.22, 0.10, 0.03 }
 
@@ -71,6 +74,8 @@ local known = {}                -- [uiMap] = { [an overlay's first file] = true,
 local shown = {}                -- [piece] = true for those with their texture shown
 local burning = {}              -- [piece] = its burn: { t (negative while it waits), cells, again, plain }
 local cells = {}                -- squares of the grid made for burns before, for the next: { textures, masks, step }
+local banked = {}               -- [piece] = true: its part is uncovered, but it hasn't been seen burning yet (it stays paper)
+local bankedKeys = {}           -- [part] = how many of its pieces are banked
 -- The masks' files (192), each held by a texture of a pixel that is never seen, so that none is first read from the disk in the
 -- middle of a burn: each step's would be, and the burn went in jerks (Jordan saw it choppy in the game). A few a frame once
 -- the map is open.
@@ -158,15 +163,33 @@ local function Remember()
     if not all or Fog.all ~= nil then return end
     local now = {}
     for _, key in ipairs(keys) do
-        if Hidden(key) then now[Name(key)] = true end
+        if Hidden(key) or bankedKeys[key] then now[Name(key)] = true end
     end
     all[guid] = now
+end
+
+local function Bank(p, on)
+    if (banked[p] or false) == on then return end
+    banked[p] = on or nil
+    local n = (bankedKeys[p.key] or 0) + (on and 1 or -1)
+    bankedKeys[p.key] = n > 0 and n or nil
+end
+
+-- The pieces whose part was paper when last kept and is uncovered now are banked, to burn when first seen.
+local function Collect()
+    if Fog.all ~= nil then return end
+    local all, guid = Left()
+    local before = all and all[guid]
+    if not before then return end
+    for _, p in ipairs(pieces) do
+        if not burning[p] and before[Name(p.key)] and not Hidden(p.key) then Bank(p, true) end
+    end
 end
 
 -- layer: a frame in picture units over all that lives on the land, under the names.
 function Fog:Create(layer)
     parent, data = layer, SmoothMapAssets and SmoothMapAssets.fog
-    self.pieces, self.shown, self.burning = pieces, shown, burning     -- (for the test)
+    self.pieces, self.shown, self.burning, self.banked = pieces, shown, burning, banked     -- (for the test)
     if not data then return end
     for n, key in ipairs(data.keys) do keys[n] = key end
     for k, list in pairs(data.near or {}) do
@@ -197,30 +220,32 @@ function Fog:Create(layer)
     events:RegisterEvent("MAP_EXPLORATION_UPDATED")
     events:SetScript("OnEvent", function()
         wipe(known)
-        if parent:IsVisible() then Fog:Burn() end
+        if parent:IsVisible() then
+            Collect()
+            Fog.kindle = true
+        end
         seen.x1, Fog.again = nil, true
     end)
 end
 
--- Burns away the pieces in view whose part has been uncovered since the character last saw it (or, live, just now), the
--- nearest first, and keeps what is paper now. With nothing kept for them yet (a first look), nothing burns.
+-- Burns away the banked pieces in view, the nearest first, and keeps what is still paper or banked. With nothing kept for
+-- the character yet (a first look), nothing is banked, so nothing burns.
 function Fog:Burn()
     if not data or not ns.db.fog or Fog.all ~= nil then return end
-    local all, guid = Left()
-    local before = all and all[guid]
-    if before then
-        local x, y = ns.Map:Me()
-        local list = {}
-        for p in pairs(shown) do
-            if not burning[p] and before[Name(p.key)] and not Hidden(p.key) then
-                local cx = x and min(max(x, p.x), p.r) or 0
-                local cy = y and min(max(y, p.y), p.b) or 0
-                list[#list + 1] = { p = p, d = x and ((cx - x) ^ 2 + (cy - y) ^ 2) or 0 }
-            end
+    local x, y = ns.Map:Me()
+    local list = {}
+    for p in pairs(shown) do
+        if banked[p] and not burning[p] then
+            local cx = x and min(max(x, p.x), p.r) or 0
+            local cy = y and min(max(y, p.y), p.b) or 0
+            list[#list + 1] = { p = p, d = x and ((cx - x) ^ 2 + (cy - y) ^ 2) or 0 }
         end
-        table.sort(list, function(a, b) return a.d < b.d end)
-        local gap = #list > 1 and min(APART, ALL / (#list - 1)) or 0
-        for i, b in ipairs(list) do self:Begin(b.p, (i - 1) * gap) end
+    end
+    table.sort(list, function(a, b) return a.d < b.d end)
+    local gap = #list > 1 and min(APART, ALL / (#list - 1)) or 0
+    for i, b in ipairs(list) do
+        Bank(b.p, false)
+        self:Begin(b.p, (i - 1) * gap)
     end
     Remember()
 end
@@ -293,14 +318,14 @@ local function Done(p, b)
     seen.x1, Fog.again = nil, true              -- (its neighbours' charred edges may show now)
 end
 
--- The map is opened: what the game says is uncovered is asked again; what was uncovered since it was last open stays
--- shown, and burns once the view is laid out.
+-- The map is opened: what the game says is uncovered is asked again; what was uncovered since it was last kept is banked,
+-- stays paper, and what of it is in view burns once the view is laid out.
 function Fog:Open()
     wipe(known)
     for p, b in pairs(burning) do Done(p, b) end
-    local all, guid = Left()
-    self.before = all and all[guid]
-    seen.x1, self.opened = nil, true
+    for p in pairs(banked) do Bank(p, false) end
+    Collect()
+    seen.x1, self.kindle = nil, true
 end
 
 -- The map is shut: what is still paper is kept, for the burn when it next opens.
@@ -317,8 +342,6 @@ function Fog:Update(x1, y1, x2, y2)
     seen.x1, seen.y1, seen.x2, seen.y2, seen.on = x1, y1, x2, y2, on
     local w, h = (x2 - x1) * 0.25, (y2 - y1) * 0.25
     x1, y1, x2, y2 = x1 - w, y1 - h, x2 + w, y2 + h
-    -- (as the map opens, what was paper when it was last open stays, for its burn)
-    local before = self.opened and Fog.all == nil and self.before
     -- (into the one table each time, and with no function made for it: a zoom lays the view out in every frame)
     local wanted = wipe(Fog.wanted)
     if on then
@@ -330,7 +353,7 @@ function Fog:Update(x1, y1, x2, y2)
                     if list then
                         for i = 1, #list do
                             local p = list[i]
-                            if not wanted[p] and p.r > x1 and p.x < x2 and p.b > y1 and p.y < y2 and (Hidden(p.key) or before and before[Name(p.key)]) then
+                            if not wanted[p] and p.r > x1 and p.x < x2 and p.b > y1 and p.y < y2 and (Hidden(p.key) or banked[p]) then
                                 wanted[p] = true
                             end
                         end
@@ -355,6 +378,7 @@ function Fog:Update(x1, y1, x2, y2)
     end
     for p in pairs(shown) do
         if not burning[p] then p.skirt:SetShown(Charred(p)) end
+        if banked[p] then self.kindle = true end        -- (a banked one come into view burns now)
     end
 end
 
@@ -372,10 +396,9 @@ function Fog:Draw(elapsed, r, g, b)
             held = held + 1
         end
     end
-    if self.opened and seen.x1 then
-        self.opened = nil
+    if self.kindle and seen.x1 then
+        self.kindle = nil
         self:Burn()
-        self.before = nil
     end
     r, g, b = max(r, CANDLE[1]), max(g, CANDLE[2]), max(b, CANDLE[3])
     if r ~= tint[1] or g ~= tint[2] or b ~= tint[3] then
@@ -443,7 +466,7 @@ function Fog:Hidden(x, y)
     for i = 1, #runs, 2 do
         if col < runs[i + 1] then
             local key = keys[runs[i]]
-            return key and Hidden(key) or false
+            return key and (Hidden(key) or bankedKeys[key] ~= nil) or false
         end
     end
     return false
@@ -487,6 +510,7 @@ function Fog:Command(rest)
         return ns.Print("fog: uncovered land " .. (self.plain and "fades" or "burns"))
     end
     if rest == "all" then self.all = true elseif rest == "none" then self.all = false else self.all = nil end
+    for p in pairs(banked) do Bank(p, false) end
     wipe(known)
     seen.x1, self.again = nil, true
     ns.Print(("fog: %s, %d pieces"):format(self.all == nil and "as uncovered" or self.all and "all" or "none", #pieces))
