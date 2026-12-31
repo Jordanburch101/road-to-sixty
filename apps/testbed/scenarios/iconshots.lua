@@ -77,10 +77,12 @@ return function(Drive, World)
         db.folk_spirit = true
         local from = GetTime()
         while canvas.folk.made.spirit ~= true and GetTime() - from < 30 do Drive.Wait(0.5) end
+        -- (the character stands in Goldshire)
+        local gx, gy = map:Me()
         local best, far
         for _, cell in pairs(canvas.folk.entries.spirit) do
             for _, e in ipairs(cell) do
-                local d = (e.x - 13870) ^ 2 + (e.y - 9300) ^ 2
+                local d = (e.x - gx) ^ 2 + (e.y - gy) ^ 2
                 if e.map == 1429 and (not far or d < far) then best, far = e, d end
             end
         end

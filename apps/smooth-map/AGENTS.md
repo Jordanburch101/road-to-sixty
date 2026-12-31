@@ -129,6 +129,8 @@ Forever only; on CurseForge since 2026-12-26. Its pictures are Smooth Map Assets
   the game snaps it to the screen's pixels and it shows as squares close by:
   the mist's and the slopes' masks did. The simulator doesn't show this;
   `tests/bench.lua` fails on one left out.
+  Not our icons on the map (dungeons, flight masters, stops, townsfolk): they keep one size
+  and go by whole pixels, and are sharper snapped to them; Jordan liked them so.
 - A masked picture costs the graphics card its whole square, even where the
   mask lets nothing through. So water, lava, mist, the lamps' light and the
   slopes' shade are laid in boxes, only where they aren't empty (`Lies.lua`,

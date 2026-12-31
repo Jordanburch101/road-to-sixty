@@ -18,7 +18,9 @@ fog.webp on the leaning page, lossless, read sample by sample (never filtered):
   B  its zone's discovery (an index into "zones"; 255: none)
   A  the zone's own shape (255 within one): a zone never entered is hidden whole, overlays or not
 The land about each step on foot counts as uncovered too (FOG_GAME_ONLY=1 keeps to the game's rule alone).
-fog-flat.png: the same seen from above, for checking the places by eye."""
+fog-flat.png: the same seen from above, for checking the places by eye.
+The page reads them from public/map/relief-live/explore/ under shorter names: copy fog.webp there as it is, fog-events.json as
+events.json and fog-land.webp as land.webp, always all three, as fog.webp's numbers are only right with their own events."""
 import json, os, struct, sys
 from pathlib import Path
 import numpy as np
