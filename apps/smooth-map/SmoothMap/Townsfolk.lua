@@ -109,16 +109,22 @@ local CLASSES = {
     WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage",
     WARLOCK = "Warlock", DRUID = "Druid",
 }
+-- Two pet trainers, a woman and a man: what they are called in the client's language is what all of them are (Knowing).
+local PETS = { 2878, 3545 }
 
--- What a trainer teaches: "class" and the class, "pet", "prof" and the profession, or "other".
+-- What a trainer teaches: "class" and the class, "pet", "prof" and the profession, or "other". By Questie's lists first: a title
+-- needn't have the class's own name in it (in Russian none has, and a mage's is "Magielehrer" in German).
 local function Teaches(npc, how)
     local prof = how.trains and how.trains[npc.id]
     if prof then return "prof", prof end
     local sub = npc.sub or ""
+    -- (before the classes: Questie has them among the hunters')
+    if sub:find("pet trainer", 1, true) or how.pets and how.pets[sub] then return "pet" end
+    local class = how.teaches and how.teaches[npc.id]
+    if class then return "class", class end
     for _, c in ipairs(how.classes or {}) do
         if sub:find(c[1], 1, true) then return "class", c[2] end
     end
-    if sub:find("pet trainer", 1, true) then return "pet" end
     for _, w in ipairs(WORDS) do
         if sub:find(w[1], 1, true) then return "prof", w[2] end
     end
@@ -132,7 +138,8 @@ end
 --   npc = { id, flags (its npcFlags), sub (its subname, in lower case), friendly ("A", "H" or "AH") }
 --   how = { want = { [key] = true }, flags = { [the database's name of a flag] = its bit }, faction = "A" or "H", class = the
 --     character's class, classes = { { a class's name in lower case, its token }, ... longest first }, trains = { [npc id] = its
---     profession }, sells = { [key] = { [npc id] = true } }, words = { { a profession's name in lower case, it }, ... } }
+--     profession }, teaches = { [npc id] = its class }, pets = { [a pet trainer's title in lower case] = true },
+--     sells = { [key] = { [npc id] = true } }, words = { { a profession's name in lower case, it }, ... } }
 function Townsfolk.Sort(npc, how)
     local found, teaches, what
     for _, k in ipairs(KINDS) do
@@ -186,6 +193,8 @@ local function Source()
         if not (ok and ok2 and type(db) == "table" and type(zones) == "table" and db.QueryNPCSingle and type(db.NPCPointers) == "table"
             and next(db.NPCPointers)) then return end
         local _, folk = pcall(loader.ImportModule, loader, "Townsfolk")
+        -- (its lists of trainers are filled a moment after the database is there: without them trainers would be told by their titles alone)
+        if type(folk) == "table" and type(folk.classSpecificTownsfolk) == "table" and not next(folk.classSpecificTownsfolk) then return end
         return {
             npcs = db.NPCPointers, Npc = db.QueryNPCSingle, Object = db.QueryObjectSingle, Item = db.QueryItemSingle, flags = db.npcFlags or {},
             Map = function(area) return zones:GetUiMapIdByAreaId(area) end, folk = type(folk) == "table" and folk or nil,
@@ -311,7 +320,7 @@ end
 -- How Sort is to know a class and a profession, in the client's language as well as in English.
 local function Knowing(source, want)
     local how = { want = want, flags = source.flags, faction = UnitFactionGroup("player") == "Horde" and "H" or "A",
-        class = select(2, UnitClass("player")), classes = {}, sells = {}, words = {}, trains = {} }
+        class = select(2, UnitClass("player")), classes = {}, sells = {}, words = {}, trains = {}, teaches = {}, pets = {} }
     local function Names(t)
         for token, name in pairs(t or {}) do
             if type(name) == "string" and name ~= "" then how.classes[#how.classes + 1] = { name:lower(), token } end
@@ -329,6 +338,15 @@ local function Knowing(source, want)
     local lists = source.folk and source.folk.professionTrainers
     for skill, list in pairs(type(lists) == "table" and lists or {}) do
         for _, id in ipairs(SKILLS[skill] and type(list) == "table" and list or {}) do how.trains[id] = SKILLS[skill] end
+    end
+    local classes = source.folk and source.folk.classSpecificTownsfolk
+    for class, kinds in pairs(type(classes) == "table" and classes or {}) do
+        local list = type(kinds) == "table" and kinds["Class Trainer"]
+        for _, id in ipairs(type(list) == "table" and list or {}) do how.teaches[id] = class end
+    end
+    for _, id in ipairs(PETS) do
+        local ok, title = pcall(source.Npc, id, "subName")
+        if ok and type(title) == "string" and title ~= "" then how.pets[title:lower()] = true end
     end
     for _, k in ipairs(KINDS) do
         if k.items and want[k.key] and source.Item then
@@ -629,15 +647,18 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     end
     -- (a button stays with what it shows for as long as that shows: nothing is set on it again)
     for _, e in ipairs(shown) do
-        if e.stamp ~= stamp then
+        -- (one has no button where a fault stopped the last laying out halfway)
+        if e.stamp ~= stamp and e.button then
             e.button:Hide()
             e.button.entry = nil
             free[#free + 1] = e.button
             e.button = nil
         end
     end
+    -- (changed over before the buttons are given out: a fault in that leaves none that nobody knows of)
+    shown, now = now, shown
     for n = 1, many do
-        local e = now[n]
+        local e = shown[n]
         local button = e.button
         if not button then
             button = Button()
@@ -647,6 +668,5 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
         Dress(button, LookOf(e.kind), size)
         button:SetPoint("CENTER", parent, "TOPLEFT", e.cx, e.cy)
     end
-    shown, now = now, shown
     self.many = many            -- (for the test)
 end

@@ -43,6 +43,12 @@ Is({ id = 1103, flags = 16, friendly = "A", sub = "cuisinier" }, ALL, "cooking")
 Is({ id = 15, flags = 16, friendly = "A", sub = "schneidermeister" }, ALL, "tailoring")
 Is({ id = 16, flags = 16, friendly = "A", sub = "riding instructor" }, ALL, "otherTrainer")
 Is({ id = 17, flags = 16 + 128, friendly = "A", sub = "expert alchemist" }, { "alchemy", "vendor" }, "vendor alchemy")
+-- In a language whose titles don't have the class's name: by Questie's lists, and a pet trainer by what the known ones are called
+-- (also where the lists have them among the hunters').
+local LISTS = { teaches = { [30] = "WARRIOR", [31] = "MAGE", [32] = "HUNTER" }, pets = { ["tierausbilder"] = true } }
+Is({ id = 30, flags = 16, friendly = "A", sub = "наставник воинов" }, ALL, "classTrainer", LISTS)
+Is({ id = 31, flags = 16, friendly = "A", sub = "magielehrer" }, ALL, "none", LISTS)
+Is({ id = 32, flags = 16, friendly = "A", sub = "tierausbilder" }, ALL, "petTrainer", LISTS)
 -- Spirit healers are anyone's; rare mobs are no kind.
 Is({ id = 6491, flags = 0, friendly = "" }, ALL, "spirit")
 Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "none")

@@ -391,6 +391,8 @@ function Fog:Update(x1, y1, x2, y2)
     -- (switched off, what burns is gone with the rest: one still waiting for its masks would lie there until the map is shut)
     if not on then
         for p, b in pairs(burning) do Done(p, b) end
+    elseif not seen.on then
+        self.kindle = true      -- (switched on: what is paper now is kept, or the first part found after it would go without burning)
     end
     seen.x1, seen.y1, seen.x2, seen.y2, seen.on = x1, y1, x2, y2, on
     local w, h = (x2 - x1) * 0.25, (y2 - y1) * 0.25

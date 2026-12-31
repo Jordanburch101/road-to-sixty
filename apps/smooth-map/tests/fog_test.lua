@@ -308,6 +308,24 @@ do
     uncovered = {}
     Open()
 end
+-- Switched on for the first time with the map open, and a part found before it is shut: that burns too.
+do
+    ns.db.fog = false
+    Fog:Close()
+    ns.db.fogLeft, uncovered = nil, {}
+    Open()
+    ns.db.fog = true
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(not next(Fog.burning), "switched on, it burns with nothing found")
+    uncovered = { [1429] = { { fileDataIDs = { 101 } } } }
+    handler()
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.burning[Fog.pieces[1]], "the first part found after it was switched on goes without burning")
+    uncovered = {}
+    Open()
+end
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)
