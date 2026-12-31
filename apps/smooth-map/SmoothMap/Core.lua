@@ -29,6 +29,8 @@ local _, ns = ...
 --   glow       the zone under the pointer lights up, and its levels show
 --   fog        the land not yet uncovered lies under an old print of itself,
 --              which burns away as it is uncovered (Fog.lua)
+--   fogLeft    for each character (by GUID), the parts still under it when
+--              the map was last open: { ["map:file"] = true, ... } (Fog.lua)
 --   flyers     what flies the flight paths, Onyxia, Nefarian, and the birds
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by

@@ -24,8 +24,9 @@ return function(Drive, World)
     end
     local function Again() WorldMapFrame:Hide() Drive.Wait(0.2) WorldMapFrame:Show() Drive.Wait(0.8) end
     Again()
-    Testbed.Say("note", "map " .. type(map) .. " look " .. type(map and map.Look) .. " canvas map " .. type(SmoothMapCanvas.map))
-    map:Look(FOG_X or 39834, FOG_Y or 17357, FOG_ZOOM or 0.06)
+    local lookX, lookY, lookZoom = FOG_X or 39834, FOG_Y or 17357, FOG_ZOOM or 0.06
+    local look = map.Look
+    look(map, lookX, lookY, lookZoom)
     Drive.Wait(1)
     Testbed.Say("note", "nothing uncovered, pieces shown: " .. Count())
     if FOG_STOP == "none" then return end
@@ -41,9 +42,11 @@ return function(Drive, World)
         local script = f:GetScript("OnEvent")
         if script then script(f, "MAP_EXPLORATION_UPDATED") end
     end
-    Drive.Wait(0.2)
-    Testbed.Say("note", "Elwynn's " .. #list .. " uncovered, burning: " .. Count())
+    Drive.Wait(FOG_MID or 1.0)
+    local burning = 0
+    for _ in pairs(fog.burning) do burning = burning + 1 end
+    Testbed.Say("note", "Elwynn's " .. #list .. " uncovered, burning: " .. burning .. " of " .. Count())
     if FOG_STOP == "burning" then return end
-    Drive.Wait(2.5)
+    Drive.Wait(4)
     Testbed.Say("note", "and after: " .. Count())
 end

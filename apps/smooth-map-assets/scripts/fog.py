@@ -15,7 +15,8 @@ the pieces of what the character has not uncovered and fades each away as they d
 The table:
   SmoothMapAssets.fog = { size = SHEET, px = picture units a sheet pixel, keys = { [n] = { map = uiMapID, file = the
   overlay's first FileDataID } or { map = uiMapID } (a zone without overlays) or { isle = continent } },
-  pieces = { "key,sheet,u,v,w,h,x,y", ... } } with u, v, w, h in sheet pixels and x, y the piece's corner in picture units."""
+  near = { [key] = "key,key,...": the parts it borders }, pieces = { "key,sheet,u,v,w,h,x,y", ... } } with u, v, w, h in
+  sheet pixels and x, y the piece's corner in picture units."""
 import json
 import sys
 from pathlib import Path
@@ -34,7 +35,8 @@ UNITS = 512                         # picture units a game tile
 SAMPLES = 32                        # the pieces' map's samples a game tile
 SHEET = 2048
 GAP = 6                             # pixels between pieces on a sheet (their mipmaps blur into the gap, not each other)
-SOFT = 1.6                          # pixels of the edge's softness
+SOFT = 2.5                          # pixels of the edge's softness (and what smooths the parts' steps away: 4 pixels a sample)
+RAGGED = (5., 14., 1.8, 4.)         # how far the edge wanders broadly, the size of that, how far finely, its size (pixels)
 BAND = 12                           # game tiles: pieces are packed band by band from the north, west to east in each, so that
                                     # a view needs few sheets (the tallest first in each, as shelves pack best)
 
@@ -73,10 +75,26 @@ def encode5(image):
     return head + bytes(HEADER - len(head)) + b"".join(levels)
 
 
+def noise(shape, size, seed):
+    """Smooth noise of about one, at size pixels."""
+    rng = np.random.RandomState(seed)
+    n = blur(rng.standard_normal(shape).astype(np.float32), size)
+    return n / (n.std() + 1e-6)
+
+
+def sample(a, yy, xx):
+    """a read between its pixels, straight between them."""
+    h, w = a.shape
+    y0, x0 = np.clip(np.floor(yy).astype(int), 0, h - 2), np.clip(np.floor(xx).astype(int), 0, w - 2)
+    fy, fx = np.clip(yy - y0, 0, 1), np.clip(xx - x0, 0, 1)
+    return (a[y0, x0] * (1 - fx) + a[y0, x0 + 1] * fx) * (1 - fy) + (a[y0 + 1, x0] * (1 - fx) + a[y0 + 1, x0 + 1] * fx) * fy
+
+
 def cut(labels, prints):
-    """Every piece: (key, picture x, picture y, RGBA array)."""
+    """Every piece: (key, picture x, picture y, RGBA array). Its edge is the parts' own, smoothed, then made to wander by a
+    noise fixed to the land: as torn paper, and the same for the two pieces either side of it."""
     out = []
-    for name, gx, gy, right in PRINTS:
+    for n_, (name, gx, gy, right) in enumerate(PRINTS):
         im = np.asarray(Image.open(prints / name).convert("RGBA"))
         H, W = im.shape[:2]
         per = W // (right - gx)                     # print pixels a game tile (128: level 6)
@@ -88,21 +106,31 @@ def cut(labels, prints):
         if up.shape != (H, W):
             pad = np.full((H, W), -1, np.int32); pad[:up.shape[0], :up.shape[1]] = up; up = pad
         land = im[..., 3].astype(np.float32) / 255
+        big, bigs, fine, fines = RAGGED
+        wy = noise((H, W), bigs, 10 + n_) * big + noise((H, W), fines, 20 + n_) * fine
+        wx = noise((H, W), bigs, 30 + n_) * big + noise((H, W), fines, 40 + n_) * fine
         for key in np.unique(up):
             if key < 0:
                 continue
             ys, xs = np.nonzero(up == key)
-            m = int(SOFT * 4) + 2
+            m = int(SOFT * 4 + big * 3 + fine * 3) + 2
             y0, y1, x0, x1 = max(ys.min() - m, 0), min(ys.max() + m + 1, H), max(xs.min() - m, 0), min(xs.max() + m + 1, W)
             mask = (up[y0:y1, x0:x1] == key).astype(np.float32)
             P = 8
             padded = np.pad(mask, P)
             soft = blur(padded, SOFT)[P:-P, P:-P]
+            yy, xx = np.mgrid[0:y1 - y0, 0:x1 - x0].astype(np.float32)
+            soft = sample(soft, yy + wy[y0:y1, x0:x1], xx + wx[y0:y1, x0:x1])
             # (whole up to its edge, fading only past it: the overlap, where its neighbour is whole too. Fading across the
             # edge, each was half there and the land showed through between them)
             alpha = np.clip(soft * 2, 0, 1) * land[y0:y1, x0:x1]
             if alpha.max() < .05:
                 continue
+            # (cropped to where there is paper: the margin is only room for the edge to wander)
+            ys_, xs_ = np.nonzero(alpha > 1 / 255)
+            cy0, cy1, cx0, cx1 = ys_.min(), ys_.max() + 1, xs_.min(), xs_.max() + 1
+            alpha = alpha[cy0:cy1, cx0:cx1]
+            y0, y1, x0, x1 = y0 + cy0, y0 + cy1, x0 + cx0, x0 + cx1
             rgba = im[y0:y1, x0:x1].copy()
             rgba[..., 3] = np.rint(alpha * 255).astype(np.uint8)
             out.append((int(key), (gx * per + x0) * UNITS / per, (gy * per + y0) * UNITS / per, rgba, UNITS / per))
@@ -136,6 +164,16 @@ def main():
     labels = np.where(labels >= 1023, -1, labels)
     keys = json.loads((folder / "fog-pieces.json").read_text())["keys"]
     pieces = cut(labels, prints)
+    # which parts border each other (a sample apart): where a piece's neighbour is uncovered, its charred edge shows
+    near = {}
+    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        if dx < 0:
+            a = labels[dy:, :labels.shape[1] + dx]; b = labels[:labels.shape[0] - dy, -dx:]
+        else:
+            a = labels[dy:, dx:]; b = labels[:labels.shape[0] - dy, :labels.shape[1] - dx]
+        edge = (a != b) & (a >= 0) & (b >= 0)
+        for u, v in set(zip(a[edge].tolist(), b[edge].tolist())):
+            near.setdefault(u, set()).add(v); near.setdefault(v, set()).add(u)
     place, sheets = pack(pieces)
     out = addon / "Fog"; out.mkdir(parents=True, exist_ok=True)
     for n in range(sheets):
@@ -161,6 +199,9 @@ def main():
              "SmoothMapAssets.fog = {", f"    size = {SHEET}, px = {per:g}, sheets = {sheets},", "    keys = {"]
     for k in keys:
         lines.append("        { " + ", ".join(f"{a} = {b}" for a, b in k.items()) + " },")
+    lines += ["    },", "    near = {"]
+    for k in sorted(near):
+        lines.append(f'        [{k + 1}] = "{",".join(str(v + 1) for v in sorted(near[k]))}",')
     lines += ["    },", "    pieces = {"]
     for (key, x, y, rgba, _), (s, u, v) in zip(pieces, place):
         h, w = rgba.shape[:2]
