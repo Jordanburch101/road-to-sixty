@@ -52,7 +52,7 @@ local CANDLE = { 0.46, 0.40, 0.33 }     -- the least of its colour the paper kee
 local ISLE = { [2991] = 2521 }  -- an isle's map, by its continent
 local SKIRT = 26                -- picture units the charred edge reaches past the paper
 local CHAR = { 0.16, 0.085, 0.035, 0.9 }
-local STEPS, TILE = 32, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
+local STEPS, TILE = 64, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
 local BURNS = 3.5               -- seconds a burn takes (fog-masks.py says, as the website's threshold rises)
 local APART, ALL = 0.25, 1      -- seconds between the burns as the map opens, the nearest first, and the most they are spread over
 local EMBER = { 1, 0.66, 0.26 }
@@ -71,10 +71,10 @@ local known = {}                -- [uiMap] = { [an overlay's first file] = true,
 local shown = {}                -- [piece] = true for those with their texture shown
 local burning = {}              -- [piece] = its burn: { t (negative while it waits), cells, again, plain }
 local cells = {}                -- squares of the grid made for burns before, for the next: { textures, masks, step }
--- The masks' 96 files, each held by a texture of a pixel that is never seen, so that none is first read from the disk in the
+-- The masks' files (192), each held by a texture of a pixel that is never seen, so that none is first read from the disk in the
 -- middle of a burn: each step's would be, and the burn went in jerks (Jordan saw it choppy in the game). A few a frame once
 -- the map is open.
-local held, AT_ONCE = 0, 12
+local held, AT_ONCE = 0, 16
 local seen = {}                 -- the view the pieces were last laid out for
 local tint = { 1, 1, 1 }
 

@@ -29,7 +29,7 @@ import blp                                      # noqa: E402
 
 SIDE = 256                      # pixels of a mask: a square of TILE picture units
 TILE = 1024                     # picture units the noise repeats over (two game tiles; Fog.lua has the same)
-STEPS = 32                      # steps of the threshold (Fog.lua has the same)
+STEPS = 64                      # steps of the threshold (Fog.lua has the same)
 REVEAL = 4.6                    # the website's seconds for its threshold to rise by 1.45
 SCALE = 1.                      # our pixels to its (ours are its at 128 screen pixels a game tile)
 OUT = HERE.parent / "SmoothMap" / "Fog"
@@ -65,11 +65,15 @@ def masks(n, tear, patch):
     gy, gx = (np.roll(n, -1, a) - np.roll(n, 1, a) for a in (0, 1))
     slope = np.maximum(np.hypot(gx, gy) / 2, 2e-3)
     lo, hi = n.min() - .22, n.max() + .08
+    # how far the edge goes in one step, in pixels: it is softened over that, so that between two steps, the one fading into the
+    # other, it seems to move rather than jump (where the moment changes slowly a whole patch would go in one step)
+    travel = (hi - lo) / (STEPS - 1) / slope / SCALE
+    soft = np.maximum(1, travel)
     out = []
     for k in range(STEPS):
         at = lo + (hi - lo) * k / (STEPS - 1)
         px = ((n - at) / slope + tear) / SCALE   # its pixels into the paper; less than 0 is burned
-        paper = np.clip(px * .5 + .5, 0, 1)
+        paper = np.clip(px / soft + .5, 0, 1)
         if k == 0:
             paper = np.ones_like(paper)
         # (toasted where it is about to go, brown, then nearly black just in from the edge)
