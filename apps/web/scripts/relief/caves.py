@@ -55,3 +55,5 @@ for c in json.loads(_list.read_text(encoding="utf-8")) if _list.exists() else []
                    look=dict(roof_shade=0, cave=TALL, unroof="barrowdens" in c["model"]), render=dict(holes=0), **same)]
 from taverns import entries          # (and the taverns' rooms under a city)
 CAVES += entries()
+from dungeons import entries as dungeon_entries          # (and the dungeons, each on its own map, while one is asked for)
+CAVES += dungeon_entries()
