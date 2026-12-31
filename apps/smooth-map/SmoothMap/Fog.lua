@@ -4,8 +4,8 @@ local _, ns = ...
 -- the character hasn't uncovered lies under an old sepia print of itself, on
 -- aged paper, which burns away as they uncover it. What they have uncovered
 -- is the game's own: the overlays of each zone's map that
--- C_MapExplorationInfo.GetExploredMapTextures lists, a zone without any
--- (the cities) once any of it is, Zephras Isle once any of it is.
+-- C_MapExplorationInfo.GetExploredMapTextures lists (a city's land is its
+-- zone's overlays'), Zephras Isle whole once any of its own are.
 --
 -- Smooth Map Assets' Fog/ is the print cut into one piece for each overlay
 -- (and zone without, and the isle), with the land round it that no overlay
@@ -26,12 +26,12 @@ local _, ns = ...
 -- the paper breaks open in many places at once, by a noise fixed to the
 -- land, and the holes grow and run together, charred at their edge with a
 -- line of embers along it, flickering. An addon has no shaders, so that is
--- baked in STEPS steps of three masks of ours (Fog/hole, scorch, ember,
+-- baked in STEPS steps of four masks of ours (Fog/hole, paper, going, ember,
 -- scripts/fog-masks.py), of a square of noise that repeats every TILE
 -- picture units on a grid fixed to the land: a burning piece is laid as one
 -- copy for each square of the grid it covers (each with its mask lying
 -- exactly over its square, so pieces side by side burn as one), two steps
--- at once, the next fading in. (One ragged hole grown from the character,
+-- at once, the one passing evenly into the next. (One ragged hole grown from the character,
 -- tried first, looked nothing like the website's in the game.) The map is
 -- most often shut as land is found, so every reveal is banked until it is
 -- seen: SmoothMapDB.fogLeft has, for each character, what is still paper or
@@ -45,7 +45,7 @@ local _, ns = ...
 -- website's rule: land not yet found is still). Names and icons are over it.
 -- By night the paper keeps some of its own tone, as a map read by a candle.
 
-local Fog = { wanted = {} }
+local Fog = { wanted = {}, stamp = 0 }     -- stamp: another number each time other pieces show, for what lights them (Glow.lua)
 ns.Fog = Fog
 
 local MEDIA = "Interface\\AddOns\\SmoothMapAssets\\Fog\\"
@@ -55,15 +55,25 @@ local CANDLE = { 0.46, 0.40, 0.33 }     -- the least of its colour the paper kee
 local ISLE = { [2991] = 2521 }  -- an isle's map, by its continent
 local SKIRT = 26                -- picture units the charred edge reaches past the paper
 local CHAR = { 0.16, 0.085, 0.035, 0.9 }
-local STEPS, TILE = 64, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
+local STEPS, TILE = 96, 1024    -- the masks' steps, and the picture units their square of noise repeats over (fog-masks.py)
 local BURNS = 3.5               -- seconds a burn takes (fog-masks.py says, as the website's threshold rises)
 local APART, ALL = 0.25, 2      -- seconds between the burns as the map opens, the nearest first, and the most they are spread over
 local EMBER = { 1, 0.66, 0.26 }
 local SCORCH = { 0.22, 0.10, 0.03 }
 
--- A burning square's six copies, two steps of each: paper, its char, its embers.
-local KINDS = { "hole", "hole", "scorch", "scorch", "ember", "ember" }
-local LAYERS = { { "ARTWORK", 1 }, { "ARTWORK", 1 }, { "ARTWORK", 3 }, { "ARTWORK", 3 }, { "OVERLAY", 0 }, { "OVERLAY", 0 } }
+-- A burning square's copies of the piece, from the lowest: the char, at this step and the next; the paper over it at the next
+-- step, and what of it goes until then; the embers, at both. (The char was laid over the paper once, and passed from step to
+-- step by fading: it lost a third of its strength between each two, and the burn throbbed.) Each kind has a copy more than show,
+-- where one would have to take another mask while it is seen: that one takes the step after ahead of its time, all but unseen,
+-- so that a mask still on its way never shows as a flash. first: the step the first of them is at, from the one now.
+local ROLES = {
+    { file = "hole", first = 0, copies = 3, layer = "ARTWORK", sub = 1 },
+    { file = "paper", first = 1, copies = 2, layer = "ARTWORK", sub = 2 },
+    { file = "going", first = 0, copies = 2, layer = "ARTWORK", sub = 3 },
+    { file = "ember", first = 0, copies = 3, layer = "OVERLAY", sub = 0 },
+}
+local UNSEEN = 0.004            -- how much of a copy shows that is only to be ready
+local FILES = { "hole", "paper", "going", "ember" }
 
 local min, max, floor, sqrt = math.min, math.max, math.floor, math.sqrt
 local function Nothing() end
@@ -74,12 +84,14 @@ local known = {}                -- [uiMap] = { [an overlay's first file] = true,
 local shown = {}                -- [piece] = true for those with their texture shown
 local burning = {}              -- [piece] = its burn: { t (negative while it waits), cells, again, plain }
 local cells = {}                -- squares of the grid made for burns before, for the next: { textures, masks, step }
-local banked = {}               -- [piece] = true: its part is uncovered, but it hasn't been seen burning yet (it stays paper)
+local banked = {}               -- [piece] = true: its part is uncovered, but it hasn't been seen burning yet (it stays paper, also while its burn waits)
 local bankedKeys = {}           -- [part] = how many of its pieces are banked
--- The masks' files (192), each held by a texture of a pixel that is never seen, so that none is first read from the disk in the
--- middle of a burn: each step's would be, and the burn went in jerks (Jordan saw it choppy in the game). A few a frame once
--- the map is open.
-local held, AT_ONCE = 0, 16
+-- The masks' files (384), each held by a small texture, so that none is first read from the disk in the middle of a burn. The
+-- game reads a file only once it is drawn: held by textures that never were, each step's mask was a frame late the first time,
+-- and the whole piece flashed dark (seen in Jordan's recording; the second burn had none). So each is drawn, all but unseen,
+-- until the game says that it is there, and no burn goes on before all are, or WAITS seconds have passed.
+local held, AT_ONCE, WAITS = 0, 16, 3
+local reading, waited = {}, 0   -- those not there yet, and for how long
 local seen = {}                 -- the view the pieces were last laid out for
 local tint = { 1, 1, 1 }
 
@@ -97,7 +109,8 @@ local function Known(map)
         end
     end
     if not k.any and api and api.GetExploredAreaIDsAtPosition then
-        -- (a map with no overlays, a city: whether anything of it is uncovered, at its middle)
+        -- (a map with no overlays: whether anything of it is uncovered, at its middle. No piece needs it as the pieces are now: a
+        -- city's land is its zone's overlays', and Zephras Isle has overlays)
         local ok2, ids = pcall(api.GetExploredAreaIDsAtPosition, map, CreateVector2D(0.5, 0.5))
         if ok2 and type(ids) == "table" and #ids > 0 then k.any = true end
     end
@@ -141,6 +154,13 @@ local function Make(p)
     return p.tex
 end
 
+-- Shows a piece's charred edge or not, only where that changes: the view is laid out in every frame of a pan.
+local function Skirt(p, on)
+    if p.charred == on then return end
+    p.charred = on
+    p.skirt:SetShown(on)
+end
+
 -- Whether a piece's edge is to be charred: it has a neighbour uncovered.
 local function Charred(p)
     for _, k in ipairs(p.near) do
@@ -156,16 +176,6 @@ local function Left()
     local guid = UnitGUID and UnitGUID("player")
     if not guid then return end
     return db.fogLeft, guid
-end
-
-local function Remember()
-    local all, guid = Left()
-    if not all or Fog.all ~= nil then return end
-    local now = {}
-    for _, key in ipairs(keys) do
-        if Hidden(key) or bankedKeys[key] then now[Name(key)] = true end
-    end
-    all[guid] = now
 end
 
 local function Bank(p, on)
@@ -184,6 +194,29 @@ local function Collect()
     for _, p in ipairs(pieces) do
         if not burning[p] and before[Name(p.key)] and not Hidden(p.key) then Bank(p, true) end
     end
+end
+
+local function Remember()
+    local all, guid = Left()
+    if not all or Fog.all ~= nil then return end
+    -- (what was found since the view was last laid out is banked first, or it would be kept as seen, and never burn)
+    if Fog.found then
+        Fog.found, Fog.kindle = nil, true
+        Collect()
+    end
+    local now = {}
+    for _, key in ipairs(keys) do
+        if Hidden(key) or bankedKeys[key] then now[Name(key)] = true end
+    end
+    all[guid] = now
+end
+
+-- A part whose burn has begun is seen, so it is no longer kept: with another part found while others still burn, Collect would
+-- take it for one not seen yet, and it came back as paper and burned again.
+local function Seen(key)
+    local all, guid = Left()
+    local before = all and all[guid]
+    if before and not bankedKeys[key] then before[Name(key)] = nil end
 end
 
 -- layer: a frame in picture units over all that lives on the land, under the names.
@@ -220,22 +253,25 @@ function Fog:Create(layer)
     events:RegisterEvent("MAP_EXPLORATION_UPDATED")
     events:SetScript("OnEvent", function()
         wipe(known)
-        if parent:IsVisible() then
-            Collect()
-            Fog.kindle = true
-        end
-        seen.x1, Fog.again = nil, true
+        -- (collected as the view is next laid out: the painted map may come back without being opened, after the flat one)
+        seen.x1, Fog.again, Fog.found = nil, true, true
     end)
 end
 
--- Burns away the banked pieces in view, the nearest first, and keeps what is still paper or banked. With nothing kept for
--- the character yet (a first look), nothing is banked, so nothing burns.
+-- Whether any of a piece's box is in the view itself: those a little past it are laid out too, but nobody sees them burn.
+local function InView(p)
+    return p.r > seen.x1 and p.x < seen.x2 and p.b > seen.y1 and p.y < seen.y2
+end
+
+-- Burns away the banked pieces in view, the nearest first, and keeps what is still paper or banked. Each stays banked until its
+-- burn begins, or those waiting their turn would be lost as the map is shut. With nothing kept for the character yet (a first
+-- look), nothing is banked, so nothing burns.
 function Fog:Burn()
     if not data or not ns.db.fog or Fog.all ~= nil then return end
     local x, y = ns.Map:Me()
     local list = {}
     for p in pairs(shown) do
-        if banked[p] and not burning[p] then
+        if banked[p] and not burning[p] and InView(p) then
             local cx = x and min(max(x, p.x), p.r) or 0
             local cy = y and min(max(y, p.y), p.b) or 0
             list[#list + 1] = { p = p, d = x and ((cx - x) ^ 2 + (cy - y) ^ 2) or 0 }
@@ -243,26 +279,27 @@ function Fog:Burn()
     end
     table.sort(list, function(a, b) return a.d < b.d end)
     local gap = #list > 1 and min(APART, ALL / (#list - 1)) or 0
-    for i, b in ipairs(list) do
-        Bank(b.p, false)
-        self:Begin(b.p, (i - 1) * gap)
-    end
+    for i, b in ipairs(list) do self:Begin(b.p, (i - 1) * gap) end
     Remember()
 end
 
--- A square of the grid for a burn: six copies of the piece, each cut to the square, each with its mask over the square.
+-- A square of the grid for a burn: its copies of the piece (ROLES), each cut to the square, each with its mask over the square.
 local function Cell(p, x0, y0, x1, y1, cx, cy)
     local c = table.remove(cells)
     if not c then
         c = { textures = {}, masks = {}, step = {} }
-        for i, at in ipairs(LAYERS) do
-            local tex = ns.Soft(parent:CreateTexture(nil, at[1], nil, at[2]))
-            local m = ns.Soft(parent:CreateMaskTexture())
-            tex:AddMaskTexture(m)
-            if i >= 5 then tex:SetBlendMode("ADD") end
-            c.textures[i], c.masks[i] = tex, m
+        for _, role in ipairs(ROLES) do
+            for n = 0, role.copies - 1 do
+                local tex = ns.Soft(parent:CreateTexture(nil, role.layer, nil, role.sub))
+                local m = ns.Soft(parent:CreateMaskTexture())
+                tex:AddMaskTexture(m)
+                if role.file == "ember" then tex:SetBlendMode("ADD") end
+                tex.role, tex.n = role, n
+                c.textures[#c.textures + 1], c.masks[#c.masks + 1] = tex, m
+            end
         end
     end
+    c.x1, c.y1, c.x2, c.y2 = x0, y0, x1, y1
     local s, px = data.size, data.px
     local u0, v0 = p.u + (x0 - p.x) / px, p.v + (y0 - p.y) / px
     local u1, v1 = p.u + (x1 - p.x) / px, p.v + (y1 - p.y) / px
@@ -272,8 +309,9 @@ local function Cell(p, x0, y0, x1, y1, cx, cy)
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", parent, "TOPLEFT", x0, -y0)
         tex:SetSize(x1 - x0, y1 - y0)
-        if i <= 2 then tex:SetVertexColor(tint[1], tint[2], tint[3])
-        elseif i <= 4 then tex:SetVertexColor(SCORCH[1], SCORCH[2], SCORCH[3])
+        local kind = tex.role.file
+        if kind == "hole" then tex:SetVertexColor(SCORCH[1], SCORCH[2], SCORCH[3])
+        elseif kind ~= "ember" then tex:SetVertexColor(tint[1], tint[2], tint[3])
         else tex:SetVertexColor(EMBER[1], EMBER[2], EMBER[3]) end
         tex:Hide()
         local m = c.masks[i]
@@ -289,8 +327,12 @@ end
 function Fog:Begin(p, wait, again)
     local burn = { t = -(wait or 0), again = again, plain = self.plain }
     burning[p] = burn
-    p.skirt:Hide()              -- (its own charred edge goes with it: its neighbours' show, under it, as it burns)
-    if burn.plain then return end -- (developers, /sm fog plain: a fade, to tell a fault of the masks from the rest)
+    Fog.stamp = Fog.stamp + 1
+    Skirt(p, false)             -- (its own charred edge goes with it: its neighbours' show, under it, as it burns)
+end
+
+-- Its squares, as it is about to begin.
+local function Lay(p, burn)
     burn.cells = {}
     for cy = floor(p.y / TILE), floor((p.b - 0.01) / TILE) do
         for cx = floor(p.x / TILE), floor((p.r - 0.01) / TILE) do
@@ -308,10 +350,11 @@ local function Done(p, b)
         cells[#cells + 1] = c
     end
     burning[p] = nil
+    Fog.stamp = Fog.stamp + 1
     if not b.again then
         shown[p] = nil
         p.tex:Hide()
-        p.skirt:Hide()
+        Skirt(p, false)
     else
         p.tex:SetVertexColor(tint[1], tint[2], tint[3])
         p.tex:Show()
@@ -326,7 +369,7 @@ function Fog:Open()
     for p, b in pairs(burning) do Done(p, b) end
     for p in pairs(banked) do Bank(p, false) end
     Collect()
-    seen.x1, self.kindle = nil, true
+    seen.x1, self.kindle, self.found = nil, true, nil
 end
 
 -- The map is shut: what is still paper is kept, for the burn when it next opens.
@@ -340,6 +383,17 @@ function Fog:Update(x1, y1, x2, y2)
     if not data then return end
     local on = ns.db.fog
     if seen.x1 == x1 and seen.y1 == y1 and seen.x2 == x2 and seen.y2 == y2 and seen.on == on then return end
+    if self.found then
+        self.found = nil
+        Collect()
+        self.kindle = true
+    end
+    -- (switched off, what burns is gone with the rest: one still waiting for its masks would lie there until the map is shut)
+    if not on then
+        for p, b in pairs(burning) do Done(p, b) end
+    elseif not seen.on then
+        self.kindle = true      -- (switched on: what is paper now is kept, or the first part found after it would go without burning)
+    end
     seen.x1, seen.y1, seen.x2, seen.y2, seen.on = x1, y1, x2, y2, on
     local w, h = (x2 - x1) * 0.25, (y2 - y1) * 0.25
     x1, y1, x2, y2 = x1 - w, y1 - h, x2 + w, y2 + h
@@ -366,14 +420,16 @@ function Fog:Update(x1, y1, x2, y2)
     for p in pairs(shown) do
         if not wanted[p] and not burning[p] then
             shown[p] = nil
+            self.stamp = self.stamp + 1
             p.tex:Hide()
-            p.skirt:Hide()
+            Skirt(p, false)
         end
     end
     for p in pairs(wanted) do
         if not shown[p] then
             local tex = p.tex or Make(p)
             shown[p] = true
+            self.stamp = self.stamp + 1
             -- (in the light of now: one out of view kept the light it had when it was last shown, and lay brighter or darker
             -- than the rest, as Jordan saw by the server's clock)
             tex:SetVertexColor(tint[1], tint[2], tint[3])
@@ -381,25 +437,78 @@ function Fog:Update(x1, y1, x2, y2)
         end
     end
     for p in pairs(shown) do
-        if not burning[p] then p.skirt:SetShown(Charred(p)) end
-        if banked[p] then self.kindle = true end        -- (a banked one come into view burns now)
+        if not burning[p] then Skirt(p, Charred(p)) end
+        if banked[p] and not burning[p] and InView(p) then self.kindle = true end     -- (a banked one come into view burns now)
+    end
+end
+
+-- Has the game read the masks, a few a frame. True once all are there.
+local function Read(elapsed)
+    local all = STEPS * #FILES
+    waited = waited + min(elapsed, 0.1)
+    for tex in pairs(reading) do
+        if not tex.IsObjectLoaded or tex:IsObjectLoaded() then
+            reading[tex] = nil
+            tex:Hide()
+        end
+    end
+    for _ = 1, AT_ONCE do
+        if held >= all then break end
+        local tex = ns.Soft(parent:CreateTexture(nil, "BACKGROUND"))
+        tex:SetTexture(OWN .. FILES[held % #FILES + 1] .. (floor(held / #FILES) + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+        -- (in view, or it isn't drawn: side by side, as so many on one spot would be seen)
+        local w, h = (seen.x2 - seen.x1) / 26, (seen.y2 - seen.y1) / 18
+        tex:SetSize(w / 8, w / 8)
+        tex:SetPoint("TOPLEFT", parent, "TOPLEFT", seen.x1 + w * (held % 24 + 1), -(seen.y1 + h * (floor(held / 24) + 1)))
+        tex:SetAlpha(UNSEEN)
+        reading[tex] = true
+        held = held + 1
+    end
+    if held < all or next(reading) and waited <= WAITS then return false end
+    -- (nobody looks after those that never came from here on)
+    for tex in pairs(reading) do
+        reading[tex] = nil
+        tex:Hide()
+    end
+    return true
+end
+
+-- One square of a burn at step k, f of the way to the next. Only what is in view.
+local function Step(c, k, f, t)
+    -- (seen has nothing while the view is about to be laid out again)
+    local off = seen.x1 and (c.x2 < seen.x1 or c.x1 > seen.x2 or c.y2 < seen.y1 or c.y1 > seen.y2)
+    -- (the embers breathe a little, slowly: more of it was a flashing)
+    local glow = 0.95 + 0.05 * math.sin(t * 3.1)
+    for i, tex in ipairs(c.textures) do
+        local role = tex.role
+        local step = k + role.first
+        step = step + (tex.n - step) % role.copies
+        local ahead, alpha = step - k, nil
+        if off or step >= STEPS then
+            alpha = nil
+        elseif ahead == role.first + role.copies - 1 then
+            alpha = f > 0.4 and UNSEEN or nil           -- (the one to be ready)
+        elseif role.file == "ember" then
+            alpha = (ahead == 0 and 1 - f or f) * glow  -- (added, so shared between the two)
+        else
+            alpha = ahead == 0 and 1 - f or 1           -- (the next whole, and over it the last, or what goes of it)
+        end
+        if alpha then
+            if c.step[i] ~= step then
+                c.step[i] = step
+                c.masks[i]:SetTexture(OWN .. role.file .. (step + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
+            end
+            tex:SetAlpha(alpha)
+        end
+        if tex:IsShown() ~= (alpha ~= nil) then tex:SetShown(alpha ~= nil) end
     end
 end
 
 -- Every frame, once the view is laid out: the burns as the map opens, the paper's colour by the light, the burns going on.
 function Fog:Draw(elapsed, r, g, b)
     if not data then return end
-    if held < STEPS * 3 and ns.db.fog then
-        for _ = 1, AT_ONCE do
-            if held >= STEPS * 3 then break end
-            local tex = parent:CreateTexture(nil, "BACKGROUND")
-            tex:SetTexture(OWN .. KINDS[held % 3 * 2 + 1] .. (floor(held / 3) + 1))
-            tex:SetSize(1, 1)
-            tex:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-            tex:SetAlpha(0)
-            held = held + 1
-        end
-    end
+    -- (not before any paper is in view: who has found all of it has nothing to burn, and needs none of the masks)
+    if not self.ready and ns.db.fog and seen.x1 and (held > 0 or next(shown)) then self.ready = Read(elapsed) end
     if self.kindle and seen.x1 then
         self.kindle = nil
         self:Burn()
@@ -409,53 +518,62 @@ function Fog:Draw(elapsed, r, g, b)
         tint[1], tint[2], tint[3] = r, g, b
         for p, burn in pairs(burning) do
             for _, c in ipairs(burn.cells or {}) do
-                c.textures[1]:SetVertexColor(r, g, b)
-                c.textures[2]:SetVertexColor(r, g, b)
+                for _, tex in ipairs(c.textures) do
+                    if tex.role.file == "paper" or tex.role.file == "going" then tex:SetVertexColor(r, g, b) end
+                end
             end
         end
         for p in pairs(shown) do p.tex:SetVertexColor(r, g, b) end
     end
+    -- (none goes on before the masks are read, and a frame that took long holds a burn up rather than skipping some of it)
+    local on = self.ready and min(elapsed, 0.05) or 0
+    local laid, ended, left = false, false, false
     for p, burn in pairs(burning) do
-        burn.t = burn.t + elapsed
+        burn.t = burn.t + on
+        if burn.t > 0 and banked[p] then
+            if not seen.x1 then
+                burn.t = 0          -- (another has just ended, and the view is about to be laid out again: its turn is the next frame)
+            elseif not InView(p) then
+                -- (the view has gone on before its turn came: it stays banked, and burns when it is next seen)
+                burning[p], burn.t, left = nil, 0, true
+                Fog.stamp = Fog.stamp + 1
+            end
+        end
+        if burn.t > 0 and not (burn.cells or burn.plain) then
+            -- (one piece's squares a frame: all of them at once were a hitch as the map opened)
+            if laid then burn.t = 0 else Lay(p, burn) end
+            laid = true
+        end
+        if burn.t > 0 and banked[p] then
+            -- (it is seen burning now: no longer paper for what is drawn over it)
+            Bank(p, false)
+            Seen(p.key)
+            Fog.stamp = Fog.stamp + 1
+        end
         local u = burn.t / BURNS
         if u >= 1 then
             Done(p, burn)
+            ended = true
         elseif burn.plain then
             p.tex:SetAlpha(1 - max(0, u))
         elseif u > 0 then
-            if p.tex:IsShown() then p.tex:Hide() end
-            -- (step k fading out over step k + 1, the next; even steps on the first of each pair of copies, odd on the second)
+            -- (the piece itself stays under its copies until they are there: nothing of it goes so early)
+            if burn.t > 0.15 and p.tex:IsShown() then p.tex:Hide() end
             local at = u * (STEPS - 1)
             local k = floor(at)
-            local f = at - k
-            local t = burn.t
-            -- (slow and soft: quick, it read as the burn stuttering)
-            local flicker = 0.86 + 0.14 * (0.6 * math.sin(t * 4.1) + 0.4 * math.sin(t * 6.7 + 1))
-            for _, c in ipairs(burn.cells) do
-                for i, tex in ipairs(c.textures) do
-                    local even = i % 2 == 1
-                    local step = (k % 2 == 0) == even and k or k + 1
-                    if c.step[i] ~= step then
-                        c.step[i] = step
-                        c.masks[i]:SetTexture(OWN .. KINDS[i] .. (step + 1), "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE", "TRILINEAR")
-                        tex:Show()
-                    end
-                    local alpha
-                    if i <= 2 then alpha = step == k and 1 - f or 1          -- (the paper: the next whole, the last fading over it)
-                    else alpha = step == k and 1 - f or f end                 -- (char and embers: shared between the two)
-                    if i >= 5 then alpha = alpha * flicker end
-                    tex:SetAlpha(alpha)
-                end
-            end
+            for _, c in ipairs(burn.cells) do Step(c, k, at - k, burn.t) end
         end
     end
+    -- (one that gave up its turn is laid out as the rest again, or taken away)
+    if left then seen.x1, Fog.again = nil, true end
+    -- (kept once the last has burned, for a reload with the map open)
+    if ended and next(burning) == nil then Remember() end
 end
 
 -- Whether a place on the picture lies under the paper just now, for what is drawn over it (the creatures, which are on a
 -- scene over all the map): by the table's cells, a quarter of a game tile each, whose part each is.
 local rows = {}                 -- [row] = { part, end, part, end, ... }, read from the table as they are asked for
-function Fog:Hidden(x, y)
-    if not data or not ns.db.fog or not data.cells or Fog.all == false then return false end
+local function PartAt(x, y)
     local row, col = floor(y / data.cell), floor(x / data.cell)
     local runs = rows[row]
     if not runs then
@@ -466,14 +584,50 @@ function Fog:Hidden(x, y)
         end
         rows[row] = runs
     end
-    if col < 0 then return false end
+    if col < 0 then return end
     for i = 1, #runs, 2 do
-        if col < runs[i + 1] then
-            local key = keys[runs[i]]
-            return key and (Hidden(key) or bankedKeys[key] ~= nil) or false
+        if col < runs[i + 1] then return keys[runs[i]] end
+    end
+end
+
+function Fog:Hidden(x, y)
+    if not data or not ns.db.fog or not data.cells or Fog.all == false then return false end
+    local key = PartAt(x, y)
+    return key and (Hidden(key) or bankedKeys[key] ~= nil) or false
+end
+
+-- What of a box of the picture lies under the paper: whether any does, or comes near it, and whether any of its land is uncovered.
+local NEAR = 64                 -- picture units the paper's torn and charred edge may reach past its part
+function Fog:Over(x, y, w, h)
+    if not data or not ns.db.fog or not data.cells or Fog.all == false then return false, true end
+    local under, found = false, false
+    local nx, ny = max(4, math.ceil(w / data.cell * 2)), max(4, math.ceil(h / data.cell * 2))
+    for i = 0, nx do
+        for k = 0, ny do
+            local key = PartAt(x + w * i / nx, y + h * k / ny)
+            if key and not self:Hidden(x + w * i / nx, y + h * k / ny) then found = true end
+            under = under or self:Hidden(x - NEAR + (w + 2 * NEAR) * i / nx, y - NEAR + (h + 2 * NEAR) * k / ny)
         end
     end
-    return false
+    return under, found
+end
+
+-- The paper that lies in a box of the picture (x, y, width, height), for the glow of a zone: each piece that isn't burning (one
+-- that waits its turn to is whole paper still) is laid in pool, which draws it as the paper itself is, and is noted in wanted.
+function Fog:Light(pool, wanted, box)
+    if not data then return end
+    local s, px = data.size, data.px
+    for p in pairs(shown) do
+        if (not burning[p] or banked[p]) and p.r > box[1] and p.x < box[1] + box[3] and p.b > box[2] and p.y < box[2] + box[4] then
+            wanted[p] = true
+            if not pool.active[p] then
+                -- (as the whole sheet would lie with the piece in its place, and of that the piece)
+                p.part = p.part or { p.u / s, p.v / s, (p.u + p.w) / s, (p.v + p.h) / s }
+                local left, top = p.x - p.u * px, p.y - p.v * px
+                pool:Place(p, MEDIA .. p.sheet, 0, 1, 0, left, top, left + s * px, top + s * px, p.part)
+            end
+        end
+    end
 end
 
 -- How much of what flies there still shows, 1 to 0, eased: one going over land not yet found fades out (one.veiled is its

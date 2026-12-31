@@ -15,9 +15,7 @@ ns.Look = Look
 Look.LEATHER, Look.ROD, Look.FRAME = "legacy-rewards-tracker-background-c60", "bank-divider-c60", "ButtonFrameTemplateNoPortrait"
 Look.PAD = 12                   -- how far in from the gold frame's outer edge the contents of a panel lie
 
--- The leather over all of the region given (two points, or all of parent), a little lighter than it is, or with dark darker: never
--- stretched, but as much of it as the region's shape takes, from its middle (one picture, 813 by 510, laid in a tall panel would
--- be drawn out). Gives its texture.
+-- As much of an atlas's picture (info) as the texture's shape takes, from its middle.
 local function Crop(tex, info)
     local w, h = tex:GetSize()
     if not (w and h and w > 0 and h > 0) then return end
@@ -33,6 +31,10 @@ local function Crop(tex, info)
         tex:SetTexCoord(l, r, mid - keep / 2, mid + keep / 2)
     end
 end
+
+-- The leather over all of the region given (two points, or all of parent), a little lighter than it is, or with dark darker: never
+-- stretched, but as much of it as the region's shape takes, from its middle (one picture, 813 by 510, laid in a tall panel would
+-- be drawn out). Gives its texture.
 function Look.Leather(parent, layer, sub, from, to, dark)
     local base = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 1)
     if from then base:SetPoint(unpack(from)) base:SetPoint(unpack(to)) else base:SetAllPoints() end

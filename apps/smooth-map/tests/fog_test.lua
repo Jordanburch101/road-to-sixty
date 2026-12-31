@@ -25,6 +25,7 @@ local function Region()
     function t:Hide() self.shown = false end
     function t:SetShown(on) self.shown = on and true or false end
     function t:IsShown() return self.shown end
+    function t:IsObjectLoaded() return not slow end
     function t:AddMaskTexture(m) self.masks[m] = true end
     function t:RemoveMaskTexture(m) self.masks[m] = nil end
     return t
@@ -70,8 +71,8 @@ local function Open()
     Fog:Draw(0.01, 1, 1, 1)
 end
 local function Burn(seconds)
-    for _ = 1, seconds * 10 do
-        Fog:Draw(0.1, 1, 1, 1)
+    for _ = 1, seconds * 40 do
+        Fog:Draw(0.025, 1, 1, 1)
         if Fog:Again() then Fog.seen = nil end
         Fog:Update(0, 0, 3000, 3000 + math.random())     -- (laid out again, as the map does when asked)
     end
@@ -80,6 +81,13 @@ end
 -- A first look, nothing uncovered: all that is in view shows, as one texture each, the isle being out of it; no edge is
 -- charred, as no neighbour is uncovered; nothing burns, as nothing was kept.
 Open()
+-- Its masks are read first, a few a frame: until the game says all are there no burn goes on.
+slow = true
+for _ = 1, 40 do Fog:Draw(0.01, 1, 1, 1) end
+Check(not Fog.ready, "ready before its masks are read")
+slow = false
+Fog:Draw(0.01, 1, 1, 1)
+Check(Fog.ready, "not ready with all of them read")
 Check(Count(Fog.shown) == 3, "nothing uncovered, pieces shown: " .. Count(Fog.shown))
 Check(Fog.pieces[1].tex.w == 400 and Fog.pieces[3].tex.w == 200, "a piece's size in picture units")
 Check(not Fog.pieces[1].skirt.shown, "charred with nothing uncovered")
@@ -97,8 +105,29 @@ local burn = Fog.burning[p1]
 Check(burn and #burn.cells == 4, "a piece over four squares of the grid isn't laid as four")
 Check(burn and burn.cells[1].textures[1].shown and not p1.tex.shown, "half way through, not burning")
 Check(burn and burn.cells[1].masks[1].file:match("hole%d+$"), "a square has no step of the hole")
+-- (what shows of the paper is the way from one step to the next: the next one whole, and what goes until then fading over it)
+do
+    local c = burn.cells[1]
+    local step, going
+    for i, tex in ipairs(c.textures) do
+        local kind, n = (c.masks[i].file or ""):match("(%a+)(%d+)$")
+        if tex.shown and kind == "paper" and tex.alpha == 1 then step = tonumber(n) end
+        if tex.shown and kind == "going" and tex.alpha > 0.01 then going = tonumber(n) end
+    end
+    Check(step and going and step == going + 1, "the paper doesn't pass from one step to the next")
+    -- No copy takes another mask while it is seen (it would flash while that is read), at any frame rate from 60 up.
+    local seen, was = 0, {}
+    for _ = 1, 90 do
+        for i, tex in ipairs(c.textures) do was[i] = { c.masks[i].file, tex.shown and tex.alpha or 0 } end
+        Fog:Draw(1 / 60, 1, 1, 1)
+        for i, tex in ipairs(c.textures) do
+            if c.masks[i].file ~= was[i][1] and tex.shown and tex.alpha > 0.01 then seen = seen + 1 end
+        end
+    end
+    Check(seen == 0, "masks changed while they are seen: " .. seen)
+end
 Check(burn and burn.cells[1].textures[1].w <= 1024, "a square's copy is larger than the square")
-Burn(2.5)
+Burn(3)
 Check(not Fog.burning[p1] and not p1.tex.shown and Count(Fog.shown) == 2, "not gone after it burned")
 Check(next(p1.tex.masks) == nil, "the hole is left on it")
 Check(Fog.pieces[2].skirt.shown and Fog.pieces[3].skirt.shown, "its neighbours' edges aren't charred")
@@ -135,7 +164,7 @@ Check(Fog.banked[p4], "opened again, it isn't banked any more")
 Fog:Update(19000, 7000, 22000, 10000)
 Fog:Draw(0.01, 1, 1, 1)
 Check(Fog.burning[p4] and not Fog.banked[p4], "come into view, it doesn't burn")
-for _ = 1, 50 do Fog:Draw(0.1, 1, 1, 1) end
+for _ = 1, 100 do Fog:Draw(0.05, 1, 1, 1) end
 Check(not Fog.burning[p4] and not ns.db.fogLeft["Player-1-0001"]["i2991"], "burned, it is still kept as paper")
 Fog:Update(0, 0, 3000, 3000)
 -- By night the paper keeps some of its tone.
@@ -156,6 +185,147 @@ local mid = Fog:Veil(bird, 1500, 1100, 10.25)
 Check(mid > 0 and mid < 1, "a creature over paper doesn't fade, but is " .. mid)
 Check(Fog:Veil(bird, 1500, 1100, 10.6) == 0, "a creature over paper still shows")
 Check(Fog:Veil(bird, 1100, 1100, 11.2) == 1, "it doesn't come back once past")
+-- An open city's box: part 1 (uncovered) and part 2 (paper) side by side.
+do
+    local under, found = Fog:Over(1150, 1050, 300, 200)
+    Check(under and found, "a city under two parts, one of them paper, isn't known for it")
+    under, found = Fog:Over(1550, 1150, 60, 60)
+    Check(under and not found, "a cave all under paper counts as found")
+    under = Fog:Over(1010, 1150, 60, 60)
+    Check(not under, "a cave far from any paper counts as under it")
+end
+-- For a zone's glow: the paper in its box, each piece where it lies, and not one that is uncovered.
+do
+    local laid, wanted = {}, {}
+    local pool = { active = {} }
+    function pool:Place(p, _, _, _, _, left, top, right, bottom, box)
+        laid[p] = { left + box[1] * (right - left), top + box[2] * (bottom - top), left + box[3] * (right - left), top + box[4] * (bottom - top) }
+    end
+    Fog:Light(pool, wanted, { 900, 900, 1000, 1000 })
+    local p2 = Fog.pieces[2]
+    local at = laid[p2]
+    Check(Count(laid) == 1 and wanted[p2], "the paper lit up in a box: " .. Count(laid) .. " pieces")
+    Check(at and math.abs(at[1] - p2.x) + math.abs(at[2] - p2.y) + math.abs(at[3] - p2.r) + math.abs(at[4] - p2.b) < 0.01, "its light lies elsewhere than the paper")
+end
+-- Two found while the map is shut, which is then opened and shut at once: the second, whose turn to burn hadn't come, is kept, and
+-- burns the next time.
+do
+    local p1, p2 = Fog.pieces[1], Fog.pieces[2]
+    Fog:Close()
+    uncovered = {}
+    Fog:Open()
+    ns.db.fogLeft["Player-1-0001"] = { ["1429:101"] = true, ["1429:102"] = true }
+    uncovered = { [1429] = { { fileDataIDs = { 101 } }, { fileDataIDs = { 102 } } } }
+    Open()
+    Check(Fog.burning[p1] and Fog.burning[p2] and not Fog.banked[p1] and Fog.banked[p2], "the nearest doesn't burn first, or the next isn't banked as it waits")
+    Check(Fog:Hidden(1500, 1100), "waiting for its turn to burn, it isn't paper for what flies over it")
+    local lit = {}
+    Fog:Light({ active = {}, Place = function() end }, lit, { 900, 900, 1000, 1000 })
+    Check(lit[p2] and not lit[p1], "of the paper that waits to burn and what burns, not only the first lights up")
+    Fog:Close()
+    visible = false
+    Check(ns.db.fogLeft["Player-1-0001"]["1429:102"] and not ns.db.fogLeft["Player-1-0001"]["1429:101"], "shut before its turn came, its burn is lost")
+    Open()
+    Check(Fog.burning[p2] and not Fog.burning[p1], "opened again, the one that had waited doesn't burn")
+    Burn(5)
+    Check(not next(Fog.burning) and not ns.db.fogLeft["Player-1-0001"]["1429:102"], "burned with the map open, it is still kept as paper")
+    -- Found while the game's flat map shows in the same window (ours hides, and comes back without being opened): it burns then.
+    Fog:Close()
+    visible = false
+    uncovered[1453] = { area = { 5 } }
+    handler()
+    visible = true
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.burning[Fog.pieces[3]], "found while the flat map showed, it goes without burning")
+    -- Found just as the map is shut, before the view is laid out again: kept, and it burns the next time.
+    Burn(5)
+    Fog:Close()
+    uncovered = {}
+    Open()
+    Fog:Close()
+    Open()
+    uncovered = { [1429] = { { fileDataIDs = { 101 } } } }
+    handler()
+    Fog:Close()
+    visible = false
+    Check(ns.db.fogLeft["Player-1-0001"]["1429:101"], "found just as the map is shut, its burn is lost")
+    Open()
+    Check(Fog.burning[p1], "found just as the map was shut, it doesn't burn as it opens")
+    -- Switched off as it burns: gone at once.
+    ns.db.fog = false
+    Fog:Update(0, 0, 3000, 3000)
+    Check(not next(Fog.burning) and Count(Fog.shown) == 0, "switched off as it burns, it still shows")
+    ns.db.fog = true
+    uncovered = {}
+    Open()
+end
+-- A piece laid out only because it lies a little past the view isn't seen: it stays banked, and burns once the view comes to it.
+do
+    local p1, p2 = Fog.pieces[1], Fog.pieces[2]
+    Fog:Close()
+    ns.db.fogLeft["Player-1-0001"] = { ["1429:101"] = true, ["1429:102"] = true }
+    uncovered = { [1429] = { { fileDataIDs = { 101 } }, { fileDataIDs = { 102 } } } }
+    Fog:Open()
+    Fog:Update(1850, 900, 2850, 1500)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.shown[p2] and not Fog.burning[p2] and Fog.banked[p2], "just past the view, it burns unseen")
+    -- Both in view: the second waits its turn, and the view leaves it before that comes. It is kept, and burns when seen again.
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.burning[p1] and Fog.burning[p2] and Fog.banked[p2], "come into view, they don't burn")
+    Fog:Update(0, 900, 1300, 1500)
+    for _ = 1, 20 do Fog:Draw(0.025, 1, 1, 1) end
+    Check(Fog.burning[p1] and not Fog.burning[p2] and Fog.banked[p2], "out of view as its turn comes, it burns unseen")
+    Check(Fog:Again(), "its turn given up, the view isn't laid out again")
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.025, 1, 1, 1)
+    Fog:Draw(0.025, 1, 1, 1)
+    Check(Fog.burning[p2] and not Fog.banked[p2], "seen again, it doesn't burn")
+    Burn(5)
+    Fog:Close()
+    uncovered = {}
+    Open()
+end
+-- One burned while another still burns, and a third part is found just then: what has burned stays gone, also once the map is shut.
+do
+    local p1, p2 = Fog.pieces[1], Fog.pieces[2]
+    Fog:Close()
+    ns.db.fogLeft["Player-1-0001"] = { ["1429:101"] = true, ["1429:102"] = true, ["m1453"] = true }
+    uncovered = { [1429] = { { fileDataIDs = { 101 } }, { fileDataIDs = { 102 } } } }
+    Open()
+    while Fog.burning[p1] do Fog:Draw(0.025, 1, 1, 1) end
+    Check(Fog.burning[p2], "both end at once, so this tests nothing")
+    uncovered[1453] = { area = { 5 } }
+    handler()
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(not Fog.banked[p1] and not Fog.burning[p1] and not Fog.shown[p1], "burned already, it comes back as paper and burns again")
+    Check(Fog.burning[Fog.pieces[3]], "found while another burns, it doesn't burn")
+    handler()
+    Fog:Close()
+    Check(not ns.db.fogLeft["Player-1-0001"]["1429:101"] and not ns.db.fogLeft["Player-1-0001"]["1429:102"], "seen burning, it is kept to burn again")
+    uncovered = {}
+    Open()
+end
+-- Switched on for the first time with the map open, and a part found before it is shut: that burns too.
+do
+    ns.db.fog = false
+    Fog:Close()
+    ns.db.fogLeft, uncovered = nil, {}
+    Open()
+    ns.db.fog = true
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(not next(Fog.burning), "switched on, it burns with nothing found")
+    uncovered = { [1429] = { { fileDataIDs = { 101 } } } }
+    handler()
+    Fog:Update(0, 0, 3000, 3000)
+    Fog:Draw(0.01, 1, 1, 1)
+    Check(Fog.burning[Fog.pieces[1]], "the first part found after it was switched on goes without burning")
+    uncovered = {}
+    Open()
+end
 -- The setting off: none.
 ns.db.fog = false
 Fog:Update(0, 0, 3000, 3001)

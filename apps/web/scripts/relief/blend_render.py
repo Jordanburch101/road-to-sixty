@@ -2281,6 +2281,7 @@ if S.get("parchment"):
                 if x_ is None: continue
                 if isinstance(x_, (int, float)): n_.inputs[i_].default_value = x_
                 else: L_(x_, n_.inputs[i_])
+            if v is not None: n_.inputs[2].default_value = v      # (how far the smooth minimum and maximum round off)
             return n_.outputs[0]
         def noise_(scale, detail=4.0):
             nz = N_("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = scale; nz.inputs["Detail"].default_value = detail

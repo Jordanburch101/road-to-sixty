@@ -3,6 +3,7 @@
 local failed = 0
 local function Check(ok, what) if not ok then failed = failed + 1 print(what) end end
 
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end     -- (the game's own)
 local ns = { defaults = {}, db = {} }
 assert(loadfile("SmoothMap/Icons.lua"))("SmoothMap", ns)
 assert(loadfile("SmoothMap/Townsfolk.lua"))("SmoothMap", ns)
@@ -42,6 +43,12 @@ Is({ id = 1103, flags = 16, friendly = "A", sub = "cuisinier" }, ALL, "cooking")
 Is({ id = 15, flags = 16, friendly = "A", sub = "schneidermeister" }, ALL, "tailoring")
 Is({ id = 16, flags = 16, friendly = "A", sub = "riding instructor" }, ALL, "otherTrainer")
 Is({ id = 17, flags = 16 + 128, friendly = "A", sub = "expert alchemist" }, { "alchemy", "vendor" }, "vendor alchemy")
+-- In a language whose titles don't have the class's name: by Questie's lists, and a pet trainer by what the known ones are called
+-- (also where the lists have them among the hunters').
+local LISTS = { teaches = { [30] = "WARRIOR", [31] = "MAGE", [32] = "HUNTER" }, pets = { ["tierausbilder"] = true } }
+Is({ id = 30, flags = 16, friendly = "A", sub = "наставник воинов" }, ALL, "classTrainer", LISTS)
+Is({ id = 31, flags = 16, friendly = "A", sub = "magielehrer" }, ALL, "none", LISTS)
+Is({ id = 32, flags = 16, friendly = "A", sub = "tierausbilder" }, ALL, "petTrainer", LISTS)
 -- Spirit healers are anyone's; rare mobs are no kind.
 Is({ id = 6491, flags = 0, friendly = "" }, ALL, "spirit")
 Is({ id = 20, flags = 0, rank = 4, friendly = "" }, ALL, "none")
@@ -83,6 +90,22 @@ end
 Check(Colour(30, 20) == "red" and Colour(23, 20) == "orange" and Colour(21, 20) == "yellow" and Colour(18, 20) == "yellow", "harder levels wrongly coloured")
 Check(Colour(15, 20) == "green" and Colour(13, 20) == "grey" and Colour(52, 60) == "green" and Colour(51, 60) == "grey", "easier levels wrongly coloured")
 Check(Colour(1, 5) == "green", "nothing is grey at level 5")
+
+-- The grid's squares in view: each once, in both orders, and from the middle outwards where that is asked for.
+for _, v in ipairs({ { 3, 9, 2, 5 }, { 0, 0, 7, 7 }, { 4, 5, 0, 11 } }) do
+    for _, middle in ipairs({ false, true }) do
+        local list, seen, far, twice = ns.Townsfolk.Cells(v[1], v[2], v[3], v[4], middle), {}, 0, false
+        local cm, rm = math.floor((v[1] + v[2]) / 2), math.floor((v[3] + v[4]) / 2)
+        for _, key in ipairs(list) do
+            local c, r = math.floor(key / 1000), key % 1000
+            local d = math.max(math.abs(c - cm), math.abs(r - rm))
+            twice = twice or seen[key] or c < v[1] or c > v[2] or r < v[3] or r > v[4]
+            if middle and d < far then twice = true end
+            seen[key], far = true, d
+        end
+        Check(#list == (v[2] - v[1] + 1) * (v[4] - v[3] + 1) and not twice, "the grid's squares in view, " .. (middle and "middle first" or "in order") .. ": " .. #list)
+    end
+end
 
 print(failed == 0 and "Townsfolk test passed." or failed .. " wrong")
 os.exit(failed == 0 and 0 or 1)

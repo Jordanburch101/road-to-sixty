@@ -2,6 +2,14 @@
 
 What changed in the pictures, written for players: a version's section goes on CurseForge with its zip (AGENTS.md, Release).
 
+## 1.3.0
+
+The pictures for Smooth Map 1.3.0. Still works with the versions before it.
+
+### New
+
+- The old sepia map for the fog of war: every part of Azeroth you can explore, as a print on aged paper, for the land you haven't found yet. Smooth Map 1.3.0 needs it to show the fog.
+
 ## 1.2.0
 
 The pictures for Smooth Map 1.2.0. Still works with the versions before it.

@@ -40,8 +40,7 @@ local TRACK = {
     stable = 136466,
 }
 
--- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, size as a part of the icon's,
--- texture coordinates }.
+-- far: picture units a screen pixel covers, from which on that kind isn't shown. look: { picture, fill }.
 -- picture: a file, or an atlas by name. Never one of the game's square icons: a sign with its own shape, as the map's own are.
 -- fill: how much of its square what is seen of it fills (Icons.lua), so that all are drawn as large as one another.
 local function Look(picture, fill) return { picture, fill or 1 } end
@@ -110,16 +109,22 @@ local CLASSES = {
     WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest", SHAMAN = "Shaman", MAGE = "Mage",
     WARLOCK = "Warlock", DRUID = "Druid",
 }
+-- Two pet trainers, a woman and a man: what they are called in the client's language is what all of them are (Knowing).
+local PETS = { 2878, 3545 }
 
--- What a trainer teaches: "class" and the class, "pet", "prof" and the profession, or "other".
+-- What a trainer teaches: "class" and the class, "pet", "prof" and the profession, or "other". By Questie's lists first: a title
+-- needn't have the class's own name in it (in Russian none has, and a mage's is "Magielehrer" in German).
 local function Teaches(npc, how)
     local prof = how.trains and how.trains[npc.id]
     if prof then return "prof", prof end
     local sub = npc.sub or ""
+    -- (before the classes: Questie has them among the hunters')
+    if sub:find("pet trainer", 1, true) or how.pets and how.pets[sub] then return "pet" end
+    local class = how.teaches and how.teaches[npc.id]
+    if class then return "class", class end
     for _, c in ipairs(how.classes or {}) do
         if sub:find(c[1], 1, true) then return "class", c[2] end
     end
-    if sub:find("pet trainer", 1, true) then return "pet" end
     for _, w in ipairs(WORDS) do
         if sub:find(w[1], 1, true) then return "prof", w[2] end
     end
@@ -133,7 +138,8 @@ end
 --   npc = { id, flags (its npcFlags), sub (its subname, in lower case), friendly ("A", "H" or "AH") }
 --   how = { want = { [key] = true }, flags = { [the database's name of a flag] = its bit }, faction = "A" or "H", class = the
 --     character's class, classes = { { a class's name in lower case, its token }, ... longest first }, trains = { [npc id] = its
---     profession }, sells = { [key] = { [npc id] = true } }, words = { { a profession's name in lower case, it }, ... } }
+--     profession }, teaches = { [npc id] = its class }, pets = { [a pet trainer's title in lower case] = true },
+--     sells = { [key] = { [npc id] = true } }, words = { { a profession's name in lower case, it }, ... } }
 function Townsfolk.Sort(npc, how)
     local found, teaches, what
     for _, k in ipairs(KINDS) do
@@ -187,6 +193,8 @@ local function Source()
         if not (ok and ok2 and type(db) == "table" and type(zones) == "table" and db.QueryNPCSingle and type(db.NPCPointers) == "table"
             and next(db.NPCPointers)) then return end
         local _, folk = pcall(loader.ImportModule, loader, "Townsfolk")
+        -- (its lists of trainers are filled a moment after the database is there: without them trainers would be told by their titles alone)
+        if type(folk) == "table" and type(folk.classSpecificTownsfolk) == "table" and not next(folk.classSpecificTownsfolk) then return end
         return {
             npcs = db.NPCPointers, Npc = db.QueryNPCSingle, Object = db.QueryObjectSingle, Item = db.QueryItemSingle, flags = db.npcFlags or {},
             Map = function(area) return zones:GetUiMapIdByAreaId(area) end, folk = type(folk) == "table" and folk or nil,
@@ -312,7 +320,7 @@ end
 -- How Sort is to know a class and a profession, in the client's language as well as in English.
 local function Knowing(source, want)
     local how = { want = want, flags = source.flags, faction = UnitFactionGroup("player") == "Horde" and "H" or "A",
-        class = select(2, UnitClass("player")), classes = {}, sells = {}, words = {}, trains = {} }
+        class = select(2, UnitClass("player")), classes = {}, sells = {}, words = {}, trains = {}, teaches = {}, pets = {} }
     local function Names(t)
         for token, name in pairs(t or {}) do
             if type(name) == "string" and name ~= "" then how.classes[#how.classes + 1] = { name:lower(), token } end
@@ -330,6 +338,15 @@ local function Knowing(source, want)
     local lists = source.folk and source.folk.professionTrainers
     for skill, list in pairs(type(lists) == "table" and lists or {}) do
         for _, id in ipairs(SKILLS[skill] and type(list) == "table" and list or {}) do how.trains[id] = SKILLS[skill] end
+    end
+    local classes = source.folk and source.folk.classSpecificTownsfolk
+    for class, kinds in pairs(type(classes) == "table" and classes or {}) do
+        local list = type(kinds) == "table" and kinds["Class Trainer"]
+        for _, id in ipairs(type(list) == "table" and list or {}) do how.teaches[id] = class end
+    end
+    for _, id in ipairs(PETS) do
+        local ok, title = pcall(source.Npc, id, "subName")
+        if ok and type(title) == "string" and title ~= "" then how.pets[title:lower()] = true end
     end
     for _, k in ipairs(KINDS) do
         if k.items and want[k.key] and source.Item then
@@ -358,11 +375,17 @@ end
 
 -- Makes the kinds wanted that aren't yet, then has the map laid out again.
 function Make(want)
-    local source = Source()
+    -- (another addon's inside: a fault in it must not take the rest of the view's work along, ns.Part)
+    local source = ns.Part("townsfolk's database", Source)
     if not source then return Again() end
     making = true
     for key in pairs(want) do entries[key], made[key] = {}, "making" end
-    local how = Knowing(source, want)
+    local how = ns.Part("townsfolk's kinds", Knowing, source, want)
+    if not how then
+        for key in pairs(want) do made[key] = true end
+        making = nil
+        return
+    end
     if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes, source, how.faction) end
     -- (only an NPC with a flag that one of them has is looked at further)
     local mask = 0
@@ -413,7 +436,8 @@ function Make(want)
         ns.Places:Forget()
         ns.Map:Refresh()
     end
-    Step()
+    -- (never at once: done or failed in its first few milliseconds, it would lay the map out in the middle of its being laid out)
+    C_Timer.After(0, Step)
 end
 
 -- On the map ----------------------------------------------------------------
@@ -422,6 +446,9 @@ local parent, ToCanvas, holder
 local pool, free = {}, {}       -- every button, and those with nothing to show
 local shown, now = {}, {}       -- what had a button the last time, and what has this time
 local stamp = 0
+
+-- The map is opened: a database that hadn't loaded for as long as it was waited for before may have by now.
+function Townsfolk:Open() tries = 0 end
 
 function Townsfolk:Create(over, toCanvas)
     parent, ToCanvas = over, toCanvas
@@ -523,6 +550,37 @@ local function Free(cx, cy, size)
     return true
 end
 
+-- The squares of the grid in view, by the numbers they have in it; middle: those about the middle first.
+local order = {}
+local function Cells(c1, c2, r1, r2, middle)
+    wipe(order)
+    if not middle then
+        for c = c1, c2 do
+            for r = r1, r2 do order[#order + 1] = c * 1000 + r end
+        end
+        return order
+    end
+    -- (ring by ring: all of its first and last column, and of those between only the ends)
+    local cm, rm = floor((c1 + c2) / 2), floor((r1 + r2) / 2)
+    for ring = 0, math.max(c2 - cm, cm - c1, r2 - rm, rm - r1) do
+        for c = math.max(c1, cm - ring), math.min(c2, cm + ring) do
+            local step = (abs(c - cm) == ring or ring == 0) and 1 or 2 * ring
+            for r = rm - ring, rm + ring, step do
+                if r >= r1 and r <= r2 then order[#order + 1] = c * 1000 + r end
+            end
+        end
+    end
+    return order
+end
+Townsfolk.Cells = Cells         -- (for the test)
+
+-- What is on the map now, for the names to keep out of its way: tell(x, y, size) of each.
+function Townsfolk:Icons(tell)
+    for _, e in ipairs(shown) do
+        if e.button then tell(e.x, e.y, e.button.size) end      -- (none where a fault stopped the last laying out halfway)
+    end
+end
+
 function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     if not parent then return end
     stamp = stamp + 1
@@ -563,19 +621,21 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     end
     local many = 0
     local c1, c2, r1, r2 = floor(x1 / CELL), floor(x2 / CELL), floor(y1 / CELL), floor(y2 / CELL)
-    -- (no more than MOST: from far off with every kind on there would be thousands)
+    -- (no more than MOST: from far off with every kind on there would be thousands. Where they may lie on each other, which is when
+    -- there are so many, those about the middle of the view come first, or its right side had none; where they are kept apart the
+    -- order stays, or which of two shows would change as the view moves)
+    local cells
     local function Look(all)
-        for c = c1, c2 do
-            for r = r1, r2 do
-                for _, e in ipairs(all[c * 1000 + r] or {}) do
-                    if e.x > x1 and e.x < x2 and e.y > y1 and e.y < y2 then
-                        local cx, cy = ToCanvas(e.x, e.y)
-                        if not apart or Free(cx, cy, size) then
-                            if apart then Take(cx, cy, size) end
-                            many = many + 1
-                            now[many], e.stamp, e.cx, e.cy = e, stamp, cx, cy
-                            if many >= MOST then return true end
-                        end
+        cells = cells or Cells(c1, c2, r1, r2, not apart)
+        for i = 1, #cells do
+            for _, e in ipairs(all[cells[i]] or {}) do
+                if e.x > x1 and e.x < x2 and e.y > y1 and e.y < y2 then
+                    local cx, cy = ToCanvas(e.x, e.y)
+                    if not apart or Free(cx, cy, size) then
+                        if apart then Take(cx, cy, size) end
+                        many = many + 1
+                        now[many], e.stamp, e.cx, e.cy = e, stamp, cx, cy
+                        if many >= MOST then return true end
                     end
                 end
             end
@@ -587,15 +647,18 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     end
     -- (a button stays with what it shows for as long as that shows: nothing is set on it again)
     for _, e in ipairs(shown) do
-        if e.stamp ~= stamp then
+        -- (one has no button where a fault stopped the last laying out halfway)
+        if e.stamp ~= stamp and e.button then
             e.button:Hide()
             e.button.entry = nil
             free[#free + 1] = e.button
             e.button = nil
         end
     end
+    -- (changed over before the buttons are given out: a fault in that leaves none that nobody knows of)
+    shown, now = now, shown
     for n = 1, many do
-        local e = now[n]
+        local e = shown[n]
         local button = e.button
         if not button then
             button = Button()
@@ -605,6 +668,5 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
         Dress(button, LookOf(e.kind), size)
         button:SetPoint("CENTER", parent, "TOPLEFT", e.cx, e.cy)
     end
-    shown, now = now, shown
     self.many = many            -- (for the test)
 end

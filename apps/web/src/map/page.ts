@@ -41,7 +41,7 @@ async function start() {
   looks.forEach((b, i) => b.addEventListener("click", () => setLook(i)));
   fogBar.addEventListener("input", () => { fogFollows = false; $("fog-follow").setAttribute("aria-pressed", "false"); setFogLevel(Number(fogBar.value)); });
   $("fog-follow").addEventListener("click", () => { fogFollows = !fogFollows; $("fog-follow").setAttribute("aria-pressed", String(fogFollows)); show(); });
-  addEventListener("keydown", (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement) return; if (e.key >= "0" && e.key <= "9") setLook(Number(e.key)); else if (e.key === "p") setLook(10); else if (e.key === "i") setLook(11); else if (e.key === "s") setLook(12); });
+  addEventListener("keydown", (e: KeyboardEvent) => { if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key >= "0" && e.key <= "9") setLook(Number(e.key)); else if (e.key === "p") setLook(10); else if (e.key === "i") setLook(11); else if (e.key === "s") setLook(12); });
   const view = createView(canvas, world, journey, ART, () => {
     $("follow").setAttribute("aria-pressed", String(view.follow));
     hideTip();

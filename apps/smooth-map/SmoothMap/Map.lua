@@ -360,6 +360,7 @@ local OFF = 0.15               -- how much of the window they may be from the mi
 local STIR = 3                 -- by less than this the pointer hasn't been moved: a mouse at rest stirs
 local LEAPS = 150              -- picture units a second: faster than anything goes, so they were taken there
 local pointed, pointedX, pointedY      -- the zone's name there, and where in it
+local within                    -- and the name of the place in that zone, if the character has found it
 local lit                       -- the zone to light up there
 local mine = 0                  -- and which the game takes it for, as a part of one: with hovered what the map beneath was asked for
 local hovered, still, rested, looked, dotted = nil, 0, 0, nil, 0
@@ -435,9 +436,19 @@ local function Locate(since)
     if x ~= me.x or y ~= me.y then me.x, me.y, placed = x, y, true end
 end
 
+-- The name of the place there (Goldshire, in Elwynn), as the game's own map has it under the pointer: it gives only those the
+-- character has found (MapUtil.FindBestAreaNameAtMouse, which this is).
+local function PlaceIn(zone, at)
+    local api = C_MapExplorationInfo
+    for _, area in ipairs(api and api.GetExploredAreaIDsAtPosition(zone, at) or {}) do
+        local name = C_Map.GetAreaInfo(area)
+        if name and name ~= "" then return name end
+    end
+end
+
+local strayed                   -- how long ago it went along, first since the land in the middle was looked up
 -- What the pointer is on, and what the game's own map should show for it, once all is at rest. moved: by hand, or on its way; along:
 -- after the character, which goes on and on.
-local strayed                   -- how long ago it went along, first since the land in the middle was looked up
 local function Point(elapsed, moved, along)
     local ux, uy = Under()
     if ux and (not ns.Over(canvas) or ns.Settings:Over() or ns.Pad:Covers()) then ux, uy = nil, nil end
@@ -451,6 +462,8 @@ local function Point(elapsed, moved, along)
         if land and zone ~= land then zone, at = land, nil end
         pointed, pointedX, pointedY = zone and C_Map.GetMapInfo(zone).name, at and at.x, at and at.y
         local levels = zone and ns.Glow:Levels(zone)
+        within = at and PlaceIn(zone, at)
+        if within == pointed then within = nil end      -- (much of a zone goes by the zone's own name)
         if levels then pointed = ("%s (%s)"):format(pointed, levels) end
         if zone ~= hovered then hovered, still = zone, 0 end
     end
@@ -598,7 +611,7 @@ local function Step(_, elapsed)
     local w = canvas:GetWidth() / view.zoom
     local near = px and math.abs(px - view.x) < w and math.abs(py - view.y) < canvas:GetHeight() / view.zoom
     Part("cities and caves", ns.Places.Step, ns.Places, elapsed, on, near and me.place or nil, w, perPixel, ns.Ground.view)
-    Part("the bar", ns.Bar.Step, ns.Bar, elapsed, pointed, pointedX, pointedY, ns.Living.hour)
+    Part("the bar", ns.Bar.Step, ns.Bar, elapsed, pointed, pointedX, pointedY, ns.Living.hour, within)
     Part("names", ns.Names.Step, ns.Names)
     ns.Pad:Stepped()
     Map:Stepped()
@@ -848,7 +861,7 @@ local function Create()
     content:SetSize(ns.Relief.width, ns.Relief.height)
     content:SetPoint("TOPLEFT")
     -- (each with room over it for frames of its own: Ground.lua, Living.lua, Places.lua, Flyers.lua, Glow.lua)
-    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15, glow = 17, fog = 19 }) do
+    for name, level in pairs({ land = 1, water = 4, city = 9, boats = 11, air = 13, sky = 15, glow = 17, fog = 18, lit = 19 }) do
         local layer = CreateFrame("Frame", nil, content)
         layer:SetAllPoints()
         layer:SetFrameLevel(canvas:GetFrameLevel() + level)
@@ -856,7 +869,8 @@ local function Create()
     end
     overlay = CreateFrame("Frame", nil, canvas)
     overlay:SetAllPoints()
-    overlay:SetFrameLevel(canvas:GetFrameLevel() + 20)
+    -- (20 and 21 are a city's or a cave's that lies open over the fog of war's paper, 22 what flies: Places.lua, Flyers.lua)
+    overlay:SetFrameLevel(canvas:GetFrameLevel() + 23)
     -- Over the pins: the arrows and the buttons.
     top = CreateFrame("Frame", nil, canvas)
     top:SetAllPoints()
@@ -869,13 +883,13 @@ local function Create()
     arrow:SetTexelSnappingBias(0)
 
     ns.Ground:Create(layers.land)
-    ns.Glow:Create(layers.glow)
+    ns.Glow:Create(layers.glow, layers.lit)
     ns.Fog:Create(layers.fog)
     ns.Places:Create(layers.city)
     ns.Living:Create(layers.water, layers.air)
     local stops = CreateFrame("Frame", nil, canvas)
     stops:SetAllPoints()
-    stops:SetFrameLevel(canvas:GetFrameLevel() + 24)
+    stops:SetFrameLevel(canvas:GetFrameLevel() + 27)
     ns.Fleet:Create(layers.boats, layers.sky, stops, ToCanvas)
     ns.Lifts:Create(layers.boats)
     ns.Doors:Create(stops, ToCanvas)
@@ -950,7 +964,7 @@ local function Create()
     canvas:SetScript("OnHide", function()
         Map:Keep()
         ns.Glow:Stop()
-        ns.Fog:Close()
+        ns.Part("the fog of war as the map shuts", ns.Fog.Close, ns.Fog)
         ns.Settings:Close()         -- (or they would be there again as the map is next opened)
         drag, glide, zoomTo, fly = nil, nil, nil, nil
     end)
@@ -1065,7 +1079,8 @@ local function Open()
     me.x, me.y = nil, nil           -- (they have gone on since)
     located = 1
     ns.Flights:Open()
-    ns.Fog:Open()
+    ns.Part("the fog of war as the map opens", ns.Fog.Open, ns.Fog)
+    ns.Townsfolk:Open()
     local turned = Decide()
     if not up then return end
     if not turned then ns.Markers:Changed() end

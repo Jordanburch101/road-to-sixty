@@ -109,8 +109,26 @@ bun run build
   real players': none of `public/map/` is ever committed. A live site loads the art from
   `PUBLIC_MAP_ART`, a folder of the timeline's public bucket that
   `scripts/map-upload.ts` fills by hand. It sends only the art it names:
-  never add a folder with journeys to it. No other addon's art or code goes
+  never add a folder with journeys to it. (`relief-live/explore/`, the fog of
+  war's files, is one journey's: `PRIVATE` there keeps it out.) No other addon's art or code goes
   in the map.
+- Only our own pages may load that art and the timeline's data. Two settings
+  in Cloudflare hold this, neither in the repo: the bucket's CORS list, and
+  the zone's custom rule "Map art: block other websites", which answers 403
+  on `map.roadtosixty.online` when the browser says the request is
+  `Sec-Fetch-Site: cross-site`:
+
+  ```
+  (http.host eq "map.roadtosixty.online"
+   and any(http.request.headers["sec-fetch-site"][*] eq "cross-site")
+   and not starts_with(http.referer, "http://localhost:"))
+  ```
+
+  The site and pull request previews are on `roadtosixty.online`, so they
+  pass; locally use `localhost`, not `127.0.0.1`. A page on another domain,
+  or the desktop app's window, needs adding to both before it can show the
+  map. It stops other websites, not downloads: a request from outside a
+  browser has no such header and still gets the file.
 - The Privacy page describes the world timeline and the app's switch to
   stay out of it (and `Facts.astro` says "nothing public") by the same
   `PUBLIC_TIMELINE`. Set it only once the app with the switch is released,

@@ -31,6 +31,12 @@ local _, ns = ...
 --              which burns away as it is uncovered (Fog.lua)
 --   fogLeft    for each character (by GUID), the parts still under it when
 --              the map was last open: { ["map:file"] = true, ... } (Fog.lua)
+--   iconSize   how large our own icons are, 0.6 to 2, and arrowSize: the
+--              arrow where the character is (Icons.lua, Map.lua)
+--   iconsFrom  from how many times closer than the whole world those icons
+--              show, to 20; 0 for each kind's own distance (Icons.lua)
+--   declutter  no townsfolk's icon lies on another icon
+--   folk_<kind>    each kind of townsfolk shown (Townsfolk.lua has the list)
 --   flyers     what flies the flight paths, Onyxia, Nefarian, and the birds
 --   inside     opened under the ground, the map shows the cave the
 --              character is in from close by

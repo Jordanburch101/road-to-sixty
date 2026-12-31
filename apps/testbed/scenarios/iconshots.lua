@@ -1,7 +1,7 @@
 -- seconds: 70
 -- unstopped
 -- Pictures of Smooth Map's icon settings (#374; --addon for it and its assets, and QuestieDB and Questie for the townsfolk):
--- --part 1 the dungeons' levels from a little way off, and a tooltip with bosses; 2 to 4 the settings' pages Icons, Townsfolk and
+-- --part 1 the dungeons' icons from a little way off, and a tooltip with the levels; 2 to 4 the settings' pages Icons, Townsfolk and
 -- Trainers; 5 townsfolk in Goldshire, close by, with the icons larger; 6 a spirit healer in Elwynn Forest; 7 every
 -- profession's trainers in Stormwind; 8 the land alone, no icons.
 return function(Drive, World)
@@ -77,10 +77,12 @@ return function(Drive, World)
         db.folk_spirit = true
         local from = GetTime()
         while canvas.folk.made.spirit ~= true and GetTime() - from < 30 do Drive.Wait(0.5) end
+        -- (the character stands in Goldshire)
+        local gx, gy = map:Me()
         local best, far
         for _, cell in pairs(canvas.folk.entries.spirit) do
             for _, e in ipairs(cell) do
-                local d = (e.x - 13870) ^ 2 + (e.y - 9300) ^ 2
+                local d = (e.x - gx) ^ 2 + (e.y - gy) ^ 2
                 if e.map == 1429 and (not far or d < far) then best, far = e, d end
             end
         end
