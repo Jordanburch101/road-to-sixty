@@ -35,7 +35,7 @@ local function Folk(group)
     end
     return ticks
 end
-local NEEDS = "Those that are new in Forever, as on Zephras Isle or in Dalaran, show only with Questie installed."
+local NEEDS = "Some of those that are new in Forever, mostly in Dalaran and the Riverglades, show only with Questie installed."
 
 local PAGES = {
     { "Opening the map", icon = 134269,

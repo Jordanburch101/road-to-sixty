@@ -7,7 +7,7 @@
 -- with QuestieDB alone (--addon for it, not Questie), 5 and 6 Goldshire and Stormwind with neither: Smooth Map's own list.
 local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 }, { 1429, 0.42, 0.65, 3 }, { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 } }
 return function(Drive, World)
-    -- (--part 4: Goldshire with QuestieDB alone, without Questie: the mailboxes are Smooth Map's own then)
+    -- (--part 4: Goldshire with QuestieDB alone, without Questie)
     local alone, ours = Testbed.part == 4, (Testbed.part or 1) >= 5
     assert(SlashCmdList.SMOOTHMAP and (ours or QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
     assert(not ours or not QuestieLoader and not LibQuestieDB, "parts 5 and 6 are for a player without Questie")

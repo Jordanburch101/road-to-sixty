@@ -6,9 +6,9 @@ local _, ns = ...
 -- keeps no list of them: they come from Questie's database of NPCs (Questie
 -- itself, or QuestieDB without it), as OpenMap shows them. The idea and the
 -- kinds are OpenMap's (MIT), the code is ours. Without Questie they come from
--- a list of our own, TownsfolkPlaces.lua: the world as it was in Classic, so
--- none of those Forever adds (the settings say so), and named in English
--- only. With QuestieDB alone, which has no mailboxes, those are ours.
+-- a list of our own, TownsfolkPlaces.lua: the world as it was in Classic and
+-- those Forever adds as far as we know them (the settings say so), named in
+-- English only. The mailboxes are always ours, as we have more of them.
 --
 -- A kind is made the first time it is on: every NPC of the database looked
 -- at, a few milliseconds' worth a frame, so that nothing stalls. What is made is kept in
@@ -334,25 +334,10 @@ local function Ours(want)
     end
 end
 
--- The mailboxes: objects, which Questie lists for each side (QuestieDB alone doesn't: then ours).
-local function Mailboxes(source, faction)
-    local folk = source.folk
-    if not (folk and source.Object) then
-        local Go = Ours({ mailbox = true })
-        repeat until Go()
-        return
-    end
-    local list
-    if folk.GetFactionSpecificMailboxes then
-        local ok, alliance, horde = pcall(folk.GetFactionSpecificMailboxes)
-        if ok then list = faction == "H" and horde or alliance end
-    end
-    if type(list) ~= "table" or #list == 0 then list = folk.GetMailboxes and folk.GetMailboxes() or {} end
-    local info = { name = "Mailbox" }
-    for _, id in ipairs(list) do
-        local spawns = source.Object(id, "spawns")
-        if type(spawns) == "table" then Place(source, { BY_KEY.mailbox }, spawns, info) end
-    end
+-- The mailboxes are always our own: Questie has fewer (half of the Alliance's, compared 2027-01-01), and QuestieDB alone none.
+local function Mailboxes()
+    local Go = Ours({ mailbox = true })
+    repeat until Go()
 end
 
 -- How Sort is to know a class and a profession, in the client's language as well as in English.
@@ -451,7 +436,7 @@ local function Make(want)
         making = nil
         return
     end
-    if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes, source, how.faction) end
+    if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes) end
     -- (only an NPC with a flag that one of them has is looked at further)
     local mask = 0
     for _, k in ipairs(KINDS) do

@@ -7,8 +7,10 @@ release (AGENTS.md, Release).
 
 ### New
 
-- Townsfolk no longer need Questie. Vendors, trainers, mailboxes, innkeepers and the rest show on the map with Smooth Map alone. Those
-  that are new in Forever, as on Zephras Isle or in Dalaran, still come from Questie, if you have it. Switch them on under "Townsfolk" and "Trainers" in the settings.
+- Townsfolk no longer need Questie. Vendors, trainers, mailboxes, innkeepers and the rest show on the map with Smooth Map alone. Some of
+  those that are new in Forever, mostly in Dalaran and the Riverglades, still show only if you have Questie. Switch them on under
+  "Townsfolk" and "Trainers" in the settings.
+- Many more mailboxes, such as all those in Stormwind and Dalaran.
 
 ## 1.3.0
 
