@@ -112,7 +112,7 @@ assert(loadfile("SmoothMap/TownsfolkPlaces.lua"))("SmoothMap", ns)
 local KEYS, have = {}, {}
 for _, k in ipairs(ns.Townsfolk.KINDS) do KEYS[k.key] = true end
 for line in ns.TownsfolkPlaces:gmatch("[^\r\n]+") do
-    local who, name, kinds, where = line:match("^([AH]+);([^;]+);[^;]*;[%d-]*;([^;]+);([^;]+)$")
+    local who, name, kinds, where = line:match("^%d*([AH]+);([^;]+);[^;]*;[%d-]*;([^;]+);([^;]+)$")
     Check(who, "a line of our own list isn't whole: " .. line)
     for key, class in (kinds or ""):gmatch("(%a+):?(%u*)") do
         Check(KEYS[key] and (key == "classTrainer") == (class ~= ""), name .. " is of a kind there isn't: " .. key)

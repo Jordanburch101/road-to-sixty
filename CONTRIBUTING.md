@@ -3,7 +3,7 @@
 Thanks for wanting to help. This repo holds two addons, **Road to Sixty** and
 **Smooth Map**, with the app, the server and the website. All of our code is
 MIT licensed, and so is anything you contribute: by opening a pull request you agree your changes are released
-under the same licence.
+under the same licence. One file is under GPL 3 instead, and so are changes to it: Smooth Map's `TownsfolkPlaces.lua`.
 
 ## Before you start
 

@@ -24,7 +24,7 @@ FLAGS = {"vendor": "VENDOR", "repair": "REPAIR", "innkeeper": "INNKEEPER", "bank
 SKILLS = {129: "firstaid", 164: "blacksmithing", 165: "leatherworking", 171: "alchemy", 182: "herbalism", 185: "cooking", 186: "mining",
           197: "tailoring", 202: "engineering", 333: "enchanting", 356: "fishing", 393: "skinning"}       # Townsfolk.lua's
 FOREVER = Path(__file__).with_name("townsfolk-forever.csv")
-BESIDE = 30                 # yards from a mailbox of the old world's within which one of Forever's is that one
+BESIDE = 30                 # yards from a mailbox of the old world's within which the nearest of Forever's is that one
 NOTICE = '''-- This file is not under the MIT License the rest of Smooth Map is under, but under the GNU General Public License, version 3: see
 -- TownsfolkPlaces-LICENSE.txt. The people are from Questie's database (github.com/Questie/QuestieDB, by Muehe, TheCrux (BreakBB), Logonz,
 -- Drejjmit, Dyaxler, Cheeq, TechnoHunter, Yttrium and everyone else who worked on it), version 1.1.16, taken and put into this form on
@@ -115,7 +115,7 @@ def teaches(title, skill, token):
 
 def main():
     folder = Path(sys.argv[1])
-    sql = tables(folder / "classic.sql", ["gameobject", "gameobject_template", "game_event_gameobject"])
+    sql = tables(folder / "classic.sql", ["gameobject", "gameobject_template", "game_event_gameobject", "creature", "game_event_creature"])
     side = sides(folder)
     zones = {int(r["ID"]) for r in rows(folder, "UiMap") if r["Type"] == "3"}
     maps, lands = defaultdict(list), {}
@@ -153,7 +153,7 @@ def main():
         else:
             lost[key] += 1
 
-    lines, many = [], Counter()
+    lines, many, left = [], Counter(), []
     clean = lambda s: (s or "").replace(";", ",").replace("]", ")").strip()
 
     def write(who, name, title, low, high, kinds, where, wander=True):
@@ -172,9 +172,14 @@ def main():
     people = [line.rstrip("\n").split("|") for line in open(folder / "questie.txt", encoding="utf-8")]
     bits = dict(f.split("=") for f in next(p for p in people if p[0] == "F")[1:])
     names = set()
+    # (who only comes for a feast or with the Darkmoon Faire is left out: nobody would be there on most days)
+    guests = {r["guid"] for r in sql["game_event_creature"] if r["event"] > 0}
+    guests = {r["id"] for r in sql["creature"] if r["guid"] in guests} - {r["id"] for r in sql["creature"] if r["guid"] not in guests}
     for p in sorted((p for p in people if p[0] == "Q"), key=lambda p: int(p[1])):
         _, i, name, title, low, high, who, flags, skill, token, ammo, places = p
-        where = {int(ui): [tuple(map(float, s.split(","))) for s in spots.split(" ")] for ui, spots in (m.split(":") for m in places.split("/"))}
+        where = defaultdict(list)           # (two of Questie's areas may be on one map)
+        for ui, spots in (m.split(":") for m in places.split("/")):
+            where[int(ui)] += [tuple(map(float, s.split(","))) for s in spots.split(" ")]
         where = {ui: list(dict.fromkeys(spots)) for ui, spots in where.items() if ui in lands and lands[ui][0] in WORLDS}
         if int(i) == SPIRIT_HEALER:
             write("AH", name, None, 0, 0, ["spirit"], where, False)
@@ -184,6 +189,9 @@ def main():
             kinds.append(teaches(title, skill, token))
         if who and kinds and where:
             names.add(name)
+            if int(i) in guests:
+                left.append(name)
+                continue
             write(who, name, title, low, high, kinds, where)
 
     feasts = {r["guid"] for r in sql["game_event_gameobject"] if r["event"] > 0}
@@ -191,18 +199,20 @@ def main():
     for r in sql["gameobject"]:
         if r["id"] in boxes and r["guid"] not in feasts:
             put(side.get(boxes[r["id"]]["faction"], "") or "AH", r)
-    boxed = [world(ui, *p) for where in spawns.values() for ui, places in where.items() for p in places]
+    old = [world(ui, *p) for where in spawns.values() for ui, places in where.items() for p in places]
+    boxes = []
     for r in csv.DictReader(open(FOREVER, encoding="utf-8")):
         at = int(r["map"]), (float(r["x"]), float(r["y"]))
-        if r["kinds"] != "mailbox":
-            if r["name"] in names:
-                continue
-            write(r["side"], r["name"], r["title"], r["low"], r["high"], r["kinds"].split(), {at[0]: [at[1]]})
-            continue
-        land, x, y = world(at[0], *at[1])
-        if all(b[0] != land or (b[1] - x) ** 2 + (b[2] - y) ** 2 > BESIDE ** 2 for b in boxed):
-            boxed.append((land, x, y))
-            spawns[r["side"]][at[0]].append(at[1])
+        if r["kinds"] == "mailbox":
+            boxes.append((r["side"], *at, world(at[0], *at[1])))
+        elif r["name"] not in names:
+            write(r["id"] + r["side"], r["name"], r["title"], r["low"], r["high"], r["kinds"].split(), {at[0]: [at[1]]})
+    # (each of the old world's is one of Forever's at most, the nearest: two of those may stand close together)
+    far = lambda a, b: ((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** .5 if a[0] == b[0] else 1e9
+    same = {min(range(len(boxes)), key=lambda k: far(boxes[k][3], o)) for o in old if min(far(b[3], o) for b in boxes) <= BESIDE}
+    for k, (who, ui, spot, _) in enumerate(boxes):
+        if k not in same:
+            spawns[who][ui].append(spot)
     for who, where in sorted(spawns.items()):
         write(who, "Mailbox", None, 0, 0, ["mailbox"], where, False)
 
@@ -210,11 +220,12 @@ def main():
     out.write_text(
         "local _, ns = ...\n\n"
         "-- Generated by scripts/townsfolk.py, do not edit by hand: where the townsfolk stand, for who has no Questie (Townsfolk.lua). A line\n"
-        "-- for each: whose side deals with them (A, H or AH); name; title; levels; the kinds they are of (a class trainer's with the class); and\n"
+        "-- for each: whose side deals with them (A, H or AH), after their id where Questie lacks them; name; title; levels; the kinds they are of (a class trainer's with the class); and\n"
         "-- each of the game's maps with the places on it, in hundredths. One text, read only once a kind is switched on.\n"
         + NOTICE +
         "ns.TownsfolkPlaces = [[\n" + "\n".join(lines) + "\n]]\n", encoding="utf-8", newline="\n")
     print(len(lines), "lines,", out.stat().st_size // 1024, "KB;", dict(many))
+    print("feasts only:", ", ".join(left))
     print("on no map:", sum(lost.values()), lost.most_common(5))
 
 

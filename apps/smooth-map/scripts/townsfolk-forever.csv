@@ -1,17 +1,13 @@
 id,name,title,side,low,high,kinds,map,x,y,source
 383,Jason Mathers,Fishmonger,A,7,7,vendor,1429,47.4,62.4,tylesser
 3702,Alanndarian Nightsong,Pet Trainer,A,20,22,petTrainer,1439,37.7,40.8,tylesser
-10667,Chromie,,AH,63,63,vendor,1422,39.5,66.9,tylesser
 12777,Captain Dirgehammer,Armor Quartermaster,A,55,55,vendor,1453,75.9,66.8,tylesser
 12781,Master Sergeant Biggins,Officer Accessories Quartermaster,A,55,55,vendor,1453,75.2,67.3,tylesser
 12782,Captain O'Neal,Weapons Quartermaster,A,55,55,vendor,1453,74.5,67.6,tylesser
 12783,Lieutenant Karter,Mount Vendor,A,55,55,vendor,1453,74.7,67.7,tylesser
 12784,Lieutenant Jackspring,Reagent Vendor,A,55,55,vendor,1453,75.6,66.5,tylesser
 12785,Sergeant Major Clate,Food and Drink,A,55,55,vendor,1453,75.8,67.2,tylesser
-28989,Aemara,Bowyer,A,35,35,vendor,1416,17.4,71.2,tylesser
-32631,Alfred Copperworth,Butler,A,35,35,vendor,1416,15.3,56.5,tylesser
 43408,Aili Greenwillow,Stable Master,AH,60,60,stable,2482,70.5,50.1,tylesser
-43411,Lenedil Moonwing,General Goods,AH,60,60,vendor,2482,70.9,50.6,tylesser
 142075,Mailbox,,AH,,,mailbox,1429,42.9,65.4,tylesser
 142089,Mailbox,,AH,,,mailbox,1431,74.0,46.3,tylesser
 142093,Mailbox,,AH,,,mailbox,1433,21.4,46.8,tylesser
@@ -31,65 +27,11 @@ id,name,title,side,low,high,kinds,map,x,y,source
 176404,Mailbox,,AH,,,mailbox,1452,61.3,38.4,tylesser
 180451,Mailbox,,AH,,,mailbox,1451,51.6,37.9,tylesser
 181236,Mailbox,,AH,,,mailbox,1423,71.2,49.1,tylesser
-214954,Rix Xizzix,Lost and Found,AH,45,45,vendor,1434,28.4,75.9,tylesser
-227853,Pix Xizzix,Undermine Trader,AH,60,60,vendor,1434,28.4,75.8,tylesser
-240482,Berdun Cliffbrew,Innkeeper,A,45,45,innkeeper,1447,12.6,77.3,tylesser
-243815,Sebelia,Innkeeper,AH,60,60,vendor innkeeper,2482,70.9,51.3,tylesser
-243855,Toron Rockhoof,Blacksmithing Supplies,AH,60,60,vendor,2482,69.0,47.2,tylesser
-247223,Nancy Songflower,Junior Herbalism Trainer,A,60,60,herbalism,1429,52.4,44.5,tylesser
-247226,Kelsey Fargo,Junior Mining Trainer,A,60,60,vendor mining,1429,47.3,32.5,tylesser
-247227,Riley Peltskinner,Junior Skinning Trainer,A,60,60,skinning,1429,47.1,39.7,tylesser
-248415,Tordrin Sternblade,Hunter Trainer,A,5,5,classTrainer:HUNTER,1429,51.2,41.0,tylesser
-251374,Windshaper Boro,Shaman Trainer,AH,5,10,classTrainer:SHAMAN,2521,42.78,23.76,own
-251376,Tai'ree Farsight,Hunter Trainer,AH,1,5,classTrainer:HUNTER,2521,42.45,23.67,own
-251379,Dorii Brightwhisper,Mage Trainer,AH,1,5,classTrainer:MAGE,2521,41.61,23.66,own
-251507,Josephine Carson,Hunter Trainer,A,25,25,classTrainer:HUNTER,1429,41.1,66.1,tylesser
-251537,Uualia Suncrest,General Goods,AH,1,5,vendor,2521,42.76,24.46,own
-251905,Zerril Softbreeze,Cook,AH,20,20,vendor cooking,2521,43.86,43.92,own
-251965,Fevrath Skyhammer,Armorer & Shieldcrafter,AH,3,5,vendor repair,2521,43.34,23.5,own
-251991,Taleen Shimmerthread,Tailor,AH,20,20,tailoring,2521,44.81,44.26,own
-251993,Indari Sunseam,Leatherworker,AH,5,5,leatherworking,2521,44.73,44.47,own
-252359,Lotheluum Starbreeze,Druid Trainer,AH,10,10,classTrainer:DRUID,2521,64.0,75.03,own
-252373,Anathamaas Aetherwind,Mage Trainer,AH,10,10,classTrainer:MAGE,2521,65.93,80.53,own
-252390,Antelariaa Cloudgaze,General Goods,AH,10,10,vendor,2521,63.07,77.8,own
 252478,Xy'aaria Streamrunner,Imports,AH,10,10,vendor,2521,63.21,77.51,own
-252479,Daeann Steelwind,Blacksmith,AH,10,10,vendor blacksmithing,2521,65.41,80.29,own
-253004,Iaadaria Bitterwind,Alchemist,AH,10,10,vendor alchemy,2521,66.34,79.63,own
-254086,Shenaan Spellwind,Mage Trainer,AH,10,10,classTrainer:MAGE,2521,45.05,45.86,own
-254087,Miriaan Mistblade,Rogue Trainer,AH,10,10,classTrainer:ROGUE,2521,43.28,43.79,own
-254088,Corsan Earthrazer,Warrior Trainer,AH,10,10,classTrainer:WARRIOR,2521,45.06,45.89,own
-254089,Coriella Calmbreeze,Innkeeper,AH,10,10,innkeeper,2521,43.24,43.72,own
-254358,Veena Vericloud,General Goods,AH,10,10,vendor,2521,44.77,45.45,own
-255894,Innkeeper Zizplink,Innkeeper,AH,40,40,innkeeper,2548,78.5,54.0,tylesser
-255940,Donaal Downbreeze,Innkeeper,AH,10,10,vendor innkeeper,2521,62.2,72.71,own
-256389,Tamelyn Aldridge,Supply Officer,A,30,30,vendor,1433,10.7,71.5,tylesser
-256507,Belann Windwood,Staff Merchant,AH,30,30,vendor,2521,62.95,77.35,own
 256629,Dala Fairmaw,Quartermaster,AH,61,61,vendor,2482,20.8,78.5,tylesser
-256730,Stondry Darkhammer,Blacksmith,A,60,60,vendor,1433,10.3,74.8,tylesser
-256734,Daniel Stitchsong,Leatherworker,A,60,60,vendor,1433,10.1,72.8,tylesser
 256742,Dianne Softstep,Uncertified Scribe,AH,30,30,vendor,1433,9.3,76.4,tylesser
-257006,Nyalah Brightfire,Cook,AH,10,10,vendor cooking,2521,60.64,72.75,own
-257008,Baelann Swiftcurrent,Fisher,AH,10,10,fishing,2521,63.06,76.32,own
-257018,Naleeia Tattermend,Medic,AH,10,10,firstaid,2521,43.12,46.24,own
-257019,Nyassa Swiftdraught,Alchemist,AH,10,10,alchemy,2521,43.76,43.63,own
-258098,Eldrun Stormbreaker,Shaman Trainer,A,5,5,classTrainer:SHAMAN,1455,47.2,11.1,tylesser
-258113,Ingrid Dunwald,Shaman Trainer,A,5,5,classTrainer:SHAMAN,1426,47.5,51.9,tylesser
-258380,Caitir Flinthew,Innkeeper,A,57,59,vendor innkeeper,2482,15.6,50.5,tylesser
-258568,Antonio Bolero,Tailoring Recipes,A,31,31,vendor,1453,53.6,81.8,tylesser
-258572,Dani'ill,Tailoring Recipes,A,35,35,vendor,1457,63.2,20.3,tylesser
-258785,High Priestess Mims,Priest Trainer,A,60,60,classTrainer:PRIEST,1455,25.0,8.5,tylesser
 258930,Isaac Chan,Pet Trainer,A,40,40,petTrainer,1429,42.0,66.9,tylesser
 260525,Tallow Sparksocket,Stable Master,AH,42,42,stable,2548,78.4,54.3,tylesser
-260558,Krix,Superior Fisherman,AH,43,43,fishing,2548,79.4,54.6,tylesser
-260559,Gilliwigs,Trade Goods,AH,41,41,vendor,2548,79.5,54.5,tylesser
-260566,Fizzix Boomshot,Gunsmith,AH,41,41,vendor,2548,78.5,53.7,tylesser
-265574,Winklespark,Ratchet Quartermaster,AH,22,22,vendor,1413,62.5,37.7,tylesser
-265575,Gezzy Gunkgear,Booty Bay Quartermaster,AH,36,36,vendor,1434,28.4,75.0,tylesser
-265576,Rettrick,Gadgetzan Quartermaster,AH,44,44,vendor,1446,51.6,28.8,tylesser
-265577,Zippie Fizzbolt,Everlook Quartermaster,AH,58,58,vendor,1452,61.4,38.7,tylesser
-265866,Trigg Ironhand,Repairs,A,59,60,repair,2482,15.6,50.5,tylesser
-268238,Nordun Steadysight,Traveling Ranged Weapon Salesman,A,12,12,vendor,1429,42.13,66.76,own
-270459,Alfina Nightgaze,Druid Trainer,A,28,28,classTrainer:DRUID,1416,12.0,57.1,tylesser
 556693,Mailbox,,AH,,,mailbox,1424,50.0,58.9,tylesser
 560880,Mailbox,,A,,,mailbox,1416,17.8,64.2,tylesser
 560881,Mailbox,,A,,,mailbox,1416,19.3,66.0,tylesser

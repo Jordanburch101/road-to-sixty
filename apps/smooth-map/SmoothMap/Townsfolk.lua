@@ -5,10 +5,11 @@ local _, ns = ...
 -- Each kind has a tick of its own (folk_<kind>, all off at first). The game
 -- keeps no list of them: they come from Questie's database of NPCs (Questie
 -- itself, or QuestieDB without it), as OpenMap shows them. The idea and the
--- kinds are OpenMap's (MIT), the code is ours. Without Questie they come from
--- TownsfolkPlaces.lua, the same people as Questie had them when it was made
--- (under Questie's licence, GPL 3), named in English only. The mailboxes are
--- always from there, as it has more of them.
+-- kinds are OpenMap's (MIT), the code is ours. First each comes from
+-- TownsfolkPlaces.lua, which is with us: the same people as Questie had them
+-- when it was made (under Questie's licence, GPL 3), named in English only.
+-- Where there is Questie, its own, newer and in the client's language, take
+-- their place once it has loaded. The mailboxes stay ours, as we have more.
 --
 -- A kind is made the first time it is on: every NPC of the database looked
 -- at, a few milliseconds' worth a frame, so that nothing stalls. What is made is kept in
@@ -222,6 +223,8 @@ end
 
 local entries = {}              -- [key] = { [cell] = { { x, y, info, kind }, ... } }, once made
 local made = {}                 -- [key] = true once made, "making" while it is
+local theirs = {}               -- [key] = true once it is Questie's, not ours; false where ours are to stay
+local anew = {}                 -- what is being made, as entries, until it is whole
 local making                    -- a kind is being made
 local tries = 0
 local waiting                   -- the database is being waited for: tried again by a timer, not each frame
@@ -251,7 +254,7 @@ end
 -- (with the game's map and the place on it, for the test)
 local function Add(kind, x, y, info, uiMap, mx, my)
     local cell = floor(x / CELL) * 1000 + floor(y / CELL)
-    local all = entries[kind.key]
+    local all = anew[kind.key]
     all[cell] = all[cell] or {}
     table.insert(all[cell], { x = x, y = y, info = info, kind = kind, map = uiMap, mx = mx, my = my })
 end
@@ -274,8 +277,10 @@ local function Middle(places)
     return { best }
 end
 
--- An icon of each kind at each of the places: { [area] = { { x, y } in hundredths, ... } }, as Questie keeps them.
+-- An icon of each kind at each of the places: { [area] = { { x, y } in hundredths, ... } }, as Questie keeps them. Whether there
+-- were any: one indoors, in a dungeon or a hall of its own, has places at -1.
 local function Place(source, kinds, spawns, info, walks)
+    local any = false
     for area, places in pairs(spawns) do
         local uiMap = type(places) == "table" and source.Map(area)
         if uiMap then
@@ -285,12 +290,14 @@ local function Place(source, kinds, spawns, info, walks)
                     local mx, my = p[1] / 100, p[2] / 100
                     local x, y = Spot(uiMap, mx, my)
                     if x then
+                        any = true
                         for _, kind in ipairs(kinds) do Add(kind, x, y, info, uiMap, mx, my) end
                     end
                 end
             end
         end
     end
+    return any
 end
 
 local BY_KEY = {}
@@ -298,10 +305,10 @@ for _, k in ipairs(KINDS) do BY_KEY[k.key] = k end
 
 local function Side() return UnitFactionGroup("player") == "Horde" and "H" or "A" end
 
--- The list that comes with us (TownsfolkPlaces.lua): a function that goes through it for the kinds wanted, a few milliseconds at a time, and says
--- whether it has come to its end.
+-- The list that comes with us (TownsfolkPlaces.lua): a function that goes through it for the kinds wanted, a few milliseconds at a
+-- time, and says whether it has come to its end. lacks: only those Questie lacks (they have their id), but for those given there.
 local OURS = { Map = function(uiMap) return uiMap end }
-local function Ours(want)
+local function Ours(want, lacks)
     local side, class = Side(), select(2, UnitClass("player"))
     local Line, n = ns.TownsfolkPlaces:gmatch("[^\r\n]+"), 0
     return function()
@@ -310,9 +317,9 @@ local function Ours(want)
             n = n + 1
             local line = Line()
             if not line then return true end
-            local who, name, sub, low, high, list, where = line:match("^(%u+);([^;]*);([^;]*);(%d*)%-?(%d*);([^;]*);(.*)$")
+            local id, who, name, sub, low, high, list, where = line:match("^(%d*)(%u+);([^;]*);([^;]*);(%d*)%-?(%d*);([^;]*);(.*)$")
             local kinds
-            if who and who:find(side, 1, true) then
+            if who and who:find(side, 1, true) and (not lacks or id ~= "" and not lacks[tonumber(id)]) then
                 for key, of in list:gmatch("(%a+):?(%u*)") do
                     if want[key] and (of == "" or of == class) then
                         kinds = kinds or {}
@@ -332,12 +339,6 @@ local function Ours(want)
         end
         return false
     end
-end
-
--- The mailboxes are always from the list that comes with us: Questie has fewer (half of the Alliance's, compared 2027-01-01), and QuestieDB alone none.
-local function Mailboxes()
-    local Go = Ours({ mailbox = true })
-    repeat until Go()
 end
 
 -- How Sort is to know a class and a profession, in the client's language as well as in English.
@@ -384,8 +385,40 @@ local function Knowing(source, want)
     return how
 end
 
+-- Goes on with the kinds wanted, a few milliseconds a frame, until Chunk says it is done; then has the map laid out again. Until they
+-- are whole what was there before stays. questies: they are, and this fills with the kinds it has anybody of.
+local function Run(want, Chunk, questies)
+    making = true
+    for key in pairs(want) do anew[key], made[key] = {}, made[key] or "making" end
+    Townsfolk.cost = { chunks = 0, most = 0, all = 0 }       -- (how long the frames' work took, in milliseconds: for the test)
+    local function Step()
+        local began = debugprofilestop()
+        local finished = ns.Part("townsfolk", Chunk)
+        local took, cost = debugprofilestop() - began, Townsfolk.cost
+        cost.chunks, cost.most, cost.all = cost.chunks + 1, math.max(cost.most, took), cost.all + took
+        if finished == false then return C_Timer.After(0, Step) end
+        -- (made; or it failed: of ours what came so far is better than none and isn't made again, of Questie's it isn't, and
+        -- those aren't tried again until the map is next opened; where Questie's has none ours stay)
+        for key in pairs(want) do
+            if not questies then
+                entries[key], made[key] = anew[key], true
+            elseif finished then
+                theirs[key] = questies[key] or false
+                if theirs[key] then entries[key] = anew[key] end
+            end
+            anew[key] = nil
+        end
+        making = nil
+        if questies then tries = finished and 0 or TRIES + 1 end
+        ns.Places:Forget()
+        ns.Map:Refresh()
+    end
+    -- (never at once: done or failed in its first few milliseconds, it would lay the map out in the middle of its being laid out)
+    C_Timer.After(0, Step)
+end
+
+-- Questie's database isn't there yet: looked for again in two seconds, a number of times.
 local function Again()
-    making = nil
     tries = tries + 1
     if tries > TRIES or waiting then return end
     waiting = true
@@ -395,48 +428,18 @@ local function Again()
     end)
 end
 
--- Goes on with the kinds wanted, a few milliseconds a frame, until Chunk says it is done; then has the map laid out again.
-local function Run(want, Chunk)
-    Townsfolk.cost = { chunks = 0, most = 0, all = 0 }       -- (how long the frames' work took, in milliseconds: for the test)
-    local function Step()
-        local began = debugprofilestop()
-        local finished = ns.Part("townsfolk", Chunk)
-        local took, cost = debugprofilestop() - began, Townsfolk.cost
-        cost.chunks, cost.most, cost.all = cost.chunks + 1, math.max(cost.most, took), cost.all + took
-        if finished == false then return C_Timer.After(0, Step) end
-        -- (made, or it failed: then those wanted stay as far as they came, and aren't made again this session)
-        for key in pairs(want) do made[key] = true end
-        making = nil
-        -- (given up on, Questie's isn't waited for again until the map is next opened)
-        if tries <= TRIES then tries = 0 end
-        ns.Places:Forget()
-        ns.Map:Refresh()
-    end
-    -- (never at once: done or failed in its first few milliseconds, it would lay the map out in the middle of its being laid out)
-    C_Timer.After(0, Step)
-end
-
--- Makes the kinds wanted that aren't yet, from the list that comes with us.
-local function MakeOurs(want)
-    making = true
-    for key in pairs(want) do entries[key], made[key] = {}, "making" end
-    Run(want, Ours(want))
-end
-
--- The same from Questie's database.
+-- Makes the kinds wanted from Questie's database, if it has loaded.
 local function Make(want)
     -- (another addon's inside: a fault in it must not take the rest of the view's work along, ns.Part)
     local source = ns.Part("townsfolk's database", Source)
     if not source then return Again() end
-    making = true
-    for key in pairs(want) do entries[key], made[key] = {}, "making" end
     local how = ns.Part("townsfolk's kinds", Knowing, source, want)
-    if not how then
-        for key in pairs(want) do made[key] = true end
-        making = nil
-        return
+    if not how then tries = TRIES + 1 return end
+    -- (QuestieDB alone has no lists of trainers: told by their titles many would be wrong, or in some languages none found)
+    for _, k in ipairs(KINDS) do
+        if want[k.key] and k.trainer and not source.folk then want[k.key], theirs[k.key] = nil, false end
     end
-    if want.mailbox then ns.Part("townsfolk's mailboxes", Mailboxes) end
+    if not next(want) then return end
     -- (only an NPC with a flag that one of them has is looked at further)
     local mask = 0
     for _, k in ipairs(KINDS) do
@@ -444,7 +447,8 @@ local function Make(want)
     end
     local ids, i = {}, 0
     for id in pairs(source.npcs) do ids[#ids + 1] = id end
-    local Npc = source.Npc
+    local Npc, placed, found, looked = source.Npc, {}, {}, false
+    local Lacking = Ours(want, placed)
     local function Chunk()
         local stop = debugprofilestop() + BUDGET
         while i % 20 ~= 0 or debugprofilestop() < stop do
@@ -466,14 +470,22 @@ local function Make(want)
                         local kind = BY_KEY[key]
                         if kind.id then still[#still + 1] = kind else walks[#walks + 1] = kind end
                     end
-                    if #walks > 0 then Place(source, walks, spawns, info, true) end
-                    if #still > 0 then Place(source, still, spawns, info, false) end
+                    local any = #walks > 0 and Place(source, walks, spawns, info, true)
+                    any = #still > 0 and Place(source, still, spawns, info, false) or any
+                    if any then
+                        placed[id] = true
+                        for _, key in ipairs(keys) do found[key] = true end
+                    end
                 end
             end
         end
         return false
     end
-    Run(want, Chunk)
+    Run(want, function()
+        if looked then return Lacking() end
+        looked = Chunk()
+        return false
+    end, found)
 end
 
 -- On the map ----------------------------------------------------------------
@@ -492,7 +504,7 @@ function Townsfolk:Create(over, toCanvas)
     holder = CreateFrame("Frame", nil, parent)
     holder:SetAllPoints()
     holder:SetFrameLevel(parent:GetFrameLevel())
-    self.entries, self.made = entries, made      -- (for the test)
+    self.entries, self.made, self.theirs = entries, made, theirs      -- (for the test)
 end
 
 local function LookOf(kind)
@@ -622,21 +634,26 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     stamp = stamp + 1
     wipe(now)
     -- (what is on but not yet made is made, once at a time)
-    local want, any
+    local want, better, any
     for _, k in ipairs(KINDS) do
         if ns.db[k.setting] then
             any = true
             if not made[k.key] then
                 want = want or {}
                 want[k.key] = true
+            elseif theirs[k.key] == nil and not k.mailbox then
+                better = better or {}
+                better[k.key] = true
             end
         end
     end
     -- (none on, and none shown: nothing to do, not even keeping clear of the other icons)
     if not any and #shown == 0 then return end
-    -- (from ours too where Questie's database never came, after it was waited for)
-    if want and not making and not waiting then
-        if Townsfolk.Has() and tries <= TRIES then Make(want) else MakeOurs(want) end
+    -- (ours at once; then Questie's in their place, where there is one and it has loaded)
+    if want and not making then
+        Run(want, Ours(want))
+    elseif better and not making and not waiting and tries <= TRIES and Townsfolk.Has() then
+        Make(better)
     end
     local size = ns.Icons.Seen(perPixel, "folk")
     local apart = ns.db.declutter
