@@ -4,18 +4,21 @@
 -- once it is on, every icon lies where Questie puts that NPC (the land's own pictures say where that is, not Smooth Map), with
 -- its name on hover; with declutter none lies on another, nor on a dungeon's or flight master's; the size follows the setting.
 -- --part 1 Goldshire, 2 Stormwind's Trade District, 3 Ironforge (on its floor: not compared with the land over it), 4 Goldshire
--- with QuestieDB alone (--addon for it, not Questie).
-local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 }, { 1429, 0.42, 0.65, 3 } }
+-- with QuestieDB alone (--addon for it, not Questie), 5 and 6 Goldshire and Stormwind with neither: the list
+-- that comes with Smooth Map; 7 the same with a Questie that can't be read.
+local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 }, { 1429, 0.42, 0.65, 3 }, { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1429, 0.42, 0.65, 3 } }
 return function(Drive, World)
-    -- (--part 4: Goldshire with QuestieDB alone, without Questie: no mailboxes then)
-    local alone = Testbed.part == 4
-    assert(SlashCmdList.SMOOTHMAP and (QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
+    -- (--part 4: Goldshire with QuestieDB alone, without Questie)
+    local alone, ours = Testbed.part == 4, (Testbed.part or 1) >= 5
+    assert(SlashCmdList.SMOOTHMAP and (ours or QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
+    assert(not ours or not QuestieLoader and not LibQuestieDB, "parts 5 to 7 are for a player without Questie")
+    if Testbed.part == 7 then QuestieLoader = { ImportModule = function() error("not the Questie we know") end } end
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow, db.mist, db.clouds = false, false, false, 0, 0
     for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "otherTrainer" }) do db["folk_" .. key] = true end
     db.declutter = false
     World.Stand(0, -9464, 62, 0.6)
-    if not alone then Testbed.Land.Questie(Drive) end
+    if not (alone or ours) then Testbed.Land.Questie(Drive) end
     Drive.Slash("/sm")
     Drive.Wait(1)
     local canvas = SmoothMapCanvas
@@ -33,12 +36,24 @@ return function(Drive, World)
     end
     Go()
     local from = GetTime()
-    while not (folk.made.vendor == true and folk.made.spirit == true) and GetTime() - from < 60 do Drive.Wait(0.5) end
+    while not (folk.made.vendor == true and folk.made.spirit == true) and GetTime() - from < 10 do Drive.Wait(0.1) end
     assert(folk.made.vendor == true, "the vendors were never made")
-    if alone then
+    -- (ours at once, then Questie's in their place)
+    while not ours and not (folk.theirs.vendor and folk.theirs.spirit) and GetTime() - from < 60 do Drive.Wait(0.5) end
+    assert(ours or folk.theirs.vendor, "Questie's never took the place of ours")
+    if Testbed.part == 7 then Drive.Wait(5) end
+    assert(not ours or not folk.theirs.vendor and folk.made.vendor == true and next(folk.entries.vendor), "ours are gone")
+    -- (those Questie lacks stay when its own come, and trainers stay ours with QuestieDB alone)
+    local extra
+    for _, cell in pairs(folk.entries.vendor) do for _, e in ipairs(cell) do extra = extra or e.info.name == "Lieutenant Karter" end end
+    assert(extra, "who Questie lacks is gone")
+    assert(not alone or folk.theirs.classTrainer == false and next(folk.entries.classTrainer), "QuestieDB alone has taken the trainers over")
+    assert(not folk.theirs.mailbox and next(folk.entries.mailbox), "the mailboxes aren't ours")
+    if alone or ours then
         local boxes = 0
         for _, cell in pairs(folk.entries.mailbox or {}) do boxes = boxes + #cell end
-        Testbed.Say("note", "QuestieDB alone: " .. boxes .. " mailboxes")
+        Testbed.Say("note", "without Questie: " .. boxes .. " mailboxes")
+        assert(boxes > 20, "no mailboxes of our own")
     end
     local cost = folk.cost
     Testbed.Say("note", ("made in %.1f s: %d frames, the longest %.0f ms, %.0f ms in all"):format(GetTime() - from, cost.chunks, cost.most, cost.all))

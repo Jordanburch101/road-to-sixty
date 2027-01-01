@@ -1,0 +1,69 @@
+id,name,title,side,low,high,kinds,map,x,y,source
+383,Jason Mathers,Fishmonger,A,7,7,vendor,1429,47.4,62.4,tylesser
+3702,Alanndarian Nightsong,Pet Trainer,A,20,22,petTrainer,1439,37.7,40.8,tylesser
+12777,Captain Dirgehammer,Armor Quartermaster,A,55,55,vendor,1453,75.9,66.8,tylesser
+12781,Master Sergeant Biggins,Officer Accessories Quartermaster,A,55,55,vendor,1453,75.2,67.3,tylesser
+12782,Captain O'Neal,Weapons Quartermaster,A,55,55,vendor,1453,74.5,67.6,tylesser
+12783,Lieutenant Karter,Mount Vendor,A,55,55,vendor,1453,74.7,67.7,tylesser
+12784,Lieutenant Jackspring,Reagent Vendor,A,55,55,vendor,1453,75.6,66.5,tylesser
+12785,Sergeant Major Clate,Food and Drink,A,55,55,vendor,1453,75.8,67.2,tylesser
+43408,Aili Greenwillow,Stable Master,AH,60,60,stable,2482,70.5,50.1,tylesser
+142075,Mailbox,,AH,,,mailbox,1429,42.9,65.4,tylesser
+142089,Mailbox,,AH,,,mailbox,1431,74.0,46.3,tylesser
+142093,Mailbox,,AH,,,mailbox,1433,21.4,46.8,tylesser
+142094,Mailbox,,AH,,,mailbox,1437,10.7,59.6,tylesser
+142095,Mailbox,,AH,,,mailbox,1445,66.0,45.4,tylesser
+142102,Mailbox,,AH,,,mailbox,1426,46.8,52.6,tylesser
+142103,Mailbox,,AH,,,mailbox,1432,34.7,47.4,tylesser
+142109,Mailbox,,AH,,,mailbox,1438,56.0,58.6,tylesser
+142110,Mailbox,,A,,,mailbox,1457,41.7,42.7,tylesser
+142111,Mailbox,,AH,,,mailbox,1439,37.4,43.7,tylesser
+142117,Mailbox,,AH,,,mailbox,1440,36.5,49.9,tylesser
+142119,Mailbox,,AH,,,mailbox,1444,31.3,44.0,tylesser
+144112,Mailbox,,AH,,,mailbox,1446,52.4,28.0,tylesser
+144125,Mailbox,,AH,,,mailbox,1413,62.1,39.1,tylesser
+153716,Mailbox,,AH,,,mailbox,1436,53.0,53.5,tylesser
+164618,Mailbox,,AH,,,mailbox,1419,64.1,19.6,tylesser
+176404,Mailbox,,AH,,,mailbox,1452,61.3,38.4,tylesser
+180451,Mailbox,,AH,,,mailbox,1451,51.6,37.9,tylesser
+181236,Mailbox,,AH,,,mailbox,1423,71.2,49.1,tylesser
+252478,Xy'aaria Streamrunner,Imports,AH,10,10,vendor,2521,63.21,77.51,own
+256629,Dala Fairmaw,Quartermaster,AH,61,61,vendor,2482,20.8,78.5,tylesser
+256742,Dianne Softstep,Uncertified Scribe,AH,30,30,vendor,1433,9.3,76.4,tylesser
+258930,Isaac Chan,Pet Trainer,A,40,40,petTrainer,1429,42.0,66.9,tylesser
+260525,Tallow Sparksocket,Stable Master,AH,42,42,stable,2548,78.4,54.3,tylesser
+556693,Mailbox,,AH,,,mailbox,1424,50.0,58.9,tylesser
+560880,Mailbox,,A,,,mailbox,1416,17.8,64.2,tylesser
+560881,Mailbox,,A,,,mailbox,1416,19.3,66.0,tylesser
+560884,Mailbox,,A,,,mailbox,1416,14.7,66.7,tylesser
+560886,Mailbox,,A,,,mailbox,1416,15.2,69.7,tylesser
+560888,Mailbox,,A,,,mailbox,1416,18.1,71.5,tylesser
+560901,Mailbox,,A,,,mailbox,1416,19.1,73.0,tylesser
+561075,Mailbox,,A,,,mailbox,1416,15.1,63.2,tylesser
+602722,Mailbox,,AH,,,mailbox,2482,69.1,47.4,tylesser
+642744,Mailbox,,A,,,mailbox,1453,30.5,49.9,tylesser
+650593,Mailbox,,A,,,mailbox,1455,33.4,67.2,tylesser
+650666,Mailbox,,A,,,mailbox,1455,73.9,50.3,tylesser
+652323,Mailbox,,AH,,,mailbox,2521,43.36,44.09,own
+655669,Mailbox,,AH,,,mailbox,2482,70.8,49.7,tylesser
+656700,Mailbox,,AH,,,mailbox,1434,26.8,76.6,tylesser
+656748,Mailbox,,AH,,,mailbox,1434,27.3,77.6,tylesser
+659816,Mailbox,,AH,,,mailbox,2548,78.5,53.9,tylesser
+696264,Mailbox,,A,,,mailbox,1453,61.6,70.4,tylesser
+696265,Mailbox,,A,,,mailbox,1453,62.1,74.2,tylesser
+696266,Mailbox,,A,,,mailbox,1453,72.4,49.1,tylesser
+696267,Mailbox,,A,,,mailbox,1453,75.7,63.8,tylesser
+696268,Mailbox,,A,,,mailbox,1453,64.2,37.2,tylesser
+696270,Mailbox,,A,,,mailbox,1453,55.1,57.9,tylesser
+696271,Mailbox,,A,,,mailbox,1453,49.8,87.1,tylesser
+696273,Mailbox,,A,,,mailbox,1453,45.4,54.4,tylesser
+696275,Mailbox,,A,,,mailbox,1453,51.3,71.6,tylesser
+696276,Mailbox,,A,,,mailbox,1453,57.4,72.6,tylesser
+696277,Mailbox,,A,,,mailbox,1453,54.7,63.2,tylesser
+696278,Mailbox,,A,,,mailbox,1453,60.8,50.1,tylesser
+696279,Mailbox,,A,,,mailbox,1453,68.0,50.0,tylesser
+696280,Mailbox,,A,,,mailbox,1453,61.3,43.9,tylesser
+696281,Mailbox,,A,,,mailbox,1453,66.7,64.4,tylesser
+696374,Mailbox,,A,,,mailbox,1453,73.8,55.5,tylesser
+696751,Mailbox,,A,,,mailbox,1453,61.8,75.5,tylesser
+703896,Mailbox,,A,,,mailbox,1457,58.6,55.2,tylesser

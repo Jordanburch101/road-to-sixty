@@ -23,20 +23,17 @@ local function Hundredths(v) return v == 0 and "off" or ("%d%%"):format(v) end
 local function Stays() return ns.db.follow == "off" end
 local function Times(v) return ("%d%%"):format(v * 100 + 0.5) end
 local function From(v) return v == 0 and "own" or ("%gx"):format(v) end
-local function NoFolk() return not ns.Townsfolk.Has() end
 
 -- The townsfolk's ticks of one group, as Townsfolk.lua lists them.
 local function Folk(group)
-    local ticks = { ticks = true, off = NoFolk }
+    local ticks = { ticks = true }
     for _, k in ipairs(ns.Townsfolk.KINDS) do
         if k.group == group then
-            ticks[#ticks + 1] = { "folk_" .. k.key, k.name, k.says or ("%s on the map, with their names when you point at them."):format(k.name),
-                off = k.mailbox and function() return not ns.Townsfolk.Mailboxes() end or nil }
+            ticks[#ticks + 1] = { "folk_" .. k.key, k.name, ("%s on the map, with their names when you point at them."):format(k.name) }
         end
     end
     return ticks
 end
-local NEEDS = "Townsfolk come from Questie's list of NPCs: install Questie to see them."
 
 local PAGES = {
     { "Opening the map", icon = 134269,
@@ -96,14 +93,12 @@ local PAGES = {
         Folk("services"),
         { head = "Out in the world" },
         Folk("world"),
-        { note = NEEDS, off = function() return not NoFolk() end },
     },
     { "Trainers", icon = 133743,
         { head = "Trainers" },
         Folk("trainers"),
         { head = "Professions" },
         Folk("professions"),
-        { note = NEEDS, off = function() return not NoFolk() end },
     },
     { "Light and weather", icon = 134376,
         { head = "Time of day" },

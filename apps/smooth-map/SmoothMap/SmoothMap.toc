@@ -38,6 +38,7 @@ DungeonFacts.lua
 Doors.lua
 FlightPoints.lua
 Flights.lua
+TownsfolkPlaces.lua
 Townsfolk.lua
 Crossings.lua
 Timetable.lua

@@ -107,5 +107,28 @@ for _, v in ipairs({ { 3, 9, 2, 5 }, { 0, 0, 7, 7 }, { 4, 5, 0, 11 } }) do
     end
 end
 
+-- Our own list: every line whole, its kinds ones there are, its places on a map, and each kind for both sides.
+assert(loadfile("SmoothMap/TownsfolkPlaces.lua"))("SmoothMap", ns)
+local KEYS, have = {}, {}
+for _, k in ipairs(ns.Townsfolk.KINDS) do KEYS[k.key] = true end
+for line in ns.TownsfolkPlaces:gmatch("[^\r\n]+") do
+    local who, name, kinds, where = line:match("^%d*([AH]+);([^;]+);[^;]*;[%d-]*;([^;]+);([^;]+)$")
+    Check(who, "a line of our own list isn't whole: " .. line)
+    for key, class in (kinds or ""):gmatch("(%a+):?(%u*)") do
+        Check(KEYS[key] and (key == "classTrainer") == (class ~= ""), name .. " is of a kind there isn't: " .. key)
+        for side in who:gmatch(".") do have[key .. side] = true end
+    end
+    local maps, n = 0, 0
+    for uiMap, places in (where or ""):gmatch("(%d+):([^/]+)") do
+        maps = maps + 1
+        for x, y in places:gmatch("([%d.]+),([%d.]+)") do
+            n = n + 1
+            Check(tonumber(x) <= 100 and tonumber(y) <= 100, name .. " is off the map " .. uiMap)
+        end
+    end
+    Check(maps > 0 and n >= maps, (name or line) .. " is nowhere")
+end
+for key in pairs(KEYS) do Check(have[key .. "A"] and have[key .. "H"], "our own list has no " .. key .. " for one side") end
+
 print(failed == 0 and "Townsfolk test passed." or failed .. " wrong")
 os.exit(failed == 0 and 0 or 1)

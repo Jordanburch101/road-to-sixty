@@ -3,14 +3,21 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.3.1
+
+### New
+
+- Townsfolk no longer need Questie installed. Vendors, trainers, innkeepers and the rest show on the map with Smooth Map alone. Where
+  they stand is still Questie's work: thank you to its team. Switch them on under "Townsfolk" and "Trainers" in the settings.
+- Many more mailboxes, such as all those in Stormwind and Dalaran.
+
 ## 1.3.0
 
 ### New
 
 - Townsfolk on the map, as OpenMap shows them: vendors, ammunition, repair, innkeepers, bankers, mailboxes, auctioneers, stable
   masters, your class trainers, pet trainers, a trainer for each profession, other trainers and spirit healers. Each has
-  its own tick under "Townsfolk" and "Trainers" in the settings, and all start off. Point at one for its name. They come from
-  Questie's list of NPCs, so they need Questie.
+  its own tick under "Townsfolk" and "Trainers" in the settings, and all start off. Point at one for its name.
 - Townsfolk never cover a dungeon, a flight master, a stop or each other: one that would waits until you zoom in. You can turn that
   off.
 - Point at a dungeon's or raid's icon to see the levels it is for, in the colours quests have for you.
