@@ -68,6 +68,7 @@ def main():
     pictures = sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Bar").glob("*.tga"))
     pictures += ["Fleet/wake.blp", "Bar/banner.blp"] + sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Fog").glob("*.blp"))
     pictures += sorted(f.relative_to(ADDON).as_posix() for f in (ADDON / "Glow").glob("*.*") if f.suffix in (".tga", ".blp"))
+    pictures.append("TownsfolkPlaces-LICENSE.txt")      # (not a picture, but it goes along as it is: that file's licence asks for it)
     for f in ADDON.rglob("*"):
         if f.is_file() and f.suffix not in (".lua", ".toc") and f.relative_to(ADDON).as_posix() not in pictures:
             stop(f"{f} doesn't belong in a release, or this script should know of it")

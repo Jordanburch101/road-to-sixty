@@ -105,7 +105,8 @@ and go back to the game's own with `/sm off`.
 
 ## Licence
 
-MIT; see [LICENSE](LICENSE). Pull requests are welcome: see
+MIT; see [LICENSE](LICENSE), but for one file: `apps/smooth-map/SmoothMap/TownsfolkPlaces.lua`, made from
+Questie's database, is under [GPL 3](apps/smooth-map/SmoothMap/TownsfolkPlaces-LICENSE.txt). Pull requests are welcome: see
 [CONTRIBUTING.md](CONTRIBUTING.md). The licence covers our own code. The map's
 pictures are made from the game's art, which belongs to Blizzard
 Entertainment, so they are not in this repo. These are fan projects, not

@@ -23,7 +23,6 @@ local function Hundredths(v) return v == 0 and "off" or ("%d%%"):format(v) end
 local function Stays() return ns.db.follow == "off" end
 local function Times(v) return ("%d%%"):format(v * 100 + 0.5) end
 local function From(v) return v == 0 and "own" or ("%gx"):format(v) end
-local function NoFolk() return not ns.Townsfolk.Has() end
 
 -- The townsfolk's ticks of one group, as Townsfolk.lua lists them.
 local function Folk(group)
@@ -35,7 +34,6 @@ local function Folk(group)
     end
     return ticks
 end
-local NEEDS = "Some of those that are new in Forever, mostly in Dalaran and the Riverglades, show only with Questie installed."
 
 local PAGES = {
     { "Opening the map", icon = 134269,
@@ -95,14 +93,12 @@ local PAGES = {
         Folk("services"),
         { head = "Out in the world" },
         Folk("world"),
-        { note = NEEDS, off = function() return not NoFolk() end },
     },
     { "Trainers", icon = 133743,
         { head = "Trainers" },
         Folk("trainers"),
         { head = "Professions" },
         Folk("professions"),
-        { note = NEEDS, off = function() return not NoFolk() end },
     },
     { "Light and weather", icon = 134376,
         { head = "Time of day" },

@@ -6,9 +6,9 @@ local _, ns = ...
 -- keeps no list of them: they come from Questie's database of NPCs (Questie
 -- itself, or QuestieDB without it), as OpenMap shows them. The idea and the
 -- kinds are OpenMap's (MIT), the code is ours. Without Questie they come from
--- a list of our own, TownsfolkPlaces.lua: the world as it was in Classic and
--- those Forever adds as far as we know them (the settings say so), named in
--- English only. The mailboxes are always ours, as we have more of them.
+-- TownsfolkPlaces.lua, the same people as Questie had them when it was made
+-- (under Questie's licence, GPL 3), named in English only. The mailboxes are
+-- always from there, as it has more of them.
 --
 -- A kind is made the first time it is on: every NPC of the database looked
 -- at, a few milliseconds' worth a frame, so that nothing stalls. What is made is kept in
@@ -298,7 +298,7 @@ for _, k in ipairs(KINDS) do BY_KEY[k.key] = k end
 
 local function Side() return UnitFactionGroup("player") == "Horde" and "H" or "A" end
 
--- Our own list (TownsfolkPlaces.lua): a function that goes through it for the kinds wanted, a few milliseconds at a time, and says
+-- The list that comes with us (TownsfolkPlaces.lua): a function that goes through it for the kinds wanted, a few milliseconds at a time, and says
 -- whether it has come to its end.
 local OURS = { Map = function(uiMap) return uiMap end }
 local function Ours(want)
@@ -334,7 +334,7 @@ local function Ours(want)
     end
 end
 
--- The mailboxes are always our own: Questie has fewer (half of the Alliance's, compared 2027-01-01), and QuestieDB alone none.
+-- The mailboxes are always from the list that comes with us: Questie has fewer (half of the Alliance's, compared 2027-01-01), and QuestieDB alone none.
 local function Mailboxes()
     local Go = Ours({ mailbox = true })
     repeat until Go()
@@ -416,7 +416,7 @@ local function Run(want, Chunk)
     C_Timer.After(0, Step)
 end
 
--- Makes the kinds wanted that aren't yet, from our own list.
+-- Makes the kinds wanted that aren't yet, from the list that comes with us.
 local function MakeOurs(want)
     making = true
     for key in pairs(want) do entries[key], made[key] = {}, "making" end
@@ -634,7 +634,7 @@ function Townsfolk:Update(x1, y1, x2, y2, perPixel)
     end
     -- (none on, and none shown: nothing to do, not even keeping clear of the other icons)
     if not any and #shown == 0 then return end
-    -- (from our own list too where Questie's database never came, after it was waited for)
+    -- (from ours too where Questie's database never came, after it was waited for)
     if want and not making and not waiting then
         if Townsfolk.Has() and tries <= TRIES then Make(want) else MakeOurs(want) end
     end
