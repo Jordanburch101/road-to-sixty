@@ -3,6 +3,13 @@
 What changed in each version, written for players: the release workflow puts a version's section on CurseForge and in the GitHub
 release (AGENTS.md, Release).
 
+## 1.3.1
+
+### New
+
+- Townsfolk no longer need Questie. Vendors, trainers, mailboxes, innkeepers and the rest show on the map with Smooth Map alone. Those
+  that are new in Forever, as on Zephras Isle or in Dalaran, still come from Questie, if you have it. Switch them on under "Townsfolk" and "Trainers" in the settings.
+
 ## 1.3.0
 
 ### New

@@ -27,16 +27,15 @@ local function NoFolk() return not ns.Townsfolk.Has() end
 
 -- The townsfolk's ticks of one group, as Townsfolk.lua lists them.
 local function Folk(group)
-    local ticks = { ticks = true, off = NoFolk }
+    local ticks = { ticks = true }
     for _, k in ipairs(ns.Townsfolk.KINDS) do
         if k.group == group then
-            ticks[#ticks + 1] = { "folk_" .. k.key, k.name, k.says or ("%s on the map, with their names when you point at them."):format(k.name),
-                off = k.mailbox and function() return not ns.Townsfolk.Mailboxes() end or nil }
+            ticks[#ticks + 1] = { "folk_" .. k.key, k.name, ("%s on the map, with their names when you point at them."):format(k.name) }
         end
     end
     return ticks
 end
-local NEEDS = "Townsfolk come from Questie's list of NPCs: install Questie to see them."
+local NEEDS = "Those that are new in Forever, as on Zephras Isle or in Dalaran, show only with Questie installed."
 
 local PAGES = {
     { "Opening the map", icon = 134269,

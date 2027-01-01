@@ -4,18 +4,19 @@
 -- once it is on, every icon lies where Questie puts that NPC (the land's own pictures say where that is, not Smooth Map), with
 -- its name on hover; with declutter none lies on another, nor on a dungeon's or flight master's; the size follows the setting.
 -- --part 1 Goldshire, 2 Stormwind's Trade District, 3 Ironforge (on its floor: not compared with the land over it), 4 Goldshire
--- with QuestieDB alone (--addon for it, not Questie).
-local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 }, { 1429, 0.42, 0.65, 3 } }
+-- with QuestieDB alone (--addon for it, not Questie), 5 and 6 Goldshire and Stormwind with neither: Smooth Map's own list.
+local PLACES = { { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 }, { 1455, 0.30, 0.60, 2.4 }, { 1429, 0.42, 0.65, 3 }, { 1429, 0.42, 0.65, 3 }, { 1453, 0.62, 0.70, 3 } }
 return function(Drive, World)
-    -- (--part 4: Goldshire with QuestieDB alone, without Questie: no mailboxes then)
-    local alone = Testbed.part == 4
-    assert(SlashCmdList.SMOOTHMAP and (QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
+    -- (--part 4: Goldshire with QuestieDB alone, without Questie: the mailboxes are Smooth Map's own then)
+    local alone, ours = Testbed.part == 4, (Testbed.part or 1) >= 5
+    assert(SlashCmdList.SMOOTHMAP and (ours or QuestieLoader or alone and LibQuestieDB), "give Smooth Map, QuestieDB and Questie with --addon")
+    assert(not ours or not QuestieLoader and not LibQuestieDB, "parts 5 and 6 are for a player without Questie")
     local db = SmoothMapDB
     db.birds, db.flyers, db.glow, db.mist, db.clouds = false, false, false, 0, 0
     for _, key in ipairs({ "vendor", "repair", "innkeeper", "banker", "mailbox", "auctioneer", "classTrainer", "alchemy", "cooking", "spirit", "otherTrainer" }) do db["folk_" .. key] = true end
     db.declutter = false
     World.Stand(0, -9464, 62, 0.6)
-    if not alone then Testbed.Land.Questie(Drive) end
+    if not (alone or ours) then Testbed.Land.Questie(Drive) end
     Drive.Slash("/sm")
     Drive.Wait(1)
     local canvas = SmoothMapCanvas
@@ -35,10 +36,11 @@ return function(Drive, World)
     local from = GetTime()
     while not (folk.made.vendor == true and folk.made.spirit == true) and GetTime() - from < 60 do Drive.Wait(0.5) end
     assert(folk.made.vendor == true, "the vendors were never made")
-    if alone then
+    if alone or ours then
         local boxes = 0
         for _, cell in pairs(folk.entries.mailbox or {}) do boxes = boxes + #cell end
-        Testbed.Say("note", "QuestieDB alone: " .. boxes .. " mailboxes")
+        Testbed.Say("note", "without Questie: " .. boxes .. " mailboxes")
+        assert(boxes > 20, "no mailboxes of our own")
     end
     local cost = folk.cost
     Testbed.Say("note", ("made in %.1f s: %d frames, the longest %.0f ms, %.0f ms in all"):format(GetTime() - from, cost.chunks, cost.most, cost.all))
